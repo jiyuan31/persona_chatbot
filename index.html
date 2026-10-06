@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>My Chatbot</title>
+  <style>
+    body {
+      max-width: 700px;
+      margin: 40px auto;
+      font-family: Arial, sans-serif;
+    }
+
+    #chat {
+      height: 400px;
+      overflow-y: auto;
+      border: 1px solid #ccc;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .user { color: #0057b8; }
+    .assistant { color: #267326; }
+
+    form {
+      display: flex;
+      gap: 8px;
+    }
+
+    input {
+      flex: 1;
+      padding: 10px;
+    }
+
+    button {
+      padding: 10px 18px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Chatbot</h1>
+
+  <div id="chat"></div>
+
+  <form id="chat-form">
+    <input id="message" placeholder="Type your message..." required>
+    <button type="submit">Send</button>
+  </form>
+
+  <script>
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("message");
+
+    const history = [];
+
+    function addMessage(role, text) {
+      const element = document.createElement("p");
+      element.className = role;
+      element.textContent =
+        `${role === "user" ? "You" : "Bot"}: ${text}`;
+      chat.appendChild(element);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const message = input.value.trim();
+      if (!message) return;
+
+      addMessage("user", message);
+      input.value = "";
+
+      try {
+        const response = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, history })
+        });
+
+        if (!response.ok) {
+          throw new Error("Request failed");
+        }
+
+        const data = await response.json();
+        addMessage("assistant", data.reply);
+
+        history.push(
+          { role: "user", content: message },
+          { role: "assistant", content: data.reply }
+        );
+      } catch (error) {
+        addMessage("assistant", "Sorry, something went wrong.");
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+from dataclasses import asdict, dataclass
+from typing import Any, Literal
+
+
+FieldType = Literal["text", "choice", "boolean"]
+
+
+@dataclass(frozen=True)
+class PersonaOption:
+    value: Any
+    label: str
+    description: str = ""
+    prompt_value: str | None = None
+
+    def public_definition(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class PersonaField:
+    key: str
+    field_type: FieldType
+    default: Any
+
+    # User-facing onboarding text
+    question: str
+    instruction: str = ""
+
+    # Gemini-facing label
+    prompt_label: str | None = None
+
+    required: bool = True
+    min_length: int | None = None
+    max_length: int | None = None
+    options: tuple[PersonaOption, ...] = ()
+
+    def public_definition(self) -> dict[str, Any]:
+        result = asdict(self)
+        result["options"] = [
+            option.public_definition()
+            for option in self.options
+        ]
+        return result
+
+
+PERSONA_FIELDS: tuple[PersonaField, ...] = (
+    PersonaField(
+        key="display_name",
+        field_type="text",
+        default="Mei",
+        question="What would you like to call your assistant?",
+        instruction=(
+            "Type a short name, such as Mei, Alex, or Sam."
+        ),
+        prompt_label="Assistant name",
+        min_length=1,
+        max_length=30,
+    ),
+    PersonaField(
+        key="speaking_style",
+        field_type="choice",
+        default="calm_gentle",
+        question="How would you like your assistant to speak?",
+        instruction="Choose the style that feels most comfortable.",
+        prompt_label="Communication style",
+        options=(
+            PersonaOption(
+                value="calm_gentle",
+                label="Calm and gentle",
+                description="Patient, warm, and unhurried.",
+            ),
+            PersonaOption(
+                value="cheerful_encouraging",
+                label="Cheerful and encouraging",
+                description="Positive, friendly, and energetic.",
+            ),
+            PersonaOption(
+                value="clear_practical",
+                label="Clear and practical",
+                description="Direct, organized, and easy to follow.",
+            ),
+        ),
+    ),
+    PersonaField(
+        key="response_length",
+        field_type="choice",
+        default="short",
+        question="How long should the answers be?",
+        instruction="You can change this later.",
+        prompt_label="Answer length",
+        options=(
+            PersonaOption(
+                value="short",
+                label="Short",
+                description="A few clear sentences.",
+            ),
+            PersonaOption(
+                value="balanced",
+                label="Balanced",
+                description="Some explanation, but not too much.",
+            ),
+            PersonaOption(
+                value="detailed",
+                label="Detailed",
+                description="More explanation and examples.",
+            ),
+        ),
+    ),
+    PersonaField(
+        key="ask_before_advice",
+        field_type="boolean",
+        default=True,
+        question=(
+            "Should the assistant ask you before giving advice?"
+        ),
+        instruction=(
+            "This applies to ordinary wellness suggestions. "
+            "Safety warnings may still be shown immediately."
+        ),
+        prompt_label="Ask permission before ordinary advice",
+        options=(
+            PersonaOption(
+                value=True,
+                label="Yes, ask me first",
+                description="The assistant will ask your permission.",
+            ),
+            PersonaOption(
+                value=False,
+                label="No, suggestions are okay",
+                description="The assistant may offer optional suggestions.",
+            ),
+        ),
+    ),
+)
+
+
+PERSONA_FIELDS_BY_KEY = {
+    field.key: field
+    for field in PERSONA_FIELDS
+}
+
+
+def get_persona_defaults() -> dict[str, Any]:
+    return {
+        field.key: field.default
+        for field in PERSONA_FIELDS
+    }
+
+
+def get_public_persona_schema() -> list[dict[str, Any]]:
+    return [
+        field.public_definition()
+        for field in PERSONA_FIELDS
+    ]
