@@ -1,6 +1,13 @@
-from typing import Any
+"""Request and response contracts used by the FastAPI chat endpoints."""
+
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+
+class ChatHistoryMessage(BaseModel):
+    role: Literal["user", "model"]
+    text: str = Field(min_length=1, max_length=10_000)
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -28,6 +35,10 @@ class PersonaResponse(BaseModel):
 class ChatRequest(BaseModel):
     conversation_id: str = Field(min_length=1)
     message: str = Field(min_length=1, max_length=10_000)
+    recent_history: list[ChatHistoryMessage] = Field(
+        default_factory=list,
+        max_length=20,
+    )
 
 
 class ChatResponse(BaseModel):

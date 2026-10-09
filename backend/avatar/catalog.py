@@ -1,3 +1,9 @@
+"""Catalog metadata for the built-in assistant avatar options.
+
+The UI receives only public URLs, while internal image paths remain private to
+this backend module.
+"""
+
 import os
 from dataclasses import asdict, dataclass
 

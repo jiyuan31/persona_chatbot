@@ -1,3 +1,5 @@
+"""Schema definitions for the end-user profile onboarding questions."""
+
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 

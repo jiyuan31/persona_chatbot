@@ -1,3 +1,5 @@
+"""Schema definitions for the assistant persona onboarding flow."""
+
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 

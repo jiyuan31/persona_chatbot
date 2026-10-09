@@ -1,3 +1,5 @@
+"""In-memory repository for persisting the user-selected avatar choice."""
+
 import asyncio
 from copy import deepcopy
 from datetime import UTC, datetime

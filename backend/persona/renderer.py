@@ -1,3 +1,5 @@
+"""Render a persona summary that can be injected into the LLM system prompt."""
+
 from typing import Any
 
 from .definition import PERSONA_FIELDS
@@ -51,14 +53,11 @@ def render_persona_instruction(
     ]
 
     for field in PERSONA_FIELDS:
-        if not field.include_in_prompt:
-            continue
-
-        label = field.prompt_label or field.label
+        label = field.prompt_label or field.key
         value = values[field.key]
 
         formatted_value = format_prompt_value(
-            field.field_type,
+            field,
             value,
         )
 

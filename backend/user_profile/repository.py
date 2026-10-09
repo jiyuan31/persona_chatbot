@@ -1,7 +1,10 @@
+"""In-memory persistence for each user's profile and onboarding details."""
+
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
+
 
 class UserProfileRepository:
     """

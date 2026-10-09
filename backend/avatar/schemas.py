@@ -1,3 +1,5 @@
+"""Pydantic models for avatar selection and user-facing avatar responses."""
+
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field

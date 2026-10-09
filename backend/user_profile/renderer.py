@@ -1,3 +1,5 @@
+"""Render user-profile context that can be appended to model instructions."""
+
 from typing import Any
 
 from .definition import USER_PROFILE_FIELDS

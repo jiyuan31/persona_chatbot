@@ -1,3 +1,5 @@
+"""Validation logic for persona answers submitted during onboarding."""
+
 from typing import Any
 
 from .definition import (
