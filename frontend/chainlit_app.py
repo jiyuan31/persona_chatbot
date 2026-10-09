@@ -1,3 +1,9 @@
+"""Chainlit frontend for the assistant onboarding and chat experience.
+
+The app collects persona and profile choices, saves them through the backend API,
+and then starts the conversational interface with the selected assistant identity.
+"""
+
 import os
 import uuid
 from typing import Any
@@ -70,6 +76,7 @@ async def backend_put(
     return response.json()
 
 
+# Turn schema metadata into the appropriate Chainlit form widgets.
 def build_widget(
     field: dict[str, Any],
     current_values: dict[str, Any],
@@ -399,6 +406,7 @@ async def ask_schema_field(
     )
 
 
+# Generic onboarding wizard used for both profile and persona configuration.
 async def run_schema_wizard(
     schema: dict[str, Any],
 ) -> dict[str, Any] | None:
@@ -529,6 +537,7 @@ async def create_image_element(
     )
 
 
+# Present the avatar catalog and let the user pick a visual identity.
 async def choose_catalog_avatar(
     catalog_response: dict,
 ) -> str | None:
@@ -638,6 +647,7 @@ async def save_avatar_selection(
     )
 
 
+# Start the app by checking whether onboarding is complete and then opening chat.
 @cl.on_chat_start
 async def on_chat_start():
     conversation_id = str(uuid.uuid4())
@@ -646,6 +656,7 @@ async def on_chat_start():
         "conversation_id",
         conversation_id,
     )
+    cl.user_session.set("chat_history", [])
     cl.user_session.set(
         "onboarding_completed",
         False,
@@ -789,6 +800,23 @@ async def on_chat_start():
 
     cl.user_session.set("avatar", saved_avatar)
 
+    selected_avatar = next(
+        (
+            avatar
+            for avatar in catalog["avatars"]
+            if avatar["id"] == selected_avatar_id
+        ),
+        None,
+    )
+    assistant_author = (
+        selected_avatar["label"]
+        if selected_avatar is not None
+        else "Assistant"
+    )
+    cl.user_session.set(
+        "assistant_author",
+        assistant_author,
+    )
 
     profile_values = existing_profile["values"]
     persona_values = existing_persona["values"]
@@ -819,7 +847,8 @@ async def on_chat_start():
             "I can provide general wellness support, "
             "but I do not replace a doctor or caregiver.\n\n"
             "**What would you like to talk about?**"
-        )
+        ),
+        author=assistant_author,
     ).send()
 
 
@@ -876,8 +905,18 @@ async def on_message(message: cl.Message):
     conversation_id = cl.user_session.get(
         "conversation_id"
     )
+    recent_history = cl.user_session.get(
+        "chat_history",
+        [],
+    )
 
-    loading_message = cl.Message(content="")
+    loading_message = cl.Message(
+        content="",
+        author=cl.user_session.get(
+            "assistant_author",
+            "Assistant",
+        ),
+    )
     await loading_message.send()
 
     try:
@@ -890,6 +929,7 @@ async def on_message(message: cl.Message):
                 json={
                     "conversation_id": conversation_id,
                     "message": message.content,
+                    "recent_history": recent_history[-20:],
                 },
             )
 
@@ -921,3 +961,18 @@ async def on_message(message: cl.Message):
 
     loading_message.content = result["message"]
     await loading_message.update()
+
+    recent_history.extend([
+        {
+            "role": "user",
+            "text": message.content,
+        },
+        {
+            "role": "model",
+            "text": result["message"],
+        },
+    ])
+    cl.user_session.set(
+        "chat_history",
+        recent_history[-20:],
+    )

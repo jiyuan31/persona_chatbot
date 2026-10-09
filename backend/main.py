@@ -1,3 +1,9 @@
+"""FastAPI application entry point for onboarding, avatar selection, and chat.
+
+This module wires together the in-memory repositories and the Gemini-backed chat
+service so the frontend can drive persona customization and conversation flows.
+"""
+
 from contextlib import asynccontextmanager
 from typing import Any, Annotated
 
@@ -46,13 +52,14 @@ from .schemas import (
     ProfileResponse,
     ProfileUpdateRequest,
 )
-
+from .services.chatbot import chatbot_service
 
 from pathlib import Path
 
 from fastapi.staticfiles import StaticFiles
 
 
+# Keep all onboarding and session state in memory for the current server process.
 persona_repository = PersonaRepository()
 user_profile_repository = UserProfileRepository()
 avatar_repository = AvatarRepository()
@@ -336,11 +343,19 @@ async def chat(
             },
         )
 
+    profile = await user_profile_repository.get_by_user(
+        user_id
+    )
+
     result = await chatbot_service.respond(
-        user_id=user_id,
-        conversation_id=request.conversation_id,
         user_message=request.message,
-        persona_values=persona["values"],
+        agent_persona_values=persona["values"],
+        recent_history=request.recent_history,
+        user_profile_values=(
+            profile["values"]
+            if profile is not None
+            else get_profile_defaults()
+        ),
     )
 
     return result

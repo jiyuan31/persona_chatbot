@@ -1,3 +1,5 @@
+"""In-memory storage for each user's configured assistant persona."""
+
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any

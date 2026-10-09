@@ -1,12 +1,21 @@
+"""Gemini-backed chat service used by the persona assistant API."""
+
 import json
 import os
+from pathlib import Path
 from typing import Any
 
+from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
 from ..persona.renderer import render_persona_instruction
-from ..schemas import ChatResponse
+from ..schemas import ChatHistoryMessage, ChatResponse
+from ..user_profile.renderer import render_user_profile
+
+
+BASE_DIR = Path(__file__).resolve().parents[2]
+load_dotenv(BASE_DIR / ".env")
 
 
 BASE_SYSTEM_INSTRUCTION = """
@@ -20,8 +29,15 @@ SAFETY AND IDENTITY
 - Escalate potential emergencies appropriately.
 - Do not encourage emotional dependency.
 - Respect the user's autonomy.
+- Preferences to ask before advice apply only to optional advice or
+  suggestions, never to answering a direct question.
 
 CONVERSATION FRAMEWORK
+First answer the user's current question directly and clearly.
+Do not replace an answer with a follow-up question. If some detail is
+uncertain, give the best safe answer you can, say what is uncertain,
+and then ask at most one relevant follow-up question if needed.
+
 Use the GMMAR approach:
 1. Greeting:
    Begin with a respectful, culturally appropriate greeting when
@@ -47,8 +63,15 @@ Use the GMMAR approach:
 
 class ChatbotService:
     def __init__(self) -> None:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise RuntimeError(
+                "GEMINI_API_KEY is not set. Add it to the project .env "
+                "file or provide it in the environment."
+            )
+
         self.client = genai.Client(
-            api_key=os.environ["GEMINI_API_KEY"]
+            api_key=api_key
         )
         self.model = os.getenv(
             "GEMINI_MODEL",
@@ -61,19 +84,14 @@ class ChatbotService:
         user_message: str,
         agent_persona_values: dict,
         user_profile_values: dict,
-        recent_history: list[dict],
-    ):
+        recent_history: list[ChatHistoryMessage],
+    ) -> ChatResponse:
         agent_instruction = render_persona_instruction(
             agent_persona_values
         )
 
-        relevant_profile_keys = select_relevant_profile_keys(
-            user_message
-        )
-
         user_context = render_user_profile(
             user_profile_values,
-            allowed_keys=relevant_profile_keys,
         )
 
         system_instruction = "\n\n".join([
@@ -82,10 +100,23 @@ class ChatbotService:
             user_context,
         ])
 
-        # Call Gemini...
+        contents = [
+            types.Content(
+                role=turn.role,
+                parts=[types.Part(text=turn.text)],
+            )
+            for turn in recent_history
+        ]
+        contents.append(
+            types.Content(
+                role="user",
+                parts=[types.Part(text=user_message)],
+            )
+        )
+
         response = await self.client.aio.models.generate_content(
             model=self.model,
-            contents=user_message,
+            contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 temperature=0.4,

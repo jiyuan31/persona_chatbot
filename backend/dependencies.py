@@ -1,3 +1,5 @@
+"""Dependency helpers for authenticated API requests."""
+
 from fastapi import Header, HTTPException
 
 
