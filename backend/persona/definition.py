@@ -1,5 +1,3 @@
-"""Schema definitions for the assistant persona onboarding flow."""
-
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
@@ -9,17 +7,20 @@ FieldType = Literal["text", "choice", "boolean"]
 
 @dataclass(frozen=True)
 class PersonaOption:
+    """A single selectable option for a persona preference field."""
     value: Any
     label: str
     description: str = ""
     prompt_value: str | None = None
 
     def public_definition(self) -> dict[str, Any]:
+        """Serialize a persona field or option into the frontend-facing schema."""
         return asdict(self)
 
 
 @dataclass(frozen=True)
 class PersonaField:
+    """A persona field definition used during onboarding and prompt generation."""
     key: str
     field_type: FieldType
     default: Any
@@ -37,6 +38,7 @@ class PersonaField:
     options: tuple[PersonaOption, ...] = ()
 
     def public_definition(self) -> dict[str, Any]:
+        """Serialize a persona field or option into the frontend-facing schema."""
         result = asdict(self)
         result["options"] = [
             option.public_definition()
@@ -143,6 +145,7 @@ PERSONA_FIELDS_BY_KEY = {
 
 
 def get_persona_defaults() -> dict[str, Any]:
+    """Return the default values for each persona field."""
     return {
         field.key: field.default
         for field in PERSONA_FIELDS
@@ -150,6 +153,7 @@ def get_persona_defaults() -> dict[str, Any]:
 
 
 def get_public_persona_schema() -> list[dict[str, Any]]:
+    """Return the public persona schema used by the frontend onboarding flow."""
     return [
         field.public_definition()
         for field in PERSONA_FIELDS

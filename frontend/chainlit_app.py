@@ -4,7 +4,9 @@ The app collects persona and profile choices, saves them through the backend API
 and then starts the conversational interface with the selected assistant identity.
 """
 
+import asyncio
 import os
+import re
 import uuid
 from typing import Any
 
@@ -34,27 +36,38 @@ DEV_USER_ID = os.getenv(
 
 
 def auth_headers() -> dict[str, str]:
+    """Return the HTTP headers used to identify the mock development user."""
     return {
         "X-User-ID": DEV_USER_ID,
     }
 
 
 async def backend_get(path: str) -> Any:
+    """Send a GET request to the backend API and return the JSON payload."""
+    url = f"{BACKEND_URL}{path}"
+
     async with httpx.AsyncClient(
         timeout=30.0
     ) as client:
         response = await client.get(
-            f"{BACKEND_URL}{path}",
+            url,
             headers=auth_headers(),
         )
-        response.raise_for_status()
-        return response.json()
+
+    if response.status_code >= 400:
+        print("GET URL:", url)
+        print("Backend status:", response.status_code)
+        print("Backend response:", response.text)
+
+    response.raise_for_status()
+    return response.json()
 
 
 async def backend_put(
     path: str,
     payload: dict[str, Any],
 ) -> Any:
+    """Send a PUT request to the backend API and return the parsed JSON response."""
     url = f"{BACKEND_URL}{path}"
 
     print("PUT URL:", url)
@@ -76,11 +89,53 @@ async def backend_put(
     return response.json()
 
 
+async def backend_post(
+    path: str,
+    payload: dict[str, Any],
+) -> Any:
+    """Send a POST request to the backend and return its JSON response."""
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.post(
+            f"{BACKEND_URL}{path}",
+            headers=auth_headers(),
+            json=payload,
+        )
+    response.raise_for_status()
+    return response.json()
+
+
+async def backend_patch(
+    path: str,
+    payload: dict[str, Any],
+) -> Any:
+    """Send a PATCH request to the backend and return its JSON response."""
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.patch(
+            f"{BACKEND_URL}{path}",
+            headers=auth_headers(),
+            json=payload,
+        )
+    response.raise_for_status()
+    return response.json()
+
+
+async def backend_delete(path: str) -> Any:
+    """Send a DELETE request to the backend and return its JSON response."""
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.delete(
+            f"{BACKEND_URL}{path}",
+            headers=auth_headers(),
+        )
+    response.raise_for_status()
+    return response.json()
+
+
 # Turn schema metadata into the appropriate Chainlit form widgets.
 def build_widget(
     field: dict[str, Any],
     current_values: dict[str, Any],
 ):
+    """Construct the matching Chainlit input widget for a schema field."""
     key = field["key"]
     initial = current_values.get(
         key,
@@ -139,6 +194,7 @@ async def show_persona_settings(
     schema: dict[str, Any],
     current_values: dict[str, Any],
 ) -> dict[str, Any]:
+    """Display the persona settings panel and return the selected values."""
     widgets = [
         build_widget(field, current_values)
         for field in schema["fields"]
@@ -157,6 +213,7 @@ async def ask_text_field(
     step: int,
     total_steps: int,
 ) -> str:
+    """Prompt the user for a text answer, enforcing the configured length limit."""
     default = field["default"]
 
     content = (
@@ -206,6 +263,7 @@ async def ask_choice_field(
     step: int,
     total_steps: int,
 ) -> Any:
+    """Prompt the user to choose among the options defined in the schema."""
     option_lines = []
 
     for option in field["options"]:
@@ -257,6 +315,7 @@ async def ask_persona_field(
     step: int,
     total_steps: int,
 ) -> Any:
+    """Ask for a single persona field using the correct interactive prompt."""
     if field["field_type"] == "text":
         return await ask_text_field(
             field,
@@ -282,6 +341,7 @@ async def ask_persona_field(
 async def run_persona_onboarding(
     schema: dict[str, Any],
 ) -> dict[str, Any] | None:
+    """Guide the user through the persona onboarding flow and return the saved values."""
     await cl.Message(
         content=(
             "# Welcome\n\n"
@@ -316,6 +376,7 @@ def get_display_value(
     field: dict[str, Any],
     value: Any,
 ) -> str:
+    """Return a human-readable summary value for a field before confirmation."""
     if field["field_type"] == "text":
         return str(value)
 
@@ -331,6 +392,7 @@ async def confirm_persona(
     fields: list[dict[str, Any]],
     values: dict[str, Any],
 ) -> bool:
+    """Ask the user to confirm the persona selections before saving them."""
     summary_lines = []
 
     for field in fields:
@@ -380,6 +442,7 @@ async def ask_schema_field(
     step: int,
     total_steps: int,
 ):
+    """Ask a single profile or persona field using the matching choice or text flow."""
     field_type = field["field_type"]
 
     if field_type == "text":
@@ -410,6 +473,7 @@ async def ask_schema_field(
 async def run_schema_wizard(
     schema: dict[str, Any],
 ) -> dict[str, Any] | None:
+    """Run a reusable onboarding wizard for either profile or persona setup."""
     title = schema.get("title", "Setup")
     introduction = schema.get(
         "introduction",
@@ -450,6 +514,7 @@ def get_option_label(
     field: dict,
     value: Any,
 ) -> str:
+    """Return the label associated with a chosen option or fallback to the raw value."""
     if field["field_type"] == "text":
         return str(value) if value else "Not provided"
 
@@ -465,6 +530,7 @@ async def confirm_schema_values(
     fields: list[dict],
     values: dict[str, Any],
 ) -> bool:
+    """Ask the user to confirm all onboarding values before saving them."""
     summary = []
 
     for field in fields:
@@ -513,6 +579,7 @@ async def create_image_element(
     image_url: str,
     name: str,
 ) -> cl.Image:
+    """Fetch an image from the backend and return it as a Chainlit media element."""
     async with httpx.AsyncClient(
         timeout=30.0,
         follow_redirects=True,
@@ -541,94 +608,116 @@ async def create_image_element(
 async def choose_catalog_avatar(
     catalog_response: dict,
 ) -> str | None:
-    await cl.Message(
-        content=(
-            "# Choose your assistant’s picture\n\n"
-            f"{catalog_response['instruction']}"
-        )
-    ).send()
+    """Display the avatar catalog and let the user pick or skip a visual identity."""
+    avatars = catalog_response["avatars"]
+    index = 0
 
-    for avatar in catalog_response["avatars"]:
-        # 1. Send the image first using a standard Message
-        avatar_image = await create_image_element(
-            image_url=avatar["portrait_url"],
-            name=avatar["label"],
-        )
-        
-        await cl.Message(
-            content=(
-                f"## {avatar['label']}\n\n"
-                f"{avatar['description']}"
+    while True:
+        avatar = avatars[index]
+
+        try:
+            image = await create_image_element(
+                image_url=avatar["portrait_url"],
+                name=avatar["label"],
+            )
+
+            await cl.Message(
+                content=(
+                    f"## {avatar['label']}\n\n"
+                    f"{avatar['description']}"
+                ),
+                elements=[image],
+            ).send()
+
+        except Exception as exc:
+            print("Avatar image error:", exc)
+
+            await cl.Message(
+                content=(
+                    f"## {avatar['label']}\n\n"
+                    f"{avatar['description']}\n\n"
+                    "The picture could not be displayed."
+                )
+            ).send()
+
+        actions = [
+            cl.Action(
+                name="choose_avatar",
+                label=f"Choose {avatar['label']}",
+                payload={
+                    "decision": "choose",
+                    "avatar_id": avatar["id"],
+                },
             ),
-            elements=[avatar_image],
-        ).send()
+            cl.Action(
+                name="next_avatar",
+                label="Next picture",
+                payload={
+                    "decision": "next",
+                },
+            ),
+            cl.Action(
+                name="previous_avatar",
+                label="Previous picture",
+                payload={
+                    "decision": "previous",
+                },
+            ),
+            cl.Action(
+                name="no_avatar",
+                label="Use no picture",
+                payload={
+                    "decision": "none",
+                },
+            ),
+        ]
 
-        print(avatar["portrait_url"])
-
-        # 2. Then prompt for the action right below it
         result = await cl.AskActionMessage(
-            content="What would you like to do?",
-            actions=[
-                cl.Action(
-                    name="choose_avatar",
-                    label=f"Choose {avatar['label']}",
-                    payload={
-                        "decision": "choose",
-                        "avatar_id": avatar["id"],
-                    },
-                ),
-                cl.Action(
-                    name="next_avatar",
-                    label="Show another picture",
-                    payload={
-                        "decision": "next",
-                    },
-                ),
-            ],
+            content=(
+                f"Picture {index + 1} of "
+                f"{len(avatars)}\n\n"
+                "Would you like to use this picture?"
+            ),
+            actions=actions,
             timeout=600,
         ).send()
 
         if result is None:
             continue
 
-        payload = result.get("payload", {})
+        payload = result.get("payload") or {}
+        decision = payload.get("decision")
 
-        if payload.get("decision") == "choose":
-            return payload["avatar_id"]
+        if decision == "choose":
+            avatar_id = payload.get("avatar_id")
 
-    no_avatar = await cl.AskActionMessage(
-        content=(
-            "Would you prefer to use your assistant "
-            "without a picture?"
-        ),
-        actions=[
-            cl.Action(
-                name="restart_avatar_list",
-                label="Show the pictures again",
-                payload={"decision": "restart"},
-            ),
-            cl.Action(
-                name="no_avatar",
-                label="Use no picture",
-                payload={"decision": "none"},
-            ),
-        ],
-        timeout=600,
-    ).send()
+            if not isinstance(avatar_id, str):
+                await cl.Message(
+                    content=(
+                        "That picture could not be selected. "
+                        "Please try again."
+                    )
+                ).send()
+                continue
 
-    if (
-        no_avatar
-        and no_avatar.get("payload", {}).get("decision")
-        == "none"
-    ):
-        return None
+            return avatar_id
 
-    return await choose_catalog_avatar(catalog_response)
+        if decision == "none":
+            return None
+
+        if decision == "next":
+            index = (index + 1) % len(avatars)
+            continue
+
+        if decision == "previous":
+            index = (index - 1) % len(avatars)
+            continue
 
 
 async def save_avatar_selection(
     catalog_avatar_id: str | None,
 ):
+    """Persist the user's chosen avatar selection to the backend."""
     if (
         catalog_avatar_id is not None
         and not isinstance(catalog_avatar_id, str)
@@ -647,208 +736,438 @@ async def save_avatar_selection(
     )
 
 
+def display_persona_value(
+    field: dict,
+    value,
+) -> str:
+    if field["field_type"] == "text":
+        return str(value)
+
+    for option in field.get("options", []):
+        if option["value"] == value:
+            return option["label"]
+
+    return str(value)
+
+
+def find_avatar(
+    catalog: dict,
+    avatar_id: str | None,
+) -> dict | None:
+    if avatar_id is None:
+        return None
+
+    return next(
+        (
+            avatar
+            for avatar in catalog["avatars"]
+            if avatar["id"] == avatar_id
+        ),
+        None,
+    )
+
+
+async def confirm_onboarding(
+    *,
+    persona_schema: dict,
+    persona_values: dict,
+    avatar_catalog: dict,
+    avatar_id: str | None,
+) -> str:
+    summary_lines = []
+
+    for field in persona_schema["fields"]:
+        value = persona_values[field["key"]]
+        display_value = display_persona_value(
+            field,
+            value,
+        )
+
+        summary_lines.append(
+            f"- **{field['question']}**  \n"
+            f"  {display_value}"
+        )
+
+    avatar = find_avatar(
+        avatar_catalog,
+        avatar_id,
+    )
+
+    avatar_label = (
+        avatar["label"]
+        if avatar
+        else "No picture"
+    )
+
+    summary_lines.append(
+        f"- **Assistant picture**  \n"
+        f"  {avatar_label}"
+    )
+
+    result = await cl.AskActionMessage(
+        content=(
+            "# Please check your choices\n\n"
+            + "\n\n".join(summary_lines)
+            + "\n\nYou can change these choices later."
+        ),
+        actions=[
+            cl.Action(
+                name="save_onboarding",
+                label="Save and start",
+                payload={"decision": "save"},
+            ),
+            cl.Action(
+                name="change_persona",
+                label="Change how it speaks",
+                payload={
+                    "decision": "change_persona"
+                },
+            ),
+            cl.Action(
+                name="change_avatar",
+                label="Change picture",
+                payload={
+                    "decision": "change_avatar"
+                },
+            ),
+            cl.Action(
+                name="restart_onboarding",
+                label="Start again",
+                payload={"decision": "restart"},
+            ),
+        ],
+        timeout=600,
+    ).send()
+
+    if result is None:
+        return "review"
+
+    return (
+        result.get("payload", {}).get(
+            "decision",
+            "review",
+        )
+    )
+
+
+async def run_onboarding(
+    *,
+    status: dict,
+    persona_schema: dict,
+    avatar_catalog: dict,
+) -> dict | None:
+    existing_persona = status.get("persona")
+
+    persona_values = (
+        existing_persona.get("values", {})
+        if existing_persona
+        else {}
+    )
+
+    existing_avatar = status.get("avatar")
+    avatar_id = None
+
+    if (
+        existing_avatar
+        and existing_avatar.get("source") == "catalog"
+    ):
+        avatar_id = existing_avatar.get(
+            "configuration",
+            {},
+        ).get("catalog_avatar_id")
+
+    await cl.Message(
+        content=(
+            "# Welcome\n\n"
+            "Before we begin, we will ask a few short "
+            "questions about your assistant.\n\n"
+            "**There are no wrong answers. "
+            "You can change your choices later.**"
+        )
+    ).send()
+
+    # Collect missing parts first.
+    if existing_persona is None:
+        persona_values = await collect_persona_values(
+            persona_schema
+        )
+
+    if existing_avatar is None:
+        avatar_id = await choose_catalog_avatar(
+            avatar_catalog
+        )
+
+    while True:
+        decision = await confirm_onboarding(
+            persona_schema=persona_schema,
+            persona_values=persona_values,
+            avatar_catalog=avatar_catalog,
+            avatar_id=avatar_id,
+        )
+
+        if decision == "save":
+            try:
+                saved = await backend_put(
+                    "/users/me/onboarding",
+                    {
+                        "persona_values": persona_values,
+                        "catalog_avatar_id": avatar_id,
+                    },
+                )
+
+                return saved
+
+            except httpx.HTTPStatusError as exc:
+                print(
+                    "Onboarding save failed:",
+                    exc.response.status_code,
+                    exc.response.text,
+                )
+
+                message = (
+                    "We could not save your choices. "
+                    "Your answers are still here; review them "
+                    "and select **Save and start** to retry."
+                )
+
+                try:
+                    detail = exc.response.json().get(
+                        "detail",
+                        {},
+                    )
+                except ValueError:
+                    detail = {}
+
+                if isinstance(detail, dict):
+                    error_code = detail.get("code")
+
+                    if error_code == "INVALID_AVATAR":
+                        message = (
+                            "That avatar is no longer available. "
+                            "Your other choices are still here. "
+                            "Select **Change picture**, choose another "
+                            "avatar, then save again."
+                        )
+                    elif error_code == "INVALID_PERSONA":
+                        errors = detail.get("errors", {})
+
+                        if isinstance(errors, dict):
+                            field_questions = {
+                                field["key"]: field["question"]
+                                for field in persona_schema["fields"]
+                            }
+                            error_lines = [
+                                (
+                                    f"- **{field_questions.get(key, key)}**: "
+                                    f"{error}"
+                                )
+                                for key, error in errors.items()
+                            ]
+
+                            if error_lines:
+                                message = (
+                                    "Please correct these choices. "
+                                    "Your answers are still here:\n\n"
+                                    + "\n".join(error_lines)
+                                    + "\n\nReview them and save again."
+                                )
+
+                await cl.Message(
+                    content=message
+                ).send()
+                continue
+
+            except httpx.RequestError as exc:
+                print(
+                    "Onboarding save connection failed:",
+                    repr(exc),
+                )
+
+                await cl.Message(
+                    content=(
+                        "We could not reach the server to save your "
+                        "choices. Your answers are still here. Check "
+                        "the connection, then select **Save and start** "
+                        "to retry."
+                    )
+                ).send()
+                continue
+
+        if decision == "change_persona":
+            persona_values = await collect_persona_values(
+                persona_schema,
+                existing_values=persona_values,
+            )
+            continue
+
+        if decision == "change_avatar":
+            avatar_id = await choose_catalog_avatar(
+                avatar_catalog
+            )
+            continue
+
+        if decision == "restart":
+            persona_values = await collect_persona_values(
+                persona_schema
+            )
+
+            avatar_id = await choose_catalog_avatar(
+                avatar_catalog
+            )
+            continue
+
+
 # Start the app by checking whether onboarding is complete and then opening chat.
 @cl.on_chat_start
 async def on_chat_start():
+    """Initialize the session, run onboarding if needed, and open the main chat experience."""
     conversation_id = str(uuid.uuid4())
 
     cl.user_session.set(
         "conversation_id",
         conversation_id,
     )
-    cl.user_session.set("chat_history", [])
+    cl.user_session.set(
+        "chat_history",
+        [],
+    )
+
     cl.user_session.set(
         "onboarding_completed",
         False,
     )
 
     try:
-        # Fetch both schemas and existing records.
-        profile_schema = await backend_get(
-            "/user-profile/schema"
-        )
-        existing_profile = await backend_get(
-            "/users/me/profile"
-        )
-
-        persona_schema = await backend_get(
-            "/persona/schema"
-        )
-        existing_persona = await backend_get(
-            "/users/me/persona"
+        (
+            status,
+            persona_schema,
+            avatar_catalog,
+            profile_schema,
+            profile,
+        ) = await asyncio.gather(
+            backend_get("/users/me/onboarding"),
+            backend_get("/persona/schema"),
+            backend_get("/avatars/catalog"),
+            backend_get("/user-profile/schema"),
+            backend_get("/users/me/profile"),
         )
 
     except httpx.HTTPError as exc:
-        print("Onboarding initialization error:", repr(exc))
+        print("Startup error:", repr(exc))
 
         await cl.Message(
             content=(
-                "We could not start the application. "
-                "Please try again."
+                "# We could not start the application\n\n"
+                "Please check your connection and try again."
             )
         ).send()
         return
 
-    # -----------------------------------------------
-    # Step 1: collect the USER PROFILE first
-    # -----------------------------------------------
-
-    if (
-        existing_profile is None
-        or not existing_profile.get(
-            "onboarding_completed",
-            False,
+    if not status["completed"]:
+        saved = await run_onboarding(
+            status=status,
+            persona_schema=persona_schema,
+            avatar_catalog=avatar_catalog,
         )
-    ):
+
+        if saved is None:
+            await cl.Message(
+                content=(
+                    "Setup was not completed. "
+                    "Please restart the application."
+                )
+            ).send()
+            return
+
+        status = saved
+
+    if profile is None:
         profile_values = await run_schema_wizard(
             profile_schema
         )
 
         if profile_values is None:
+            await cl.Message(
+                content=(
+                    "Profile setup was not completed. "
+                    "Please restart the application."
+                )
+            ).send()
             return
 
         try:
-            existing_profile = await backend_put(
+            profile = await backend_put(
                 "/users/me/profile",
-                {
-                    "values": profile_values,
-                },
+                {"values": profile_values},
             )
-
-        except httpx.HTTPStatusError as exc:
-            print(
-                "Profile save error:",
-                exc.response.status_code,
-                exc.response.text,
-            )
+        except httpx.HTTPError as exc:
+            print("Profile save failed:", repr(exc))
 
             await cl.Message(
                 content=(
-                    "We could not save your information. "
-                    "Please try again."
+                    "We could not save your profile. "
+                    "Please restart the application and try again."
                 )
             ).send()
             return
 
     cl.user_session.set(
-        "user_profile",
-        existing_profile,
+        "persona",
+        status["persona"],
     )
 
-    # -----------------------------------------------
-    # Step 2: customize the AGENT PERSONA
-    # -----------------------------------------------
+    cl.user_session.set(
+        "avatar",
+        status["avatar"],
+    )
+
+    avatar = status.get("avatar")
+    selected_avatar = None
 
     if (
-        existing_persona is None
-        or not existing_persona.get(
-            "onboarding_completed",
-            False,
-        )
+        avatar
+        and avatar.get("source") == "catalog"
     ):
-        persona_values = await run_schema_wizard(
-            persona_schema
+        avatar_id = avatar.get(
+            "configuration",
+            {},
+        ).get("catalog_avatar_id")
+        selected_avatar = find_avatar(
+            avatar_catalog,
+            avatar_id,
         )
 
-        if persona_values is None:
-            return
-
-        try:
-            existing_persona = await backend_put(
-                "/users/me/persona",
-                {
-                    "values": persona_values,
-                },
-            )
-
-        except httpx.HTTPStatusError as exc:
-            print(
-                "Persona save error:",
-                exc.response.status_code,
-                exc.response.text,
-            )
-
-            await cl.Message(
-                content=(
-                    "We could not save your assistant choices. "
-                    "Please try again."
-                )
-            ).send()
-            return
-
-    cl.user_session.set(
-        "agent_persona",
-        existing_persona,
-    )
-
-    # Both onboarding sections are now complete.
-    cl.user_session.set(
-        "onboarding_completed",
-        True,
-    )
-
-    # Avatar
-    catalog = await backend_get("/avatars/catalog")
-
-    selected_avatar_id = await choose_catalog_avatar(
-        catalog
-    )
-
-    saved_avatar = await save_avatar_selection(
-        selected_avatar_id
-    )
-
-    cl.user_session.set("avatar", saved_avatar)
-
-    selected_avatar = next(
-        (
-            avatar
-            for avatar in catalog["avatars"]
-            if avatar["id"] == selected_avatar_id
-        ),
-        None,
-    )
     assistant_author = (
         selected_avatar["label"]
-        if selected_avatar is not None
-        else "Assistant"
+        if selected_avatar
+        else None
     )
     cl.user_session.set(
         "assistant_author",
         assistant_author,
     )
 
-    profile_values = existing_profile["values"]
-    persona_values = existing_persona["values"]
-
-    preferred_name = profile_values.get(
-        "preferred_name",
-        "",
+    cl.user_session.set(
+        "onboarding_completed",
+        True,
     )
-    assistant_name = persona_values.get(
+
+    display_name = status[
+        "persona"
+    ]["values"].get(
         "display_name",
-        "your assistant",
+        "Your assistant",
     )
-
-    if preferred_name:
-        greeting = (
-            f"Welcome, {preferred_name}. "
-            f"I’m {assistant_name}, your AI assistant."
-        )
-    else:
-        greeting = (
-            f"Welcome. I’m {assistant_name}, "
-            "your AI assistant."
-        )
 
     await cl.Message(
+        author=assistant_author,
         content=(
-            f"# {greeting}\n\n"
-            "I can provide general wellness support, "
-            "but I do not replace a doctor or caregiver.\n\n"
+            f"# Hello, I’m {display_name}\n\n"
+            "I’m an AI assistant. I can provide general "
+            "wellness support, but I do not replace a doctor "
+            "or caregiver.\n\n"
             "**What would you like to talk about?**"
         ),
-        author=assistant_author,
     ).send()
 
 
@@ -856,6 +1175,7 @@ async def on_chat_start():
 async def on_settings_update(
     settings: dict[str, Any],
 ):
+    """Persist user changes made through the settings panel and confirm the update."""
     try:
         persona = await backend_put(
             "/users/me/persona",
@@ -889,17 +1209,227 @@ async def on_settings_update(
 
 @cl.on_message
 async def on_message(message: cl.Message):
-    onboarding_completed = cl.user_session.get(
+    """Handle a user chat message once onboarding has been completed."""
+    if not cl.user_session.get(
         "onboarding_completed"
-    )
-
-    if not onboarding_completed:
+    ):
         await cl.Message(
             content=(
-                "Please complete assistant customization "
+                "Please finish setting up your assistant "
                 "before starting the conversation."
             )
         ).send()
+        return
+
+    normalized_message = message.content.strip().casefold()
+    if normalized_message in {
+        "what do you remember about me",
+        "what do you remember about me?",
+        "show my memories",
+        "show what you remember",
+    }:
+        memory_data = await backend_get("/users/me/memories")
+        memories = memory_data.get("memories", [])
+        if not memories:
+            content = (
+                "I don’t have any saved memories."
+                if memory_data.get("memory_enabled", True)
+                else "Memory is turned off, and there are no saved memories."
+            )
+        else:
+            lines = ["Things you asked me to remember:"]
+            lines.extend(
+                f"- {item['value']}"
+                for item in memories
+            )
+            content = "\n".join(lines)
+        await cl.Message(content=content).send()
+        return
+
+    if normalized_message in {
+        "turn off memory",
+        "disable memory",
+        "stop remembering things",
+    }:
+        await backend_put(
+            "/users/me/memory-settings",
+            {"memory_enabled": False},
+        )
+        await cl.Message(
+            content=(
+                "Memory is turned off. I will not use or create "
+                "long-term memories. Your saved memories remain available "
+                "for you to review or delete."
+            )
+        ).send()
+        return
+
+    if normalized_message in {
+        "turn on memory",
+        "enable memory",
+        "start remembering things",
+    }:
+        await backend_put(
+            "/users/me/memory-settings",
+            {"memory_enabled": True},
+        )
+        await cl.Message(
+            content="Memory is turned on. I will ask before saving anything."
+        ).send()
+        return
+
+    correction_prefixes = ("change memory ", "update memory ")
+    if normalized_message.startswith(correction_prefixes):
+        correction = normalized_message
+        for prefix in correction_prefixes:
+            if correction.startswith(prefix):
+                correction = correction[len(prefix):]
+                break
+        if " to " in correction:
+            old_text, new_value = correction.split(" to ", maxsplit=1)
+            memory_data = await backend_get("/users/me/memories")
+            matches = [
+                item
+                for item in memory_data.get("memories", [])
+                if old_text.strip() in item["value"].casefold()
+            ]
+            if len(matches) == 1 and new_value.strip():
+                await backend_patch(
+                    f"/users/me/memories/{matches[0]['id']}",
+                    {"value": new_value.strip()},
+                )
+                content = "I updated that memory."
+            elif matches:
+                content = (
+                    "I found more than one matching memory. Please review "
+                    "your saved memories and use a more specific description."
+                )
+            else:
+                content = "I could not find a saved memory to change."
+        else:
+            content = (
+                "Please use this format: “Change memory [saved detail] "
+                "to [new detail]”."
+            )
+        await cl.Message(content=content).send()
+        return
+
+    if normalized_message in {
+        "forget all my memories",
+        "delete all my memories",
+        "forget everything you remember about me",
+    }:
+        response = await cl.AskActionMessage(
+            content="Would you like me to delete all your saved memories?",
+            actions=[
+                cl.Action(
+                    name="confirm_delete_all_memories",
+                    label="Yes, delete them",
+                    payload={"confirm": True},
+                ),
+                cl.Action(
+                    name="cancel_delete_all_memories",
+                    label="Keep them",
+                    payload={"confirm": False},
+                ),
+            ],
+            timeout=600,
+        ).send()
+        payload = response.get("payload", {}) if response else {}
+        if payload.get("confirm") is True:
+            await backend_delete("/users/me/memories")
+            content = "I deleted your saved memories."
+        else:
+            content = "I kept your saved memories."
+        await cl.Message(content=content).send()
+        return
+
+    forget_prefixes = ("forget that ", "forget about ", "forget ")
+    if normalized_message.startswith(forget_prefixes):
+        requested = normalized_message
+        for prefix in forget_prefixes:
+            if requested.startswith(prefix):
+                requested = requested[len(prefix):].strip(" .?!")
+                break
+        requested_terms = set(
+            re.findall(r"[a-z0-9]+", requested)
+        ) - {
+            "about",
+            "an",
+            "and",
+            "i",
+            "my",
+            "that",
+            "the",
+            "this",
+            "to",
+            "please",
+            "like",
+            "enjoy",
+            "prefer",
+            "what",
+            "you",
+            "remember",
+            "saved",
+            "memory",
+            "memories",
+            "forget",
+            "said",
+        }
+        memory_data = await backend_get("/users/me/memories")
+        matches = [
+            item
+            for item in memory_data.get("memories", [])
+            if requested
+            and (
+                requested in item["value"].casefold()
+                or (
+                    requested_terms
+                    and requested_terms.intersection(
+                        set(
+                            re.findall(
+                                r"[a-z0-9]+",
+                                item["value"].casefold(),
+                            )
+                        )
+                    )
+                )
+            )
+        ]
+        if len(matches) == 1:
+            selected = matches[0]
+            response = await cl.AskActionMessage(
+                content=f"Would you like me to forget: **{selected['value']}**?",
+                actions=[
+                    cl.Action(
+                        name="confirm_forget_memory",
+                        label="Yes, forget this",
+                        payload={"confirm": True},
+                    ),
+                    cl.Action(
+                        name="cancel_forget_memory",
+                        label="Keep this memory",
+                        payload={"confirm": False},
+                    ),
+                ],
+                timeout=600,
+            ).send()
+            payload = response.get("payload", {}) if response else {}
+            if payload.get("confirm") is True:
+                await backend_delete(
+                    f"/users/me/memories/{selected['id']}"
+                )
+                content = "I forgot that."
+            else:
+                content = "I kept that memory."
+        elif matches:
+            content = (
+                "I found more than one possible memory. Please use "
+                "“What do you remember about me?” to review them."
+            )
+        else:
+            content = "I could not find a saved memory matching that."
+        await cl.Message(content=content).send()
         return
 
     conversation_id = cl.user_session.get(
@@ -910,14 +1440,11 @@ async def on_message(message: cl.Message):
         [],
     )
 
-    loading_message = cl.Message(
+    loading = cl.Message(
         content="",
-        author=cl.user_session.get(
-            "assistant_author",
-            "Assistant",
-        ),
+        author=cl.user_session.get("assistant_author"),
     )
-    await loading_message.send()
+    await loading.send()
 
     try:
         async with httpx.AsyncClient(
@@ -929,38 +1456,88 @@ async def on_message(message: cl.Message):
                 json={
                     "conversation_id": conversation_id,
                     "message": message.content,
-                    "recent_history": recent_history[-20:],
+                    "recent_history": recent_history,
                 },
             )
 
-            print("Backend status:", response.status_code)
-            print("Backend response:", response.text)
+        if response.status_code >= 400:
+            print(
+                "Chat backend response:",
+                response.status_code,
+                response.text,
+            )
 
-            response.raise_for_status()
-            result = response.json()
+        response.raise_for_status()
+        result = response.json()
 
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 409:
-            loading_message.content = (
-                "Please complete assistant customization first."
+            loading.content = (
+                "Please complete assistant setup first."
             )
         else:
-            loading_message.content = (
-                "The assistant could not process the request."
+            loading.content = (
+                "The assistant could not process your message. "
+                "Please try again."
             )
 
-        await loading_message.update()
+        await loading.update()
         return
 
     except httpx.RequestError:
-        loading_message.content = (
-            "I could not connect to the assistant backend."
+        loading.content = (
+            "The assistant could not be reached. "
+            "Please check your connection and try again."
         )
-        await loading_message.update()
+        await loading.update()
         return
 
-    loading_message.content = result["message"]
-    await loading_message.update()
+    loading.content = result["message"]
+    await loading.update()
+
+    candidates = result.get("memory_candidates", [])
+    if candidates:
+        candidate = candidates[0]
+        response = await cl.AskActionMessage(
+            content=(
+                "Would you like me to remember this for future "
+                f"conversations?\n\n**{candidate['value']}**"
+            ),
+            actions=[
+                cl.Action(
+                    name="confirm_memory",
+                    label="Yes, remember this",
+                    payload={
+                        "decision": "confirm",
+                        "memory_id": candidate["id"],
+                    },
+                ),
+                cl.Action(
+                    name="reject_memory",
+                    label="No, do not save it",
+                    payload={
+                        "decision": "reject",
+                        "memory_id": candidate["id"],
+                    },
+                ),
+            ],
+            timeout=600,
+        ).send()
+        choice = response.get("payload", {}) if response else {}
+        if (
+            choice.get("memory_id") == candidate["id"]
+            and choice.get("decision") in {"confirm", "reject"}
+        ):
+            await backend_post(
+                f"/users/me/memories/{candidate['id']}/decision",
+                {"decision": choice["decision"]},
+            )
+            confirmation = (
+                "I’ll remember that. You can ask me to change or forget it later."
+                if choice["decision"] == "confirm"
+                else "I won’t save that."
+            )
+            await cl.Message(content=confirmation).send()
 
     recent_history.extend([
         {
@@ -976,3 +1553,150 @@ async def on_message(message: cl.Message):
         "chat_history",
         recent_history[-20:],
     )
+
+
+async def ask_text_field(
+    field: dict,
+    *,
+    step: int,
+    total_steps: int,
+) -> str:
+    default = str(field["default"])
+
+    while True:
+        result = await cl.AskUserMessage(
+            content=(
+                f"### Step {step} of {total_steps}\n\n"
+                f"## {field['question']}\n\n"
+                f"{field.get('instruction', '')}\n\n"
+                f"If you are not sure, enter **{default}**."
+            ),
+            timeout=600,
+        ).send()
+
+        if result is None:
+            await cl.Message(
+                content=(
+                    "Take your time. Please enter an answer "
+                    "when you are ready."
+                )
+            ).send()
+            continue
+
+        value = str(
+            result.get("output", "")
+        ).strip()
+
+        if not value:
+            value = default
+
+        maximum = field.get("max_length")
+
+        if maximum and len(value) > maximum:
+            await cl.Message(
+                content=(
+                    f"Please use no more than "
+                    f"{maximum} characters."
+                )
+            ).send()
+            continue
+
+        return value
+
+
+async def ask_choice_field(
+    field: dict,
+    *,
+    step: int,
+    total_steps: int,
+):
+    actions = [
+        cl.Action(
+            name=f"choose_{field['key']}",
+            label=option["label"],
+            payload={
+                "value": option["value"],
+            },
+        )
+        for option in field["options"]
+    ]
+
+    descriptions = "\n\n".join(
+        (
+            f"**{option['label']}**"
+            + (
+                f" — {option['description']}"
+                if option.get("description")
+                else ""
+            )
+        )
+        for option in field["options"]
+    )
+
+    while True:
+        result = await cl.AskActionMessage(
+            content=(
+                f"### Step {step} of {total_steps}\n\n"
+                f"## {field['question']}\n\n"
+                f"{field.get('instruction', '')}\n\n"
+                f"{descriptions}"
+            ),
+            actions=actions,
+            timeout=600,
+        ).send()
+
+        if result is None:
+            continue
+
+        payload = result.get("payload") or {}
+
+        if "value" in payload:
+            return payload["value"]
+
+
+async def ask_persona_field(
+    field: dict,
+    *,
+    step: int,
+    total_steps: int,
+):
+    if field["field_type"] == "text":
+        return await ask_text_field(
+            field,
+            step=step,
+            total_steps=total_steps,
+        )
+
+    if field["field_type"] in {
+        "choice",
+        "boolean",
+    }:
+        return await ask_choice_field(
+            field,
+            step=step,
+            total_steps=total_steps,
+        )
+
+    raise ValueError(
+        f"Unsupported field type: "
+        f"{field['field_type']}"
+    )
+
+
+async def collect_persona_values(
+    schema: dict,
+    existing_values: dict | None = None,
+) -> dict:
+    fields = schema["fields"]
+    values = dict(existing_values or {})
+
+    for index, field in enumerate(fields, start=1):
+        values[field["key"]] = (
+            await ask_persona_field(
+                field,
+                step=index,
+                total_steps=len(fields),
+            )
+        )
+
+    return values

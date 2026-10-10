@@ -16,6 +16,7 @@ MEDIA_BASE_URL = os.getenv(
 
 @dataclass(frozen=True)
 class CatalogAvatar:
+    """A built-in avatar option exposed in the public catalog."""
     id: str
     label: str
     description: str
@@ -25,6 +26,7 @@ class CatalogAvatar:
     enabled: bool = True
 
     def public_definition(self) -> dict:
+        """Serialize an avatar into the public JSON schema consumed by the frontend."""
         result = asdict(self)
 
         result["portrait_url"] = (
@@ -84,6 +86,7 @@ AVATAR_CATALOG_BY_ID = {
 
 
 def get_public_avatar_catalog() -> list[dict]:
+    """Return the public avatar catalog for the frontend to display."""
     return [
         avatar.public_definition()
         for avatar in AVATAR_CATALOG

@@ -1,5 +1,3 @@
-"""Validation for user profile responses submitted during onboarding."""
-
 from typing import Any
 
 from .definition import (
@@ -10,7 +8,9 @@ from .definition import (
 
 
 class UserProfileValidationError(ValueError):
+    """Raised when invalid profile values are submitted."""
     def __init__(self, errors: dict[str, str]):
+        """Store the validation errors reported to the API caller."""
         self.errors = errors
         super().__init__("Invalid user profile")
 
@@ -20,6 +20,7 @@ def validate_user_profile(
     *,
     reject_unknown_fields: bool = True,
 ) -> dict[str, Any]:
+    """Validate profile values and normalize them before saving."""
     print("Submitted user profile:", repr(submitted))
     errors: dict[str, str] = {}
     validated = get_profile_defaults()

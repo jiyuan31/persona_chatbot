@@ -1,5 +1,3 @@
-"""In-memory persistence for each user's profile and onboarding details."""
-
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
@@ -7,19 +5,17 @@ from uuid import uuid4
 
 
 class UserProfileRepository:
-    """
-    Temporary in-memory repository.
-
-    Replace this with a PostgreSQL implementation later.
-    """
+    """Temporary in-memory storage for each user's profile settings."""
 
     def __init__(self) -> None:
+        """Create an empty repository for user profile records."""
         self._profiles: dict[str, dict[str, Any]] = {}
 
     async def get_by_user(
         self,
         user_id: str,
     ) -> dict[str, Any] | None:
+        """Return the saved profile record for the user, if one exists."""
         profile = self._profiles.get(user_id)
 
         if profile is None:
@@ -33,6 +29,7 @@ class UserProfileRepository:
         user_id: str,
         values: dict[str, Any],
     ) -> dict[str, Any]:
+        """Persist a new or updated user profile record."""
         now = datetime.now(UTC)
         existing = self._profiles.get(user_id)
 
@@ -63,4 +60,5 @@ class UserProfileRepository:
         self,
         user_id: str,
     ) -> bool:
+        """Delete the saved profile record for a user and indicate whether it existed."""
         return self._profiles.pop(user_id, None) is not None

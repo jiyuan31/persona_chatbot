@@ -1,0 +1,25 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: persona-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: persona_chatbot
+      POSTGRES_USER: persona_user
+      POSTGRES_PASSWORD: persona_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - persona_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U persona_user -d persona_chatbot"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  persona_postgres_data:

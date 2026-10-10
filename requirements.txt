@@ -5,3 +5,9 @@ google-genai
 python-dotenv
 httpx
 pydantic
+sqlalchemy>=2.0
+sqlalchemy[asyncio]
+asyncpg
+alembic
+aiosqlite
+greenlet

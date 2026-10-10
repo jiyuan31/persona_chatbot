@@ -1,5 +1,3 @@
-"""Schema definitions for the end-user profile onboarding questions."""
-
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
@@ -13,6 +11,7 @@ FieldType = Literal[
 
 @dataclass(frozen=True)
 class ProfileOption:
+    """A single selectable option for a profile question."""
     value: str
     label: str
     prompt_value: str | None = None
@@ -20,6 +19,7 @@ class ProfileOption:
 
 @dataclass(frozen=True)
 class ProfileField:
+    """A user profile field definition used during onboarding and answer rendering."""
     key: str
     field_type: FieldType
     default: Any
@@ -38,6 +38,7 @@ class ProfileField:
     maximum_selections: int | None = None
 
     def public_definition(self) -> dict[str, Any]:
+        """Serialize a profile field or option for the frontend schema."""
         result = asdict(self)
 
         result["options"] = [
@@ -163,6 +164,7 @@ USER_PROFILE_FIELDS_BY_KEY = {
 
 
 def get_profile_defaults() -> dict[str, Any]:
+    """Return the default values for each user profile field."""
     return {
         field.key: field.default
         for field in USER_PROFILE_FIELDS
@@ -170,6 +172,7 @@ def get_profile_defaults() -> dict[str, Any]:
 
 
 def get_public_profile_schema() -> list[dict[str, Any]]:
+    """Return the public user profile schema for the onboarding UI."""
     return [
         field.public_definition()
         for field in USER_PROFILE_FIELDS
