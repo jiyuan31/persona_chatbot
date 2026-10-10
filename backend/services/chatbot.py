@@ -1,5 +1,3 @@
-"""Gemini-backed chat service used by the persona assistant API."""
-
 import json
 import os
 from pathlib import Path
@@ -9,6 +7,12 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+from ..gmmar.analyzer import TurnAnalyzer
+from ..gmmar.generator import ResponseGenerator
+from ..gmmar.models import GMMARStage
+from ..gmmar.orchestrator import GMMAROrchestrator
+from ..gmmar.state_repository import conversation_state_repository
+from ..memory.extractor import MemoryExtractor
 from ..persona.renderer import render_persona_instruction
 from ..schemas import ChatHistoryMessage, ChatResponse
 from ..user_profile.renderer import render_user_profile
@@ -29,14 +33,20 @@ SAFETY AND IDENTITY
 - Escalate potential emergencies appropriately.
 - Do not encourage emotional dependency.
 - Respect the user's autonomy.
-- Preferences to ask before advice apply only to optional advice or
-  suggestions, never to answering a direct question.
+- A direct request for advice is permission to answer that request.
+  Preferences to ask before advice apply to unsolicited optional advice
+  or suggestions, not to advice the user explicitly requested.
 
 CONVERSATION FRAMEWORK
-First answer the user's current question directly and clearly.
-Do not replace an answer with a follow-up question. If some detail is
-uncertain, give the best safe answer you can, say what is uncertain,
-and then ask at most one relevant follow-up question if needed.
+Answer the user's latest question or request directly and clearly before
+asking a follow-up question. Do not respond to a direct request for advice
+by asking whether the user wants advice; they have already asked for it.
+If some detail is uncertain, give the best safe answer you can, say what
+is uncertain, and then ask at most one relevant follow-up question if needed.
+
+When the app has already attached a safety notice, do not repeat the same
+warning or begin with a self-introduction such as “Hello, I am …”. Keep the
+answer brief, useful, and focused on the user's request.
 
 Use the GMMAR approach:
 1. Greeting:
@@ -62,7 +72,9 @@ Use the GMMAR approach:
 
 
 class ChatbotService:
+    """Service wrapper around the Gemini client that generates chat responses."""
     def __init__(self) -> None:
+        """Initialize the Gemini-backed chatbot service from environment configuration."""
         api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:
             raise RuntimeError(
@@ -77,6 +89,21 @@ class ChatbotService:
             "GEMINI_MODEL",
             "gemini-2.5-flash",
         )
+        self.memory_extractor = MemoryExtractor(
+            client=self.client,
+            model=self.model,
+        )
+        self.gmmar_orchestrator = GMMAROrchestrator(
+            analyzer=TurnAnalyzer(
+                client=self.client,
+                model=self.model,
+            ),
+            generator=ResponseGenerator(
+                client=self.client,
+                model=self.model,
+            ),
+            state_repository=conversation_state_repository,
+        )
 
     async def respond(
         self,
@@ -85,7 +112,37 @@ class ChatbotService:
         agent_persona_values: dict,
         user_profile_values: dict,
         recent_history: list[ChatHistoryMessage],
+        user_id: str | None = None,
+        conversation_id: str | None = None,
+        approved_context: list[dict[str, Any]] | None = None,
     ) -> ChatResponse:
+        """Generate the next assistant response using the persona, profile, and conversation history."""
+        if user_id and conversation_id:
+            result = await self.gmmar_orchestrator.respond(
+                user_id=user_id,
+                conversation_id=conversation_id,
+                user_message=user_message,
+                persona_instruction=render_persona_instruction(
+                    agent_persona_values
+                ),
+                recent_history=[
+                    turn.model_dump(mode="json")
+                    for turn in recent_history
+                ],
+                maximum_suggestions=3,
+                approved_context=approved_context or [],
+            )
+
+            return ChatResponse(
+                message=result.message,
+                gmmar_stage=result.gmmar_stage,
+                needs_escalation=result.needs_escalation,
+                suggestions=[
+                    suggestion.model_dump(mode="json")
+                    for suggestion in result.suggestions
+                ],
+            )
+
         agent_instruction = render_persona_instruction(
             agent_persona_values
         )

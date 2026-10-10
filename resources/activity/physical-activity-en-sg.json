@@ -1,0 +1,27 @@
+{
+  "external_id": "health-authority-activity-001",
+  "title": "General Physical Activity Guidance",
+  "publisher": "Approved health authority",
+  "source_url": "https://example.gov/physical-activity",
+  "topic": "physical_activity",
+  "locale": "en-SG",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2026-01-12",
+  "reviewed_at": "2026-09-05T00:00:00Z",
+  "review_due_at": "2027-03-05T00:00:00Z",
+  "reviewed_by": "Clinical content reviewer",
+  "license_notes": "Internal summary based on public guidance.",
+  "metadata": {"region": "SG"},
+  "sections": [
+    {
+      "heading": "Regular movement",
+      "content": "Regular moderate activity can support mobility, strength, and general wellbeing."
+    },
+    {
+      "heading": "Medical concerns",
+      "content": "If you have any new symptoms or recent surgery, speak with a healthcare professional before starting a new exercise routine."
+    }
+  ]
+}

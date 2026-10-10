@@ -1,5 +1,3 @@
-"""Validation logic for persona answers submitted during onboarding."""
-
 from typing import Any
 
 from .definition import (
@@ -10,7 +8,9 @@ from .definition import (
 
 
 class PersonaValidationError(ValueError):
+    """Raised when submitted persona values fail validation."""
     def __init__(self, errors: dict[str, str]):
+        """Store the validation errors returned to the caller."""
         self.errors = errors
         super().__init__("Invalid persona configuration")
 
@@ -20,6 +20,7 @@ def validate_persona_values(
     *,
     reject_unknown_fields: bool = True,
 ) -> dict[str, Any]:
+    """Validate persona field values and return normalized values for persistence."""
     errors: dict[str, str] = {}
     validated = get_persona_defaults()
 

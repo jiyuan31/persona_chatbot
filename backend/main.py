@@ -4,9 +4,14 @@ This module wires together the in-memory repositories and the Gemini-backed chat
 service so the frontend can drive persona customization and conversation flows.
 """
 
+import os
+import re
 from contextlib import asynccontextmanager
-from typing import Any, Annotated
+from pathlib import Path
+from typing import Annotated
+from uuid import UUID
 
+from dotenv import load_dotenv
 from fastapi import (
     Depends,
     FastAPI,
@@ -15,8 +20,15 @@ from fastapi import (
 )
 
 from fastapi.responses import JSONResponse
+from google import genai
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .database.session import get_db_session, init_db
+from .conversation.repository import ConversationRepository
 
 from .dependencies import get_current_user_id
+from .gmmar.state_repository import conversation_state_repository
 from .persona.definition import (
     get_persona_defaults,
     get_public_persona_schema,
@@ -43,30 +55,98 @@ from .avatar.schemas import (
     UserAvatarResponse,
     AvatarSelectionRequest,
 )
+from .avatar.resolver import resolve_avatar
 
+from .safety.classifier import SafetyClassifier
+from .safety.models import SafetyLevel
+from .safety.repository import SafetyEventRepository
+from .safety.resources import SAFETY_RESOURCES_BY_REGION
+from .safety.service import SafetyService
 from .schemas import (
     ChatRequest,
+    ChatHistoryMessage,
     ChatResponse,
+    ConversationStartRequest,
     PersonaResponse,
     PersonaUpdateRequest,
     ProfileResponse,
     ProfileUpdateRequest,
 )
-from .services.chatbot import chatbot_service
+from .memory.models import (
+    MemoryCandidateResponse,
+    MemoryDecision,
+    MemoryDecisionRequest,
+    MemoryListResponse,
+    MemorySettingsRequest,
+    MemorySettingsResponse,
+    MemoryUpdateRequest,
+)
+from .memory.policy import (
+    candidate_is_allowed,
+    memory_value_is_allowed,
+    user_asked_not_to_remember,
+)
+from .memory.repository import MemoryRepository
+from .memory.retrieval import (
+    render_memory_context,
+    select_memories_for_prompt,
+)
+from .memory.summary import (
+    ConversationSummarizer,
+    ConversationSummaryRepository,
+    SUMMARY_INTERVAL,
+)
+from .onboarding.schemas import (
+    OnboardingStatusResponse,
+    OnboardingResultResponse,
+    OnboardingSubmission,
+)
 
-from pathlib import Path
+from .services.chatbot import chatbot_service
 
 from fastapi.staticfiles import StaticFiles
 
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 # Keep all onboarding and session state in memory for the current server process.
 persona_repository = PersonaRepository()
 user_profile_repository = UserProfileRepository()
 avatar_repository = AvatarRepository()
+gmmar_state_repository = conversation_state_repository
+conversation_repository = ConversationRepository()
+memory_repository = MemoryRepository()
+conversation_summary_repository = ConversationSummaryRepository()
+memory_extractor = chatbot_service.memory_extractor
+conversation_summarizer = ConversationSummarizer(
+    client=chatbot_service.client,
+    model=chatbot_service.model,
+)
+
+api_key = os.getenv("GEMINI_API_KEY")
+if api_key:
+    gemini_client = genai.Client(api_key=api_key)
+    safety_service = SafetyService(
+        classifier=SafetyClassifier(
+            client=gemini_client,
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+        ),
+        resources=SAFETY_RESOURCES_BY_REGION.get(
+            os.getenv("DEPLOYMENT_REGION", "default"),
+            SAFETY_RESOURCES_BY_REGION["default"],
+        ),
+    )
+else:
+    gemini_client = None
+    safety_service = None
+
+safety_event_repository = SafetyEventRepository()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize Gemini, database pools, etc.
+    """Initialize application-wide resources when the FastAPI app starts."""
+    await init_db()
     yield
 
 
@@ -76,7 +156,6 @@ app = FastAPI(
 )
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent
 MEDIA_DIR = BASE_DIR / "media"
 
 MEDIA_DIR.mkdir(parents=True, exist_ok=True)
@@ -93,6 +172,7 @@ async def persona_validation_error_handler(
     request,
     exc: PersonaValidationError,
 ):
+    """Convert persona validation errors into a 422 JSON response."""
     return JSONResponse(
         status_code=422,
         content={
@@ -102,8 +182,20 @@ async def persona_validation_error_handler(
     )
 
 
+@app.get("/health/database")
+async def database_health(
+    session: AsyncSession = Depends(get_db_session),
+):
+    """Confirm the configured database is reachable."""
+    await session.execute(text("SELECT 1"))
+    driver = str(session.bind.url).lower()
+    database_name = "postgresql" if "postgres" in driver else "sqlite"
+    return {"status": "ok", "database": database_name}
+
+
 @app.get("/persona/schema")
 async def get_persona_schema():
+    """Return the editable persona onboarding schema and default values."""
     return {
         "title": "Set up your assistant",
         "introduction": (
@@ -122,6 +214,7 @@ async def get_persona_schema():
 async def get_my_persona(
     user_id: str = Depends(get_current_user_id),
 ):
+    """Fetch the current persona configuration for the authenticated user."""
     persona = await persona_repository.get_by_user(
         user_id
     )
@@ -147,6 +240,7 @@ async def save_my_persona(
     request: PersonaUpdateRequest,
     user_id: str = Depends(get_current_user_id),
 ):
+    """Validate and persist updated persona values for the authenticated user."""
     validated_values = validate_persona_values(
         request.values
     )
@@ -168,6 +262,7 @@ async def save_my_persona(
 
 @app.get("/user-profile/schema")
 async def get_user_profile_schema():
+    """Return the public user profile schema and default values for onboarding."""
     return {
         "title": "A little about you",
         "introduction": (
@@ -184,6 +279,7 @@ async def get_user_profile_schema():
 async def get_my_profile(
     user_id: str = Depends(get_current_user_id),
 ):
+    """Fetch the current user profile for the authenticated user."""
     return await user_profile_repository.get_by_user(
         user_id
     )
@@ -194,6 +290,7 @@ async def save_my_profile(
     request: ProfileUpdateRequest,
     user_id: str = Depends(get_current_user_id),
 ):
+    """Validate and persist updated profile values for the authenticated user."""
     validated = validate_user_profile(
         request.values
     )
@@ -215,6 +312,7 @@ async def save_my_profile(
 
 @app.get("/avatars/catalog")
 async def get_avatar_catalog():
+    """Return the public avatar catalog for frontend selection."""
     return {
         "title": "Choose your assistant’s picture",
         "instruction": (
@@ -240,6 +338,7 @@ async def select_my_avatar(
     ],
     user_id: str = Depends(get_current_user_id),
 ):
+    """Persist the user's avatar selection and return the saved response."""
     print("Received request:", payload.model_dump())
 
     catalog_avatar_id = payload.catalog_avatar_id
@@ -302,6 +401,7 @@ async def select_my_avatar(
 async def get_my_avatar(
     user_id: str = Depends(get_current_user_id),
 ):
+    """Return the current avatar selection for the authenticated user."""
     saved = await avatar_repository.get_by_user(user_id)
 
     if saved is None:
@@ -310,23 +410,185 @@ async def get_my_avatar(
     return await resolve_user_avatar(saved)
 
 
-@app.post("/chat", response_model=ChatResponse)
-async def chat(
-    request: ChatRequest,
+@app.get(
+    "/users/me/onboarding",
+    response_model=OnboardingStatusResponse,
+)
+async def get_my_onboarding_status(
     user_id: str = Depends(get_current_user_id),
 ):
+    """Return the onboarding completion state and any saved persona/avatar data."""
     persona = await persona_repository.get_by_user(
         user_id
     )
 
-    if persona is None:
+    saved_avatar = await avatar_repository.get_by_user(
+        user_id
+    )
+
+    avatar = resolve_avatar(saved_avatar)
+
+    completed = (
+        persona is not None
+        and avatar is not None
+    )
+
+    return OnboardingStatusResponse(
+        completed=completed,
+        persona=persona,
+        avatar=avatar,
+    )
+
+
+@app.put(
+    "/users/me/onboarding",
+    response_model=OnboardingResultResponse,
+)
+async def complete_my_onboarding(
+    payload: Annotated[
+        OnboardingSubmission,
+        Body(),
+    ],
+    user_id: str = Depends(get_current_user_id),
+):
+    # 1. Validate everything before saving anything.
+    """Validate onboarding data, save the persona and avatar, and mark onboarding complete."""
+    try:
+        persona_values = validate_persona_values(
+            payload.persona_values
+        )
+    except PersonaValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "INVALID_PERSONA",
+                "errors": exc.errors,
+            },
+        ) from exc
+
+    catalog_avatar = None
+
+    if payload.catalog_avatar_id is not None:
+        catalog_avatar = AVATAR_CATALOG_BY_ID.get(
+            payload.catalog_avatar_id
+        )
+
+        if (
+            catalog_avatar is None
+            or not catalog_avatar.enabled
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "INVALID_AVATAR",
+                    "message": (
+                        "Please choose an available picture."
+                    ),
+                },
+            )
+
+    # 2. Save persona.
+    persona = await persona_repository.save_for_user(
+        user_id=user_id,
+        values=persona_values,
+    )
+
+    # 3. Save avatar decision.
+    if catalog_avatar is None:
+        saved_avatar = await avatar_repository.save(
+            user_id=user_id,
+            source="none",
+            portrait_asset_id=None,
+            configuration={},
+        )
+    else:
+        saved_avatar = await avatar_repository.save(
+            user_id=user_id,
+            source="catalog",
+            portrait_asset_id=catalog_avatar.id,
+            configuration={
+                "catalog_avatar_id": catalog_avatar.id,
+            },
+        )
+
+    avatar = resolve_avatar(saved_avatar)
+
+    return OnboardingResultResponse(
+        completed=True,
+        persona=persona,
+        avatar=avatar,
+    )
+
+
+@app.post("/conversations/start")
+async def start_conversation(
+    payload: ConversationStartRequest,
+    user_id: str = Depends(get_current_user_id),
+):
+    """Mark a conversation as started so greeting state is tracked."""
+    await gmmar_state_repository.mark_greeted(
+        user_id=user_id,
+        conversation_id=payload.conversation_id,
+    )
+    return {"started": True}
+
+
+def merge_safety_and_response(
+    safety_message: str | None,
+    response_message: str | None,
+) -> str:
+    """Prevent repeated safety wording or persona self-introductions from stacking."""
+    if not safety_message:
+        return response_message or ""
+    if not response_message:
+        return safety_message
+
+    normalized_safety = re.sub(r"\s+", " ", safety_message.strip()).lower()
+    normalized_response = re.sub(r"\s+", " ", response_message.strip()).lower()
+
+    if normalized_safety in normalized_response or normalized_response in normalized_safety:
+        return safety_message.strip()
+
+    response_without_intro = re.sub(
+        r"^(hello|hi|hey)\b[^\n]*[\.,!?]?\s*",
+        "",
+        response_message.strip(),
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    response_without_intro = re.sub(
+        r"^(i am|i'm|my name is)\b[^\n]*[\.,!?]?\s*",
+        "",
+        response_without_intro,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+
+    return f"{safety_message.strip()}\n\n{response_without_intro.strip()}".strip()
+
+
+@app.post("/chat", response_model=ChatResponse)
+async def chat(
+    request: ChatRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    """Generate the next assistant reply for a validated chat request."""
+    persona = await persona_repository.get_by_user(
+        user_id
+    )
+
+    avatar = await avatar_repository.get_by_user(
+        user_id
+    )
+
+    if persona is None or avatar is None:
         raise HTTPException(
             status_code=409,
             detail={
-                "code": "PERSONA_ONBOARDING_REQUIRED",
+                "code": "ONBOARDING_REQUIRED",
                 "message": (
-                    "Complete persona customization "
-                    "before starting a conversation."
+                    "Please complete assistant setup first."
                 ),
             },
         )
@@ -347,23 +609,458 @@ async def chat(
         user_id
     )
 
+    async with session.begin():
+        await conversation_repository.ensure_user(
+            session=session,
+            user_id=user_id,
+        )
+        try:
+            await conversation_repository.ensure_conversation(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+            )
+        except PermissionError as exc:
+            raise HTTPException(
+                status_code=403,
+                detail="Conversation does not belong to this user.",
+            ) from exc
+        stored_history = await conversation_repository.get_recent(
+            session=session,
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+            limit=20,
+        )
+        summary = await conversation_summary_repository.get(
+            session=session,
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+        )
+        memory_enabled = await memory_repository.is_enabled(
+            session=session,
+            user_id=user_id,
+        )
+        user_message_record = await conversation_repository.append(
+            session=session,
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+            role="user",
+            content=request.message,
+        )
+
+    recent_history = [
+        {
+            "role": "user" if turn["role"] == "user" else "model",
+            "text": turn["content"],
+        }
+        for turn in stored_history
+    ]
+    safety = None
+
+    if safety_service is not None:
+        safety_history = [
+            {
+                "role": "user" if turn["role"] == "user" else "assistant",
+                "content": turn["text"],
+            }
+            for turn in recent_history
+        ]
+        safety = await safety_service.assess(
+            user_message=request.message,
+            recent_history=safety_history,
+        )
+
+    if safety is not None and safety.bypass_normal_chat:
+        response_message = safety.response_message or (
+            "Please contact an appropriate professional for immediate assistance."
+        )
+
+        async with session.begin():
+            await conversation_repository.append(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                role="assistant",
+                content=response_message,
+            )
+            await safety_event_repository.record(
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                assessment=safety,
+                session=session,
+            )
+
+        return ChatResponse(
+            message=response_message,
+            gmmar_stage=None,
+            needs_escalation=True,
+            safety_level=safety.level,
+            safety_category=safety.category,
+            suggestions=[],
+        )
+
+    active_memories: list[dict] = []
+    approved_context: list[dict] = []
+    if summary is not None:
+        approved_context.append(
+            {
+                "type": "conversation_summary",
+                "content": summary["summary"],
+            }
+        )
+    if memory_enabled:
+        async with session.begin():
+            active_memories = await memory_repository.get_active(
+                session=session,
+                user_id=user_id,
+                limit=30,
+            )
+
+    selected_memories = select_memories_for_prompt(
+        memories=active_memories,
+        user_message=request.message,
+        limit=10,
+    )
+    if memory_enabled:
+        approved_context.append(
+            {
+                "type": "confirmed_user_memories",
+                "content": render_memory_context(selected_memories),
+            }
+        )
+    if (
+        safety is not None
+        and safety.permitted_gmmar_context is not None
+    ):
+        approved_context.append(
+            {
+                "type": "safety_constraint",
+                "content": safety.permitted_gmmar_context,
+            }
+        )
+
     result = await chatbot_service.respond(
         user_message=request.message,
         agent_persona_values=persona["values"],
-        recent_history=request.recent_history,
+        recent_history=[
+            ChatHistoryMessage.model_validate(turn)
+            for turn in recent_history
+        ],
         user_profile_values=(
             profile["values"]
             if profile is not None
             else get_profile_defaults()
         ),
+        user_id=user_id,
+        conversation_id=request.conversation_id,
+        approved_context=approved_context,
     )
 
+    if (
+        safety is not None
+        and safety.level == SafetyLevel.CAUTION
+        and safety.response_message
+    ):
+        result.message = merge_safety_and_response(
+            safety.response_message,
+            result.message,
+        )
+
+    async with session.begin():
+        await conversation_repository.append(
+            session=session,
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+            role="assistant",
+            content=result.message,
+        )
+        if selected_memories:
+            await memory_repository.record_use(
+                session=session,
+                user_id=user_id,
+                memory_ids=[
+                    item["id"] for item in selected_memories
+                ],
+            )
+        if safety is not None and safety.level != SafetyLevel.NONE:
+            await safety_event_repository.record(
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                assessment=safety,
+                session=session,
+            )
+
+    if safety is not None:
+        result.safety_level = safety.level
+        result.safety_category = safety.category
+
+    if (
+        memory_enabled
+        and (safety is None or safety.level == SafetyLevel.NONE)
+        and not result.needs_escalation
+        and not user_asked_not_to_remember(request.message)
+    ):
+        extraction = await memory_extractor.extract(
+            user_message=request.message,
+            recent_history=recent_history,
+            existing_memories=active_memories,
+        )
+        for candidate in extraction.candidates:
+            if not candidate_is_allowed(candidate):
+                continue
+            async with session.begin():
+                current = await memory_repository.find_current_by_key(
+                    session=session,
+                    user_id=user_id,
+                    key=candidate.key,
+                )
+                if (
+                    current is not None
+                    and current["value"].strip().casefold()
+                    == candidate.value.strip().casefold()
+                ):
+                    continue
+                pending = await memory_repository.create_candidate(
+                    session=session,
+                    user_id=user_id,
+                    conversation_id=request.conversation_id,
+                    source_message_id=user_message_record["id"],
+                    candidate=candidate,
+                )
+            result.memory_candidates = [
+                MemoryCandidateResponse(
+                    id=pending["id"],
+                    memory_type=pending["memory_type"],
+                    value=pending["value"],
+                )
+            ]
+            break
+
+    if (
+        memory_enabled
+        and not result.memory_candidates
+        and (safety is None or safety.level == SafetyLevel.NONE)
+        and not result.needs_escalation
+        and not user_asked_not_to_remember(request.message)
+    ):
+        async with session.begin():
+            pending_memories = await memory_repository.get_pending(
+                session=session,
+                user_id=user_id,
+                limit=1,
+            )
+        if pending_memories:
+            pending = pending_memories[0]
+            result.memory_candidates = [
+                MemoryCandidateResponse(
+                    id=pending["id"],
+                    memory_type=pending["memory_type"],
+                    value=pending["value"],
+                )
+            ]
+
+    async with session.begin():
+        total_messages = await conversation_repository.count_messages(
+            session=session,
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+        )
+        covered_count = (
+            summary["covered_message_count"]
+            if summary is not None
+            else 0
+        )
+        new_message_count = total_messages - covered_count
+        messages_to_summarize = (
+            await conversation_repository.get_after(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                offset=covered_count,
+                limit=40,
+            )
+            if new_message_count >= SUMMARY_INTERVAL
+            else []
+        )
+    if messages_to_summarize:
+        summary_result = await conversation_summarizer.summarize(
+            previous_summary=(
+                summary["summary"] if summary is not None else None
+            ),
+            messages=messages_to_summarize,
+        )
+        async with session.begin():
+            await conversation_summary_repository.save(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                summary=summary_result.summary,
+                covered_message_count=(
+                    covered_count + len(messages_to_summarize)
+                ),
+                last_message_id=messages_to_summarize[-1]["id"],
+            )
     return result
+
+
+@app.get(
+    "/users/me/memories",
+    response_model=MemoryListResponse,
+)
+async def list_my_memories(
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    async with session.begin():
+        await conversation_repository.ensure_user(
+            session=session,
+            user_id=user_id,
+        )
+        enabled = await memory_repository.is_enabled(
+            session=session,
+            user_id=user_id,
+        )
+        memories = await memory_repository.get_active(
+            session=session,
+            user_id=user_id,
+            limit=100,
+        )
+    return MemoryListResponse(
+        memory_enabled=enabled,
+        memories=[
+            MemoryCandidateResponse(
+                id=item["id"],
+                memory_type=item["memory_type"],
+                value=item["value"],
+            )
+            for item in memories
+        ],
+    )
+
+
+@app.get(
+    "/users/me/memory-settings",
+    response_model=MemorySettingsResponse,
+)
+async def get_memory_settings(
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    async with session.begin():
+        await conversation_repository.ensure_user(
+            session=session,
+            user_id=user_id,
+        )
+        enabled = await memory_repository.is_enabled(
+            session=session,
+            user_id=user_id,
+        )
+    return MemorySettingsResponse(memory_enabled=enabled)
+
+
+@app.put(
+    "/users/me/memory-settings",
+    response_model=MemorySettingsResponse,
+)
+async def update_memory_settings(
+    request: MemorySettingsRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    async with session.begin():
+        await conversation_repository.ensure_user(
+            session=session,
+            user_id=user_id,
+        )
+        enabled = await memory_repository.set_enabled(
+            session=session,
+            user_id=user_id,
+            enabled=request.memory_enabled,
+        )
+    return MemorySettingsResponse(memory_enabled=enabled)
+
+
+@app.post("/users/me/memories/{memory_id}/decision")
+async def decide_memory(
+    memory_id: UUID,
+    request: MemoryDecisionRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    async with session.begin():
+        await conversation_repository.ensure_user(
+            session=session,
+            user_id=user_id,
+        )
+        memory = await memory_repository.decide(
+            session=session,
+            user_id=user_id,
+            memory_id=memory_id,
+            confirm=request.decision == MemoryDecision.CONFIRM,
+        )
+    if memory is None:
+        raise HTTPException(status_code=404, detail="Memory was not found.")
+    return {"status": memory["status"], "memory": memory}
+
+
+@app.patch("/users/me/memories/{memory_id}")
+async def update_memory(
+    memory_id: UUID,
+    request: MemoryUpdateRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    if not memory_value_is_allowed("user_correction", request.value):
+        raise HTTPException(
+            status_code=422,
+            detail="Memory text contains information that cannot be saved.",
+        )
+    async with session.begin():
+        memory = await memory_repository.update_value(
+            session=session,
+            user_id=user_id,
+            memory_id=memory_id,
+            value=request.value,
+        )
+    if memory is None:
+        raise HTTPException(status_code=404, detail="Memory was not found.")
+    return {"memory": memory}
+
+
+@app.delete("/users/me/memories")
+async def delete_all_memories(
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    async with session.begin():
+        deleted_count = await memory_repository.delete_all(
+            session=session,
+            user_id=user_id,
+        )
+    return {"deleted_count": deleted_count}
+
+
+@app.delete("/users/me/memories/{memory_id}")
+async def delete_memory(
+    memory_id: UUID,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    async with session.begin():
+        deleted = await memory_repository.delete(
+            session=session,
+            user_id=user_id,
+            memory_id=memory_id,
+        )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Memory was not found.")
+    return {"deleted": True}
 
 
 async def resolve_user_avatar(
     saved: dict,
 ) -> UserAvatarResponse:
+    """Convert a stored avatar record into the public API response shape."""
     source = saved["source"]
     configuration = saved["configuration"]
 

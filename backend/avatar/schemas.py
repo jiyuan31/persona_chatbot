@@ -1,5 +1,3 @@
-"""Pydantic models for avatar selection and user-facing avatar responses."""
-
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -14,10 +12,12 @@ AvatarSource = Literal[
 
 
 class AvatarSelectionRequest(BaseModel):
+    """Payload sent when a user chooses or clears an avatar selection."""
     catalog_avatar_id: str | None = None
 
 
 class UserAvatarResponse(BaseModel):
+    """Public response returned after saving or retrieving an avatar choice."""
     id: str
     source: AvatarSource
     version: int

@@ -1,0 +1,27 @@
+{
+  "external_id": "health-authority-nutrition-001",
+  "title": "General Healthy Eating Guidance",
+  "publisher": "Approved health authority",
+  "source_url": "https://example.gov/healthy-eating",
+  "topic": "nutrition",
+  "locale": "en-SG",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2026-01-08",
+  "reviewed_at": "2026-09-03T00:00:00Z",
+  "review_due_at": "2027-03-03T00:00:00Z",
+  "reviewed_by": "Clinical content reviewer",
+  "license_notes": "Internal summary based on public guidance.",
+  "metadata": {"region": "SG"},
+  "sections": [
+    {
+      "heading": "Balanced meals",
+      "content": "Aim for a variety of vegetables, grains, protein sources, and healthy fats in your meals."
+    },
+    {
+      "heading": "When to ask for advice",
+      "content": "Discuss eating difficulties or significant weight changes with a healthcare professional."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "external_id": "health-authority-sleep-001",
+  "title": "General Sleep Guidance for Older Adults",
+  "publisher": "Approved health authority",
+  "source_url": "https://example.gov/sleep-guidance",
+  "topic": "sleep",
+  "locale": "en-SG",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2026-01-10",
+  "reviewed_at": "2026-09-01T00:00:00Z",
+  "review_due_at": "2027-03-01T00:00:00Z",
+  "reviewed_by": "Clinical content reviewer",
+  "license_notes": "Internal summary based on public guidance.",
+  "metadata": {"region": "SG"},
+  "sections": [
+    {
+      "heading": "Regular sleep schedule",
+      "content": "Try to go to bed and wake up at approximately the same time each day."
+    },
+    {
+      "heading": "When to seek help",
+      "content": "Speak with a healthcare professional if sleep problems are persistent, significantly affect daytime functioning, or occur with concerning symptoms."
+    }
+  ]
+}

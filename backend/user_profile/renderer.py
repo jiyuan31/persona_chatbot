@@ -1,5 +1,3 @@
-"""Render user-profile context that can be appended to model instructions."""
-
 from typing import Any
 
 from .definition import USER_PROFILE_FIELDS
@@ -7,6 +5,7 @@ from .validation import validate_user_profile
 
 
 def option_prompt_value(field, selected_value):
+    """Convert a profile option into the human-readable prompt value used by the assistant."""
     for option in field.options:
         if option.value == selected_value:
             return (
@@ -22,6 +21,7 @@ def render_user_profile(
     *,
     allowed_keys: set[str] | None = None,
 ) -> str:
+    """Render the user profile as a prompt-ready text block."""
     values = validate_user_profile(
         raw_values,
         reject_unknown_fields=False,

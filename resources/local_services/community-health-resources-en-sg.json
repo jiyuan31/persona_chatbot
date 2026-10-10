@@ -1,0 +1,27 @@
+{
+  "external_id": "health-authority-local-services-001",
+  "title": "Community Health and Support Resources",
+  "publisher": "Approved health authority",
+  "source_url": "https://example.gov/community-health",
+  "topic": "local_resource",
+  "locale": "en-SG",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2026-01-14",
+  "reviewed_at": "2026-09-07T00:00:00Z",
+  "review_due_at": "2027-03-07T00:00:00Z",
+  "reviewed_by": "Clinical content reviewer",
+  "license_notes": "Internal summary based on public guidance.",
+  "metadata": {"region": "SG"},
+  "sections": [
+    {
+      "heading": "When to contact health services",
+      "content": "Contact a clinic, pharmacist, or community health worker if you need help understanding a symptom, medication routine, or local support options."
+    },
+    {
+      "heading": "Urgent help",
+      "content": "For immediate danger or severe symptoms, call emergency services or go to the nearest emergency department."
+    }
+  ]
+}

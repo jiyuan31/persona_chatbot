@@ -1,0 +1,308 @@
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..database.models import UserMemory, UserMemorySetting
+from .models import MemoryCandidate, MemoryStatus
+from .policy import memory_value_is_allowed
+
+
+class MemoryRepository:
+    async def is_enabled(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+    ) -> bool:
+        setting = await session.get(UserMemorySetting, user_id)
+        return setting.memory_enabled if setting is not None else True
+
+    async def set_enabled(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        enabled: bool,
+    ) -> bool:
+        setting = await session.get(UserMemorySetting, user_id)
+        if setting is None:
+            setting = UserMemorySetting(
+                user_id=user_id,
+                memory_enabled=enabled,
+                updated_at=datetime.now(UTC),
+            )
+            session.add(setting)
+        else:
+            setting.memory_enabled = enabled
+            setting.updated_at = datetime.now(UTC)
+        await session.flush()
+        return setting.memory_enabled
+
+    async def get_active(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        limit: int = 30,
+    ) -> list[dict[str, Any]]:
+        now = datetime.now(UTC)
+        statement = (
+            select(UserMemory)
+            .where(
+                UserMemory.user_id == user_id,
+                UserMemory.status == MemoryStatus.ACTIVE.value,
+                or_(
+                    UserMemory.expires_at.is_(None),
+                    UserMemory.expires_at > now,
+                ),
+            )
+            .order_by(
+                UserMemory.last_used_at.desc().nullslast(),
+                UserMemory.updated_at.desc(),
+            )
+            .limit(limit)
+        )
+        result = await session.execute(statement)
+        return [self._to_dict(row) for row in result.scalars()]
+
+    async def get_pending(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        limit: int = 1,
+    ) -> list[dict[str, Any]]:
+        now = datetime.now(UTC)
+        result = await session.execute(
+            select(UserMemory)
+            .where(
+                UserMemory.user_id == user_id,
+                UserMemory.status == MemoryStatus.PENDING.value,
+                or_(
+                    UserMemory.expires_at.is_(None),
+                    UserMemory.expires_at > now,
+                ),
+            )
+            .order_by(UserMemory.created_at)
+            .limit(limit)
+        )
+        return [self._to_dict(row) for row in result.scalars()]
+
+    async def find_current_by_key(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        key: str,
+    ) -> dict[str, Any] | None:
+        result = await session.execute(
+            select(UserMemory)
+            .where(
+                UserMemory.user_id == user_id,
+                UserMemory.key == key.strip().lower(),
+                UserMemory.status.in_(
+                    [
+                        MemoryStatus.PENDING.value,
+                        MemoryStatus.ACTIVE.value,
+                    ]
+                ),
+            )
+            .order_by(UserMemory.updated_at.desc())
+            .limit(1)
+        )
+        memory = result.scalar_one_or_none()
+        return self._to_dict(memory) if memory is not None else None
+
+    async def create_candidate(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+        source_message_id: str,
+        candidate: MemoryCandidate,
+    ) -> dict[str, Any]:
+        expires_at = (
+            datetime.now(UTC) + timedelta(days=candidate.expires_in_days)
+            if candidate.expires_in_days is not None
+            else None
+        )
+        memory = UserMemory(
+            user_id=user_id,
+            memory_type=candidate.memory_type.value,
+            key=candidate.key.strip().lower(),
+            value=candidate.value.strip(),
+            status=MemoryStatus.PENDING.value,
+            confidence=candidate.confidence,
+            sensitivity=candidate.sensitivity.value,
+            source_conversation_id=conversation_id,
+            source_message_id=UUID(source_message_id),
+            source_type="model_extracted",
+            expires_at=expires_at,
+            memory_metadata={
+                "reason": candidate.concise_reason,
+                "explicitly_stated": candidate.explicitly_stated,
+            },
+        )
+        session.add(memory)
+        await session.flush()
+        return self._to_dict(memory)
+
+    async def decide(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        memory_id: UUID,
+        confirm: bool,
+    ) -> dict[str, Any] | None:
+        result = await session.execute(
+            select(UserMemory).where(
+                UserMemory.id == memory_id,
+                UserMemory.user_id == user_id,
+                UserMemory.status == MemoryStatus.PENDING.value,
+            ).with_for_update()
+        )
+        memory = result.scalar_one_or_none()
+        if memory is None:
+            return None
+
+        if confirm:
+            old_result = await session.execute(
+                select(UserMemory).where(
+                    UserMemory.user_id == user_id,
+                    UserMemory.key == memory.key,
+                    UserMemory.status == MemoryStatus.ACTIVE.value,
+                    UserMemory.id != memory.id,
+                ).with_for_update()
+            )
+            for old_memory in old_result.scalars():
+                old_memory.status = MemoryStatus.SUPERSEDED.value
+                old_memory.updated_at = datetime.now(UTC)
+            memory.status = MemoryStatus.ACTIVE.value
+        else:
+            memory.status = MemoryStatus.REJECTED.value
+
+        memory.updated_at = datetime.now(UTC)
+        await session.flush()
+        return self._to_dict(memory)
+
+    async def delete(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        memory_id: UUID,
+    ) -> bool:
+        result = await session.execute(
+            select(UserMemory).where(
+                UserMemory.id == memory_id,
+                UserMemory.user_id == user_id,
+            ).with_for_update()
+        )
+        memory = result.scalar_one_or_none()
+        if memory is None:
+            return False
+        memory.status = MemoryStatus.DELETED.value
+        memory.value = "[deleted]"
+        memory.memory_metadata = {}
+        memory.updated_at = datetime.now(UTC)
+        await session.flush()
+        return True
+
+    async def delete_all(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+    ) -> int:
+        now = datetime.now(UTC)
+        result = await session.execute(
+            update(UserMemory)
+            .where(
+                UserMemory.user_id == user_id,
+                UserMemory.status != MemoryStatus.DELETED.value,
+            )
+            .values(
+                status=MemoryStatus.DELETED.value,
+                value="[deleted]",
+                memory_metadata={},
+                updated_at=now,
+            )
+        )
+        return result.rowcount or 0
+
+    async def update_value(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        memory_id: UUID,
+        value: str,
+    ) -> dict[str, Any] | None:
+        if not memory_value_is_allowed("user_correction", value):
+            return None
+        result = await session.execute(
+            select(UserMemory).where(
+                UserMemory.id == memory_id,
+                UserMemory.user_id == user_id,
+                UserMemory.status == MemoryStatus.ACTIVE.value,
+            ).with_for_update()
+        )
+        memory = result.scalar_one_or_none()
+        if memory is None:
+            return None
+        memory.value = value.strip()
+        memory.source_type = "user_correction"
+        memory.updated_at = datetime.now(UTC)
+        await session.flush()
+        return self._to_dict(memory)
+
+    async def record_use(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        memory_ids: list[str],
+    ) -> None:
+        if not memory_ids:
+            return
+        ids = [UUID(memory_id) for memory_id in memory_ids]
+        result = await session.execute(
+            select(UserMemory).where(
+                UserMemory.id.in_(ids),
+                UserMemory.user_id == user_id,
+                UserMemory.status == MemoryStatus.ACTIVE.value,
+            )
+        )
+        now = datetime.now(UTC)
+        for memory in result.scalars():
+            memory.last_used_at = now
+            memory.use_count += 1
+        await session.flush()
+
+    @staticmethod
+    def _to_dict(memory: UserMemory) -> dict[str, Any]:
+        return {
+            "id": str(memory.id),
+            "memory_type": memory.memory_type,
+            "key": memory.key,
+            "value": memory.value,
+            "status": memory.status,
+            "confidence": memory.confidence,
+            "sensitivity": memory.sensitivity,
+            "expires_at": (
+                memory.expires_at.isoformat()
+                if memory.expires_at is not None
+                else None
+            ),
+            "last_used_at": (
+                memory.last_used_at.isoformat()
+                if memory.last_used_at is not None
+                else None
+            ),
+            "use_count": memory.use_count,
+        }
