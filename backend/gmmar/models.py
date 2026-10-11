@@ -74,6 +74,10 @@ class ConversationState(BaseModel):
     last_recommendation_ids: list[str] = Field(default_factory=list)
     rejected_recommendation_ids: list[str] = Field(default_factory=list)
 
+    activity_readiness: dict[str, bool] = Field(default_factory=dict)
+    pending_activity_request: bool = False
+    pending_activity_missing_field: str | None = None
+
     consecutive_unanswered_prompts: int = 0
     turn_count: int = 0
 

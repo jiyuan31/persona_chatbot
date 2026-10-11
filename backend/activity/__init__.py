@@ -1,0 +1,1 @@
+"""Approved activity recommendations with deterministic eligibility checks."""

@@ -609,3 +609,153 @@ class ConversationSummary(Base, TimestampMixin):
         nullable=False,
         default=dict,
     )
+
+
+class Activity(Base, TimestampMixin):
+    __tablename__ = "activities"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    category: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    locale: Mapped[str] = mapped_column(
+        String(20), index=True, nullable=False, default="en-SG"
+    )
+    status: Mapped[str] = mapped_column(
+        String(30), index=True, nullable=False, default="draft"
+    )
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    duration_text: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    intensity: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="light"
+    )
+    instructions: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    precautions: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    stop_conditions: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, default=list
+    )
+    eligibility_rules: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict
+    )
+    reviewer: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    review_due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft', 'under_review', 'approved', 'retired')",
+            name="valid_activity_status",
+        ),
+        CheckConstraint(
+            "intensity IN ('very_light', 'light', 'moderate')",
+            name="valid_activity_intensity",
+        ),
+        CheckConstraint(
+            "status != 'approved' OR "
+            "(reviewer IS NOT NULL AND reviewed_at IS NOT NULL)",
+            name="approved_activity_has_reviewer",
+        ),
+        Index("ix_activities_eligibility", "status", "locale", "category"),
+    )
+
+
+class ActivityMedia(Base, TimestampMixin):
+    __tablename__ = "activity_media"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    activity_id: Mapped[str] = mapped_column(
+        ForeignKey("activities.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    media_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    media_url: Mapped[str] = mapped_column(Text, nullable=False)
+    thumbnail_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    alt_text: Mapped[str] = mapped_column(Text, nullable=False)
+    caption: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="draft"
+    )
+    reviewer: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    review_due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    display_order: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "media_type IN ('image', 'video', 'animation')",
+            name="valid_activity_media_type",
+        ),
+        CheckConstraint(
+            "review_status IN ('draft', 'approved', 'retired')",
+            name="valid_activity_media_status",
+        ),
+        CheckConstraint(
+            "review_status != 'approved' OR "
+            "(reviewer IS NOT NULL AND reviewed_at IS NOT NULL)",
+            name="approved_activity_media_has_reviewer",
+        ),
+        Index(
+            "ix_activity_media_approval_order",
+            "activity_id",
+            "review_status",
+            "display_order",
+        ),
+    )
+
+
+class ActivityInteraction(Base):
+    __tablename__ = "activity_interactions"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    activity_id: Mapped[str] = mapped_column(
+        ForeignKey("activities.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=False,
+    )
+    activity_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(30), nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('shown', 'accepted', 'later', 'declined', "
+            "'started', 'completed', 'stopped')",
+            name="valid_activity_action",
+        ),
+        Index(
+            "ix_activity_interactions_user_action_created",
+            "user_id",
+            "action",
+            "created_at",
+        ),
+    )

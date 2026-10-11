@@ -3,6 +3,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from .gmmar.models import GMMARStage
+from .activity.models import ActivityCard
 from .memory.models import MemoryCandidateResponse
 from .safety.models import SafetyCategory, SafetyLevel
 
@@ -62,6 +63,7 @@ class ChatResponse(BaseModel):
     safety_level: SafetyLevel = SafetyLevel.NONE
     safety_category: SafetyCategory = SafetyCategory.NONE
     suggestions: list[dict[str, Any]] = Field(default_factory=list)
+    activity: ActivityCard | None = None
     memory_candidates: list[MemoryCandidateResponse] = Field(
         default_factory=list
     )

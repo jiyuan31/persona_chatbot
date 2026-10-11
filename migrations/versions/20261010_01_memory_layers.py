@@ -17,7 +17,23 @@ depends_on = None
 
 
 def upgrade() -> None:
-    Base.metadata.create_all(bind=op.get_bind(), checkfirst=True)
+    later_revision_tables = {
+        "knowledge_resources",
+        "knowledge_chunks",
+        "activities",
+        "activity_media",
+        "activity_interactions",
+    }
+    tables = [
+        table
+        for table in Base.metadata.sorted_tables
+        if table.name not in later_revision_tables
+    ]
+    Base.metadata.create_all(
+        bind=op.get_bind(),
+        tables=tables,
+        checkfirst=True,
+    )
 
 
 def downgrade() -> None:

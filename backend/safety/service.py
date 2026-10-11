@@ -111,8 +111,10 @@ class SafetyService:
             ),
             permitted_gmmar_context=(
                 "A safety caution is active. Do not diagnose, "
-                "recommend medication changes, or provide detailed "
-                "treatment advice. Encourage appropriate professional "
-                "support while remaining concise."
+                "recommend medication changes, or provide "
+                "individualized treatment advice. General, low-risk "
+                "wellness information and suggestions are allowed; "
+                "do not present them as treatment for a condition. "
+                "Encourage appropriate professional support when relevant."
             ),
         )
