@@ -604,6 +604,102 @@ async def create_image_element(
     )
 
 
+async def show_activity_card(
+    *,
+    activity: dict[str, Any],
+    conversation_id: str,
+) -> None:
+    elements = []
+    for media in activity.get("media", []):
+        if media.get("media_type") != "image":
+            continue
+        try:
+            elements.append(
+                await create_image_element(
+                    image_url=(
+                        f"{BACKEND_URL}{media['media_url']}"
+                    ),
+                    name=media.get("alt_text") or activity["title"],
+                )
+            )
+        except Exception as exc:
+            print("Activity demonstration could not be loaded:", repr(exc))
+
+    instructions = "\n".join(
+        f"{index}. {instruction}"
+        for index, instruction in enumerate(
+            activity.get("instructions", []),
+            start=1,
+        )
+    )
+    precautions = "\n".join(
+        f"- {item}" for item in activity.get("precautions", [])
+    )
+    stop_conditions = "\n".join(
+        f"- {item}" for item in activity.get("stop_conditions", [])
+    )
+    duration = activity.get("duration_text") or "Not specified"
+
+    content = (
+        f"## {activity['title']}\n\n"
+        f"{activity['summary']}\n\n"
+        f"**Suggested duration:** {duration}\n\n"
+        f"### Instructions\n{instructions}\n\n"
+        f"### Take care\n{precautions}\n\n"
+        f"### Stop if\n{stop_conditions}"
+    )
+    await cl.Message(content=content, elements=elements).send()
+
+    response = await cl.AskActionMessage(
+        content="Would you like to try this activity?",
+        actions=[
+            cl.Action(
+                name="try_activity",
+                label="Try this",
+                payload={"action": "accepted"},
+            ),
+            cl.Action(
+                name="later_activity",
+                label="Maybe later",
+                payload={"action": "later"},
+            ),
+            cl.Action(
+                name="decline_activity",
+                label="Not for me",
+                payload={"action": "declined"},
+            ),
+        ],
+        timeout=600,
+    ).send()
+
+    payload = response.get("payload") or {} if response else {}
+    action = payload.get("action")
+    if action not in {"accepted", "later", "declined"}:
+        return
+
+    try:
+        await backend_post(
+            f"/users/me/activities/{activity['id']}/action",
+            {
+                "conversation_id": conversation_id,
+                "action": action,
+            },
+        )
+    except (httpx.HTTPError, ValueError) as exc:
+        print("Activity response could not be recorded:", repr(exc))
+        await cl.Message(
+            content="I couldn’t record that choice just now."
+        ).send()
+        return
+
+    messages = {
+        "accepted": "Okay. You can stop at any time if something feels wrong.",
+        "later": "Of course. We can leave it for another time.",
+        "declined": "Understood. I won’t suggest this activity again for a while.",
+    }
+    await cl.Message(content=messages[action]).send()
+
+
 # Present the avatar catalog and let the user pick a visual identity.
 async def choose_catalog_avatar(
     catalog_response: dict,
@@ -1494,6 +1590,13 @@ async def on_message(message: cl.Message):
 
     loading.content = result["message"]
     await loading.update()
+
+    activity = result.get("activity")
+    if activity:
+        await show_activity_card(
+            activity=activity,
+            conversation_id=conversation_id,
+        )
 
     candidates = result.get("memory_candidates", [])
     if candidates:

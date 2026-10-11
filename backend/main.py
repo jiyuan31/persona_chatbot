@@ -4,64 +4,116 @@ This module wires together the in-memory repositories and the Gemini-backed chat
 service so the frontend can drive persona customization and conversation flows.
 """
 
+# Environment variables and operating-system access.
 import os
+# Cleanup of generated response text.
 import re
+# FastAPI application startup and shutdown lifecycle.
 from contextlib import asynccontextmanager
+# Project paths for configuration and media assets.
 from pathlib import Path
+# Type annotations for request parameters.
 from typing import Annotated
+# UUID parsing for API path parameters.
 from uuid import UUID
 
+# Loading configuration from the project environment file.
 from dotenv import load_dotenv
+# FastAPI routing, dependency injection, and request bodies.
 from fastapi import (
     Depends,
     FastAPI,
     HTTPException,
     Body,
 )
-
+# JSON-formatted HTTP error responses.
 from fastapi.responses import JSONResponse
+# Gemini client used by the safety and chat services.
 from google import genai
+# SQL statement helper for the database health check.
 from sqlalchemy import text
+# Async SQLAlchemy session type used in route dependencies.
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Approved activity request models and readiness response types.
+from .activity.models import (
+    ActivityActionRequest,
+    ActivityReadiness,
+)
+# Deterministic activity intent and readiness rules.
+from .activity.policy import (
+    READINESS_QUESTIONS,
+    activity_request_cancelled,
+    activity_request_detected,
+    parse_readiness_answer,
+    requested_activity_categories,
+)
+# Activity catalog queries and interaction persistence.
+from .activity.repository import ActivityRepository
+# Constrained Gemini selection over eligible activity IDs.
+from .activity.selector import ActivitySelector
+# Approved activity recommendation orchestration.
+from .activity.service import ActivityService
+# Database session dependency and startup schema initialization.
 from .database.session import get_db_session, init_db
+# Persistence operations for conversations and messages.
 from .conversation.repository import ConversationRepository
 
+# Authentication identity dependency for API routes.
 from .dependencies import get_current_user_id
+# In-memory conversation-stage state management.
 from .gmmar.state_repository import conversation_state_repository
+# GMMAR stages for activity recommendation gating.
+from .gmmar.models import GMMARStage
+# Persona defaults and public onboarding schema.
 from .persona.definition import (
     get_persona_defaults,
     get_public_persona_schema,
 )
+# Persona persistence for the current user.
 from .persona.repository import PersonaRepository
+# Validation of submitted persona settings.
 from .persona.validation import (
     PersonaValidationError,
     validate_persona_values,
 )
 
+# User-profile defaults and public profile schema.
 from .user_profile.definition import (
     get_profile_defaults,
     get_public_profile_schema
 )
+# User-profile persistence.
 from .user_profile.repository import UserProfileRepository
+# Validation of submitted profile settings.
 from .user_profile.validation import validate_user_profile
 
+# Enabled avatar catalog and its public representation.
 from .avatar.catalog import (
     AVATAR_CATALOG_BY_ID,
     get_public_avatar_catalog
 )
+# Persistence for a user's selected avatar.
 from .avatar.repository import AvatarRepository
+# Avatar API request and response schemas.
 from .avatar.schemas import (
     UserAvatarResponse,
     AvatarSelectionRequest,
 )
+# Resolution of avatar selections into frontend-ready data.
 from .avatar.resolver import resolve_avatar
 
+# Model-based classification of safety risk.
 from .safety.classifier import SafetyClassifier
+# Safety severity values used by chat routing.
 from .safety.models import SafetyLevel
+# Persistence of safety assessment events.
 from .safety.repository import SafetyEventRepository
+# Region-specific emergency and support contacts.
 from .safety.resources import SAFETY_RESOURCES_BY_REGION
+# Safety assessment and escalation pipeline.
 from .safety.service import SafetyService
+# API request, response, and conversation schemas.
 from .schemas import (
     ChatRequest,
     ChatHistoryMessage,
@@ -72,6 +124,7 @@ from .schemas import (
     ProfileResponse,
     ProfileUpdateRequest,
 )
+# Memory API schemas and user decisions.
 from .memory.models import (
     MemoryCandidateResponse,
     MemoryDecision,
@@ -81,29 +134,35 @@ from .memory.models import (
     MemorySettingsResponse,
     MemoryUpdateRequest,
 )
+# Rules controlling memory extraction and updates.
 from .memory.policy import (
     candidate_is_allowed,
     memory_value_is_allowed,
     user_asked_not_to_remember,
 )
+# Database operations for user memories.
 from .memory.repository import MemoryRepository
+# Selection and rendering of memory prompt context.
 from .memory.retrieval import (
     render_memory_context,
     select_memories_for_prompt,
 )
+# Conversation summaries and summary persistence.
 from .memory.summary import (
     ConversationSummarizer,
     ConversationSummaryRepository,
     SUMMARY_INTERVAL,
 )
+# Onboarding API request and response schemas.
 from .onboarding.schemas import (
     OnboardingStatusResponse,
     OnboardingResultResponse,
     OnboardingSubmission,
 )
 
+# Chat orchestration and model-backed response generation.
 from .services.chatbot import chatbot_service
-
+# Serving avatar and other static media files.
 from fastapi.staticfiles import StaticFiles
 
 
@@ -142,6 +201,14 @@ else:
     safety_service = None
 
 safety_event_repository = SafetyEventRepository()
+activity_repository = ActivityRepository()
+activity_service = ActivityService(
+    repository=activity_repository,
+    selector=ActivitySelector(
+        client=chatbot_service.client,
+        model=chatbot_service.model,
+    ),
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -322,9 +389,6 @@ async def get_avatar_catalog():
         "avatars": get_public_avatar_catalog(),
         "allow_no_avatar": True,
     }
-
-
-from fastapi import Depends, HTTPException
 
 
 @app.put(
@@ -670,6 +734,20 @@ async def chat(
             recent_history=safety_history,
         )
 
+    if safety is None or safety.level != SafetyLevel.NONE:
+        activity_state = await gmmar_state_repository.get(
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+        )
+        activity_state.pending_activity_request = False
+        activity_state.pending_activity_missing_field = None
+        activity_state.activity_readiness.clear()
+        await gmmar_state_repository.save(
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+            state=activity_state,
+        )
+
     if safety is not None and safety.bypass_normal_chat:
         response_message = safety.response_message or (
             "Please contact an appropriate professional for immediate assistance."
@@ -756,6 +834,161 @@ async def chat(
         approved_context=approved_context,
     )
 
+    activity_handled = False
+    if (
+        safety is not None
+        and safety.level == SafetyLevel.NONE
+        and not result.needs_escalation
+    ):
+        activity_state = await gmmar_state_repository.get(
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+        )
+        was_pending = activity_state.pending_activity_request
+        activity_requested = (
+            activity_request_detected(request.message)
+        )
+
+        if was_pending or activity_requested:
+            activity_handled = True
+            result.suggestions = []
+            if was_pending and activity_request_cancelled(request.message):
+                activity_state.pending_activity_request = False
+                activity_state.pending_activity_missing_field = None
+                activity_state.activity_readiness.clear()
+                result.message = "Of course. We can leave the activity for another time."
+                result.gmmar_stage = GMMARStage.MIRROR
+                await gmmar_state_repository.save(
+                    user_id=user_id,
+                    conversation_id=request.conversation_id,
+                    state=activity_state,
+                )
+                activity_result = None
+            elif was_pending:
+                missing_field = (
+                    activity_state.pending_activity_missing_field
+                )
+                readiness_answer = (
+                    parse_readiness_answer(
+                        missing_field,
+                        request.message,
+                    )
+                    if missing_field is not None
+                    else None
+                )
+                if missing_field is None:
+                    activity_state.pending_activity_request = False
+                elif readiness_answer is None:
+                    result.message = READINESS_QUESTIONS[missing_field]
+                    result.gmmar_stage = GMMARStage.ASK
+                    await gmmar_state_repository.save(
+                        user_id=user_id,
+                        conversation_id=request.conversation_id,
+                        state=activity_state,
+                    )
+                    readiness_answer = None
+                else:
+                    activity_state.activity_readiness[
+                        missing_field
+                    ] = readiness_answer
+                    activity_state.pending_activity_missing_field = None
+
+                if missing_field is not None and readiness_answer is None:
+                    activity_result = None
+                else:
+                    activity_result = await activity_service.recommend(
+                        session=session,
+                        user_id=user_id,
+                        conversation_id=request.conversation_id,
+                        user_message=request.message,
+                        locale=os.getenv("ACTIVITY_LOCALE", "en-SG"),
+                        readiness=ActivityReadiness.model_validate(
+                            activity_state.activity_readiness
+                        ),
+                        categories=requested_activity_categories(
+                            request.message
+                        ),
+                    )
+            else:
+                activity_result = await activity_service.recommend(
+                    session=session,
+                    user_id=user_id,
+                    conversation_id=request.conversation_id,
+                    user_message=request.message,
+                    locale=os.getenv("ACTIVITY_LOCALE", "en-SG"),
+                    readiness=ActivityReadiness.model_validate(
+                        activity_state.activity_readiness
+                    ),
+                    categories=requested_activity_categories(
+                        request.message
+                    ),
+                )
+
+            if activity_result is not None:
+                if activity_result.readiness_question:
+                    activity_state.pending_activity_request = True
+                    activity_state.pending_activity_missing_field = (
+                        activity_result.missing_field
+                    )
+                    result.message = activity_result.readiness_question
+                    result.gmmar_stage = GMMARStage.ASK
+                    await gmmar_state_repository.save(
+                        user_id=user_id,
+                        conversation_id=request.conversation_id,
+                        state=activity_state,
+                    )
+                elif activity_result.professional_message:
+                    activity_state.pending_activity_request = False
+                    activity_state.pending_activity_missing_field = None
+                    activity_state.activity_readiness.clear()
+                    result.message = activity_result.professional_message
+                    result.gmmar_stage = GMMARStage.ASK
+                    await gmmar_state_repository.save(
+                        user_id=user_id,
+                        conversation_id=request.conversation_id,
+                        state=activity_state,
+                    )
+                elif activity_result.card is not None:
+                    activity_state.pending_activity_request = False
+                    activity_state.pending_activity_missing_field = None
+                    activity_state.activity_readiness.clear()
+                    result.activity = activity_result.card
+                    result.message = activity_result.card.personalized_intro
+                    await gmmar_state_repository.save(
+                        user_id=user_id,
+                        conversation_id=request.conversation_id,
+                        state=activity_state,
+                    )
+                else:
+                    activity_state.pending_activity_request = False
+                    activity_state.pending_activity_missing_field = None
+                    activity_state.activity_readiness.clear()
+                    result.message = (
+                        "I don’t currently have an eligible activity "
+                        "with reviewed demonstration media to show. "
+                        "I won’t invent an exercise, but I can still help "
+                        "with general wellness information."
+                    )
+                    result.gmmar_stage = GMMARStage.ASK
+                    await gmmar_state_repository.save(
+                        user_id=user_id,
+                        conversation_id=request.conversation_id,
+                        state=activity_state,
+                    )
+    elif result.needs_escalation:
+        activity_state = await gmmar_state_repository.get(
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+        )
+        activity_state.pending_activity_request = False
+        activity_state.pending_activity_missing_field = None
+        activity_state.activity_readiness.clear()
+        await gmmar_state_repository.save(
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+            state=activity_state,
+        )
+
     if (
         safety is not None
         and safety.level == SafetyLevel.CAUTION
@@ -796,6 +1029,7 @@ async def chat(
 
     if (
         memory_enabled
+        and not activity_handled
         and (safety is None or safety.level == SafetyLevel.NONE)
         and not result.needs_escalation
         and not user_asked_not_to_remember(request.message)
@@ -838,6 +1072,7 @@ async def chat(
 
     if (
         memory_enabled
+        and not activity_handled
         and not result.memory_candidates
         and (safety is None or safety.level == SafetyLevel.NONE)
         and not result.needs_escalation
@@ -901,6 +1136,61 @@ async def chat(
                 last_message_id=messages_to_summarize[-1]["id"],
             )
     return result
+
+
+@app.post("/users/me/activities/{activity_id}/action")
+async def record_activity_action(
+    activity_id: str,
+    request: ActivityActionRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    async with session.begin():
+        await conversation_repository.ensure_user(
+            session=session,
+            user_id=user_id,
+        )
+        try:
+            await conversation_repository.ensure_conversation(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+            )
+        except PermissionError as exc:
+            raise HTTPException(
+                status_code=403,
+                detail="Conversation does not belong to this user.",
+            ) from exc
+
+        activity = await activity_repository.get_approved_by_id(
+            session=session,
+            activity_id=activity_id,
+        )
+        if activity is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Activity was not found or is no longer approved.",
+            )
+        try:
+            await activity_repository.record_action(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                activity=activity,
+                action=request.action.value,
+                reason=request.reason,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail=str(exc),
+            ) from exc
+
+    return {
+        "recorded": True,
+        "activity_id": activity_id,
+        "action": request.action.value,
+    }
 
 
 @app.get(
