@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Face-down picture card">
+  <rect x="8" y="8" width="224" height="224" rx="24" fill="#e8f0fb" stroke="#38598b" stroke-width="8"/>
+  <rect x="24" y="24" width="192" height="192" rx="18" fill="#6687bb"/>
+  <path d="M24 48 48 24m-24 64 64-64m-64 104L128 24m-104 144L168 24m-144 184L208 24m-168 192L216 40m-128 176 128-128m-64 128 64-64" fill="none" stroke="#90acd4" stroke-width="8" opacity=".65"/>
+  <circle cx="120" cy="120" r="43" fill="#f5f7fb"/>
+  <path d="M120 91c-22 0-35 17-35 36 0 20 16 37 35 37s35-17 35-37c0-19-13-36-35-36Zm0 12c13 0 22 11 22 24s-10 25-22 25-22-12-22-25 9-24 22-24Z" fill="#38598b"/>
+  <circle cx="120" cy="127" r="9" fill="#38598b"/>
+</svg>

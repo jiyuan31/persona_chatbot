@@ -6,6 +6,7 @@ this backend module.
 
 import os
 from dataclasses import asdict, dataclass
+from typing import Literal
 
 
 MEDIA_BASE_URL = os.getenv(
@@ -18,6 +19,8 @@ MEDIA_BASE_URL = os.getenv(
 class CatalogAvatar:
     """A built-in avatar option exposed in the public catalog."""
     id: str
+    pair_id: str
+    presentation: Literal["female", "male"]
     label: str
     description: str
     portrait_path: str
@@ -46,6 +49,8 @@ class CatalogAvatar:
 AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
     CatalogAvatar(
         id="mei-01",
+        pair_id="pair-01",
+        presentation="female",
         label="Mei",
         description="Calm and friendly appearance.",
         portrait_path="avatars/mei-01.png",
@@ -56,7 +61,29 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         ),
     ),
     CatalogAvatar(
+        id="ming-01",
+        pair_id="pair-01",
+        presentation="male",
+        label="Ming",
+        description="Calm and friendly appearance.",
+        portrait_path="avatars/ming-01.png",
+        thumbnail_path="avatars/ming-01-thumb.png",
+        alt_text="Illustrated assistant with a male-presenting appearance.",
+    ),
+    CatalogAvatar(
+        id="sarah-01",
+        pair_id="pair-02",
+        presentation="female",
+        label="Sarah",
+        description="Warm and practical appearance.",
+        portrait_path="avatars/sarah-01.png",
+        thumbnail_path="avatars/sarah-01-thumb.png",
+        alt_text="Illustrated assistant with a female-presenting appearance.",
+    ),
+    CatalogAvatar(
         id="sam-01",
+        pair_id="pair-02",
+        presentation="male",
         label="Sam",
         description="Warm and practical appearance.",
         portrait_path="avatars/sam-01.png",
@@ -68,6 +95,8 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
     ),
     CatalogAvatar(
         id="alex-01",
+        pair_id="pair-03",
+        presentation="female",
         label="Alex",
         description="Cheerful and welcoming appearance.",
         portrait_path="avatars/alex-01.png",
@@ -75,6 +104,16 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         alt_text=(
             "Illustrated assistant wearing smart-casual clothing."
         ),
+    ),
+    CatalogAvatar(
+        id="arthur-01",
+        pair_id="pair-03",
+        presentation="male",
+        label="Arthur",
+        description="Cheerful and welcoming appearance.",
+        portrait_path="avatars/arthur-01.png",
+        thumbnail_path="avatars/arthur-01-thumb.png",
+        alt_text="Illustrated assistant with a male-presenting appearance.",
     ),
 )
 
@@ -92,3 +131,39 @@ def get_public_avatar_catalog() -> list[dict]:
         for avatar in AVATAR_CATALOG
         if avatar.enabled
     ]
+
+
+def get_public_avatar_pairs() -> list[dict]:
+    """Return enabled avatars grouped into female- and male-presenting pairs."""
+    grouped: dict[str, list[CatalogAvatar]] = {}
+    for avatar in AVATAR_CATALOG:
+        if avatar.enabled:
+            grouped.setdefault(avatar.pair_id, []).append(avatar)
+
+    pairs = []
+    for pair_id, avatars in sorted(grouped.items()):
+        ordered_avatars = sorted(
+            avatars,
+            key=lambda avatar: (
+                0 if avatar.presentation == "female" else 1
+            ),
+        )
+        if (
+            len(ordered_avatars) != 2
+            or {avatar.presentation for avatar in ordered_avatars}
+            != {"female", "male"}
+        ):
+            raise ValueError(
+                f"Avatar group {pair_id!r} must contain exactly one "
+                "female-presenting and one male-presenting avatar."
+            )
+
+        pairs.append({
+            "pair_id": pair_id,
+            "avatars": [
+                avatar.public_definition()
+                for avatar in ordered_avatars
+            ],
+        })
+
+    return pairs

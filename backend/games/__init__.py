@@ -1,0 +1,1 @@
+"""Registry-based, server-side mini-games."""

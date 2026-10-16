@@ -104,6 +104,31 @@ class UserPersonaVersion(Base):
     )
 
 
+class UserAccessibilityPreferences(Base, TimestampMixin):
+    __tablename__ = "user_accessibility_preferences"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
+    values: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+    )
+    version: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=1,
+    )
+
 class UserAvatar(Base, TimestampMixin):
     __tablename__ = "user_avatars"
 
@@ -757,5 +782,42 @@ class ActivityInteraction(Base):
             "user_id",
             "action",
             "created_at",
+        ),
+    )
+
+
+class GameSessionRecord(Base, TimestampMixin):
+    __tablename__ = "game_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    game_id: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    game_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="active"
+    )
+    state: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('active', 'paused', 'completed', 'cancelled')",
+            name="valid_game_session_status",
+        ),
+        Index(
+            "ix_game_sessions_user_status_updated",
+            "user_id",
+            "status",
+            "updated_at",
         ),
     )

@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light;
+  --accessibility-text-size: 20px;
+  --accessibility-line-height: 1.6;
+  --accessibility-control-size: 52px;
+  --accessibility-ink: #111111;
+  --accessibility-background: #ffffff;
+  --accessibility-focus: #004fc4;
+}
+
+html,
+body {
+  color: var(--accessibility-ink);
+  background-color: var(--accessibility-background);
+  font-size: var(--accessibility-text-size);
+  line-height: var(--accessibility-line-height);
+}
+
+button,
+[role="button"] {
+  min-width: var(--accessibility-control-size);
+  min-height: var(--accessibility-control-size);
+  color: var(--accessibility-ink);
+  font-size: 1rem;
+}
+
+input,
+textarea,
+select {
+  min-height: var(--accessibility-control-size);
+  color: var(--accessibility-ink);
+  font-size: 1rem;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #555555;
+  opacity: 1;
+}
+
+a {
+  color: #003f9e;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+  outline: 4px solid var(--accessibility-focus) !important;
+  outline-offset: 3px;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

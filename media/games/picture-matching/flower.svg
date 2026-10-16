@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pink flower with a yellow center">
+  <rect width="240" height="240" rx="24" fill="#f5f1ff"/>
+  <path d="M120 117v91" stroke="#4d9458" stroke-width="12" stroke-linecap="round"/>
+  <path d="M119 169c-25-25-48-17-49 0 16 17 33 20 49 0Zm2-24c26-25 48-18 49 0-16 17-33 19-49 0Z" fill="#69b779"/>
+  <g fill="#eb82b1">
+    <ellipse cx="120" cy="66" rx="21" ry="38"/>
+    <ellipse cx="120" cy="66" rx="21" ry="38" transform="rotate(60 120 100)"/>
+    <ellipse cx="120" cy="66" rx="21" ry="38" transform="rotate(120 120 100)"/>
+    <ellipse cx="120" cy="134" rx="21" ry="38"/>
+    <ellipse cx="120" cy="134" rx="21" ry="38" transform="rotate(60 120 100)"/>
+    <ellipse cx="120" cy="134" rx="21" ry="38" transform="rotate(120 120 100)"/>
+  </g>
+  <circle cx="120" cy="100" r="22" fill="#ffcf55"/>
+</svg>

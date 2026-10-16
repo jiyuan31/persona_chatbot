@@ -1,0 +1,1 @@
+"""Friendly Quiz game plug-in."""

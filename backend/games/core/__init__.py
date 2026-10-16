@@ -1,0 +1,1 @@
+"""Shared game contracts, registry, persistence, and orchestration."""
