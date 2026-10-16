@@ -1,0 +1,122 @@
+[
+  {
+    "id": "nature-001",
+    "category": "nature",
+    "question": "Which animal is known for carrying its home?",
+    "options": [
+      {"id": "a", "label": "Snail"},
+      {"id": "b", "label": "Butterfly"},
+      {"id": "c", "label": "Sparrow"}
+    ],
+    "answer": "a",
+    "explanation": "A snail carries a shell that protects its body."
+  },
+  {
+    "id": "food-001",
+    "category": "food",
+    "question": "Which fruit is yellow when ripe?",
+    "options": [
+      {"id": "a", "label": "Banana"},
+      {"id": "b", "label": "Blueberry"},
+      {"id": "c", "label": "Cherry"}
+    ],
+    "answer": "a",
+    "explanation": "Many common bananas become yellow when ripe."
+  },
+  {
+    "id": "entertainment-001",
+    "category": "entertainment",
+    "question": "Which 1942 classic film features the famous line, 'Here's looking at you, kid'?",
+    "options": [
+      {"id": "a", "label": "Casablanca"},
+      {"id": "b", "label": "Citizen Kane"},
+      {"id": "c", "label": "Gone with the Wind"}
+    ],
+    "answer": "a",
+    "explanation": "Humphrey Bogart famously says this iconic line to Ingrid Bergman in Casablanca."
+  },
+  {
+    "id": "music-001",
+    "category": "music",
+    "question": "Which legendary singer was affectionately known as 'Ol' Blue Eyes'?",
+    "options": [
+      {"id": "a", "label": "Bing Crosby"},
+      {"id": "b", "label": "Frank Sinatra"},
+      {"id": "c", "label": "Dean Martin"}
+    ],
+    "answer": "b",
+    "explanation": "Frank Sinatra was given the nickname 'Ol' Blue Eyes' because of his striking eye color."
+  },
+  {
+    "id": "history-001",
+    "category": "history",
+    "question": "Who was the first human to walk on the moon in 1969?",
+    "options": [
+      {"id": "a", "label": "John Glenn"},
+      {"id": "b", "label": "Buzz Aldrin"},
+      {"id": "c", "label": "Neil Armstrong"}
+    ],
+    "answer": "c",
+    "explanation": "Neil Armstrong took the historic first step onto the lunar surface during the Apollo 11 mission."
+  },
+  {
+    "id": "television-001",
+    "category": "television",
+    "question": "In the classic 1950s sitcom 'I Love Lucy', who played Lucy's husband Ricky Ricardo?",
+    "options": [
+      {"id": "a", "label": "Desi Arnaz"},
+      {"id": "b", "label": "Cary Grant"},
+      {"id": "c", "label": "Clark Gable"}
+    ],
+    "answer": "a",
+    "explanation": "Desi Arnaz, Lucille Ball's real-life husband at the time, played the lovable bandleader Ricky Ricardo."
+  },
+  {
+    "id": "geography-001",
+    "category": "geography",
+    "question": "Which U.S. President is pictured on the face of the $5 bill?",
+    "options": [
+      {"id": "a", "label": "George Washington"},
+      {"id": "b", "label": "Abraham Lincoln"},
+      {"id": "c", "label": "Thomas Jefferson"}
+    ],
+    "answer": "b",
+    "explanation": "Abraham Lincoln's portrait has been featured on the United States five-dollar bill since 1914."
+  },
+  {
+    "id": "literature-001",
+    "category": "literature",
+    "question": "Who wrote the classic 1960 novel 'To Kill a Mockingbird'?",
+    "options": [
+      {"id": "a", "label": "Harper Lee"},
+      {"id": "b", "label": "Ernest Hemingway"},
+      {"id": "c", "label": "John Steinbeck"}
+    ],
+    "answer": "a",
+    "explanation": "Harper Lee published this Pulitzer Prize-winning novel, which became a staple of modern American literature."
+  },
+  {
+    "id": "history-002",
+    "category": "history",
+    "question": "In what year did World War II officially come to an end?",
+    "options": [
+      {"id": "a", "label": "1941"},
+      {"id": "b", "label": "1945"},
+      {"id": "c", "label": "1950"}
+    ],
+    "answer": "b",
+    "explanation": "World War II officially ended in 1945 following the surrender of the Axis powers."
+  },
+  {
+    "id": "food-002",
+    "category": "food",
+    "question": "What is the main ingredient used to make a traditional meringue?",
+    "options": [
+      {"id": "a", "label": "Heavy cream"},
+      {"id": "b", "label": "Egg yolks"},
+      {"id": "c", "label": "Egg whites"}
+    ],
+    "answer": "c",
+    "explanation": "Meringue is a popular dessert topping famously made by whipping egg whites and sugar until stiff peaks form."
+  }
+]

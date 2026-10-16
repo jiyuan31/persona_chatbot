@@ -1,0 +1,41 @@
+from typing import Any
+
+from .definition import (
+    ACCESSIBILITY_FIELDS,
+    ACCESSIBILITY_FIELDS_BY_KEY,
+    get_accessibility_defaults,
+)
+
+
+class AccessibilityValidationError(ValueError):
+    def __init__(self, errors: dict[str, str]):
+        self.errors = errors
+        super().__init__("Invalid accessibility preferences")
+
+
+def validate_accessibility_values(
+    submitted: dict[str, Any],
+    *,
+    reject_unknown_fields: bool = True,
+) -> dict[str, Any]:
+    errors: dict[str, str] = {}
+    values = get_accessibility_defaults()
+
+    if reject_unknown_fields:
+        for key in set(submitted) - set(ACCESSIBILITY_FIELDS_BY_KEY):
+            errors[key] = "Unknown accessibility setting."
+
+    for field in ACCESSIBILITY_FIELDS:
+        value = submitted.get(field.key, field.default)
+        allowed = {option.value for option in field.options}
+        if field.field_type == "boolean" and type(value) is not bool:
+            errors[field.key] = "Please choose true or false."
+            continue
+        if value not in allowed:
+            errors[field.key] = "Please choose an available setting."
+            continue
+        values[field.key] = value
+
+    if errors:
+        raise AccessibilityValidationError(errors)
+    return values

@@ -23,6 +23,8 @@ def upgrade() -> None:
         "activities",
         "activity_media",
         "activity_interactions",
+        "game_sessions",
+        "user_accessibility_preferences",
     }
     tables = [
         table

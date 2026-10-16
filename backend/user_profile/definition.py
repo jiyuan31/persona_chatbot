@@ -110,10 +110,10 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
     ),
     ProfileField(
         key="support_goal",
-        field_type="single_choice",
-        default="general_conversation",
+        field_type="multiple_choice",
+        default=["general_conversation"],
         question="What would you mainly like help with?",
-        instruction="Choose the option that is most useful to you.",
+        instruction="Choose any options that would be useful to you.",
         prompt_label="Primary support goal",
         options=(
             ProfileOption(
@@ -134,26 +134,26 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
             ),
         ),
     ),
-    ProfileField(
-        key="interaction_preference",
-        field_type="single_choice",
-        default="ask_before_suggestions",
-        question="How should your assistant offer suggestions?",
-        instruction="You can change this later.",
-        prompt_label="Suggestion preference",
-        options=(
-            ProfileOption(
-                "ask_before_suggestions",
-                "Ask me first",
-                "Ask permission before offering ordinary suggestions.",
-            ),
-            ProfileOption(
-                "gentle_suggestions",
-                "Offer gentle suggestions",
-                "Offer optional suggestions without pressure.",
-            ),
-        ),
-    ),
+    # ProfileField(
+    #     key="interaction_preference",
+    #     field_type="single_choice",
+    #     default="ask_before_suggestions",
+    #     question="How should your assistant offer suggestions?",
+    #     instruction="You can change this later.",
+    #     prompt_label="Suggestion preference",
+    #     options=(
+    #         ProfileOption(
+    #             "ask_before_suggestions",
+    #             "Ask me first",
+    #             "Ask permission before offering ordinary suggestions.",
+    #         ),
+    #         ProfileOption(
+    #             "gentle_suggestions",
+    #             "Offer gentle suggestions",
+    #             "Offer optional suggestions without pressure.",
+    #         ),
+    #     ),
+    # ),
 )
 
 

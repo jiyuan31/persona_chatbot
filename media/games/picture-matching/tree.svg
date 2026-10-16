@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A leafy green tree">
+  <rect width="240" height="240" rx="24" fill="#eef8ec"/>
+  <path d="M107 137h28v68h-28z" fill="#93633f"/>
+  <path d="M120 32c-22 0-39 18-39 40-22 4-36 22-36 43 0 24 19 42 43 42h68c26 0 46-19 46-44 0-21-15-38-36-42-1-22-21-39-46-39Z" fill="#62a66c"/>
+  <circle cx="86" cy="82" r="23" fill="#78bb78"/>
+  <circle cx="151" cy="75" r="27" fill="#4c965d"/>
+  <path d="M50 207h140" stroke="#b7d7a8" stroke-width="10" stroke-linecap="round"/>
+</svg>

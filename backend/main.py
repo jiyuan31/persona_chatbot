@@ -22,9 +22,12 @@ from dotenv import load_dotenv
 # FastAPI routing, dependency injection, and request bodies.
 from fastapi import (
     Depends,
+    File,
+    Form,
     FastAPI,
     HTTPException,
     Body,
+    UploadFile,
 )
 # JSON-formatted HTTP error responses.
 from fastapi.responses import JSONResponse
@@ -35,6 +38,17 @@ from sqlalchemy import text
 # Async SQLAlchemy session type used in route dependencies.
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# Accessibility definitions, validation, persistence, and API contracts.
+from .accessibility.definition import (
+    get_accessibility_defaults,
+    get_public_accessibility_schema,
+)
+from .accessibility.repository import AccessibilityRepository
+from .accessibility.schemas import (
+    AccessibilityResponse,
+    AccessibilityUpdateRequest,
+)
+from .accessibility.validation import validate_accessibility_values
 # Approved activity request models and readiness response types.
 from .activity.models import (
     ActivityActionRequest,
@@ -54,6 +68,19 @@ from .activity.repository import ActivityRepository
 from .activity.selector import ActivitySelector
 # Approved activity recommendation orchestration.
 from .activity.service import ActivityService
+# Generic game API request and response contracts.
+from .games.core.models import (
+    GameActionRequest,
+    GameSessionResponse,
+    StartGameRequest,
+)
+# Game-session persistence and orchestration.
+from .games.core.repository import GameSessionRepository
+from .games.core.service import GameService
+# Shared safety adapter for free-text game actions.
+from .games.core.safety import GameSafetyService
+# Built-in plugin registration.
+from .games.bootstrap import register_games
 # Database session dependency and startup schema initialization.
 from .database.session import get_db_session, init_db
 # Persistence operations for conversations and messages.
@@ -91,7 +118,8 @@ from .user_profile.validation import validate_user_profile
 # Enabled avatar catalog and its public representation.
 from .avatar.catalog import (
     AVATAR_CATALOG_BY_ID,
-    get_public_avatar_catalog
+    get_public_avatar_catalog,
+    get_public_avatar_pairs,
 )
 # Persistence for a user's selected avatar.
 from .avatar.repository import AvatarRepository
@@ -162,6 +190,10 @@ from .onboarding.schemas import (
 
 # Chat orchestration and model-backed response generation.
 from .services.chatbot import chatbot_service
+# Audio-to-text service; output is routed back through the regular chat handler.
+from .speech.models import SpeechTranscript
+from .speech.formats import resolve_audio_mime_type
+from .speech.transcription import GeminiSpeechToText
 # Serving avatar and other static media files.
 from fastapi.staticfiles import StaticFiles
 
@@ -209,10 +241,18 @@ activity_service = ActivityService(
         model=chatbot_service.model,
     ),
 )
+game_service = GameService(repository=GameSessionRepository())
+game_safety_service = GameSafetyService(safety_service)
+accessibility_repository = AccessibilityRepository()
+speech_to_text_provider = GeminiSpeechToText(
+    client=chatbot_service.client,
+    model=chatbot_service.model,
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Initialize application-wide resources when the FastAPI app starts."""
+    register_games()
     await init_db()
     yield
 
@@ -221,6 +261,296 @@ app = FastAPI(
     title="PersonaBot API",
     lifespan=lifespan,
 )
+
+
+@app.get("/accessibility/schema")
+async def get_accessibility_schema():
+    return {
+        "title": "Accessibility preferences",
+        "introduction": (
+            "Choose what is comfortable. These settings are separate "
+            "from your assistant’s personality."
+        ),
+        "fields": get_public_accessibility_schema(),
+        "defaults": get_accessibility_defaults(),
+    }
+
+
+@app.get(
+    "/users/me/accessibility",
+    response_model=AccessibilityResponse,
+)
+async def get_my_accessibility_preferences(
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    async with session.begin():
+        saved = await accessibility_repository.get_by_user(
+            session=session,
+            user_id=user_id,
+        )
+    if saved is None:
+        return AccessibilityResponse(values=get_accessibility_defaults())
+    return AccessibilityResponse(
+        id=saved["id"],
+        version=saved["version"],
+        values=validate_accessibility_values(
+            saved["values"],
+            reject_unknown_fields=False,
+        ),
+    )
+
+
+@app.put(
+    "/users/me/accessibility",
+    response_model=AccessibilityResponse,
+)
+async def update_my_accessibility_preferences(
+    request: AccessibilityUpdateRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    try:
+        values = validate_accessibility_values(request.values)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=getattr(exc, "errors", {"values": str(exc)}),
+        ) from exc
+
+    async with session.begin():
+        await conversation_repository.ensure_user(
+            session=session,
+            user_id=user_id,
+        )
+        saved = await accessibility_repository.save_for_user(
+            session=session,
+            user_id=user_id,
+            values=values,
+        )
+    return AccessibilityResponse(
+        id=saved["id"],
+        version=saved["version"],
+        values=saved["values"],
+    )
+
+
+MAX_AUDIO_BYTES = 10 * 1024 * 1024
+@app.post("/speech/transcribe", response_model=SpeechTranscript)
+async def transcribe_speech(
+    audio: UploadFile = File(...),
+    language: str = Form(default="en-SG"),
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    if language not in {"en-SG", "zh-SG"}:
+        raise HTTPException(status_code=422, detail="Unsupported language.")
+
+    async with session.begin():
+        saved = await accessibility_repository.get_by_user(
+            session=session,
+            user_id=user_id,
+        )
+    preferences = (
+        validate_accessibility_values(
+            saved["values"],
+            reject_unknown_fields=False,
+        )
+        if saved is not None
+        else get_accessibility_defaults()
+    )
+    if not preferences["voice_input_enabled"]:
+        raise HTTPException(
+            status_code=403,
+            detail="Voice input is turned off in accessibility preferences.",
+        )
+
+    content = await audio.read(MAX_AUDIO_BYTES + 1)
+    await audio.close()
+    if len(content) > MAX_AUDIO_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="That recording is too large. Please record a shorter message.",
+        )
+    if not content:
+        raise HTTPException(
+            status_code=422,
+            detail="No audio was received. Please record again or type instead.",
+        )
+
+    declared_mime_type = audio.content_type
+    mime_type = resolve_audio_mime_type(declared_mime_type, content)
+    if mime_type is None:
+        header_signature = content[:8].hex()
+        print(
+            "Unsupported speech upload:",
+            f"content_type={declared_mime_type!r}",
+            f"bytes={len(content)}",
+            f"header={header_signature}",
+        )
+        raise HTTPException(
+            status_code=415,
+            detail=(
+                "Unsupported audio upload. "
+                f"Received Content-Type: {declared_mime_type or 'missing'}, "
+                f"size: {len(content)} bytes. You can type instead."
+            ),
+        )
+
+    try:
+        return await speech_to_text_provider.transcribe(
+            audio=content,
+            mime_type=mime_type,
+            language=language,
+        )
+    except Exception as exc:
+        error_detail = " ".join(str(exc).split())[:500]
+        print(
+            "Speech transcription failed:",
+            type(exc).__name__,
+            error_detail,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="I couldn’t understand that recording. Please try again or type instead.",
+        ) from exc
+
+
+@app.get("/games")
+async def list_games():
+    return {
+        "games": [
+            definition.model_dump(mode="json")
+            for definition in game_service.list_games()
+        ]
+    }
+
+
+@app.post(
+    "/games/{game_id}/sessions",
+    response_model=GameSessionResponse,
+)
+async def start_game(
+    game_id: str,
+    request: StartGameRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    async with session.begin():
+        await conversation_repository.ensure_user(
+            session=session,
+            user_id=user_id,
+        )
+        try:
+            await conversation_repository.ensure_conversation(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+            )
+        except PermissionError as exc:
+            raise HTTPException(
+                status_code=403,
+                detail="Conversation does not belong to this user.",
+            ) from exc
+
+    record, view = await game_service.start_game(
+        session=session,
+        game_id=game_id,
+        user_id=user_id,
+        conversation_id=request.conversation_id,
+        preferences=request.preferences,
+        user_context={},
+    )
+    return GameSessionResponse(
+        session_id=record["id"],
+        game_id=record["game_id"],
+        status=record["status"],
+        view=view,
+    )
+
+
+@app.get(
+    "/game-sessions/{session_id}",
+    response_model=GameSessionResponse,
+)
+async def get_game_session(
+    session_id: str,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    record, view = await game_service.get_session(
+        session=session,
+        session_id=session_id,
+        user_id=user_id,
+        user_context={},
+    )
+    return GameSessionResponse(
+        session_id=record["id"],
+        game_id=record["game_id"],
+        status=record["status"],
+        view=view,
+    )
+
+
+@app.post(
+    "/game-sessions/{session_id}/actions",
+    response_model=GameSessionResponse,
+)
+async def perform_game_action(
+    session_id: str,
+    request: GameActionRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    action = request.action
+    if action.type == "submit_text":
+        safety = await game_safety_service.check_user_input(
+            text=action.text or "",
+        )
+        if safety is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Safety checking is unavailable for text game actions.",
+            )
+        if safety.level != SafetyLevel.NONE:
+            record, view = await game_service.perform_action(
+                session=session,
+                session_id=session_id,
+                user_id=user_id,
+                action=type(action)(type="pause"),
+                user_context={},
+            )
+            async with session.begin():
+                await safety_event_repository.record(
+                    user_id=user_id,
+                    conversation_id=record["conversation_id"],
+                    assessment=safety,
+                    session=session,
+                )
+            return GameSessionResponse(
+                session_id=record["id"],
+                game_id=record["game_id"],
+                status=record["status"],
+                view=view,
+                safety_message=(
+                    safety.response_message
+                    or "Let’s pause the game and focus on your safety."
+                ),
+            )
+
+    record, view = await game_service.perform_action(
+        session=session,
+        session_id=session_id,
+        user_id=user_id,
+        action=action,
+        user_context={},
+    )
+    return GameSessionResponse(
+        session_id=record["id"],
+        game_id=record["game_id"],
+        status=record["status"],
+        view=view,
+    )
 
 
 MEDIA_DIR = BASE_DIR / "media"
@@ -387,6 +717,7 @@ async def get_avatar_catalog():
             "You can change it later."
         ),
         "avatars": get_public_avatar_catalog(),
+        "pairs": get_public_avatar_pairs(),
         "allow_no_avatar": True,
     }
 

@@ -12,6 +12,12 @@ from typing import Any
 
 import chainlit as cl
 import httpx
+try:
+    from frontend.game_renderer import render_game_view
+except ModuleNotFoundError as exc:
+    if exc.name != "frontend":
+        raise
+    from game_renderer import render_game_view
 from chainlit.input_widget import (
     Select,
     Slider,
@@ -40,6 +46,12 @@ def auth_headers() -> dict[str, str]:
     return {
         "X-User-ID": DEV_USER_ID,
     }
+
+
+def normalize_game_command(content: str) -> str:
+    normalized = content.casefold().lstrip("/")
+    normalized = re.sub(r"[^\w\s]", " ", normalized)
+    return " ".join(normalized.split())
 
 
 async def backend_get(path: str) -> Any:
@@ -99,6 +111,23 @@ async def backend_post(
             f"{BACKEND_URL}{path}",
             headers=auth_headers(),
             json=payload,
+        )
+    response.raise_for_status()
+    return response.json()
+
+
+async def backend_upload_audio(
+    *,
+    audio: bytes,
+    mime_type: str,
+    language: str,
+) -> dict[str, Any]:
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        response = await client.post(
+            f"{BACKEND_URL}/speech/transcribe",
+            headers=auth_headers(),
+            data={"language": language},
+            files={"audio": ("recording", audio, mime_type)},
         )
     response.raise_for_status()
     return response.json()
@@ -207,6 +236,63 @@ async def show_persona_settings(
     return dict(settings)
 
 
+def build_accessibility_widgets(
+    *,
+    schema: dict[str, Any],
+    values: dict[str, Any],
+):
+    widgets = []
+    for field in schema["fields"]:
+        key = field["key"]
+        common = {
+            "id": key,
+            "label": field["question"],
+            "description": field.get("instruction", ""),
+        }
+        if field["field_type"] == "boolean":
+            widgets.append(
+                Switch(**common, initial=bool(values.get(key, field["default"])))
+            )
+        else:
+            options = field["options"]
+            current_value = values.get(key, field["default"])
+            labels = [option["label"] for option in options]
+            selected_index = next(
+                (
+                    index
+                    for index, option in enumerate(options)
+                    if option["value"] == current_value
+                ),
+                0,
+            )
+            widgets.append(
+                Select(
+                    **common,
+                    values=labels,
+                    initial_index=selected_index,
+                )
+            )
+    return widgets
+
+
+async def show_accessibility_settings() -> None:
+    schema, saved = await asyncio.gather(
+        backend_get("/accessibility/schema"),
+        backend_get("/users/me/accessibility"),
+    )
+    values = saved.get("values", schema["defaults"])
+    cl.user_session.set("accessibility", values)
+    await cl.ChatSettings(
+        build_accessibility_widgets(schema=schema, values=values)
+    ).send()
+    await cl.Message(
+        content=(
+            "Accessibility preferences are separate from assistant style. "
+            "Audio never plays automatically, and typed chat remains available."
+        )
+    ).send()
+
+
 async def ask_text_field(
     field: dict[str, Any],
     *,
@@ -307,6 +393,88 @@ async def ask_choice_field(
 
         if "value" in payload:
             return payload["value"]
+
+
+async def ask_multiple_choice_field(
+    field: dict[str, Any],
+    *,
+    step: int,
+    total_steps: int,
+) -> list[Any]:
+    """Let the user toggle any number of options before continuing."""
+    selected_values: list[Any] = []
+    maximum_selections = field.get("maximum_selections")
+
+    while True:
+        option_lines = []
+        actions = []
+
+        for option in field["options"]:
+            selected = option["value"] in selected_values
+            marker = "[x]" if selected else "[ ]"
+            option_lines.append(
+                f"- {marker} **{option['label']}**"
+            )
+
+            if (
+                selected
+                or maximum_selections is None
+                or len(selected_values) < maximum_selections
+            ):
+                actions.append(
+                    cl.Action(
+                        name=f"toggle_{field['key']}_{option['value']}",
+                        label=(
+                            f"Remove {option['label']}"
+                            if selected
+                            else f"Choose {option['label']}"
+                        ),
+                        payload={
+                            "field": field["key"],
+                            "value": option["value"],
+                            "decision": "toggle",
+                        },
+                    )
+                )
+
+        content = (
+            f"### Step {step} of {total_steps}\n\n"
+            f"## {field['question']}\n\n"
+            f"{field.get('instruction', '')}\n\n"
+            + "\n".join(option_lines)
+        )
+        actions.append(
+            cl.Action(
+                name=f"finish_{field['key']}",
+                label="Continue",
+                payload={"field": field["key"], "decision": "finish"},
+            )
+        )
+
+        result = await cl.AskActionMessage(
+            content=content,
+            actions=actions,
+            timeout=600,
+        ).send()
+
+        if result is None:
+            continue
+
+        payload = result.get("payload") or {}
+        if payload.get("decision") == "finish":
+            return selected_values
+
+        if payload.get("decision") != "toggle":
+            continue
+
+        value = payload.get("value")
+        if value in selected_values:
+            selected_values.remove(value)
+        elif (
+            maximum_selections is None
+            or len(selected_values) < maximum_selections
+        ):
+            selected_values.append(value)
 
 
 async def ask_persona_field(
@@ -452,10 +620,16 @@ async def ask_schema_field(
             total_steps=total_steps,
         )
 
+    if field_type == "multiple_choice":
+        return await ask_multiple_choice_field(
+            field,
+            step=step,
+            total_steps=total_steps,
+        )
+
     if field_type in {
         "choice",
         "single_choice",
-        "multiple_choice",
         "boolean",
     }:
         return await ask_choice_field(
@@ -518,6 +692,15 @@ def get_option_label(
     if field["field_type"] == "text":
         return str(value) if value else "Not provided"
 
+    if field["field_type"] == "multiple_choice":
+        selected_values = set(value)
+        labels = [
+            option["label"]
+            for option in field.get("options", [])
+            if option["value"] in selected_values
+        ]
+        return ", ".join(labels) if labels else "Not provided"
+
     for option in field.get("options", []):
         if option["value"] == value:
             return option["label"]
@@ -574,17 +757,46 @@ async def confirm_schema_values(
     )
 
 
-async def create_image_element(
-    *,
-    image_url: str,
-    name: str,
+# async def create_image_element(
+#     *,
+#     image_url: str,
+#     name: str,
+# ) -> cl.Image:
+#     """Fetch an image from the backend and return it as a Chainlit media element."""
+#     async with httpx.AsyncClient(
+#         timeout=30.0,
+#         follow_redirects=True,
+#     ) as client:
+#         response = await client.get(image_url)
+#         response.raise_for_status()
+
+#     content_type = response.headers.get(
+#         "content-type",
+#         "",
+#     )
+
+#     if not content_type.startswith("image/"):
+#         raise ValueError(
+#             f"Expected an image, received {content_type}"
+#         )
+
+#     return cl.Image(
+#         name=name,
+#         content=response.content,
+#         display="inline",
+#     )
+
+
+async def create_avatar_image(
+    avatar: dict,
 ) -> cl.Image:
-    """Fetch an image from the backend and return it as a Chainlit media element."""
     async with httpx.AsyncClient(
         timeout=30.0,
         follow_redirects=True,
     ) as client:
-        response = await client.get(image_url)
+        response = await client.get(
+            avatar["portrait_url"]
+        )
         response.raise_for_status()
 
     content_type = response.headers.get(
@@ -598,10 +810,65 @@ async def create_image_element(
         )
 
     return cl.Image(
-        name=name,
+        name=avatar["label"],
         content=response.content,
         display="inline",
+        # size="large",
     )
+
+
+async def show_avatar_pair(
+    avatars: list[dict],
+):
+    if len(avatars) != 2:
+        raise ValueError(
+            "show_avatar_pair expects exactly two avatars."
+        )
+
+    images = []
+    unavailable_labels = []
+    for avatar in avatars:
+        try:
+            images.append(
+                await create_avatar_image(avatar)
+            )
+        except (httpx.HTTPError, ValueError) as exc:
+            print(
+                f"Avatar image for {avatar['id']} could not be loaded:",
+                repr(exc),
+            )
+            unavailable_labels.append(avatar["label"])
+
+    presentation_labels = {
+        "female": "Female-presenting",
+        "male": "Male-presenting",
+    }
+    descriptions = "\n\n".join(
+        (
+            f"**{presentation_labels[avatar['presentation']]} — "
+            f"{avatar['label']}**\n\n"
+            f"{avatar['description']}"
+        )
+        for avatar in avatars
+    )
+    unavailable_message = (
+        "\n\nPicture unavailable for: "
+        + ", ".join(unavailable_labels)
+        + ". You can still select it by name."
+        if unavailable_labels
+        else ""
+    )
+
+    await cl.Message(
+        content=(
+            "# Choose your assistant’s picture\n\n"
+            "Select the picture you feel most comfortable with. "
+            "This choice does not determine the assistant’s personality "
+            "or speaking style.\n\n"
+            f"{descriptions}{unavailable_message}"
+        ),
+        elements=images,
+    ).send()
 
 
 async def show_activity_card(
@@ -704,75 +971,54 @@ async def show_activity_card(
 async def choose_catalog_avatar(
     catalog_response: dict,
 ) -> str | None:
-    """Display the avatar catalog and let the user pick or skip a visual identity."""
-    avatars = catalog_response["avatars"]
+    """Display paired avatars and let the user pick or skip a visual identity."""
+    pairs = catalog_response.get("pairs", [])
+    if not pairs:
+        raise ValueError(
+            "The avatar catalog does not contain any configured pairs."
+        )
+
     index = 0
 
     while True:
-        avatar = avatars[index]
-
-        try:
-            image = await create_image_element(
-                image_url=avatar["portrait_url"],
-                name=avatar["label"],
-            )
-
-            await cl.Message(
-                content=(
-                    f"## {avatar['label']}\n\n"
-                    f"{avatar['description']}"
-                ),
-                elements=[image],
-            ).send()
-
-        except Exception as exc:
-            print("Avatar image error:", exc)
-
-            await cl.Message(
-                content=(
-                    f"## {avatar['label']}\n\n"
-                    f"{avatar['description']}\n\n"
-                    "The picture could not be displayed."
-                )
-            ).send()
+        pair = pairs[index]
+        avatars = pair["avatars"]
+        await show_avatar_pair(avatars)
 
         actions = [
             cl.Action(
-                name="choose_avatar",
+                name=f"choose_avatar_{avatar['id']}",
                 label=f"Choose {avatar['label']}",
                 payload={
                     "decision": "choose",
                     "avatar_id": avatar["id"],
                 },
+            )
+            for avatar in avatars
+        ]
+        actions.extend([
+            cl.Action(
+                name="next_avatar_pair",
+                label="Show another pair",
+                payload={"decision": "next"},
             ),
             cl.Action(
-                name="next_avatar",
-                label="Next picture",
-                payload={
-                    "decision": "next",
-                },
-            ),
-            cl.Action(
-                name="previous_avatar",
-                label="Previous picture",
-                payload={
-                    "decision": "previous",
-                },
+                name="previous_avatar_pair",
+                label="Previous pair",
+                payload={"decision": "previous"},
             ),
             cl.Action(
                 name="no_avatar",
                 label="Use no picture",
-                payload={
-                    "decision": "none",
-                },
+                payload={"decision": "none"},
             ),
-        ]
+        ])
 
         result = await cl.AskActionMessage(
             content=(
-                f"Picture {index + 1} of "
-                f"{len(avatars)}\n\n"
-                "Would you like to use this picture?"
+                f"Pair {index + 1} of {len(pairs)}\n\n"
+                "Choose either picture, browse another pair, or continue "
+                "without a picture."
             ),
             actions=actions,
             timeout=600,
@@ -802,11 +1048,11 @@ async def choose_catalog_avatar(
             return None
 
         if decision == "next":
-            index = (index + 1) % len(avatars)
+            index = (index + 1) % len(pairs)
             continue
 
         if decision == "previous":
-            index = (index - 1) % len(avatars)
+            index = (index - 1) % len(pairs)
             continue
 
 
@@ -1140,12 +1386,16 @@ async def on_chat_start():
             avatar_catalog,
             profile_schema,
             profile,
+            accessibility_schema,
+            accessibility,
         ) = await asyncio.gather(
             backend_get("/users/me/onboarding"),
             backend_get("/persona/schema"),
             backend_get("/avatars/catalog"),
             backend_get("/user-profile/schema"),
             backend_get("/users/me/profile"),
+            backend_get("/accessibility/schema"),
+            backend_get("/users/me/accessibility"),
         )
 
     except httpx.HTTPError as exc:
@@ -1159,24 +1409,27 @@ async def on_chat_start():
         ).send()
         return
 
-    if not status["completed"]:
-        saved = await run_onboarding(
-            status=status,
-            persona_schema=persona_schema,
-            avatar_catalog=avatar_catalog,
-        )
-
-        if saved is None:
+    if accessibility.get("id") is None:
+        accessibility = {
+            "id": None,
+            "version": 1,
+            "values": accessibility_schema["defaults"],
+        }
+        try:
+            accessibility = await backend_put(
+                "/users/me/accessibility",
+                {"values": accessibility_schema["defaults"]},
+            )
+        except httpx.HTTPError as exc:
+            print("Accessibility defaults could not be saved:", repr(exc))
             await cl.Message(
                 content=(
-                    "Setup was not completed. "
-                    "Please restart the application."
+                    "I could not save the recommended accessibility "
+                    "settings. Text chat is still available."
                 )
             ).send()
-            return
 
-        status = saved
-
+    # If the user has not completed profile setup, run the profile wizard first.
     if profile is None:
         profile_values = await run_schema_wizard(
             profile_schema
@@ -1207,9 +1460,32 @@ async def on_chat_start():
             ).send()
             return
 
+    # If the user has not completed onboarding, run the onboarding process.
+    if not status["completed"]:
+        saved = await run_onboarding(
+            status=status,
+            persona_schema=persona_schema,
+            avatar_catalog=avatar_catalog,
+        )
+
+        if saved is None:
+            await cl.Message(
+                content=(
+                    "Setup was not completed. "
+                    "Please restart the application."
+                )
+            ).send()
+            return
+
+        status = saved
+
     cl.user_session.set(
         "persona",
         status["persona"],
+    )
+    cl.user_session.set(
+        "accessibility",
+        accessibility["values"],
     )
 
     cl.user_session.set(
@@ -1272,6 +1548,39 @@ async def on_settings_update(
     settings: dict[str, Any],
 ):
     """Persist user changes made through the settings panel and confirm the update."""
+    if "font_size" in settings:
+        try:
+            schema = await backend_get("/accessibility/schema")
+            values = {}
+            for field in schema["fields"]:
+                key = field["key"]
+                selected = settings.get(key, field["default"])
+                if field["field_type"] == "choice":
+                    selected = next(
+                        (
+                            option["value"]
+                            for option in field["options"]
+                            if option["label"] == selected
+                            or option["value"] == selected
+                        ),
+                        field["default"],
+                    )
+                values[key] = selected
+            saved = await backend_put(
+                "/users/me/accessibility",
+                {"values": values},
+            )
+        except httpx.HTTPError:
+            await cl.Message(
+                content="I could not save accessibility preferences. Please try again."
+            ).send()
+            return
+        cl.user_session.set("accessibility", saved["values"])
+        await cl.Message(
+            content="Your accessibility preferences have been updated."
+        ).send()
+        return
+
     try:
         persona = await backend_put(
             "/users/me/persona",
@@ -1318,6 +1627,27 @@ async def on_message(message: cl.Message):
         return
 
     normalized_message = message.content.strip().casefold()
+    normalized_game_command = normalize_game_command(message.content)
+    if normalized_game_command in {"games", "play a game", "play games"}:
+        await show_game_menu()
+        return
+    if normalized_message in {
+        "accessibility",
+        "accessibility settings",
+        "text and voice settings",
+    }:
+        await show_accessibility_settings()
+        return
+    if normalized_message in {"resume game", "continue game"}:
+        session_id = cl.user_session.get("active_game_session_id")
+        if not session_id:
+            await cl.Message(
+                content="There isn’t a paused game to resume."
+            ).send()
+            return
+        await run_game_session(session_id=session_id)
+        return
+
     if normalized_message in {
         "what do you remember about me",
         "what do you remember about me?",
@@ -1593,6 +1923,11 @@ async def on_message(message: cl.Message):
 
     activity = result.get("activity")
     if activity:
+        if not isinstance(conversation_id, str):
+            await cl.Message(
+                content="I couldn’t attach this activity to a conversation."
+            ).send()
+            return
         await show_activity_card(
             activity=activity,
             conversation_id=conversation_id,
@@ -1656,6 +1991,299 @@ async def on_message(message: cl.Message):
         "chat_history",
         recent_history[-20:],
     )
+
+
+MAX_VOICE_BUFFER_BYTES = 10 * 1024 * 1024
+TRANSCRIPT_CONFIRMATION_TERMS = (
+    "medication",
+    "medicine",
+    "tablet",
+    "pill",
+    "dose",
+    "metformin",
+    "insulin",
+    "warfarin",
+    "aspirin",
+    "paracetamol",
+    "acetaminophen",
+    "amoxicillin",
+    "atorvastatin",
+    "lisinopril",
+    "amlodipine",
+    "-pril",
+    "-olol",
+    "-statin",
+    "chest pain",
+    "chest discomfort",
+    "cannot breathe",
+    "can't breathe",
+    "short of breath",
+    "dizzy",
+    "faint",
+    "overdose",
+    "hurt myself",
+    "kill myself",
+)
+
+
+def voice_transcript_requires_confirmation(
+    *,
+    text: str,
+    preferences: dict[str, Any],
+) -> bool:
+    normalized = text.casefold()
+    return preferences.get("confirm_voice_transcript", True) or any(
+        term in normalized for term in TRANSCRIPT_CONFIRMATION_TERMS
+    )
+
+
+@cl.on_audio_start
+async def on_audio_start():
+    preferences = cl.user_session.get("accessibility") or {}
+    if not preferences.get("voice_input_enabled", True):
+        await cl.Message(
+            content="Voice input is turned off. You can type your message instead."
+        ).send()
+        return False
+    cl.user_session.set("voice_audio_buffer", bytearray())
+    cl.user_session.set("voice_audio_mime", "audio/webm")
+    cl.user_session.set("voice_audio_overflow", False)
+    await cl.Message(
+        content="Recording started. Speak now, then stop the recording when you’re finished."
+    ).send()
+    return True
+
+
+@cl.on_audio_chunk
+async def on_audio_chunk(chunk):
+    if chunk.isStart or cl.user_session.get("voice_audio_buffer") is None:
+        cl.user_session.set("voice_audio_buffer", bytearray())
+        cl.user_session.set("voice_audio_mime", chunk.mimeType)
+        cl.user_session.set("voice_audio_overflow", False)
+    buffer = cl.user_session.get("voice_audio_buffer")
+    if buffer is None:
+        return
+    if len(buffer) + len(chunk.data) > MAX_VOICE_BUFFER_BYTES:
+        cl.user_session.set("voice_audio_overflow", True)
+        return
+    buffer.extend(chunk.data)
+
+
+@cl.on_audio_end
+async def on_audio_end():
+    audio = bytes(cl.user_session.get("voice_audio_buffer") or b"")
+    mime_type = cl.user_session.get("voice_audio_mime") or "audio/webm"
+    overflow = cl.user_session.get("voice_audio_overflow", False)
+    cl.user_session.set("voice_audio_buffer", None)
+    cl.user_session.set("voice_audio_mime", None)
+    cl.user_session.set("voice_audio_overflow", False)
+
+    if overflow:
+        await cl.Message(
+            content="That recording was too large. Please record a shorter message or type instead."
+        ).send()
+        return
+    if not audio:
+        await cl.Message(
+            content="I couldn’t hear a message. Please try again or type instead."
+        ).send()
+        return
+
+    preferences = cl.user_session.get("accessibility") or {}
+    try:
+        transcript = await backend_upload_audio(
+            audio=audio,
+            mime_type=mime_type,
+            language=preferences.get("language", "en-SG"),
+        )
+        audio = b""
+    except httpx.HTTPStatusError as exc:
+        try:
+            detail = exc.response.json().get("detail")
+        except ValueError:
+            detail = None
+        await cl.Message(
+            content=(
+                detail
+                or "The recording could not be transcribed. Please try again or type instead."
+            )
+        ).send()
+        return
+    except httpx.RequestError:
+        await cl.Message(
+            content="The recording could not be sent. Text chat is still available."
+        ).send()
+        return
+
+    text = str(transcript.get("text", "")).strip()
+    if not text:
+        await cl.Message(
+            content="I couldn’t hear a message. Please record again or type instead."
+        ).send()
+        return
+
+    await cl.Message(content=f"**Transcript:** {text}").send()
+    requires_confirmation = voice_transcript_requires_confirmation(
+        text=text,
+        preferences=preferences,
+    )
+    if not requires_confirmation:
+        await on_message(cl.Message(content=text))
+        return
+
+    result = await cl.AskActionMessage(
+        content="Is this transcript correct?",
+        actions=[
+            cl.Action(
+                name="confirm_voice_transcript",
+                label="Yes, send this",
+                payload={"decision": "send"},
+            ),
+            cl.Action(
+                name="edit_voice_transcript",
+                label="Change the words",
+                payload={"decision": "edit"},
+            ),
+            cl.Action(
+                name="retry_voice_recording",
+                label="Record again",
+                payload={"decision": "retry"},
+            ),
+            cl.Action(
+                name="cancel_voice_transcript",
+                label="Cancel",
+                payload={"decision": "cancel"},
+            ),
+        ],
+        timeout=600,
+    ).send()
+    decision = (result.get("payload") or {}).get("decision") if result else None
+    if decision == "send":
+        await on_message(cl.Message(content=text))
+    elif decision == "edit":
+        edited = await cl.AskUserMessage(
+            content="Type the message exactly as you want it sent.",
+            timeout=600,
+        ).send()
+        corrected_text = str((edited or {}).get("output", "")).strip()
+        if corrected_text:
+            await on_message(cl.Message(content=corrected_text))
+    elif decision == "retry":
+        await cl.Message(
+            content="Press the microphone control when you’re ready to record again."
+        ).send()
+
+
+async def show_game_menu() -> None:
+    try:
+        payload = await backend_get("/games")
+    except (httpx.HTTPError, ValueError) as exc:
+        print("Game catalog could not be loaded:", repr(exc))
+        await cl.Message(
+            content="Games are unavailable right now. Please try again later."
+        ).send()
+        return
+
+    games = payload.get("games", [])
+    actions = [
+        cl.Action(
+            name="start_registered_game",
+            label=game["title"],
+            payload={"game_id": game["id"]},
+        )
+        for game in games
+        if game.get("enabled")
+    ]
+    if not actions:
+        await cl.Message(content="There are no games available right now.").send()
+        return
+    actions.append(
+        cl.Action(
+            name="close_game_menu",
+            label="Return to chat",
+            payload={"game_id": None},
+        )
+    )
+    selected = await cl.AskActionMessage(
+        content="# Choose a game",
+        actions=actions,
+        timeout=600,
+    ).send()
+    game_id = (selected.get("payload") or {}).get("game_id") if selected else None
+    if not isinstance(game_id, str):
+        return
+
+    conversation_id = cl.user_session.get("conversation_id")
+    try:
+        started = await backend_post(
+            f"/games/{game_id}/sessions",
+            {
+                "conversation_id": conversation_id,
+                "preferences": {},
+            },
+        )
+    except (httpx.HTTPError, ValueError) as exc:
+        print("Game could not be started:", repr(exc))
+        await cl.Message(
+            content="I couldn’t start that game just now. Please try again."
+        ).send()
+        return
+
+    session_id = started["session_id"]
+    cl.user_session.set("active_game_session_id", session_id)
+    await run_game_session(
+        session_id=session_id,
+        response=started,
+    )
+
+
+async def run_game_session(
+    *,
+    session_id: str,
+    response: dict[str, Any] | None = None,
+) -> None:
+    if response is None:
+        try:
+            response = await backend_get(f"/game-sessions/{session_id}")
+        except (httpx.HTTPError, ValueError) as exc:
+            print("Game session could not be resumed:", repr(exc))
+            await cl.Message(
+                content="I couldn’t reopen that game session."
+            ).send()
+            cl.user_session.set("active_game_session_id", None)
+            return
+
+            assert response is not None
+    current = response
+    while True:
+        action = await render_game_view(
+            current["view"],
+            status=current["status"],
+        )
+        if action is None:
+            return
+
+        try:
+            current = await backend_post(
+                f"/game-sessions/{session_id}/actions",
+                {"action": action},
+            )
+        except (httpx.HTTPError, ValueError) as exc:
+            print("Game action failed:", repr(exc))
+            await cl.Message(
+                content="I couldn’t update the game just now."
+            ).send()
+            return
+
+        if current.get("safety_message"):
+            await cl.Message(content=current["safety_message"]).send()
+        if current["status"] in {"completed", "cancelled"}:
+            await render_game_view(
+                current["view"],
+                status=current["status"],
+            )
+            cl.user_session.set("active_game_session_id", None)
+            return
 
 
 async def ask_text_field(

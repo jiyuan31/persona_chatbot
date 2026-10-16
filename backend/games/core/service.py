@@ -1,0 +1,201 @@
+from typing import Any
+
+from fastapi import HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .models import GameAction, GameStatus, GameView
+from .registry import GameRegistry, game_registry
+from .repository import GameSessionRepository
+
+
+class GameService:
+    def __init__(
+        self,
+        *,
+        repository: GameSessionRepository,
+        registry: GameRegistry = game_registry,
+    ) -> None:
+        self.repository = repository
+        self.registry = registry
+
+    def list_games(self):
+        return [game.definition for game in self.registry.list_enabled()]
+
+    async def start_game(
+        self,
+        *,
+        session: AsyncSession,
+        game_id: str,
+        user_id: str,
+        conversation_id: str,
+        preferences: dict[str, Any],
+        user_context: dict[str, Any],
+    ) -> tuple[dict[str, Any], GameView]:
+        game = self._get_enabled_game(game_id)
+        state = await game.create_initial_state(
+            user_id=user_id,
+            preferences=preferences,
+        )
+        state = await game.validate_state(state)
+        async with session.begin():
+            record = await self.repository.create(
+                session=session,
+                user_id=user_id,
+                conversation_id=conversation_id,
+                game_id=game_id,
+                game_version=game.definition.version,
+                state=state,
+            )
+        view = await game.render(state=state, user_context=user_context)
+        return record, view
+
+    async def get_session(
+        self,
+        *,
+        session: AsyncSession,
+        session_id: str,
+        user_id: str,
+        user_context: dict[str, Any],
+    ) -> tuple[dict[str, Any], GameView]:
+        async with session.begin():
+            record = await self.repository.get(
+                session=session,
+                session_id=session_id,
+                user_id=user_id,
+            )
+        if record is None:
+            raise HTTPException(status_code=404, detail="Game session not found.")
+        game = self._get_registered_game(record["game_id"])
+        state = await self._migrate_and_validate(game, record)
+        view = await game.render(state=state, user_context=user_context)
+        return record, view
+
+    async def perform_action(
+        self,
+        *,
+        session: AsyncSession,
+        session_id: str,
+        user_id: str,
+        action: GameAction,
+        user_context: dict[str, Any],
+    ) -> tuple[dict[str, Any], GameView]:
+        async with session.begin():
+            record = await self.repository.get_record_for_update(
+                session=session,
+                session_id=session_id,
+                user_id=user_id,
+            )
+            if record is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Game session not found.",
+                )
+
+            game = self._get_registered_game(record.game_id)
+            if record.status in {"completed", "cancelled"}:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This game session is already finished.",
+                )
+            if action.type == "resume" and record.status != "paused":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Only paused game sessions can be resumed.",
+                )
+            if action.type == "pause" and record.status != "active":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Only active game sessions can be paused.",
+                )
+            if record.status == "paused" and action.type not in {
+                "resume",
+                "end",
+            }:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Resume the game before sending an action.",
+                )
+
+            game_state = dict(record.state)
+            if record.game_version < game.definition.version:
+                game_state = await game.migrate_state(
+                    state=game_state,
+                    from_version=record.game_version,
+                )
+            elif record.game_version > game.definition.version:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This game session was created by a newer game version.",
+                )
+            game_state = await game.validate_state(game_state)
+
+            if action.type == "pause":
+                updated_state = game_state
+                status: GameStatus = "paused"
+            elif action.type == "resume":
+                updated_state = game_state
+                status = "active"
+            elif action.type == "end":
+                updated_state = await game.handle_action(
+                    state=game_state,
+                    action=action,
+                    user_context=user_context,
+                )
+                status = "cancelled"
+            else:
+                updated_state = await game.handle_action(
+                    state=game_state,
+                    action=action,
+                    user_context=user_context,
+                )
+                status = (
+                    "completed"
+                    if await game.is_complete(updated_state)
+                    else "active"
+                )
+
+            updated_state = await game.validate_state(updated_state)
+            saved = await self.repository.update(
+                session=session,
+                record=record,
+                state=updated_state,
+                status=status,
+                game_version=game.definition.version,
+            )
+
+        view = await game.render(
+            state=updated_state,
+            user_context=user_context,
+        )
+        return saved, view
+
+    def _get_enabled_game(self, game_id: str):
+        game = self._get_registered_game(game_id)
+        if not game.definition.enabled:
+            raise HTTPException(status_code=404, detail="Game is not available.")
+        return game
+
+    def _get_registered_game(self, game_id: str):
+        try:
+            game = self.registry.get(game_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Game not found.") from exc
+        return game
+
+    async def _migrate_and_validate(
+        self,
+        game,
+        record: dict[str, Any],
+    ) -> dict[str, Any]:
+        state = record["state"]
+        if record["game_version"] > game.definition.version:
+            raise HTTPException(
+                status_code=409,
+                detail="This game session was created by a newer game version.",
+            )
+        if record["game_version"] < game.definition.version:
+            state = await game.migrate_state(
+                state=state,
+                from_version=record["game_version"],
+            )
+        return await game.validate_state(state)

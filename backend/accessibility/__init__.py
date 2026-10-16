@@ -1,0 +1,1 @@
+"""User-controlled display, language, and voice-input preferences."""

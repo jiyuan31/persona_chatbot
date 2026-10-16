@@ -96,17 +96,20 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
             PersonaOption(
                 value="short",
                 label="Short",
-                description="A few clear sentences.",
+                description="A few clear sentences (up to 50 words).",
+                prompt_value="Respond in up to 50 words.",
             ),
             PersonaOption(
                 value="balanced",
                 label="Balanced",
-                description="Some explanation, but not too much.",
+                description="Some explanation, but not too much (up to 100 words).",
+                prompt_value="Respond in up to 100 words.",
             ),
             PersonaOption(
                 value="detailed",
                 label="Detailed",
-                description="More explanation and examples.",
+                description="More explanation and examples (up to 200 words).",
+                prompt_value="Respond in up to 200 words.",
             ),
         ),
     ),

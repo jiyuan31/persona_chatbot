@@ -64,6 +64,13 @@ def render_persona_instruction(
 
         lines.append(f"- {label}: {formatted_value}")
 
+    if values["response_length"] == "short":
+        lines.append("- Keep replies to 50 words or fewer.")
+    elif values["response_length"] == "balanced":
+        lines.append("- Keep replies to 100 words or fewer.")
+    elif values["response_length"] == "detailed":
+        lines.append("- Keep replies to 200 words or fewer.")
+
     if values["ask_before_advice"]:
         lines.append(
             "- Ask permission only before unsolicited optional advice "

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A blue teacup filled with tea">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M65 93h104v41c0 34-22 56-52 56s-52-22-52-56V93Z" fill="#77a9d0"/>
+  <path d="M169 106h17c29 0 29 44 0 44h-17" fill="none" stroke="#4f7fa4" stroke-width="13"/>
+  <path d="M60 89h115" stroke="#4f7fa4" stroke-width="12" stroke-linecap="round"/>
+  <path d="M82 88c7-13 15-13 22 0m12 0c7-13 15-13 22 0" fill="none" stroke="#a56a45" stroke-width="7" stroke-linecap="round"/>
+  <path d="M47 197h141" stroke="#8c6b50" stroke-width="10" stroke-linecap="round"/>
+  <path d="M92 69c-10-12 9-15 0-28m38 28c-10-12 9-15 0-28" fill="none" stroke="#d99a66" stroke-width="6" stroke-linecap="round"/>
+</svg>
