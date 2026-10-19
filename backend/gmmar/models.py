@@ -106,6 +106,11 @@ class ResponseDraft(BaseModel):
         default_factory=list,
         max_length=5,
     )
+    # Ids such as "S1" of approved knowledge sources the draft relied on.
+    source_ids: list[str] = Field(
+        default_factory=list,
+        max_length=6,
+    )
 
 
 class GMMARResult(BaseModel):
@@ -116,3 +121,10 @@ class GMMARResult(BaseModel):
 
     needs_escalation: bool = False
     suggestions: list[Suggestion] = Field(default_factory=list)
+    source_ids: list[str] = Field(default_factory=list)
+    # Journaling limits the first draft broke ("therapy_technique", …),
+    # recorded for evaluation; empty when the reply passed as generated.
+    journal_adjustments: list[str] = Field(default_factory=list)
+    # Whether a follow-up question was allowed this turn and why
+    # ("allowed", "blocked:venting", ...), recorded for evaluation.
+    question_policy: str | None = None

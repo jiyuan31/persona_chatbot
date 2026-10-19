@@ -1,0 +1,317 @@
+import asyncio
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from typing import TypeVar
+
+from pydantic import BaseModel
+
+from .circuit_breaker import CircuitBreaker
+from .models import (
+    FailureType,
+    LLMTask,
+    ModelRoute,
+    RoutedResult,
+    RoutingAttempt,
+)
+from .provider import (
+    InvalidModelOutputError,
+    LLMProvider,
+    ModelContents,
+    NonRetryableLLMError,
+    RetryableLLMError,
+)
+
+
+logger = logging.getLogger(__name__)
+T = TypeVar("T", bound=BaseModel)
+R = TypeVar("R")
+RouteCall = Callable[[LLMProvider, ModelRoute], Awaitable[R]]
+
+
+class AllModelsUnavailableError(RuntimeError):
+    def __init__(
+        self,
+        message: str,
+        *,
+        task: LLMTask,
+        attempts: list[RoutingAttempt],
+    ) -> None:
+        self.task = task
+        self.attempts = attempts
+        super().__init__(message)
+
+
+class ModelRouter:
+    def __init__(
+        self,
+        *,
+        providers: dict[str, LLMProvider],
+        routes: dict[LLMTask, list[ModelRoute]],
+        circuit_breaker: CircuitBreaker,
+        total_timeout_seconds: float = 55.0,
+    ) -> None:
+        if total_timeout_seconds <= 0:
+            raise ValueError("total_timeout_seconds must be positive.")
+        self.providers = providers
+        self.routes = {
+            task: sorted(task_routes, key=lambda route: route.priority)
+            for task, task_routes in routes.items()
+        }
+        self.circuit_breaker = circuit_breaker
+        self.total_timeout_seconds = total_timeout_seconds
+
+        concurrency: dict[tuple[str, str], int] = {}
+        for task_routes in self.routes.values():
+            for route in task_routes:
+                if route.provider not in self.providers:
+                    raise ValueError(
+                        f"No provider is registered for {route.provider!r}."
+                    )
+                key = (route.provider, route.model)
+                current = concurrency.get(key, route.maximum_concurrency)
+                concurrency[key] = min(current, route.maximum_concurrency)
+        self._semaphores = {
+            key: asyncio.Semaphore(limit)
+            for key, limit in concurrency.items()
+        }
+
+    async def generate_structured(
+        self,
+        *,
+        task: LLMTask,
+        contents: ModelContents,
+        system_instruction: str,
+        response_schema: type[T],
+        temperature: float = 0.3,
+        required_capabilities: set[str] | None = None,
+    ) -> RoutedResult[T]:
+        async def call(provider: LLMProvider, route: ModelRoute) -> T:
+            return await self._call_route(
+                route=route,
+                call=lambda: provider.generate_structured(
+                    model=route.model,
+                    contents=contents,
+                    system_instruction=system_instruction,
+                    response_schema=response_schema,
+                    temperature=temperature,
+                ),
+            )
+
+        return await self._route_request(
+            task=task,
+            required_capabilities=(
+                required_capabilities
+                or {"text", "structured_output"}
+            ),
+            call=call,
+        )
+
+    async def generate_text(
+        self,
+        *,
+        task: LLMTask,
+        contents: ModelContents,
+        temperature: float = 0.0,
+        required_capabilities: set[str] | None = None,
+    ) -> RoutedResult[str]:
+        async def call(provider: LLMProvider, route: ModelRoute) -> str:
+            return await self._call_route(
+                route=route,
+                call=lambda: provider.generate_text(
+                    model=route.model,
+                    contents=contents,
+                    temperature=temperature,
+                ),
+            )
+
+        return await self._route_request(
+            task=task,
+            required_capabilities=(
+                required_capabilities or {"text"}
+            ),
+            call=call,
+        )
+
+    async def _route_request(
+        self,
+        *,
+        task: LLMTask,
+        required_capabilities: set[str],
+        call: RouteCall[R],
+    ) -> RoutedResult[R]:
+        task_routes = [
+            route
+            for route in self.routes.get(task, [])
+            if (
+                route.enabled
+                and required_capabilities.issubset(route.capabilities)
+            )
+        ]
+        if not task_routes:
+            raise AllModelsUnavailableError(
+                f"No compatible model route is configured for {task.value}.",
+                task=task,
+                attempts=[],
+            )
+
+        attempts: list[RoutingAttempt] = []
+        try:
+            async with asyncio.timeout(self.total_timeout_seconds):
+                for route in task_routes:
+                    if not await self.circuit_breaker.is_available(
+                        provider=route.provider,
+                        model=route.model,
+                    ):
+                        logger.info(
+                            "Skipping model with open circuit: task=%s provider=%s model=%s",
+                            task.value,
+                            route.provider,
+                            route.model,
+                        )
+                        continue
+
+                    provider = self.providers[route.provider]
+                    for attempt_number in range(route.maximum_attempts):
+                        started_at = time.monotonic()
+                        try:
+                            value = await call(provider, route)
+                        except RetryableLLMError as exc:
+                            latency_ms = int(
+                                (time.monotonic() - started_at) * 1000
+                            )
+                            attempts.append(
+                                RoutingAttempt(
+                                    provider=route.provider,
+                                    model=route.model,
+                                    succeeded=False,
+                                    latency_ms=latency_ms,
+                                    failure_type=FailureType.RETRYABLE,
+                                    error_code=exc.status_code,
+                                )
+                            )
+                            await self.circuit_breaker.record_failure(
+                                provider=route.provider,
+                                model=route.model,
+                                cooldown_override=exc.retry_after_seconds,
+                            )
+                            logger.warning(
+                                "Retryable model failure: task=%s provider=%s model=%s status=%s latency_ms=%d",
+                                task.value,
+                                route.provider,
+                                route.model,
+                                exc.status_code,
+                                latency_ms,
+                            )
+                            if attempt_number + 1 < route.maximum_attempts:
+                                retry_after = exc.retry_after_seconds
+                                if retry_after is not None and retry_after > 3.0:
+                                    break
+                                delay = min(
+                                    retry_after
+                                    if retry_after is not None
+                                    else 2**attempt_number,
+                                    3.0,
+                                )
+                                await asyncio.sleep(delay)
+                            continue
+                        except InvalidModelOutputError:
+                            latency_ms = int(
+                                (time.monotonic() - started_at) * 1000
+                            )
+                            attempts.append(
+                                RoutingAttempt(
+                                    provider=route.provider,
+                                    model=route.model,
+                                    succeeded=False,
+                                    latency_ms=latency_ms,
+                                    failure_type=FailureType.INVALID_OUTPUT,
+                                )
+                            )
+                            logger.warning(
+                                "Invalid structured output: task=%s provider=%s model=%s latency_ms=%d",
+                                task.value,
+                                route.provider,
+                                route.model,
+                                latency_ms,
+                            )
+                            raise
+                        except NonRetryableLLMError as exc:
+                            attempts.append(
+                                RoutingAttempt(
+                                    provider=route.provider,
+                                    model=route.model,
+                                    succeeded=False,
+                                    latency_ms=int(
+                                        (time.monotonic() - started_at) * 1000
+                                    ),
+                                    failure_type=FailureType.NON_RETRYABLE,
+                                    error_code=exc.status_code,
+                                )
+                            )
+                            logger.error(
+                                "Non-retryable model failure: task=%s provider=%s model=%s status=%s",
+                                task.value,
+                                route.provider,
+                                route.model,
+                                exc.status_code,
+                            )
+                            raise
+                        else:
+                            attempts.append(
+                                RoutingAttempt(
+                                    provider=route.provider,
+                                    model=route.model,
+                                    succeeded=True,
+                                    latency_ms=int(
+                                        (time.monotonic() - started_at) * 1000
+                                    ),
+                                )
+                            )
+                            await self.circuit_breaker.record_success(
+                                provider=route.provider,
+                                model=route.model,
+                            )
+                            logger.info(
+                                "Model request succeeded: task=%s provider=%s model=%s attempts=%d fallback=%s latencies_ms=%s",
+                                task.value,
+                                route.provider,
+                                route.model,
+                                len(attempts),
+                                len(attempts) > 1,
+                                [attempt.latency_ms for attempt in attempts],
+                            )
+                            return RoutedResult[R](
+                                value=value,
+                                provider=route.provider,
+                                model=route.model,
+                                attempts=attempts,
+                            )
+        except TimeoutError as exc:
+            raise AllModelsUnavailableError(
+                "The total model routing timeout was exceeded.",
+                task=task,
+                attempts=attempts,
+            ) from exc
+
+        raise AllModelsUnavailableError(
+            "All compatible models are currently unavailable.",
+            task=task,
+            attempts=attempts,
+        )
+
+    async def _call_route(
+        self,
+        *,
+        route: ModelRoute,
+        call: Callable[[], Awaitable[R]],
+    ) -> R:
+        try:
+            async with self._semaphores[(route.provider, route.model)]:
+                async with asyncio.timeout(route.timeout_seconds):
+                    return await call()
+        except TimeoutError as exc:
+            raise RetryableLLMError(
+                "The model request timed out.",
+                status_code=504,
+            ) from exc

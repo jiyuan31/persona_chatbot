@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 from .models import ActivityReadiness, ReadinessStatus
@@ -182,32 +183,25 @@ def activity_request_cancelled(message: str) -> bool:
 
 
 def parse_readiness_answer(field: str, message: str) -> bool | None:
-    normalized = message.casefold().strip(" .,!?")
-    negative_starts = (
-        "no",
-        "nope",
-        "not really",
-        "i can't",
-        "i cannot",
-        "can't",
-        "cannot",
-        "unable",
+    normalized = (
+        message.casefold()
+        .replace("’", "'")
+        .strip(" .,!?")
     )
-    affirmative_starts = (
-        "yes",
-        "yeah",
-        "yep",
-        "sure",
-    )
-    if normalized.startswith(negative_starts):
+    # Uncertain answers must stay unknown so the question is asked again.
+    if re.match(r"(not sure|unsure|i'm not sure|i am not sure|maybe)\b", normalized):
+        return None
+    if re.match(
+        r"(no|nope|not really|i can't|i cannot|i do not|i don't"
+        r"|can't|cannot|unable)\b",
+        normalized,
+    ):
         return False
-    if normalized.startswith(affirmative_starts):
+    if re.match(r"(yes|yeah|yep|sure)\b", normalized):
         return True
     if field == "can_walk_independently":
         if normalized.startswith(("i can", "i do")):
             return True
-        if normalized.startswith(("i cannot", "i can't", "i don’t", "i don't")):
-            return False
         if "with my cane" in normalized or "with my walker" in normalized:
             return True
     elif field == "recent_surgery":

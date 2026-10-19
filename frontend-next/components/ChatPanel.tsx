@@ -1,0 +1,506 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAccessibilityValues } from "@/hooks/useAccessibility";
+import { useConversation } from "@/hooks/useConversations";
+import { useSendMessage, useSendingIds } from "@/hooks/useSendMessage";
+import { endPrivateSession } from "@/hooks/usePrivateSession";
+import { isVoiceSupported } from "@/hooks/useVoiceRecorder";
+import { getActiveGame } from "@/lib/activeGame";
+import { api, ApiError } from "@/lib/api";
+import { writeDraft } from "@/lib/drafts";
+import { setLastOpened } from "@/lib/lastOpened";
+import { keys } from "@/lib/queryKeys";
+import type { ChatInteraction, ChatMessage, ConversationDetail, PrivacyMode, SessionType } from "@/lib/types";
+import { displayTitle } from "./ConversationListItem";
+import { GamePanel } from "./GamePanel";
+import { LiveAnnouncer } from "./LiveAnnouncer";
+import { MemoryOffers } from "./MemoryOffers";
+import { MessageBubble } from "./MessageBubble";
+import { MessageComposer } from "./MessageComposer";
+import { JournalSummaryCard } from "./JournalSummaryCard";
+import { PrivacyBanner, PrivacyChoice } from "./PrivacyMode";
+import { ReplyControls } from "./ReplyControls";
+import { PurposeChoice } from "./SessionStart";
+
+const NEAR_BOTTOM_PX = 120;
+
+const GAME_COMMANDS = new Set(["games", "play a game", "play games"]);
+const RESUME_COMMANDS = new Set(["resume game", "continue game"]);
+const normalizeCommand = (text: string) =>
+  text.toLowerCase().replace(/^\/+/, "").replace(/[^\p{L}\p{N}_\s]/gu, " ").split(/\s+/).filter(Boolean).join(" ");
+
+function useThinkingSeconds(active: boolean) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    setSeconds(0);
+    const start = Date.now();
+    const t = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [active]);
+  return seconds;
+}
+
+/** `conversationId === null` is the empty "new conversation" screen (created lazily on first send). */
+export function ChatPanel({ conversationId }: { conversationId: string | null }) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  const detail = useConversation(conversationId ?? undefined);
+  const send = useSendMessage();
+  const sendingIds = useSendingIds();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [composerKey, setComposerKey] = useState(0);
+  const [announcement, setAnnouncement] = useState("");
+  const [loadingOlder, setLoadingOlder] = useState(false);
+
+  const onboarding = useQuery({ queryKey: keys.onboarding, queryFn: api.onboarding, staleTime: 5 * 60_000 });
+  const assistantName = String(
+    (onboarding.data?.persona as { values?: { display_name?: string } } | null)?.values?.display_name ??
+      onboarding.data?.avatar?.display_name ??
+      "Assistant",
+  );
+  const avatarUrl = onboarding.data?.avatar?.thumbnail_url ?? onboarding.data?.avatar?.portrait_url;
+
+  const data = detail.data;
+
+  // A new conversation starts with a choice: saved, or a private session.
+  const [chosenMode, setChosenMode] = useState<PrivacyMode | null>(null);
+  const mode: PrivacyMode | null = conversationId === null ? chosenMode : (data?.privacy_mode ?? (data ? "saved" : null));
+  const isPrivate = mode === "ephemeral";
+  // ...and before that: what would you like to do?
+  const [chosenPurpose, setChosenPurpose] = useState<SessionType | null>(null);
+  const sessionType: SessionType = conversationId === null ? (chosenPurpose ?? "talk") : (data?.session_type ?? "talk");
+
+  // Voice input: allowed by the user's settings and possible in this browser.
+  const accessibility = useAccessibilityValues();
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  useEffect(() => setVoiceSupported(isVoiceSupported()), []);
+  const voiceLanguage =
+    voiceSupported && accessibility.data && accessibility.data.voice_input_enabled !== false
+      ? (accessibility.data.language ?? "en-SG")
+      : null;
+  const sending = conversationId !== null && sendingIds.includes(conversationId);
+  const thinkingSeconds = useThinkingSeconds(sending);
+
+  const heading = useRef<HTMLHeadingElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const nearBottom = useRef(true);
+  const [showJump, setShowJump] = useState(false);
+  const lastAssistantId = useRef<string | null | undefined>(undefined);
+
+  // --- selection side effects -------------------------------------------------
+  // Private sessions are never remembered as "last opened".
+  useEffect(() => {
+    if (conversationId && data && data.privacy_mode !== "ephemeral") setLastOpened(conversationId);
+  }, [conversationId, data]);
+
+  useEffect(() => {
+    const err = detail.error as ApiError | null;
+    if (err?.status === 404) {
+      setLastOpened(null);
+    }
+  }, [detail.error]);
+
+  // Focus the heading once per switch; announce which conversation opened.
+  const announcedOpen = useRef(false);
+  useEffect(() => {
+    if (!data || announcedOpen.current) return;
+    announcedOpen.current = true;
+    heading.current?.focus();
+    setAnnouncement(`Opened conversation: ${displayTitle(data.title)}`);
+  }, [data]);
+
+  // --- announce replies (never history) --------------------------------------
+  useEffect(() => {
+    if (!data) return;
+    const lastAssistant = [...data.messages].reverse().find((m) => m.role === "assistant");
+    if (lastAssistantId.current === undefined) {
+      lastAssistantId.current = lastAssistant?.id ?? null; // baseline: existing history is not read out
+      return;
+    }
+    if (lastAssistant && lastAssistant.id !== lastAssistantId.current) {
+      lastAssistantId.current = lastAssistant.id;
+      setAnnouncement(`${assistantName} replied: ${lastAssistant.content}`);
+    }
+  }, [data, assistantName]);
+
+  // --- scrolling --------------------------------------------------------------
+  const scrollToBottom = useCallback(() => {
+    const el = scroller.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    setShowJump(false);
+  }, []);
+
+  const messageCount = data?.messages.length ?? 0;
+  const prepending = useRef(false);
+  useLayoutEffect(() => {
+    if (prepending.current) return; // keep position while older messages load
+    if (nearBottom.current) scrollToBottom();
+    else if (messageCount) setShowJump(true);
+  }, [messageCount, sending, scrollToBottom]);
+
+  const onScroll = () => {
+    const el = scroller.current;
+    if (!el) return;
+    nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
+    if (nearBottom.current) setShowJump(false);
+  };
+
+  const loadOlder = async () => {
+    if (!data || !conversationId || !data.messages.length || loadingOlder) return;
+    const el = scroller.current;
+    const before = el ? el.scrollHeight - el.scrollTop : 0;
+    setLoadingOlder(true);
+    prepending.current = true;
+    try {
+      const page = await api.olderMessages(conversationId, data.messages[0].id);
+      qc.setQueryData<ConversationDetail>(
+        keys.detail(conversationId),
+        (d) => d && { ...d, messages: [...page.messages, ...d.messages], has_older_messages: page.has_older_messages },
+      );
+      requestAnimationFrame(() => {
+        if (el) el.scrollTop = el.scrollHeight - before;
+        prepending.current = false;
+      });
+    } catch {
+      prepending.current = false;
+      setNotice("We could not load earlier messages. Please try again.");
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  // --- sending ----------------------------------------------------------------
+  const handleSendError = useCallback(
+    (err: unknown) => {
+      const e = err as ApiError;
+      if (e?.code === "CONVERSATION_NOT_FOUND") {
+        setLastOpened(null);
+        router.replace("/chat");
+      } else if (e?.code === "ONBOARDING_REQUIRED" || e?.code === "PERSONA_ONBOARDING_REQUIRED") {
+        router.replace("/setup");
+      } else if (e?.status === 429) {
+        setNotice(
+          e.retryAfter
+            ? `Please wait a moment (about ${e.retryAfter} seconds) and try again.`
+            : "Please wait a moment and try again.",
+        );
+      } else {
+        setNotice("Your message could not be sent. You can try again.");
+      }
+    },
+    [router],
+  );
+
+  // Lazy creation: the row exists only once there is a first message (or game).
+  const createConversation = async () => {
+    const created = await api.createConversation(chosenMode ?? "saved", chosenPurpose ?? "talk");
+    qc.setQueryData<ConversationDetail>(keys.detail(created.id), {
+      ...created,
+      messages: [],
+      has_older_messages: false,
+    });
+    qc.invalidateQueries({ queryKey: keys.lists }); // show it in the sidebar right away
+    router.replace(`/chat/${created.id}`);
+    return created.id;
+  };
+
+  // --- games ------------------------------------------------------------------
+  // Games are recorded against a conversation, so the panel needs a real id.
+  const [game, setGame] = useState<{ resume: string | null } | null>(() =>
+    conversationId && qc.getQueryData(keys.openGame(conversationId)) ? { resume: null } : null,
+  );
+  const [pausedGame, setPausedGame] = useState<string | null>(null);
+  useEffect(() => {
+    if (conversationId) qc.removeQueries({ queryKey: keys.openGame(conversationId) });
+    setPausedGame(conversationId ? getActiveGame(conversationId) : null);
+  }, [conversationId, game, qc]);
+
+  // The message list remounts when a game closes: show the latest messages again.
+  useLayoutEffect(() => {
+    if (!game) scrollToBottom();
+  }, [game, scrollToBottom]);
+
+  const closeGames = () => {
+    setGame(null);
+    heading.current?.focus(); // the button that had focus is gone
+  };
+
+  const openGames = async (resume: string | null = null) => {
+    setNotice(null);
+    if (conversationId === null) {
+      try {
+        const id = await createConversation();
+        // The panel for the new id mounts after navigation; tell it to open the menu.
+        qc.setQueryData(keys.openGame(id), true);
+      } catch (err) {
+        handleSendError(err);
+      }
+      return;
+    }
+    setGame({ resume });
+  };
+
+  const submit = async (text: string) => {
+    setNotice(null);
+    // Typed shortcuts from the Chainlit app.
+    const command = normalizeCommand(text);
+    if (GAME_COMMANDS.has(command)) return openGames();
+    if (RESUME_COMMANDS.has(command)) {
+      if (pausedGame) return openGames(pausedGame);
+      setNotice("There isn’t a paused game to resume.");
+      return;
+    }
+
+    let id = conversationId;
+    if (id === null) {
+      try {
+        id = await createConversation();
+      } catch (err) {
+        writeDraft("new", text); // nothing is lost if creation fails
+        setComposerKey((k) => k + 1);
+        handleSendError(err);
+        return;
+      }
+    }
+    send.mutate({ conversationId: id, text, tempId: `temp-${crypto.randomUUID()}` }, { onError: handleSendError });
+  };
+
+  const dropMessage = (m: ChatMessage) => {
+    if (!conversationId) return;
+    qc.setQueryData<ConversationDetail>(
+      keys.detail(conversationId),
+      (d) => d && { ...d, messages: d.messages.filter((x) => x.id !== m.id) },
+    );
+  };
+
+  const retry = (m: ChatMessage) => {
+    if (!conversationId) return;
+    dropMessage(m);
+    send.mutate(
+      {
+        conversationId,
+        text: m.content,
+        interaction: m.metadata?.interaction,
+        tempId: `temp-${crypto.randomUUID()}`,
+      },
+      { onError: handleSendError },
+    );
+  };
+
+  const replyWith = (interaction: ChatInteraction, label: string) => {
+    if (!conversationId) return;
+    setNotice(null);
+    send.mutate(
+      { conversationId, text: label, interaction, tempId: `temp-${crypto.randomUUID()}` },
+      { onError: handleSendError },
+    );
+  };
+
+  const restore = async () => {
+    if (!conversationId) return;
+    try {
+      await api.updateConversation(conversationId, { status: "active" });
+      qc.invalidateQueries({ queryKey: keys.lists });
+      qc.invalidateQueries({ queryKey: keys.detail(conversationId) });
+    } catch {
+      setNotice("We could not restore this conversation. Please try again.");
+    }
+  };
+
+  const choose = (picked: PrivacyMode) => {
+    setChosenMode(picked);
+    setAnnouncement(picked === "ephemeral" ? "Private session. This conversation will not be added to your history." : "Saved conversation.");
+  };
+
+  // The composer only renders after the choice; move focus to it then.
+  useEffect(() => {
+    if (chosenMode) document.getElementById("composer-input")?.focus();
+  }, [chosenMode]);
+
+  const endSession = async () => {
+    if (!conversationId) return;
+    await endPrivateSession(qc, conversationId);
+    setAnnouncement("Private session ended. The conversation was deleted.");
+    router.push("/chat/new");
+  };
+
+  // --- render -----------------------------------------------------------------
+  const notFound = (detail.error as ApiError | null)?.status === 404;
+  const title = conversationId === null ? "New conversation" : displayTitle(data?.title ?? null);
+  const archived = data?.status === "archived";
+  const choosing = conversationId === null && (chosenPurpose === null || chosenMode === null);
+  // Reply controls follow the latest reply, never a safety message.
+  const lastMessage = data?.messages.filter((m) => m.role !== "system").at(-1);
+  const showReplyControls =
+    conversationId !== null &&
+    !archived &&
+    !sending &&
+    lastMessage?.role === "assistant" &&
+    (lastMessage.metadata?.safety_level ?? "none") === "none";
+  const justPaused = lastMessage?.role === "assistant" && lastMessage.metadata?.interaction === "pause";
+
+  return (
+    <>
+      <header className="panel-header">
+        <Link className="btn back-link" href="/chat">
+          ← Conversations
+        </Link>
+        <h2 ref={heading} tabIndex={-1}>
+          {title}
+        </h2>
+        {!game && !notFound && !archived && !choosing && (conversationId === null || data) && (
+          <button className="btn header-action" onClick={() => openGames()}>
+            Play a game
+          </button>
+        )}
+      </header>
+
+      {mode && !notFound && (
+        <PrivacyBanner
+          mode={mode}
+          sessionType={sessionType}
+          onEnd={isPrivate && conversationId !== null ? endSession : undefined}
+        />
+      )}
+
+      {notice && (
+        <p className="notice error" role="alert">
+          {notice}
+        </p>
+      )}
+
+      {!game && pausedGame && !archived && (
+        <div className="notice game-resume">
+          <span>You have a game in progress.</span>
+          <button className="btn btn-primary" onClick={() => openGames(pausedGame)}>
+            Resume game
+          </button>
+        </div>
+      )}
+
+      {game && conversationId !== null ? (
+        <GamePanel conversationId={conversationId} resumeSessionId={game.resume} onClose={closeGames} />
+      ) : notFound ? (
+        <div className="messages">
+          <div className="empty" role="alert">
+            <p>This conversation is no longer available. Private sessions are deleted when they end.</p>
+            <Link className="btn btn-primary" href="/chat">
+              Back to conversations
+            </Link>
+          </div>
+        </div>
+      ) : detail.isError ? (
+        <div className="messages">
+          <div className="empty" role="alert">
+            <p>We could not open this conversation.</p>
+            <button className="btn btn-primary" onClick={() => detail.refetch()}>
+              Try again
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="messages" ref={scroller} onScroll={onScroll}>
+          {conversationId !== null && detail.isPending && <p className="empty">Opening conversation…</p>}
+
+          {choosing &&
+            (chosenPurpose === null ? (
+              <PurposeChoice onChoose={setChosenPurpose} />
+            ) : (
+              <PrivacyChoice onChoose={choose} recommended={chosenPurpose === "journal" ? "ephemeral" : "saved"} />
+            ))}
+
+          {conversationId === null && !choosing && (
+            <div className="empty">
+              <p>
+                Hello! I’m {assistantName}.{" "}
+                {
+                  {
+                    talk: "What would you like to talk about today? Type your message below to begin.",
+                    journal: "How was your day? Share as much or as little as you like. I’m here to listen.",
+                    information: "What would you like to know?",
+                    plan: "What would you like to take a small step on?",
+                  }[sessionType]
+                }
+              </p>
+            </div>
+          )}
+
+          {data?.has_older_messages && (
+            <button className="btn" onClick={loadOlder} disabled={loadingOlder} style={{ alignSelf: "center" }}>
+              {loadingOlder ? "Loading…" : "Load earlier messages"}
+            </button>
+          )}
+
+          {data?.messages
+            .filter((m) => m.role !== "system")
+            .map((m) => (
+              <MessageBubble
+                key={m.id}
+                message={m}
+                assistantName={assistantName}
+                avatarUrl={avatarUrl}
+                onRetry={retry}
+                onRemove={dropMessage}
+              />
+            ))}
+
+          {conversationId !== null && <MemoryOffers conversationId={conversationId} />}
+
+          {showReplyControls && (
+            <ReplyControls
+              sessionType={sessionType}
+              pausedOnly={justPaused}
+              disabled={sending}
+              onChoose={replyWith}
+            />
+          )}
+
+          {sessionType === "journal" && conversationId !== null && data?.messages.some((m) => m.role === "assistant") && (
+            <JournalSummaryCard
+              key={conversationId}
+              conversationId={conversationId}
+              isPrivate={isPrivate}
+              canSummarize={!sending}
+              afterPause={justPaused}
+            />
+          )}
+
+          {sending && (
+            <p className="thinking" role="status">
+              Thinking… {thinkingSeconds}s
+            </p>
+          )}
+
+          {showJump && (
+            <button className="btn btn-primary jump" onClick={scrollToBottom}>
+              Jump to latest message
+            </button>
+          )}
+        </div>
+      )}
+
+      {game || choosing ? null : archived ? (
+        <div className="notice">
+          This conversation is archived. <button className="btn btn-primary" onClick={restore}>Restore</button>
+        </div>
+      ) : (
+        !notFound && (
+          <MessageComposer
+            key={composerKey}
+            draftKey={conversationId ?? "new"}
+            disabled={sending || (conversationId !== null && !data)}
+            voiceLanguage={voiceLanguage}
+            onSend={submit}
+          />
+        )
+      )}
+
+      <LiveAnnouncer message={announcement} />
+    </>
+  );
+}

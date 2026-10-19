@@ -1,0 +1,39 @@
+{
+  "external_id": "nhlbi-healthy-sleep-habits-en-us",
+  "title": "Healthy Sleep Habits",
+  "publisher": "U.S. National Heart, Lung, and Blood Institute (NHLBI), National Institutes of Health",
+  "source_url": "https://www.nhlbi.nih.gov/health/sleep-deprivation/healthy-sleep-habits",
+  "topic": "sleep",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2022-03-24",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; the facts were checked against the source page on 2026-10-19. The source page is for adults in general, not specifically older adults.",
+  "metadata": {"region": "US", "source_page_date": "2022-03-24", "source_checked_on": "2026-10-19"},
+  "sections": [
+    {
+      "heading": "Keep a regular sleep schedule",
+      "content": "Go to bed and wake up at the same time every day. Try to keep the difference between weekday and weekend sleep times to about an hour or less, because sleeping in late on weekends can upset your body clock."
+    },
+    {
+      "heading": "Wind down before bed",
+      "content": "Use the hour before bed to relax, for example with a warm bath or relaxation techniques. Avoid hard exercise and bright screens close to bedtime, because light can signal your brain to stay awake."
+    },
+    {
+      "heading": "Food, drinks, caffeine and alcohol",
+      "content": "Avoid large or heavy meals within a few hours of bedtime; a light snack is fine. Avoid alcohol before bed. Avoid nicotine and caffeine, which can make it harder to sleep. The effects of caffeine can last up to 8 hours."
+    },
+    {
+      "heading": "Daylight, activity and the bedroom",
+      "content": "Spend some time outdoors in daylight every day if you can, and stay physically active. Keep the bedroom quiet, cool, and dark. A dim night light is fine if you need one."
+    },
+    {
+      "heading": "Naps",
+      "content": "Naps can help you feel more alert, but if you have trouble falling asleep at night, limit naps or take them earlier in the afternoon. Adults should nap for no more than 20 minutes."
+    }
+  ]
+}

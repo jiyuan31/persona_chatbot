@@ -37,6 +37,8 @@ If these sources do not answer the question:
 Do not diagnose.
 Do not recommend medication changes.
 Do not invent facts or citations.
+List the source_id of every source you relied on (for example "S1") in the
+source_ids field of your response. Leave source_ids empty if you used none.
 
 {json.dumps(documents, ensure_ascii=False)}
 """

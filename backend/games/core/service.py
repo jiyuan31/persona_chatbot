@@ -32,10 +32,13 @@ class GameService:
         user_context: dict[str, Any],
     ) -> tuple[dict[str, Any], GameView]:
         game = self._get_enabled_game(game_id)
-        state = await game.create_initial_state(
-            user_id=user_id,
-            preferences=preferences,
-        )
+        try:
+            state = await game.create_initial_state(
+                user_id=user_id,
+                preferences=preferences,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         state = await game.validate_state(state)
         async with session.begin():
             record = await self.repository.create(
@@ -143,11 +146,17 @@ class GameService:
                 )
                 status = "cancelled"
             else:
-                updated_state = await game.handle_action(
-                    state=game_state,
-                    action=action,
-                    user_context=user_context,
-                )
+                try:
+                    updated_state = await game.handle_action(
+                        state=game_state,
+                        action=action,
+                        user_context=user_context,
+                    )
+                except ValueError as exc:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=str(exc),
+                    ) from exc
                 status = (
                     "completed"
                     if await game.is_complete(updated_state)

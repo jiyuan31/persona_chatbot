@@ -1,0 +1,49 @@
+/* Every color and size comes from a token so accessibility settings can
+   change them in one place (data-font-size / data-contrast on <html>). */
+:root {
+  --font-body: 18px;
+  --font-sidebar-title: 19px;
+  --font-small: 16px;
+  --sidebar-width: 330px;
+  --row-min-height: 92px;
+  --control-height: 52px;
+  --border-width: 1px;
+  --radius: 12px;
+
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --surface-alt: #eeece5;
+  --text: #1f2933;
+  --text-muted: #4a5561;
+  --border: #b9b4a8;
+  --accent: #1b5e8f;
+  --accent-text: #ffffff;
+  --selected-bg: #e3eef7;
+  --danger: #a12622;
+  --danger-bg: #fbeaea;
+  --focus: #b45309;
+}
+
+:root[data-font-size="large"] {
+  --font-body: 20px;
+  --font-sidebar-title: 21px;
+  --font-small: 18px;
+}
+
+:root[data-font-size="extra_large"] {
+  --font-body: 24px;
+  --font-sidebar-title: 25px;
+  --font-small: 21px;
+  --row-min-height: 104px;
+}
+
+:root[data-contrast="high"] {
+  --text: #000000;
+  --text-muted: #1a1a1a;
+  --border: #000000;
+  --border-width: 2px;
+  --bg: #ffffff;
+  --surface-alt: #f0f0f0;
+  --accent: #003a63;
+  --selected-bg: #d6e6f5;
+}

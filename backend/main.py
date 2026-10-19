@@ -5,6 +5,8 @@ service so the frontend can drive persona customization and conversation flows.
 """
 
 # Environment variables and operating-system access.
+import asyncio
+import logging
 import os
 # Cleanup of generated response text.
 import re
@@ -27,12 +29,11 @@ from fastapi import (
     FastAPI,
     HTTPException,
     Body,
+    Query,
     UploadFile,
 )
 # JSON-formatted HTTP error responses.
 from fastapi.responses import JSONResponse
-# Gemini client used by the safety and chat services.
-from google import genai
 # SQL statement helper for the database health check.
 from sqlalchemy import text
 # Async SQLAlchemy session type used in route dependencies.
@@ -84,10 +85,23 @@ from .games.bootstrap import register_games
 # Database session dependency and startup schema initialization.
 from .database.session import get_db_session, init_db
 # Persistence operations for conversations and messages.
-from .conversation.repository import ConversationRepository
+from .conversation.repository import (
+    ConversationNotFoundError,
+    ConversationRepository,
+    make_title,
+)
+from .conversation.routes import router as conversation_router
 
 # Authentication identity dependency for API routes.
 from .dependencies import get_current_user_id
+from .auth.routes import router as auth_router
+from .auth.cleanup import run_auth_cleanup_daily
+from .conversation.cleanup import run_private_session_cleanup
+from .gmmar.session_modes import SessionType
+# When the assistant may ask follow-up questions, and the reply controls.
+from .gmmar.initiative import PAUSE_REPLY, Interaction, is_pause_request
+from .journal.routes import router as journal_router
+from .journal.summary import JournalSummarizer
 # In-memory conversation-stage state management.
 from .gmmar.state_repository import conversation_state_repository
 # GMMAR stages for activity recommendation gating.
@@ -113,7 +127,10 @@ from .user_profile.definition import (
 # User-profile persistence.
 from .user_profile.repository import UserProfileRepository
 # Validation of submitted profile settings.
-from .user_profile.validation import validate_user_profile
+from .user_profile.validation import (
+    UserProfileValidationError,
+    validate_user_profile,
+)
 
 # Enabled avatar catalog and its public representation.
 from .avatar.catalog import (
@@ -146,6 +163,7 @@ from .schemas import (
     ChatRequest,
     ChatHistoryMessage,
     ChatResponse,
+    ConversationHistoryMessage,
     ConversationStartRequest,
     PersonaResponse,
     PersonaUpdateRequest,
@@ -175,6 +193,9 @@ from .memory.retrieval import (
     render_memory_context,
     select_memories_for_prompt,
 )
+# Approved knowledge retrieval for factual wellness answers.
+from .knowledge.renderer import render_retrieved_context
+from .knowledge.retrieval import knowledge_service
 # Conversation summaries and summary persistence.
 from .memory.summary import (
     ConversationSummarizer,
@@ -190,9 +211,11 @@ from .onboarding.schemas import (
 
 # Chat orchestration and model-backed response generation.
 from .services.chatbot import chatbot_service
+from .llm.router import AllModelsUnavailableError
 # Audio-to-text service; output is routed back through the regular chat handler.
 from .speech.models import SpeechTranscript
 from .speech.formats import resolve_audio_mime_type
+from .speech.policy import voice_transcript_requires_confirmation
 from .speech.transcription import GeminiSpeechToText
 # Serving avatar and other static media files.
 from fastapi.staticfiles import StaticFiles
@@ -200,6 +223,7 @@ from fastapi.staticfiles import StaticFiles
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
+logger = logging.getLogger(__name__)
 
 # Keep all onboarding and session state in memory for the current server process.
 persona_repository = PersonaRepository()
@@ -211,42 +235,31 @@ memory_repository = MemoryRepository()
 conversation_summary_repository = ConversationSummaryRepository()
 memory_extractor = chatbot_service.memory_extractor
 conversation_summarizer = ConversationSummarizer(
-    client=chatbot_service.client,
-    model=chatbot_service.model,
+    router=chatbot_service.router,
 )
 
-api_key = os.getenv("GEMINI_API_KEY")
-if api_key:
-    gemini_client = genai.Client(api_key=api_key)
-    safety_service = SafetyService(
-        classifier=SafetyClassifier(
-            client=gemini_client,
-            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
-        ),
-        resources=SAFETY_RESOURCES_BY_REGION.get(
-            os.getenv("DEPLOYMENT_REGION", "default"),
-            SAFETY_RESOURCES_BY_REGION["default"],
-        ),
-    )
-else:
-    gemini_client = None
-    safety_service = None
+safety_service = SafetyService(
+    classifier=SafetyClassifier(router=chatbot_service.router),
+    classifier_timeout_seconds=18.0,
+    resources=SAFETY_RESOURCES_BY_REGION.get(
+        os.getenv("DEPLOYMENT_REGION", "default"),
+        SAFETY_RESOURCES_BY_REGION["default"],
+    ),
+)
 
 safety_event_repository = SafetyEventRepository()
 activity_repository = ActivityRepository()
 activity_service = ActivityService(
     repository=activity_repository,
     selector=ActivitySelector(
-        client=chatbot_service.client,
-        model=chatbot_service.model,
+        router=chatbot_service.router,
     ),
 )
 game_service = GameService(repository=GameSessionRepository())
 game_safety_service = GameSafetyService(safety_service)
 accessibility_repository = AccessibilityRepository()
 speech_to_text_provider = GeminiSpeechToText(
-    client=chatbot_service.client,
-    model=chatbot_service.model,
+    router=chatbot_service.router,
 )
 
 @asynccontextmanager
@@ -254,13 +267,30 @@ async def lifespan(app: FastAPI):
     """Initialize application-wide resources when the FastAPI app starts."""
     register_games()
     await init_db()
-    yield
+    cleanup_tasks = [
+        asyncio.create_task(run_auth_cleanup_daily(user_profile_repository)),
+        asyncio.create_task(run_private_session_cleanup()),
+    ]
+    try:
+        yield
+    finally:
+        for task in cleanup_tasks:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
     title="PersonaBot API",
     lifespan=lifespan,
 )
+app.state.user_profile_repository = user_profile_repository
+app.include_router(auth_router)
+app.include_router(conversation_router)
+app.include_router(journal_router)
+app.state.journal_summarizer = JournalSummarizer(router=chatbot_service.router)
 
 
 @app.get("/accessibility/schema")
@@ -398,11 +428,28 @@ async def transcribe_speech(
         )
 
     try:
-        return await speech_to_text_provider.transcribe(
+        transcript = await speech_to_text_provider.transcribe(
             audio=content,
             mime_type=mime_type,
             language=language,
         )
+        transcript.requires_confirmation = voice_transcript_requires_confirmation(
+            text=transcript.text,
+            preferences=preferences,
+        )
+        return transcript
+    except AllModelsUnavailableError as exc:
+        logger.warning(
+            "Speech transcription unavailable; attempts=%d",
+            len(exc.attempts),
+        )
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Speech transcription is temporarily unavailable. "
+                "Please try again or type instead."
+            ),
+        ) from exc
     except Exception as exc:
         error_detail = " ".join(str(exc).split())[:500]
         print(
@@ -441,17 +488,19 @@ async def start_game(
             session=session,
             user_id=user_id,
         )
-        try:
-            await conversation_repository.ensure_conversation(
-                session=session,
-                user_id=user_id,
-                conversation_id=request.conversation_id,
-            )
-        except PermissionError as exc:
+        conversation = await conversation_repository.get_owned(
+            session=session,
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+        )
+        if conversation is None:
             raise HTTPException(
-                status_code=403,
-                detail="Conversation does not belong to this user.",
-            ) from exc
+                status_code=404,
+                detail={
+                    "code": "CONVERSATION_NOT_FOUND",
+                    "message": "Conversation was not found.",
+                },
+            )
 
     record, view = await game_service.start_game(
         session=session,
@@ -688,9 +737,18 @@ async def save_my_profile(
     user_id: str = Depends(get_current_user_id),
 ):
     """Validate and persist updated profile values for the authenticated user."""
-    validated = validate_user_profile(
-        request.values
-    )
+    try:
+        validated = validate_user_profile(
+            request.values
+        )
+    except UserProfileValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "INVALID_PROFILE",
+                "errors": exc.errors,
+            },
+        ) from exc
 
     saved = await user_profile_repository.save_for_user(
         user_id=user_id,
@@ -778,15 +836,7 @@ async def select_my_avatar(
         },
     )
 
-    return UserAvatarResponse(
-        id=saved["id"],
-        source="catalog",
-        version=saved["version"],
-        portrait_url=catalog_avatar.portrait_path,
-        thumbnail_url=catalog_avatar.thumbnail_path,
-        alt_text=catalog_avatar.alt_text,
-        configuration=saved["configuration"],
-    )
+    return UserAvatarResponse(**resolve_avatar(saved))
 
 
 @app.get(
@@ -802,7 +852,7 @@ async def get_my_avatar(
     if saved is None:
         return None
 
-    return await resolve_user_avatar(saved)
+    return UserAvatarResponse(**resolve_avatar(saved))
 
 
 @app.get(
@@ -1009,29 +1059,46 @@ async def chat(
             session=session,
             user_id=user_id,
         )
-        try:
-            await conversation_repository.ensure_conversation(
-                session=session,
-                user_id=user_id,
-                conversation_id=request.conversation_id,
-            )
-        except PermissionError as exc:
+        conversation = await conversation_repository.get_owned(
+            session=session,
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+        )
+        if conversation is None:
             raise HTTPException(
-                status_code=403,
-                detail="Conversation does not belong to this user.",
-            ) from exc
+                status_code=404,
+                detail={
+                    "code": "CONVERSATION_NOT_FOUND",
+                    "message": "The conversation was not found.",
+                },
+            )
+        if conversation.status == "archived":
+            # Sending a message restores the conversation.
+            conversation.status = "active"
+        if not conversation.title:
+            conversation.title = make_title(request.message)
+        conversation_title = conversation.title
+        # Private sessions: no summary, no long-term memory in or out.
+        # Journaling: no long-term memory in or out either (memories are
+        # never created mid-reflection). Safety checks still run below.
+        is_private = conversation.privacy_mode == "ephemeral"
+        session_type = SessionType(conversation.session_type)
         stored_history = await conversation_repository.get_recent(
             session=session,
             user_id=user_id,
             conversation_id=request.conversation_id,
             limit=20,
         )
-        summary = await conversation_summary_repository.get(
-            session=session,
-            user_id=user_id,
-            conversation_id=request.conversation_id,
+        summary = (
+            None
+            if is_private
+            else await conversation_summary_repository.get(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+            )
         )
-        memory_enabled = await memory_repository.is_enabled(
+        memory_enabled = conversation.allow_memory_extraction and await memory_repository.is_enabled(
             session=session,
             user_id=user_id,
         )
@@ -1085,12 +1152,13 @@ async def chat(
         )
 
         async with session.begin():
-            await conversation_repository.append(
+            bypass_record = await conversation_repository.append(
                 session=session,
                 user_id=user_id,
                 conversation_id=request.conversation_id,
                 role="assistant",
                 content=response_message,
+                metadata={"safety_level": safety.level.value},
             )
             await safety_event_repository.record(
                 user_id=user_id,
@@ -1106,10 +1174,73 @@ async def chat(
             safety_level=safety.level,
             safety_category=safety.category,
             suggestions=[],
+            conversation_id=request.conversation_id,
+            conversation_title=conversation_title,
+            user_message=ConversationHistoryMessage.model_validate(
+                user_message_record
+            ),
+            assistant_message=ConversationHistoryMessage.model_validate(
+                bypass_record
+            ),
+        )
+
+    interaction = (
+        Interaction(request.interaction) if request.interaction else None
+    )
+    if (
+        (safety is None or safety.level == SafetyLevel.NONE)
+        and is_pause_request(request.message, interaction)
+    ):
+        # "Pause here" gets a fixed, question-free reply with no model call:
+        # pausing must never be met with "Before you go, ...?"
+        pause_metadata = {
+            "safety_level": "none",
+            "interaction": Interaction.PAUSE.value,
+            "question_policy": "blocked:pause",
+        }
+        async with session.begin():
+            pause_record = await conversation_repository.append(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                role="assistant",
+                content=PAUSE_REPLY,
+                metadata=pause_metadata,
+            )
+        return ChatResponse(
+            message=PAUSE_REPLY,
+            gmmar_stage=GMMARStage.MIRROR,
+            question_policy="blocked:pause",
+            conversation_id=request.conversation_id,
+            conversation_title=conversation_title,
+            user_message=ConversationHistoryMessage.model_validate(
+                user_message_record
+            ),
+            assistant_message=ConversationHistoryMessage.model_validate(
+                pause_record
+            ),
         )
 
     active_memories: list[dict] = []
     approved_context: list[dict] = []
+    if is_private:
+        # Without this the model may promise to "remember" things.
+        approved_context.append(
+            {
+                "type": "session_privacy",
+                "content": (
+                    "This is a private session. It will not be added to the "
+                    "user's history or used to remember anything for later "
+                    "conversations: never say you will remember, note or "
+                    "save anything for later. Do not claim that nothing is "
+                    "stored: the messages are kept temporarily so this "
+                    "conversation works, and are deleted when the session "
+                    "ends. If the user asks you to remember something, "
+                    "explain kindly that private sessions are not remembered "
+                    "and that they can start a saved conversation instead."
+                ),
+            }
+        )
     if summary is not None:
         approved_context.append(
             {
@@ -1137,6 +1268,34 @@ async def chat(
                 "content": render_memory_context(selected_memories),
             }
         )
+    knowledge_chunks = []
+    # Like the activity flow, approved sources are only added to ordinary
+    # turns; safety-flagged turns keep their constrained context. Journaling
+    # skips them: "I slept badly" is a reflection, not a question.
+    if (safety is None or safety.level == SafetyLevel.NONE) and session_type != SessionType.JOURNAL:
+        try:
+            async with session.begin():
+                knowledge_chunks = await knowledge_service.retrieve(
+                    session=session,
+                    user_message=request.message,
+                    locale=os.getenv(
+                        "KNOWLEDGE_LOCALE",
+                        os.getenv("ACTIVITY_LOCALE", "en-SG"),
+                    ),
+                )
+        except Exception:
+            logger.warning(
+                "Knowledge retrieval failed; continuing without sources.",
+                exc_info=True,
+            )
+            knowledge_chunks = []
+    if knowledge_chunks:
+        approved_context.append(
+            {
+                "type": "knowledge_sources",
+                "content": render_retrieved_context(knowledge_chunks),
+            }
+        )
     if (
         safety is not None
         and safety.permitted_gmmar_context is not None
@@ -1148,28 +1307,49 @@ async def chat(
             }
         )
 
-    result = await chatbot_service.respond(
-        user_message=request.message,
-        agent_persona_values=persona["values"],
-        recent_history=[
-            ChatHistoryMessage.model_validate(turn)
-            for turn in recent_history
-        ],
-        user_profile_values=(
-            profile["values"]
-            if profile is not None
-            else get_profile_defaults()
-        ),
-        user_id=user_id,
-        conversation_id=request.conversation_id,
-        approved_context=approved_context,
-    )
+    model_unavailable = False
+    try:
+        result = await chatbot_service.respond(
+            user_message=request.message,
+            agent_persona_values=persona["values"],
+            recent_history=[
+                ChatHistoryMessage.model_validate(turn)
+                for turn in recent_history
+            ],
+            user_profile_values=(
+                profile["values"]
+                if profile is not None
+                else get_profile_defaults()
+            ),
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+            approved_context=approved_context,
+            knowledge_chunks=knowledge_chunks,
+            session_type=session_type,
+            interaction=interaction,
+        )
+    except AllModelsUnavailableError as exc:
+        logger.warning(
+            "Chat response unavailable; task=%s attempts=%d",
+            exc.task.value,
+            len(exc.attempts),
+        )
+        model_unavailable = True
+        result = ChatResponse(
+            message=(
+                "The assistant is busy right now. Please try again "
+                "shortly. Your message has been saved."
+            ),
+        )
 
     activity_handled = False
     if (
         safety is not None
         and safety.level == SafetyLevel.NONE
         and not result.needs_escalation
+        and not model_unavailable
+        # Activities are suggestions: not for journaling or plain questions.
+        and session_type in (SessionType.TALK, SessionType.PLAN)
     ):
         activity_state = await gmmar_state_repository.get(
             user_id=user_id,
@@ -1183,6 +1363,8 @@ async def chat(
         if was_pending or activity_requested:
             activity_handled = True
             result.suggestions = []
+            # The activity flow may replace the message, so drop citations.
+            result.citations = []
             if was_pending and activity_request_cancelled(request.message):
                 activity_state.pending_activity_request = False
                 activity_state.pending_activity_missing_field = None
@@ -1330,15 +1512,39 @@ async def chat(
             result.message,
         )
 
+    assistant_metadata = {
+        "safety_level": (
+            safety.level.value if safety is not None else "none"
+        ),
+        "gmmar_stage": (
+            getattr(result.gmmar_stage, "value", result.gmmar_stage)
+            if result.gmmar_stage
+            else None
+        ),
+        "activity": (
+            result.activity.model_dump(mode="json")
+            if result.activity
+            else None
+        ),
+    }
+    if result.journal_adjustments:
+        # For evaluating how often the journaling limits had to step in.
+        assistant_metadata["journal_adjustments"] = result.journal_adjustments
+    if result.question_policy:
+        # For evaluating conversational initiative (see gmmar/initiative.py).
+        assistant_metadata["question_policy"] = result.question_policy
+    if interaction is not None:
+        assistant_metadata["interaction"] = interaction.value
     async with session.begin():
-        await conversation_repository.append(
+        assistant_record = await conversation_repository.append(
             session=session,
             user_id=user_id,
             conversation_id=request.conversation_id,
             role="assistant",
             content=result.message,
+            metadata=assistant_metadata,
         )
-        if selected_memories:
+        if selected_memories and not model_unavailable:
             await memory_repository.record_use(
                 session=session,
                 user_id=user_id,
@@ -1358,19 +1564,37 @@ async def chat(
         result.safety_level = safety.level
         result.safety_category = safety.category
 
+    result.conversation_id = request.conversation_id
+    result.conversation_title = conversation_title
+    result.user_message = ConversationHistoryMessage.model_validate(
+        user_message_record
+    )
+    result.assistant_message = ConversationHistoryMessage.model_validate(
+        assistant_record
+    )
+
     if (
         memory_enabled
         and not activity_handled
         and (safety is None or safety.level == SafetyLevel.NONE)
         and not result.needs_escalation
+        and not model_unavailable
         and not user_asked_not_to_remember(request.message)
     ):
-        extraction = await memory_extractor.extract(
-            user_message=request.message,
-            recent_history=recent_history,
-            existing_memories=active_memories,
-        )
-        for candidate in extraction.candidates:
+        extraction_candidates = []
+        try:
+            extraction = await memory_extractor.extract(
+                user_message=request.message,
+                recent_history=recent_history,
+                existing_memories=active_memories,
+            )
+            extraction_candidates = extraction.candidates
+        except AllModelsUnavailableError as exc:
+            logger.warning(
+                "Memory extraction unavailable; attempts=%d",
+                len(exc.attempts),
+            )
+        for candidate in extraction_candidates:
             if not candidate_is_allowed(candidate):
                 continue
             async with session.begin():
@@ -1407,6 +1631,7 @@ async def chat(
         and not result.memory_candidates
         and (safety is None or safety.level == SafetyLevel.NONE)
         and not result.needs_escalation
+        and not model_unavailable
         and not user_asked_not_to_remember(request.message)
     ):
         async with session.begin():
@@ -1445,27 +1670,35 @@ async def chat(
                 offset=covered_count,
                 limit=40,
             )
-            if new_message_count >= SUMMARY_INTERVAL
+            if new_message_count >= SUMMARY_INTERVAL and not is_private
             else []
         )
-    if messages_to_summarize:
-        summary_result = await conversation_summarizer.summarize(
-            previous_summary=(
-                summary["summary"] if summary is not None else None
-            ),
-            messages=messages_to_summarize,
-        )
-        async with session.begin():
-            await conversation_summary_repository.save(
-                session=session,
-                user_id=user_id,
-                conversation_id=request.conversation_id,
-                summary=summary_result.summary,
-                covered_message_count=(
-                    covered_count + len(messages_to_summarize)
+    if messages_to_summarize and not model_unavailable:
+        try:
+            summary_result = await conversation_summarizer.summarize(
+                previous_summary=(
+                    summary["summary"] if summary is not None else None
                 ),
-                last_message_id=messages_to_summarize[-1]["id"],
+                messages=messages_to_summarize,
             )
+        except AllModelsUnavailableError as exc:
+            logger.warning(
+                "Conversation summary unavailable; attempts=%d",
+                len(exc.attempts),
+            )
+            summary_result = None
+        if summary_result is not None:
+            async with session.begin():
+                await conversation_summary_repository.save(
+                    session=session,
+                    user_id=user_id,
+                    conversation_id=request.conversation_id,
+                    summary=summary_result.summary,
+                    covered_message_count=(
+                        covered_count + len(messages_to_summarize)
+                    ),
+                    last_message_id=messages_to_summarize[-1]["id"],
+                )
     return result
 
 
@@ -1481,17 +1714,19 @@ async def record_activity_action(
             session=session,
             user_id=user_id,
         )
-        try:
-            await conversation_repository.ensure_conversation(
-                session=session,
-                user_id=user_id,
-                conversation_id=request.conversation_id,
-            )
-        except PermissionError as exc:
+        conversation = await conversation_repository.get_owned(
+            session=session,
+            user_id=user_id,
+            conversation_id=request.conversation_id,
+        )
+        if conversation is None:
             raise HTTPException(
-                status_code=403,
-                detail="Conversation does not belong to this user.",
-            ) from exc
+                status_code=404,
+                detail={
+                    "code": "CONVERSATION_NOT_FOUND",
+                    "message": "Conversation was not found.",
+                },
+            )
 
         activity = await activity_repository.get_approved_by_id(
             session=session,
@@ -1676,58 +1911,3 @@ async def delete_memory(
     if not deleted:
         raise HTTPException(status_code=404, detail="Memory was not found.")
     return {"deleted": True}
-
-
-async def resolve_user_avatar(
-    saved: dict,
-) -> UserAvatarResponse:
-    """Convert a stored avatar record into the public API response shape."""
-    source = saved["source"]
-    configuration = saved["configuration"]
-
-    if source == "none":
-        return UserAvatarResponse(
-            id=saved["id"],
-            source="none",
-            version=saved["version"],
-            configuration=configuration,
-        )
-
-    if source == "catalog":
-        catalog_id = configuration["catalog_avatar_id"]
-        avatar = AVATAR_CATALOG_BY_ID.get(catalog_id)
-
-        if avatar is None:
-            return UserAvatarResponse(
-                id=saved["id"],
-                source="none",
-                version=saved["version"],
-                configuration={},
-            )
-
-        return UserAvatarResponse(
-            id=saved["id"],
-            source="catalog",
-            version=saved["version"],
-            portrait_url=avatar.portrait_url,
-            thumbnail_url=avatar.thumbnail_url,
-            alt_text=avatar.alt_text,
-            configuration=configuration,
-        )
-
-    if source in {"generated", "uploaded"}:
-        asset = await media_repository.get(
-            saved["portrait_asset_id"]
-        )
-
-        return UserAvatarResponse(
-            id=saved["id"],
-            source=source,
-            version=saved["version"],
-            portrait_url=asset["url"],
-            thumbnail_url=asset["thumbnail_url"],
-            alt_text=asset["alt_text"],
-            configuration=configuration,
-        )
-
-    raise ValueError(f"Unknown avatar source: {source}")

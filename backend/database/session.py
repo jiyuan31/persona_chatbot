@@ -1,16 +1,21 @@
 import logging
 import os
+from pathlib import Path
 from typing import AsyncGenerator
 
+from dotenv import load_dotenv
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
 
-from .base import Base
-
 logger = logging.getLogger(__name__)
+
+# Load .env before reading DATABASE_URL; main.py's load_dotenv runs after
+# this module is imported, which made the app silently fall back to SQLite.
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 DATABASE_URL = (
     os.getenv("DATABASE_URL")
@@ -32,13 +37,13 @@ async_session_factory = async_sessionmaker(
 
 
 async def init_db() -> None:
-    """Create the database schema when the configured engine is available."""
+    """Verify database connectivity; Alembic is responsible for schema changes."""
     try:
-        async with engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
+        async with engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
     except Exception:  # pragma: no cover - environment dependent
         logger.warning(
-            "Database initialization skipped because the configured database is unavailable.",
+            "Database connectivity check failed during startup.",
             exc_info=True,
         )
 

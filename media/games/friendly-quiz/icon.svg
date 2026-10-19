@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A blue speech bubble with a question mark">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M80 44h80a26 26 0 0 1 26 26v68a26 26 0 0 1-26 26h-48l-42 34 8-34a26 26 0 0 1-24-26V70a26 26 0 0 1 26-26Z" fill="#77a9d0"/>
+  <path d="M70 80c2-12 9-19 20-21" fill="none" stroke="#a9cbe6" stroke-width="7" stroke-linecap="round"/>
+  <path d="M98 88c0-15 10-24 23-24s23 9 23 23c0 13-9 18-16 22-5 3-7 7-7 13v5" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="121" cy="148" r="9" fill="#ffffff"/>
+  <path d="M204 38Q204 54 220 54Q204 54 204 70Q204 54 188 54Q204 54 204 38Z" fill="#f2c14e"/>
+  <path d="M196 179Q196 190 207 190Q196 190 196 201Q196 190 185 190Q196 190 196 179Z" fill="#f2c14e"/>
+</svg>

@@ -1,4 +1,5 @@
 import json
+import os
 import random
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,12 @@ from pydantic import BaseModel, Field, ValidationError
 from ...core.base import GamePlugin
 from ...core.models import GameAction, GameDefinition, GameOption, GameView
 
+
+MEDIA_BASE_URL = os.getenv(
+    "MEDIA_BASE_URL",
+    "http://localhost:8000/media",
+).rstrip("/")
+ICON_URL = f"{MEDIA_BASE_URL}/games/friendly-quiz/icon.svg"
 
 CONTENT_PATH = Path(__file__).with_name("content.json")
 QUESTIONS = json.loads(CONTENT_PATH.read_text(encoding="utf-8"))
@@ -37,6 +44,7 @@ class TriviaGame(GamePlugin):
             ),
             estimated_minutes=4,
             supports=["recall", "general_knowledge"],
+            icon_url=ICON_URL,
             uses_gemini=False,
             requires_images=False,
         )

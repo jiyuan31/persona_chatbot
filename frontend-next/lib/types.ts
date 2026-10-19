@@ -1,0 +1,218 @@
+// Mirrors backend/schemas.py. Fields are additive; never rename them.
+
+export type ConversationStatus = "active" | "completed" | "archived";
+
+export interface ConversationSummary {
+  id: string;
+  title: string | null;
+  preview: string | null;
+  updated_at: string;
+  message_count: number;
+  status: ConversationStatus;
+  created_at: string | null;
+  last_message_at: string | null;
+  privacy_mode?: PrivacyMode;
+  /** Private sessions only: when the server deletes it permanently. */
+  expires_at?: string | null;
+  session_type?: SessionType;
+}
+
+/** What the user chose to do: talk freely, reflect (journal), ask, or plan a small step. */
+export type SessionType = "talk" | "journal" | "information" | "plan";
+
+export interface JournalSummary {
+  title: string;
+  summary: string;
+}
+
+export interface JournalEntry {
+  id: string;
+  conversation_id: string | null;
+  kind: "summary" | "entry";
+  title: string | null;
+  summary: string | null;
+  transcript: string | null;
+  created_at: string;
+}
+
+/** "ephemeral" is a private session: never in history, deleted when it ends. */
+export type PrivacyMode = "saved" | "ephemeral";
+
+export interface AuthConfig {
+  account_login_enabled: boolean;
+  guest_data_retention_days: number;
+  private_session_retention_hours?: number;
+}
+
+export interface ConversationList {
+  conversations: ConversationSummary[];
+  next_offset: number | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  created_at: string;
+  metadata: MessageMetadata;
+}
+
+/** Reply controls under the assistant's message (backend/gmmar/initiative.py). */
+export type ChatInteraction = "keep_talking" | "suggestions" | "pause";
+
+export interface MessageMetadata {
+  safety_level?: "none" | "caution" | "urgent" | "emergency" | string;
+  interaction?: ChatInteraction;
+  question_policy?: string;
+  gmmar_stage?: string | null;
+  activity?: unknown;
+  pending?: boolean;
+  failed?: boolean;
+}
+
+export interface ConversationDetail extends ConversationSummary {
+  messages: ChatMessage[];
+  has_older_messages: boolean;
+}
+
+export interface MessagesPage {
+  messages: ChatMessage[];
+  has_older_messages: boolean;
+}
+
+export interface MemoryCandidate {
+  id: string;
+  memory_type: string;
+  value: string;
+}
+
+// Mirrors backend/games/core/models.py.
+export interface GameDefinition {
+  id: string;
+  title: string;
+  description: string;
+  instructions: string;
+  estimated_minutes: number;
+  icon_url: string | null;
+  enabled: boolean;
+}
+
+export type GameStatus = "active" | "paused" | "completed" | "cancelled";
+
+export interface GameOption {
+  id: string;
+  label: string;
+  description: string | null;
+  image_url: string | null;
+}
+
+export interface GameView {
+  type: "message" | "choice" | "text_input" | "image_choice" | "card_grid" | "summary";
+  title: string | null;
+  message: string;
+  options: GameOption[];
+  image_url: string | null;
+  image_alt: string | null;
+  input_placeholder: string | null;
+  can_skip: boolean;
+  can_pause: boolean;
+  can_end: boolean;
+  progress_text: string | null;
+}
+
+export interface GameSession {
+  session_id: string;
+  game_id: string;
+  status: GameStatus;
+  view: GameView;
+  safety_message: string | null;
+}
+
+export type GameAction =
+  | { type: "choose"; option_id: string }
+  | { type: "submit_text"; text: string }
+  | { type: "skip" | "pause" | "resume" | "end" };
+
+export interface MemoryList {
+  memory_enabled: boolean;
+  memories: MemoryCandidate[];
+}
+
+export interface ChatResponse {
+  message: string;
+  needs_escalation: boolean;
+  question_policy?: string | null;
+  safety_level: string;
+  memory_candidates: MemoryCandidate[];
+  activity: unknown;
+  conversation_id: string | null;
+  conversation_title: string | null;
+  user_message: ChatMessage | null;
+  assistant_message: ChatMessage | null;
+}
+
+export interface OnboardingStatus {
+  completed: boolean;
+  persona: { values?: Record<string, unknown> } | null;
+  avatar: {
+    source?: "catalog" | "none";
+    display_name?: string;
+    thumbnail_url?: string | null;
+    portrait_url?: string | null;
+    configuration?: { catalog_avatar_id?: string };
+  } | null;
+}
+
+export type PersonaFieldValue = string | boolean;
+
+export interface PersonaField {
+  key: string;
+  field_type: "text" | "choice" | "boolean";
+  default: PersonaFieldValue;
+  question: string;
+  instruction: string | null;
+  required: boolean;
+  min_length: number | null;
+  max_length: number | null;
+  options: { value: PersonaFieldValue; label: string; description: string | null }[];
+}
+
+export interface PersonaSchema {
+  title: string;
+  introduction: string;
+  fields: PersonaField[];
+  defaults: Record<string, PersonaFieldValue>;
+}
+
+export interface CatalogAvatar {
+  id: string;
+  label: string;
+  description: string;
+  alt_text: string;
+  enabled: boolean;
+  persona_defaults: Record<string, PersonaFieldValue>;
+  thumbnail_url: string | null;
+}
+
+export interface AvatarCatalog {
+  title: string;
+  instruction: string;
+  avatars: CatalogAvatar[];
+  allow_no_avatar: boolean;
+}
+
+export interface AccessibilityValues {
+  font_size?: "normal" | "large" | "extra_large";
+  high_contrast?: boolean;
+  voice_input_enabled?: boolean;
+  /** Voice transcription language: "en-SG" or "zh-SG". */
+  language?: string;
+  confirm_voice_transcript?: boolean;
+}
+
+export interface SpeechTranscript {
+  text: string;
+  language: string;
+  /** Decided by the backend (user setting + medication/emergency words). */
+  requires_confirmation: boolean;
+}

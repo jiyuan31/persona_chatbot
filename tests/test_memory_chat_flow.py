@@ -75,6 +75,13 @@ def test_chat_persists_history_and_uses_confirmed_memory(monkeypatch):
         monkeypatch.setattr(main.memory_extractor, "extract", extract)
 
         async with sessions() as session:
+            # /chat no longer creates conversations implicitly.
+            async with session.begin():
+                await main.conversation_repository.create(
+                    session=session,
+                    user_id="user",
+                    conversation_id="conversation",
+                )
             first_response = await main.chat(
                 ChatRequest(
                     conversation_id="conversation",

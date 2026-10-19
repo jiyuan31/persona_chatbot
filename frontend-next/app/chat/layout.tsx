@@ -1,0 +1,68 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { ConversationSidebar } from "@/components/ConversationSidebar";
+import { useApplyAccessibility } from "@/hooks/useAccessibility";
+import { useEndPrivateSessionOnLeave } from "@/hooks/usePrivateSession";
+import { api } from "@/lib/api";
+import { keys } from "@/lib/queryKeys";
+
+/** Startup gate + two-column shell. The sidebar stays mounted across routes. */
+export default function ChatLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const params = useParams<{ conversationId?: string }>();
+  const pathname = usePathname();
+  const [refreshed, setRefreshed] = useState(false);
+
+  const gate = useQuery({
+    queryKey: keys.onboarding,
+    queryFn: async () => {
+      const session = await api.session();
+      if (session.replaced) setRefreshed(true);
+      return api.onboarding();
+    },
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+
+  useApplyAccessibility(gate.isSuccess);
+  useEndPrivateSessionOnLeave();
+
+  useEffect(() => {
+    if (gate.data && !gate.data.completed) router.replace("/setup");
+  }, [gate.data, router]);
+
+  if (gate.isPending) return <p className="page">Getting things ready…</p>;
+  if (gate.isError) {
+    return (
+      <main className="page" id="main">
+        <p className="notice error" role="alert">
+          We could not start your session. Please check your connection and try again.
+        </p>
+        <button className="btn btn-primary" onClick={() => gate.refetch()}>
+          Try again
+        </button>
+      </main>
+    );
+  }
+  if (!gate.data.completed) return null;
+
+  // On mobile, show the list when nothing is selected and the chat otherwise.
+  const hasSelection = pathname !== "/chat";
+
+  return (
+    <div className="shell" data-has-selection={hasSelection ? "true" : "false"}>
+      <ConversationSidebar selectedId={params.conversationId} />
+      <main id="main" className="panel" tabIndex={-1}>
+        {refreshed && (
+          <p className="notice" role="status">
+            Your session expired and has been refreshed.
+          </p>
+        )}
+        {children}
+      </main>
+    </div>
+  );
+}

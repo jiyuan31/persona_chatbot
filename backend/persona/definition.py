@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 FieldType = Literal["text", "choice", "boolean"]
 
+OnboardingMode = Literal["ask", "confirm_or_edit"]
 
 @dataclass(frozen=True)
 class PersonaOption:
@@ -32,6 +33,12 @@ class PersonaField:
     # Gemini-facing label
     prompt_label: str | None = None
 
+    # Controls how the onboarding interface gathers this field.
+    onboarding_mode: OnboardingMode = "ask"
+
+    # Text shown when a proposed default exists.
+    confirmation_template: str | None = None
+
     required: bool = True
     min_length: int | None = None
     max_length: int | None = None
@@ -57,6 +64,11 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
             "Type a short name, such as Mei, Alex, or Sam."
         ),
         prompt_label="Assistant name",
+        onboarding_mode="confirm_or_edit",
+        confirmation_template=(
+            "Would you like to call your assistant "
+            "**{value}**?"
+        ),
         min_length=1,
         max_length=30,
     ),
@@ -135,6 +147,38 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
                 value=False,
                 label="No, suggestions are okay",
                 description="The assistant may offer optional suggestions.",
+            ),
+        ),
+    ),
+    # Enforced per turn in backend/gmmar/initiative.py, not only in the prompt.
+    PersonaField(
+        key="follow_up_frequency",
+        field_type="choice",
+        default="sometimes",
+        question="How often should your assistant ask follow-up questions?",
+        instruction=(
+            "It will never ask more than one question at a time, "
+            "and you can always say “not now”."
+        ),
+        prompt_label="Follow-up questions",
+        options=(
+            PersonaOption(
+                value="only_when_needed",
+                label="Only when needed",
+                description="Only when something is unclear.",
+                prompt_value="Only when needed to understand the user",
+            ),
+            PersonaOption(
+                value="sometimes",
+                label="Sometimes",
+                description="Now and then, but not after every reply.",
+                prompt_value="Sometimes, not after every reply",
+            ),
+            PersonaOption(
+                value="often",
+                label="Often",
+                description="More questions to keep the conversation going.",
+                prompt_value="Often, to keep the conversation going",
             ),
         ),
     ),

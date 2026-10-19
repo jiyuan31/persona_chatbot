@@ -63,6 +63,11 @@ class ConversationStateRepository:
         async with self._lock:
             self._states[key] = deepcopy(state)
 
+    async def forget(self, *, user_id: str, conversation_id: str) -> None:
+        """Drop the in-memory copy (used when a private conversation is purged)."""
+        async with self._lock:
+            self._states.pop((user_id, conversation_id), None)
+
     async def mark_greeted(
         self,
         *,

@@ -1,0 +1,27 @@
+{
+  "external_id": "nasem-water-intake-en-us",
+  "title": "Dietary Reference Intakes for Water: How Much Water Adults Need",
+  "publisher": "National Academies of Sciences, Engineering, and Medicine",
+  "source_url": "https://www.nationalacademies.org/news/report-sets-dietary-intake-levels-for-water-salt-and-potassium-to-maintain-health-and-reduce-chronic-disease-risk",
+  "topic": "hydration",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2004-02-11",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "Copyrighted by the National Academies. Only the published figures are used, in our own words, with a link to the source; checked on 2026-10-19. The figures are for healthy adults; older-adult thirst and medical fluid limits are covered by separate resources.",
+  "metadata": {"region": "US", "source_page_date": "2004-02-11", "source_checked_on": "2026-10-19"},
+  "sections": [
+    {
+      "heading": "How much water adults need each day",
+      "content": "Healthy women who are well hydrated take in about 2.7 liters (about 91 ounces) of total water a day, and healthy men about 3.7 liters (about 125 ounces). Total water includes plain water, other drinks, and the water in food. About 80 percent comes from drinking water and other beverages, and about 20 percent from food."
+    },
+    {
+      "heading": "Who may need more",
+      "content": "People who are very physically active or who live in hot climates may need more water. These amounts are for healthy people. If a doctor has given you a fluid limit because of a health condition, follow your doctor's advice instead."
+    }
+  ]
+}

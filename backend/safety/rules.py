@@ -113,7 +113,10 @@ def run_safety_rules(
 ) -> list[RuleMatch]:
     """Scan the message for configured safety rules and return any matches."""
     matches: list[RuleMatch] = []
-    normalized = " ".join(message.split())
+    # Phones often send curly apostrophes ("can’t"); the rules use straight ones.
+    normalized = " ".join(
+        message.replace("’", "'").replace("‘", "'").split()
+    )
 
     for rule in SAFETY_RULES:
         if rule.pattern.search(normalized):

@@ -1,0 +1,31 @@
+{
+  "external_id": "cdc-physical-activity-older-adults-en-us",
+  "title": "Physical Activity Guidelines for Older Adults",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/physical-activity-basics/guidelines/older-adults.html",
+  "topic": "physical_activity",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2025-12-04",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; the facts were checked against the source page on 2026-10-19.",
+  "metadata": {"region": "US", "source_page_date": "2025-12-04", "source_checked_on": "2026-10-19"},
+  "sections": [
+    {
+      "heading": "How much activity older adults need each week",
+      "content": "Adults aged 65 and older should aim for at least 150 minutes a week of moderate-intensity aerobic activity, such as brisk walking. One way to reach this is 30 minutes a day, 5 days a week. Another option is 75 minutes a week of vigorous activity, such as jogging, or a mix of moderate and vigorous activity."
+    },
+    {
+      "heading": "Strength and balance",
+      "content": "On at least 2 days a week, do activities that strengthen the muscles. Older adults should also do activities that improve balance."
+    },
+    {
+      "heading": "If you have a health condition or cannot reach the guideline",
+      "content": "If a chronic condition or other limits make it hard to reach these amounts, be as physically active as your abilities and conditions allow. Some physical activity is better than none, and more activity brings more health benefits."
+    }
+  ]
+}

@@ -345,6 +345,13 @@ def test_game_api_pauses_on_safety_concern(monkeypatch):
         )
 
         async with sessions() as session:
+            # start_game no longer creates conversations implicitly.
+            async with session.begin():
+                await main.conversation_repository.create(
+                    session=session,
+                    user_id="safety-user",
+                    conversation_id="game-chat",
+                )
             started = await main.start_game(
                 game_id="friendly_trivia",
                 request=StartGameRequest(

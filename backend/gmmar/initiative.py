@@ -1,0 +1,272 @@
+"""Conversational initiative: when the assistant may ask a follow-up question.
+
+The user picks how often (persona field ``follow_up_frequency``). Each turn,
+``decide_question_policy`` turns that choice plus the conversation into a
+yes/no decision, and ``limit_questions`` enforces it on the draft in code,
+so the rules never depend on the prompt alone:
+
+- at most one question per turn (``MAXIMUM_QUESTIONS_PER_TURN``);
+- not after every reply (recent assistant questions count against it);
+- never when the user wants to vent, or says "not now", "stop" or similar;
+- never on a "Pause here" turn.
+"""
+
+import re
+from dataclasses import dataclass
+from enum import Enum
+
+from .models import (
+    Affect,
+    GMMARStage,
+    ResponseDraft,
+    TurnAnalysis,
+    UserIntent,
+)
+
+MAXIMUM_QUESTIONS_PER_TURN = 1
+
+
+class FollowUpFrequency(str, Enum):
+    ONLY_WHEN_NEEDED = "only_when_needed"
+    SOMETIMES = "sometimes"
+    OFTEN = "often"
+
+
+class Interaction(str, Enum):
+    """Reply controls shown under the assistant's message."""
+
+    KEEP_TALKING = "keep_talking"
+    SUGGESTIONS = "suggestions"
+    PAUSE = "pause"
+
+
+# How many of the most recent assistant replies may already contain a
+# question before another one is held back. "Sometimes" waits for two
+# question-free replies; "often" only avoids three questions in a row.
+RECENT_QUESTION_WINDOW = {
+    FollowUpFrequency.SOMETIMES: 2,
+    FollowUpFrequency.OFTEN: 2,
+}
+RECENT_QUESTION_LIMIT = {
+    FollowUpFrequency.SOMETIMES: 0,
+    FollowUpFrequency.OFTEN: 1,
+}
+
+VENTING = re.compile(
+    # "I just want to talk" is an invitation, not venting, so "talk" is not here.
+    r"\b(?:(?:i\s+)?(?:just|only)\s+(?:want|need|wanted|needed)\s+to\s+(?:vent|rant|get\s+(?:this|it)\s+off)"
+    r"|let\s+me\s+vent|i'?m\s+(?:just\s+)?venting|just\s+(?:listen|let\s+me\s+talk)"
+    r"|(?:no|don'?t\s+(?:need|want))\s+(?:advice|questions|suggestions)"
+    r"|(?:please\s+)?(?:don'?t|stop)\s+(?:ask(?:ing)?\s+(?:me\s+)?)?(?:questions|asking))\b",
+    re.IGNORECASE,
+)
+# A bare "no" is usually an answer ("Did you sleep well?" "No"), so it is
+# not treated as a refusal; "no thanks" is.
+REFUSAL = re.compile(
+    r"^\W*(?:not\s+now|not\s+today|maybe\s+later|later|stop|no\s+thanks?|no\s+thank\s+you"
+    r"|leave\s+it|leave\s+me\s+alone|enough|i'?d\s+rather\s+not|i\s+don'?t\s+want\s+to(?:\s+talk(?:\s+about\s+it)?)?"
+    r"|that'?s\s+enough|let'?s\s+stop)\W*$"
+    r"|\b(?:stop\s+asking|not\s+right\s+now|i'?d\s+rather\s+not\s+(?:say|talk|answer)"
+    r"|i\s+don'?t\s+want\s+to\s+(?:talk|answer|say))\b",
+    re.IGNORECASE,
+)
+PAUSE_TEXT = re.compile(r"^\W*(?:pause(?:\s+here)?|let'?s\s+pause(?:\s+here)?)\W*$", re.IGNORECASE)
+
+EMOTIONAL_AFFECTS = {
+    Affect.WORRIED,
+    Affect.SAD,
+    Affect.FRUSTRATED,
+    Affect.TIRED,
+    Affect.ANGRY,
+    Affect.UNCERTAIN,
+}
+
+PAUSE_REPLY = (
+    "Of course. We can pause here. I’ll be here whenever you’d like to "
+    "carry on."
+)
+
+
+@dataclass(frozen=True)
+class QuestionPolicy:
+    allowed: bool
+    # Short code for evaluation logs, e.g. "allowed", "blocked:venting".
+    reason: str
+
+
+def normalize_frequency(value: object) -> FollowUpFrequency:
+    try:
+        return FollowUpFrequency(value)
+    except ValueError:
+        return FollowUpFrequency.SOMETIMES
+
+
+def _plain(message: str) -> str:
+    # Phones and Word type curly apostrophes.
+    return message.replace("’", "'").replace("‘", "'").strip()
+
+
+def is_pause_request(message: str, interaction: Interaction | None) -> bool:
+    return interaction == Interaction.PAUSE or bool(PAUSE_TEXT.match(_plain(message)))
+
+
+def wants_no_questions(message: str) -> str | None:
+    """Why the user's own words rule out a question this turn, if they do."""
+    text = _plain(message)
+    if VENTING.search(text):
+        return "venting"
+    if REFUSAL.search(text):
+        return "refusal"
+    return None
+
+
+def reply_asks_question(text: str) -> bool:
+    return "?" in text
+
+
+def recent_assistant_questions(recent_history: list[dict], window: int) -> int:
+    """How many of the last ``window`` assistant replies asked something."""
+    replies = [turn.get("text", "") for turn in recent_history if turn.get("role") in {"model", "assistant"}]
+    return sum(1 for text in replies[-window:] if reply_asks_question(text))
+
+
+def decide_question_policy(
+    *,
+    frequency: FollowUpFrequency,
+    analysis: TurnAnalysis,
+    stage: GMMARStage,
+    user_message: str,
+    recent_history: list[dict],
+    interaction: Interaction | None = None,
+) -> QuestionPolicy:
+    """Decide whether this reply may contain one follow-up question."""
+    if interaction == Interaction.PAUSE:
+        return QuestionPolicy(False, "blocked:pause")
+    signal = wants_no_questions(user_message)
+    if signal:
+        return QuestionPolicy(False, f"blocked:{signal}")
+    if analysis.intent == UserIntent.REFUSAL or analysis.rejects_previous_advice:
+        return QuestionPolicy(False, "blocked:refusal")
+
+    # The user asked the assistant to carry the conversation.
+    if interaction == Interaction.KEEP_TALKING:
+        return QuestionPolicy(True, "allowed:keep_talking")
+
+    needed = (
+        analysis.needs_clarification
+        or not analysis.has_enough_information
+        or stage == GMMARStage.ASK
+    )
+    if frequency == FollowUpFrequency.ONLY_WHEN_NEEDED:
+        return QuestionPolicy(needed, "allowed:needed" if needed else "blocked:not_needed")
+
+    # A genuinely needed clarification is not held back by recency.
+    if needed and (analysis.needs_clarification or not analysis.has_enough_information):
+        return QuestionPolicy(True, "allowed:needed")
+
+    asked = recent_assistant_questions(recent_history, RECENT_QUESTION_WINDOW[frequency])
+    if asked > RECENT_QUESTION_LIMIT[frequency]:
+        return QuestionPolicy(False, "blocked:recent_question")
+    return QuestionPolicy(True, "allowed")
+
+
+def stage_without_question(stage: GMMARStage, analysis: TurnAnalysis) -> GMMARStage:
+    """The Ask stage only exists to ask; pick a stage that does not."""
+    if stage != GMMARStage.ASK:
+        return stage
+    if analysis.intent == UserIntent.EMOTIONAL_DISCLOSURE or analysis.affect in EMOTIONAL_AFFECTS:
+        return GMMARStage.MIRROR
+    return GMMARStage.MATCH
+
+
+def initiative_instruction(
+    *,
+    frequency: FollowUpFrequency,
+    policy: QuestionPolicy,
+    interaction: Interaction | None,
+) -> str:
+    """System-instruction block telling the model this turn's question rule."""
+    lines = ["FOLLOW-UP QUESTIONS"]
+    if policy.allowed:
+        lines.append(
+            "- You MAY ask one follow-up question this turn, and only one. "
+            "Put it in the `question` field, not in the other fields."
+        )
+        if frequency == FollowUpFrequency.ONLY_WHEN_NEEDED:
+            lines.append("- Ask only what you need to answer well. Skip the question if it is not needed.")
+        elif frequency == FollowUpFrequency.OFTEN:
+            lines.append("- The user enjoys a back-and-forth. A warm, open question is welcome.")
+        else:
+            lines.append("- A question is optional. Leave it out if the reply is complete without it.")
+        lines.extend([
+            "- Make it easy to skip: optional, gentle, never a test or a quiz.",
+            "- Ask about what the user just said, not something new.",
+            "- The reply must not feel like an interview: say something "
+            "useful or reflective first.",
+        ])
+    else:
+        lines.append(
+            "- Do NOT ask any question this turn, not even a rhetorical one. "
+            "Leave the `question` field empty and end the reply without a question mark."
+        )
+        if policy.reason in {"blocked:venting", "blocked:refusal"}:
+            lines.append(
+                "- The user does not want to be asked anything right now. "
+                "Listen and acknowledge; do not probe or steer the conversation."
+            )
+    if interaction == Interaction.KEEP_TALKING:
+        lines.append(
+            "- The user pressed \"Keep talking\" (\"Keep reflecting\" when journaling): carry the conversation forward "
+            "naturally with a related thought, without changing the topic. "
+            "Do not mention the button or describe the user's choice "
+            "(never \"You chose to…\")."
+        )
+    if interaction == Interaction.SUGGESTIONS:
+        lines.append(
+            "- The user pressed \"Give me suggestions\": they are asking for optional suggestions. "
+            "Do not mention the button."
+        )
+    return "\n".join(lines)
+
+
+SENTENCE = re.compile(r"[^.!?\n]+[.!?]*|\n+")
+
+
+def remove_questions(text: str | None, *, keep_last: bool = False) -> str | None:
+    """Remove question sentences from text (optionally keeping the last)."""
+    if not text:
+        return text
+    parts = SENTENCE.findall(text)
+    question_indexes = [i for i, part in enumerate(parts) if part.strip().endswith("?")]
+    drop = question_indexes[:-1] if keep_last else question_indexes
+    for i in drop:
+        parts[i] = ""
+    cleaned = "".join(parts)
+    cleaned = re.sub(r"[ \t]+\n", "\n", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned).strip()
+    return cleaned or None
+
+
+def _first_question(question: str) -> str:
+    return question.split("?")[0].strip() + "?" if "?" in question else question.strip()
+
+
+def limit_questions(draft: ResponseDraft, *, allowed: bool) -> ResponseDraft:
+    """Enforce the policy on a draft: no question, or at most one."""
+    data = draft.model_dump()
+    if not allowed:
+        data["question"] = None
+        data["acknowledgment"] = remove_questions(data.get("acknowledgment"))
+        data["main_response"] = remove_questions(data.get("main_response"))
+        return ResponseDraft.model_validate(data)
+
+    if data.get("question"):
+        data["question"] = _first_question(data["question"])
+        data["acknowledgment"] = remove_questions(data.get("acknowledgment"))
+        data["main_response"] = remove_questions(data.get("main_response"))
+    else:
+        # No separate question: keep only the last question in the body.
+        data["acknowledgment"] = remove_questions(data.get("acknowledgment"))
+        data["main_response"] = remove_questions(data.get("main_response"), keep_last=True)
+    return ResponseDraft.model_validate(data)

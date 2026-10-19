@@ -1,0 +1,31 @@
+{
+  "external_id": "cdc-water-healthy-drinks-en-us",
+  "title": "About Water and Healthier Drinks",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/healthy-weight-growth/water-healthy-drinks/index.html",
+  "topic": "hydration",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2026-03-05",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked on 2026-10-19. The source page is for the general public, not specifically older adults.",
+  "metadata": {"region": "US", "source_page_date": "2026-03-05", "source_checked_on": "2026-10-19"},
+  "sections": [
+    {
+      "heading": "Why water matters",
+      "content": "Getting enough water every day helps keep a normal body temperature and cushions the joints. Not drinking enough can lead to dehydration, which may cause unclear thinking, mood changes, overheating, constipation, and kidney stones. How much water you need depends on things like your age, sex, and how active you are. Many fruits and vegetables also contain water."
+    },
+    {
+      "heading": "When your body needs more water",
+      "content": "You need more water in hot weather, when you are more physically active, and when you have a fever, diarrhea, or vomiting."
+    },
+    {
+      "heading": "Tips to drink more water",
+      "content": "Carry a reusable water bottle. Choose water instead of sugary drinks, including when eating out. Serve water with meals. Add a slice of lemon or lime for flavor."
+    }
+  ]
+}

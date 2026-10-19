@@ -37,3 +37,20 @@ def validate_and_resolve_citations(
         seen.add(source_id)
 
     return citations
+
+
+def resolve_known_citations(
+    *,
+    requested_source_ids: list[str],
+    chunks: list[RetrievedKnowledgeChunk],
+) -> list[KnowledgeCitation]:
+    """Resolve cited ids, silently dropping ids that match no source."""
+    source_map = build_source_map(chunks)
+    return validate_and_resolve_citations(
+        requested_source_ids=[
+            source_id
+            for source_id in requested_source_ids
+            if source_id in source_map
+        ],
+        chunks=chunks,
+    )

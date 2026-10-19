@@ -1,9 +1,12 @@
+from datetime import datetime
 from typing import Any, Literal
+from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from .gmmar.models import GMMARStage
 from .activity.models import ActivityCard
+from .knowledge.models import KnowledgeCitation
 from .memory.models import MemoryCandidateResponse
 from .safety.models import SafetyCategory, SafetyLevel
 
@@ -48,11 +51,73 @@ class ChatRequest(BaseModel):
         default_factory=list,
         max_length=20,
     )
+    # Set when the user pressed a reply control instead of typing
+    # (see backend/gmmar/initiative.py). The message holds its label.
+    interaction: Literal["keep_talking", "suggestions", "pause"] | None = None
 
 
 class ConversationStartRequest(BaseModel):
     """Request body used to mark a conversation as started."""
     conversation_id: str = Field(min_length=1)
+
+
+class ConversationSummary(BaseModel):
+    id: str
+    title: str | None
+    preview: str | None
+    updated_at: datetime
+    message_count: int
+    # Additive fields (the Chainlit client ignores them).
+    status: Literal["active", "completed", "archived"] = "active"
+    created_at: datetime | None = None
+    last_message_at: datetime | None = None
+    privacy_mode: Literal["saved", "ephemeral"] = "saved"
+    # Private sessions only: when the conversation will be permanently deleted.
+    expires_at: datetime | None = None
+    session_type: Literal["talk", "journal", "information", "plan"] = "talk"
+
+
+class ConversationHistoryResponse(BaseModel):
+    conversations: list[ConversationSummary]
+    next_offset: int | None = None
+
+
+class ConversationHistoryMessage(BaseModel):
+    id: str
+    role: Literal["user", "assistant", "system"]
+    content: str
+    created_at: datetime
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class ConversationDetailResponse(ConversationSummary):
+    messages: list[ConversationHistoryMessage]
+    has_older_messages: bool
+
+
+class ConversationMessagesPage(BaseModel):
+    messages: list[ConversationHistoryMessage]
+    has_older_messages: bool
+
+
+class ConversationCreateRequest(BaseModel):
+    id: UUID | None = None  # legacy Chainlit only; the Next.js app omits it
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    privacy_mode: Literal["saved", "ephemeral"] = "saved"
+    session_type: Literal["talk", "journal", "information", "plan"] = "talk"
+
+
+class ConversationUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    status: Literal["active", "archived"] | None = None
+
+    @model_validator(mode="after")
+    def require_change(self):
+        if self.title is None and self.status is None:
+            raise ValueError("Provide a title or a status.")
+        if self.title is not None and not self.title.strip():
+            raise ValueError("Please enter a title.")
+        return self
 
 
 class ChatResponse(BaseModel):
@@ -67,3 +132,17 @@ class ChatResponse(BaseModel):
     memory_candidates: list[MemoryCandidateResponse] = Field(
         default_factory=list
     )
+    # Approved sources the reply relied on, resolved server-side from the
+    # source ids the model cited; never taken from model output directly.
+    citations: list[KnowledgeCitation] = Field(default_factory=list)
+    # Journaling limits the first draft broke and that were then corrected
+    # (also stored in the assistant message metadata for evaluation).
+    journal_adjustments: list[str] = Field(default_factory=list)
+    # Whether a follow-up question was allowed this turn and why
+    # ("allowed", "blocked:venting", "blocked:pause", ...), for evaluation.
+    question_policy: str | None = None
+    # Additive fields so the client does not need to refetch the conversation.
+    conversation_id: str | None = None
+    conversation_title: str | None = None
+    user_message: ConversationHistoryMessage | None = None
+    assistant_message: ConversationHistoryMessage | None = None

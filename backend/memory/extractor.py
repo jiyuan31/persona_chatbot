@@ -1,9 +1,8 @@
 import json
 from typing import Any
 
-from google import genai
-from google.genai import types
-
+from ..llm.models import LLMTask
+from ..llm.router import ModelRouter
 from .models import MemoryExtractionResult
 
 
@@ -31,9 +30,8 @@ confirmation and supersede the older value.
 
 
 class MemoryExtractor:
-    def __init__(self, *, client: genai.Client, model: str) -> None:
-        self.client = client
-        self.model = model
+    def __init__(self, *, router: ModelRouter) -> None:
+        self.router = router
 
     async def extract(
         self,
@@ -53,19 +51,11 @@ class MemoryExtractor:
             },
             ensure_ascii=False,
         )
-        response = await self.client.aio.models.generate_content(
-            model=self.model,
+        routed = await self.router.generate_structured(
+            task=LLMTask.MEMORY_EXTRACTION,
             contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=MEMORY_EXTRACTION_INSTRUCTION,
-                temperature=0.0,
-                response_mime_type="application/json",
-                response_schema=MemoryExtractionResult,
-            ),
+            system_instruction=MEMORY_EXTRACTION_INSTRUCTION,
+            temperature=0.0,
+            response_schema=MemoryExtractionResult,
         )
-
-        if getattr(response, "parsed", None) is not None:
-            return MemoryExtractionResult.model_validate(response.parsed)
-        if not response.text:
-            raise RuntimeError("Gemini returned no memory extraction.")
-        return MemoryExtractionResult.model_validate_json(response.text)
+        return routed.value

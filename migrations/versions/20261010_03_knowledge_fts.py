@@ -14,19 +14,21 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute(
-        """
-        CREATE INDEX ix_knowledge_chunks_fts
-        ON knowledge_chunks
-        USING GIN (
-            to_tsvector(
-                'english',
-                coalesce(heading, '') || ' ' || content
-            )
-        );
-        """
-    )
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute(
+            """
+            CREATE INDEX ix_knowledge_chunks_fts
+            ON knowledge_chunks
+            USING GIN (
+                to_tsvector(
+                    'english',
+                    coalesce(heading, '') || ' ' || content
+                )
+            );
+            """
+        )
 
 
 def downgrade() -> None:
-    op.execute("DROP INDEX IF EXISTS ix_knowledge_chunks_fts;")
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute("DROP INDEX IF EXISTS ix_knowledge_chunks_fts;")

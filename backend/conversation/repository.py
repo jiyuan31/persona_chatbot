@@ -1,11 +1,59 @@
 from copy import deepcopy
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
+from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..database.models import Conversation, Message, User
+from ..database.models import (
+    ActivityInteraction,
+    Conversation,
+    ConversationStateRecord,
+    ConversationSummary,
+    GameSessionRecord,
+    JournalEntry,
+    Message,
+    SafetyEvent,
+    User,
+    UserMemory,
+)
+from .privacy import ConversationPrivacyMode, private_expiry
+from ..gmmar.session_modes import SessionType
+
+VISIBLE_STATUSES = ("active", "completed")
+TITLE_MAX = 60
+
+
+class ConversationNotFoundError(LookupError):
+    """Raised when a conversation is missing, deleted, or owned by someone else."""
+
+
+def make_title(first_message: str) -> str:
+    text = " ".join(first_message.split())
+    if len(text) <= TITLE_MAX:
+        return text
+    cut = text[: TITLE_MAX - 1].rsplit(" ", 1)[0] or text[: TITLE_MAX - 1]
+    return cut.rstrip(" ,.;:") + "…"
+
+
+def _not_expired(now: datetime):
+    # Saved conversations never expire; private ones vanish at expires_at.
+    return or_(
+        Conversation.privacy_mode == ConversationPrivacyMode.SAVED.value,
+        Conversation.expires_at.is_(None),
+        Conversation.expires_at > now,
+    )
+
+
+def _message_dict(message: Message) -> dict[str, Any]:
+    return {
+        "id": str(message.id),
+        "role": message.role,
+        "content": message.content,
+        "created_at": message.created_at,
+        "metadata": deepcopy(message.message_metadata or {}),
+    }
 
 
 class ConversationRepository:
@@ -26,6 +74,7 @@ class ConversationRepository:
         user_id: str,
         conversation_id: str,
     ) -> Conversation:
+        """Legacy implicit creation. No route uses this any more; tests do."""
         conversation = await session.get(Conversation, conversation_id)
 
         if conversation is not None:
@@ -34,14 +83,331 @@ class ConversationRepository:
                     "Conversation does not belong to user."
                 )
             return conversation
+        now = datetime.now(UTC)
         conversation = Conversation(
             id=conversation_id,
             user_id=user_id,
             status="active",
+            created_at=now,
+            updated_at=now,
+            last_message_at=now,
         )
         session.add(conversation)
         await session.flush()
         return conversation
+
+    async def get_owned(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+    ) -> Conversation | None:
+        result = await session.execute(
+            select(Conversation).where(
+                Conversation.id == conversation_id,
+                Conversation.user_id == user_id,
+                Conversation.status != "deleted",
+                _not_expired(datetime.now(UTC)),
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def create(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str | None = None,
+        title: str | None = None,
+        privacy_mode: ConversationPrivacyMode = ConversationPrivacyMode.SAVED,
+        session_type: SessionType = SessionType.TALK,
+    ) -> Conversation:
+        await self.ensure_user(session=session, user_id=user_id)
+        if conversation_id is not None:
+            # Idempotent path for the legacy Chainlit client.
+            existing = await session.get(Conversation, conversation_id)
+            if existing is not None:
+                if existing.user_id != user_id or existing.status == "deleted":
+                    raise ConversationNotFoundError(conversation_id)
+                return existing
+        now = datetime.now(UTC)  # set in Python to avoid async lazy loads
+        conversation = Conversation(
+            id=conversation_id or str(uuid4()),
+            user_id=user_id,
+            title=" ".join(title.split())[:200] if title else None,
+            status="active",
+            created_at=now,
+            updated_at=now,
+            last_message_at=now,
+            privacy_mode=privacy_mode.value,
+            session_type=session_type.value,
+            expires_at=(
+                private_expiry(now)
+                if privacy_mode == ConversationPrivacyMode.EPHEMERAL
+                else None
+            ),
+        )
+        session.add(conversation)
+        await session.flush()
+        return conversation
+
+    async def update(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+        title: str | None = None,
+        status: Literal["active", "archived"] | None = None,
+    ) -> Conversation | None:
+        conversation = await self.get_owned(
+            session=session,
+            user_id=user_id,
+            conversation_id=conversation_id,
+        )
+        if conversation is None:
+            return None
+        if title is not None:
+            conversation.title = " ".join(title.split())[:200]
+        if status is not None:
+            conversation.status = status
+        # last_message_at is untouched, so list order does not jump.
+        conversation.updated_at = datetime.now(UTC)
+        await session.flush()
+        return conversation
+
+    async def soft_delete(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+    ) -> bool:
+        conversation = await self.get_owned(
+            session=session,
+            user_id=user_id,
+            conversation_id=conversation_id,
+        )
+        if conversation is None:
+            return False
+        conversation.status = "deleted"
+        conversation.updated_at = datetime.now(UTC)
+        await session.flush()
+        return True
+
+    async def purge(
+        self,
+        *,
+        session: AsyncSession,
+        conversation_id: str,
+    ) -> None:
+        """Permanently delete a conversation and everything stored with it.
+
+        Child rows are deleted explicitly because SQLite does not enforce
+        ON DELETE rules unless foreign keys are switched on. Safety events
+        hold no message text and are kept, detached from the conversation.
+        """
+        for model, column in (
+            (Message, Message.conversation_id),
+            (ConversationSummary, ConversationSummary.conversation_id),
+            (ConversationStateRecord, ConversationStateRecord.conversation_id),
+            (GameSessionRecord, GameSessionRecord.conversation_id),
+            (ActivityInteraction, ActivityInteraction.conversation_id),
+        ):
+            await session.execute(delete(model).where(column == conversation_id))
+        # Private sessions never create memories; this is a safety net.
+        await session.execute(
+            delete(UserMemory).where(
+                UserMemory.source_conversation_id == conversation_id
+            )
+        )
+        # Journal entries the user chose to keep outlive the conversation.
+        await session.execute(
+            update(JournalEntry)
+            .where(JournalEntry.conversation_id == conversation_id)
+            .values(conversation_id=None)
+        )
+        await session.execute(
+            update(SafetyEvent)
+            .where(SafetyEvent.conversation_id == conversation_id)
+            .values(conversation_id=None)
+        )
+        await session.execute(
+            delete(Conversation).where(Conversation.id == conversation_id)
+        )
+
+    async def purge_private(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+    ) -> bool:
+        """End a private session now. Returns False if it is not one of the user's."""
+        conversation = await session.get(Conversation, conversation_id)
+        if (
+            conversation is None
+            or conversation.user_id != user_id
+            or conversation.privacy_mode != ConversationPrivacyMode.EPHEMERAL.value
+        ):
+            return False
+        await self.purge(session=session, conversation_id=conversation_id)
+        return True
+
+    async def purge_expired_private(
+        self,
+        *,
+        session: AsyncSession,
+        now: datetime | None = None,
+    ) -> list[tuple[str, str]]:
+        """Delete every private session past its expiry; returns (user_id, id) pairs."""
+        now = now or datetime.now(UTC)
+        result = await session.execute(
+            select(Conversation.user_id, Conversation.id).where(
+                Conversation.privacy_mode == ConversationPrivacyMode.EPHEMERAL.value,
+                Conversation.expires_at <= now,
+            )
+        )
+        expired = [(user_id, conversation_id) for user_id, conversation_id in result]
+        for _, conversation_id in expired:
+            await self.purge(session=session, conversation_id=conversation_id)
+        return expired
+
+    async def list_for_user(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        limit: int = 50,
+        offset: int = 0,
+        status: Literal["active", "archived"] = "active",
+    ) -> list[dict[str, Any]]:
+        message_count = (
+            select(func.count(Message.id))
+            .where(
+                Message.conversation_id == Conversation.id,
+                Message.user_id == user_id,
+            )
+            .correlate(Conversation)
+            .scalar_subquery()
+        )
+        preview = (
+            select(Message.content)
+            .where(
+                Message.conversation_id == Conversation.id,
+                Message.user_id == user_id,
+            )
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(1)
+            .correlate(Conversation)
+            .scalar_subquery()
+        )
+        status_filter = (
+            Conversation.status == "archived"
+            if status == "archived"
+            else Conversation.status.in_(VISIBLE_STATUSES)
+        )
+        statement = (
+            select(Conversation, message_count, preview)
+            # Private sessions never appear in history.
+            .where(
+                Conversation.user_id == user_id,
+                Conversation.privacy_mode == ConversationPrivacyMode.SAVED.value,
+                status_filter,
+            )
+            .order_by(
+                Conversation.last_message_at.desc(),
+                Conversation.id.desc(),
+            )
+            .offset(offset)
+            .limit(limit)
+        )
+        result = await session.execute(statement)
+        return [
+            {
+                "id": conversation.id,
+                "title": conversation.title,
+                "preview": latest_message,
+                "updated_at": conversation.updated_at,
+                "message_count": int(count),
+                "status": conversation.status,
+                "created_at": conversation.created_at,
+                "last_message_at": conversation.last_message_at,
+                "privacy_mode": conversation.privacy_mode,
+                "expires_at": conversation.expires_at,
+                "session_type": conversation.session_type,
+            }
+            for conversation, count, latest_message in result
+        ]
+
+    async def get_transcript(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+        limit: int = 80,
+    ) -> list[dict[str, Any]]:
+        statement = (
+            select(Message)
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.user_id == user_id,
+            )
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(limit)
+        )
+        result = await session.execute(statement)
+        messages = list(result.scalars())
+        messages.reverse()
+        return [_message_dict(message) for message in messages]
+
+    async def get_messages_before(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+        before_id: str,
+        limit: int = 51,
+    ) -> list[dict[str, Any]]:
+        """Return up to `limit` messages older than the anchor, oldest first."""
+        try:
+            anchor_id = UUID(before_id)
+        except ValueError:
+            return []
+        anchor = (
+            await session.execute(
+                select(Message).where(
+                    Message.id == anchor_id,
+                    Message.conversation_id == conversation_id,
+                    Message.user_id == user_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if anchor is None:
+            return []
+        statement = (
+            select(Message)
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.user_id == user_id,
+                or_(
+                    Message.created_at < anchor.created_at,
+                    and_(
+                        Message.created_at == anchor.created_at,
+                        Message.id < anchor.id,
+                    ),
+                ),
+            )
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(limit)
+        )
+        result = await session.execute(statement)
+        messages = list(result.scalars())
+        messages.reverse()
+        return [_message_dict(message) for message in messages]
 
     async def count_messages(
         self,
@@ -97,11 +463,13 @@ class ConversationRepository:
         content: str,
         metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        await self.ensure_conversation(
+        conversation = await self.get_owned(
             session=session,
             user_id=user_id,
             conversation_id=conversation_id,
         )
+        if conversation is None:
+            raise ConversationNotFoundError(conversation_id)
 
         message = Message(
             conversation_id=conversation_id,
@@ -112,6 +480,11 @@ class ConversationRepository:
             created_at=datetime.now(UTC),
         )
 
+        conversation.updated_at = message.created_at
+        conversation.last_message_at = message.created_at
+        if conversation.privacy_mode == ConversationPrivacyMode.EPHEMERAL.value:
+            # The retention clock restarts on every message.
+            conversation.expires_at = private_expiry(message.created_at)
         session.add(message)
         await session.flush()
 
