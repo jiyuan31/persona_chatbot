@@ -1,0 +1,43 @@
+{
+  "external_id": "dga-2025-2030-older-adults-en-us",
+  "title": "Dietary Guidelines for Americans, 2025-2030: Healthy Eating for Older Adults",
+  "publisher": "U.S. Department of Health and Human Services and U.S. Department of Agriculture",
+  "source_url": "https://cdn.realfood.gov/DGA.pdf",
+  "topic": "nutrition",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2026-01-01",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words from the January 2026 edition, checked on 2026-10-19. Deliberately left out for reviewer decision: the cooking-fat advice (butter, beef tallow), the full-fat dairy emphasis, and the 1.2-1.6 g/kg protein target, which may not suit people with kidney disease. The published date is the month of release (January 2026); the exact day is not printed in the document.",
+  "metadata": {"region": "US", "edition": "2025-2030", "source_page_date": "2026-01", "source_checked_on": "2026-10-19"},
+  "sections": [
+    {
+      "heading": "What changes with age",
+      "content": "Some older adults need fewer calories, but they still need the same or larger amounts of key nutrients such as protein, vitamin B12, vitamin D, and calcium. Nutrient-dense foods help meet these needs: dairy, meat, seafood, eggs, beans and lentils, vegetables and fruits, whole grains, nuts, and seeds. If food alone is not enough, or the body does not absorb enough, fortified foods or supplements may be needed under a doctor's supervision."
+    },
+    {
+      "heading": "Protein at meals",
+      "content": "Include a good-quality protein food at each meal. Choose a variety from animal sources (eggs, poultry, seafood, meat) and plant sources (beans, peas, lentils, nuts, seeds, soy). Baking, broiling, roasting, grilling, or stir-frying are better choices than deep-frying."
+    },
+    {
+      "heading": "Vegetables, fruits and whole grains",
+      "content": "Eat a variety of colorful vegetables and fruits through the day. For someone eating about 2,000 calories a day, the goal is about 3 servings of vegetables and 2 servings of fruit, adjusted to your own calorie needs. Frozen, dried, or canned options with little or no added sugar are also good choices. Limit 100% juice or dilute it with water. Choose fiber-rich whole grains and cut back on refined carbohydrates such as white bread and packaged breakfast foods."
+    },
+    {
+      "heading": "Added sugar, salt and processed foods",
+      "content": "Limit highly processed foods that are salty or sweet, such as chips, cookies, and candy, and choose home-prepared meals more often. Avoid sugar-sweetened drinks such as soda, fruit drinks, and energy drinks. A meal should contain no more than 10 grams of added sugars. Adults should have less than 2,300 mg of sodium a day."
+    },
+    {
+      "heading": "Drinks and alcohol",
+      "content": "Water (still or sparkling) and unsweetened drinks are the best choices. Drinking less alcohol is better for health. People taking medicines or with health conditions that can interact with alcohol should avoid it completely."
+    },
+    {
+      "heading": "If you have a chronic health condition",
+      "content": "If you have a chronic disease, talk with your health care professional about whether you need to adapt these guidelines to your own needs."
+    }
+  ]
+}

@@ -79,12 +79,25 @@ async def ingest_resource(
     return resource
 
 
+# Reviewer data kept next to the resources; not a knowledge resource itself.
+PUBLISHERS_FILE_NAME = "publishers.json"
+
+
+def resource_files(resource_directory: Path) -> list[Path]:
+    """Every knowledge resource file under the directory, in a stable order."""
+    return sorted(
+        path
+        for path in resource_directory.rglob("*.json")
+        if path.name != PUBLISHERS_FILE_NAME
+    )
+
+
 async def ingest_directory(resource_directory: Path):
     from ..database.session import async_session_factory
 
     async with async_session_factory() as session:
         async with session.begin():
-            for file_path in resource_directory.rglob("*.json"):
+            for file_path in resource_files(resource_directory):
                 raw = json.loads(file_path.read_text(encoding="utf-8"))
                 resource_input = KnowledgeResourceInput.model_validate(raw)
                 await ingest_resource(session=session, resource_input=resource_input)

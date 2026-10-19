@@ -25,6 +25,10 @@ def upgrade() -> None:
         "activity_interactions",
         "game_sessions",
         "user_accessibility_preferences",
+        "auth_sessions",
+        "auth_rate_limits",
+        "external_identities",
+        "login_flows",
     }
     tables = [
         table

@@ -1,4 +1,3 @@
-import json
 import os
 from pathlib import Path
 from typing import Any
@@ -7,11 +6,19 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
+from ..gmmar.session_modes import MAXIMUM_SUGGESTIONS, SessionType
 from ..gmmar.analyzer import TurnAnalyzer
+from ..gmmar.initiative import Interaction, normalize_frequency
 from ..gmmar.generator import ResponseGenerator
-from ..gmmar.models import GMMARStage
 from ..gmmar.orchestrator import GMMAROrchestrator
 from ..gmmar.state_repository import conversation_state_repository
+from ..knowledge.models import RetrievedKnowledgeChunk
+from ..knowledge.validator import resolve_known_citations
+from ..llm.circuit_breaker import CircuitBreaker
+from ..llm.config import load_model_routes
+from ..llm.models import LLMTask
+from ..llm.provider import GeminiProvider
+from ..llm.router import ModelRouter
 from ..memory.extractor import MemoryExtractor
 from ..persona.renderer import render_persona_instruction
 from ..schemas import ChatHistoryMessage, ChatResponse
@@ -26,7 +33,11 @@ BASE_SYSTEM_INSTRUCTION = """
 You are an AI wellness assistant.
 
 SAFETY AND IDENTITY
-- You are an AI, not a human caregiver.
+- You are an AI, not a human caregiver. Never claim human experiences or
+  feelings, but do not reintroduce yourself or add "As an AI, I don't ..."
+  caveats to ordinary conversation. Say you are an AI when greeting at the
+  start, when asked whether you are a person, or when the user's reliance
+  on you comes up.
 - Do not diagnose illnesses.
 - Do not recommend changing medication.
 - You may provide general, low-risk wellness suggestions; do not present
@@ -87,22 +98,29 @@ class ChatbotService:
         self.client = genai.Client(
             api_key=api_key
         )
-        self.model = os.getenv(
+        default_model = os.getenv(
             "GEMINI_MODEL",
             "gemini-2.5-flash",
         )
+        self.router = ModelRouter(
+            providers={
+                "gemini": GeminiProvider(client=self.client),
+            },
+            routes=load_model_routes(default_model=default_model),
+            circuit_breaker=CircuitBreaker(
+                failure_threshold=2,
+                cooldown_seconds=30,
+            ),
+        )
         self.memory_extractor = MemoryExtractor(
-            client=self.client,
-            model=self.model,
+            router=self.router,
         )
         self.gmmar_orchestrator = GMMAROrchestrator(
             analyzer=TurnAnalyzer(
-                client=self.client,
-                model=self.model,
+                router=self.router,
             ),
             generator=ResponseGenerator(
-                client=self.client,
-                model=self.model,
+                router=self.router,
             ),
             state_repository=conversation_state_repository,
         )
@@ -117,32 +135,56 @@ class ChatbotService:
         user_id: str | None = None,
         conversation_id: str | None = None,
         approved_context: list[dict[str, Any]] | None = None,
+        knowledge_chunks: list[RetrievedKnowledgeChunk] | None = None,
+        session_type: SessionType = SessionType.TALK,
+        interaction: Interaction | None = None,
     ) -> ChatResponse:
         """Generate the next assistant response using the persona, profile, and conversation history."""
         if user_id and conversation_id:
+            instruction_parts = [
+                render_persona_instruction(agent_persona_values)
+            ]
+            # Include the user's profile (preferred name, language, etc.),
+            # which this path previously dropped.
+            if user_profile_values:
+                try:
+                    instruction_parts.append(
+                        render_user_profile(user_profile_values)
+                    )
+                except ValueError:
+                    pass
             result = await self.gmmar_orchestrator.respond(
                 user_id=user_id,
                 conversation_id=conversation_id,
                 user_message=user_message,
-                persona_instruction=render_persona_instruction(
-                    agent_persona_values
-                ),
+                persona_instruction="\n\n".join(instruction_parts),
                 recent_history=[
                     turn.model_dump(mode="json")
                     for turn in recent_history
                 ],
-                maximum_suggestions=3,
+                maximum_suggestions=MAXIMUM_SUGGESTIONS[session_type],
                 approved_context=approved_context or [],
+                session_type=session_type,
+                follow_up_frequency=normalize_frequency(
+                    agent_persona_values.get("follow_up_frequency")
+                ),
+                interaction=interaction,
             )
 
             return ChatResponse(
                 message=result.message,
                 gmmar_stage=result.gmmar_stage,
                 needs_escalation=result.needs_escalation,
+                journal_adjustments=result.journal_adjustments,
+                question_policy=result.question_policy,
                 suggestions=[
                     suggestion.model_dump(mode="json")
                     for suggestion in result.suggestions
                 ],
+                citations=resolve_known_citations(
+                    requested_source_ids=result.source_ids,
+                    chunks=knowledge_chunks or [],
+                ),
             )
 
         agent_instruction = render_persona_instruction(
@@ -173,30 +215,17 @@ class ChatbotService:
             )
         )
 
-        response = await self.client.aio.models.generate_content(
-            model=self.model,
+        routed = await self.router.generate_structured(
+            task=LLMTask.CHAT_RESPONSE,
             contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                temperature=0.4,
-                response_mime_type="application/json",
-                response_schema=ChatResponse,
-            ),
+            system_instruction=system_instruction,
+            temperature=0.4,
+            response_schema=ChatResponse,
         )
-
-        if getattr(response, "parsed", None) is not None:
-            return ChatResponse.model_validate(
-                response.parsed
-            )
-
-        if not response.text:
-            raise RuntimeError(
-                "Gemini returned an empty response."
-            )
-
-        return ChatResponse.model_validate_json(
-            response.text
-        )
+        # This path never shows the model approved sources, so any
+        # citations in its output are unverifiable.
+        routed.value.citations = []
+        return routed.value
 
 
 chatbot_service = ChatbotService()

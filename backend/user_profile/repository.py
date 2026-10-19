@@ -1,5 +1,5 @@
 from copy import deepcopy
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -62,3 +62,31 @@ class UserProfileRepository:
     ) -> bool:
         """Delete the saved profile record for a user and indicate whether it existed."""
         return self._profiles.pop(user_id, None) is not None
+
+    async def merge_guest_into_account(
+        self,
+        *,
+        guest_user_id: str,
+        account_user_id: str,
+    ) -> None:
+        """Keep an existing account profile, otherwise transfer the guest profile."""
+        if guest_user_id == account_user_id:
+            return
+        guest_profile = self._profiles.get(guest_user_id)
+        if guest_profile is not None and account_user_id not in self._profiles:
+            guest_profile = self._profiles.pop(guest_user_id)
+            guest_profile["user_id"] = account_user_id
+            guest_profile["updated_at"] = datetime.now(UTC)
+            self._profiles[account_user_id] = guest_profile
+
+    async def delete_expired_profiles(self, retention_days: int) -> None:
+        cutoff = datetime.now(UTC) - timedelta(days=retention_days)
+        expired = []
+        for user_id, profile in self._profiles.items():
+            updated_at = profile["updated_at"]
+            if updated_at.tzinfo is None:
+                updated_at = updated_at.replace(tzinfo=UTC)
+            if updated_at < cutoff:
+                expired.append(user_id)
+        for user_id in expired:
+            self._profiles.pop(user_id, None)

@@ -1,9 +1,8 @@
 import json
 from typing import Any
 
-from google import genai
-from google.genai import types
-
+from ..llm.models import LLMTask
+from ..llm.router import ModelRouter
 from .models import ConversationState, TurnAnalysis
 
 
@@ -37,12 +36,10 @@ class TurnAnalyzer:
     def __init__(
         self,
         *,
-        client: genai.Client,
-        model: str,
+        router: ModelRouter,
     ) -> None:
-        """Store the Gemini client and model used for turn analysis."""
-        self.client = client
-        self.model = model
+        """Store the shared router used for turn analysis."""
+        self.router = router
 
     async def analyze(
         self,
@@ -67,31 +64,11 @@ CURRENT USER MESSAGE
 Classify the current user message.
 """
 
-        response = (
-            await self.client.aio.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=(
-                        ANALYSIS_SYSTEM_INSTRUCTION
-                    ),
-                    temperature=0.0,
-                    response_mime_type="application/json",
-                    response_schema=TurnAnalysis,
-                ),
-            )
+        routed = await self.router.generate_structured(
+            task=LLMTask.GMMAR_ANALYSIS,
+            contents=prompt,
+            system_instruction=ANALYSIS_SYSTEM_INSTRUCTION,
+            temperature=0.0,
+            response_schema=TurnAnalysis,
         )
-
-        if getattr(response, "parsed", None) is not None:
-            return TurnAnalysis.model_validate(
-                response.parsed
-            )
-
-        if not response.text:
-            raise RuntimeError(
-                "Gemini returned no turn analysis."
-            )
-
-        return TurnAnalysis.model_validate_json(
-            response.text
-        )
+        return routed.value

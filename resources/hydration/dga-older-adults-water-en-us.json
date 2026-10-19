@@ -1,0 +1,27 @@
+{
+  "external_id": "dga-older-adults-water-en-us",
+  "title": "Build a Healthy Eating Routine as You Get Older: Drink More Water",
+  "publisher": "U.S. Department of Health and Human Services and U.S. Department of Agriculture",
+  "source_url": "https://www.dietaryguidelines.gov/sites/default/files/2021-12/DGA_OlderAdults_FactSheet-508c.pdf",
+  "topic": "hydration",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2021-12-01",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked on 2026-10-19. This consumer fact sheet belongs to the previous (2020-2025) edition of the Dietary Guidelines. Only its water advice is used here, which the 2025-2030 edition does not contradict. The published date is the month in the file path (December 2021).",
+  "metadata": {"region": "US", "edition": "2020-2025", "source_page_date": "2021-12", "source_checked_on": "2026-10-19"},
+  "sections": [
+    {
+      "heading": "Why older adults should pay attention to water",
+      "content": "Staying hydrated matters for health, but many people feel less thirsty as they get older, and many older adults do not drink enough. Water keeps you hydrated without adding calories."
+    },
+    {
+      "heading": "An easy habit",
+      "content": "Try having a glass of water with every meal. Choose water instead of sugary drinks."
+    }
+  ]
+}

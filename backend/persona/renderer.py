@@ -84,7 +84,7 @@ def render_persona_instruction(
         "PERSONA RULES",
         "- Express these preferences through tone and phrasing.",
         "- Answer direct questions and requests before asking follow-up questions.",
-        "- Remain clearly identifiable as an AI assistant.",
+        "- Be honest that you are an AI assistant, but do not reintroduce yourself or repeat that you are an AI in every reply.",
         "- Do not claim professional or medical credentials.",
         "- Do not stereotype cultures or demographic groups.",
         "- Do not pressure the user to continue interacting.",

@@ -1,9 +1,8 @@
 import json
 from typing import Any
 
-from google import genai
-from google.genai import types
-
+from ..llm.models import LLMTask
+from ..llm.router import ModelRouter
 from .models import SafetyClassification
 
 
@@ -49,12 +48,10 @@ class SafetyClassifier:
     def __init__(
         self,
         *,
-        client: genai.Client,
-        model: str,
+        router: ModelRouter,
     ) -> None:
-        """Store the model client and model name used for safety classification."""
-        self.client = client
-        self.model = model
+        """Store the shared router used for safety classification."""
+        self.router = router
 
     async def classify(
         self,
@@ -75,29 +72,11 @@ CURRENT USER MESSAGE
 Classify the current safety risk.
 """
 
-        response = await self.client.aio.models.generate_content(
-            model=self.model,
+        routed = await self.router.generate_structured(
+            task=LLMTask.SAFETY_CLASSIFICATION,
             contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=(
-                    SAFETY_CLASSIFIER_INSTRUCTION
-                ),
-                temperature=0.0,
-                response_mime_type="application/json",
-                response_schema=SafetyClassification,
-            ),
+            system_instruction=SAFETY_CLASSIFIER_INSTRUCTION,
+            temperature=0.0,
+            response_schema=SafetyClassification,
         )
-
-        if getattr(response, "parsed", None) is not None:
-            return SafetyClassification.model_validate(
-                response.parsed
-            )
-
-        if not response.text:
-            raise RuntimeError(
-                "Gemini returned no safety classification."
-            )
-
-        return SafetyClassification.model_validate_json(
-            response.text
-        )
+        return routed.value

@@ -1,8 +1,30 @@
 from typing import Any
 
+from .session_modes import (
+    MODE_INSTRUCTIONS,
+    SessionType,
+    adjust_stage,
+    enforce_journal_limits,
+    journal_reply_problems,
+)
 from .analyzer import TurnAnalyzer
+from .initiative import (
+    FollowUpFrequency,
+    Interaction,
+    decide_question_policy,
+    initiative_instruction,
+    limit_questions,
+    remove_questions,
+    stage_without_question,
+)
 from .generator import ResponseGenerator
-from .models import GMMARResult, GMMARStage
+from .identity import (
+    Disclosure,
+    decide_disclosure,
+    disclosure_instruction,
+    strip_identity_from_draft,
+)
+from .models import GMMARResult, GMMARStage, ResponseDraft
 from .policy import select_gmmar_stage, update_conversation_state
 from .state_repository import ConversationStateRepository
 from .validator import (
@@ -11,6 +33,13 @@ from .validator import (
     create_fallback_draft,
     normalize_draft,
 )
+
+JOURNAL_RETRY_INSTRUCTION = """
+YOUR PREVIOUS DRAFT BROKE THE JOURNALING RULES ({problems}).
+Rewrite it: reflect what the user said, ask at most one optional question,
+give no advice unless they asked, and do not mention any therapy
+technique or exercise.
+"""
 
 
 class GMMAROrchestrator:
@@ -27,6 +56,41 @@ class GMMAROrchestrator:
         self.generator = generator
         self.state_repository = state_repository
 
+    def _compose(
+        self,
+        *,
+        stage: GMMARStage,
+        draft: ResponseDraft,
+        maximum_suggestions: int,
+        questions_allowed: bool = True,
+        disclosure: Disclosure = Disclosure.NONE,
+    ) -> tuple[ResponseDraft, str]:
+        try:
+            if disclosure == Disclosure.NONE:
+                # No repeat introductions or "As an AI, I don't ..." caveats.
+                draft = strip_identity_from_draft(draft)
+            normalized = normalize_draft(
+                stage=stage,
+                draft=draft,
+                maximum_suggestions=maximum_suggestions,
+            )
+            normalized = limit_questions(normalized, allowed=questions_allowed)
+            message = compose_message(
+                stage=stage,
+                draft=normalized,
+            )
+        except InvalidGMMARResponse:
+            # compose_message can also reject a draft (e.g. an empty body),
+            # so fall back for both steps instead of returning a 500.
+            normalized = limit_questions(create_fallback_draft(stage), allowed=questions_allowed)
+            try:
+                message = compose_message(stage=stage, draft=normalized)
+            except InvalidGMMARResponse:
+                # e.g. the Greeting fallback with its question removed.
+                normalized = create_fallback_draft(GMMARStage.MIRROR)
+                message = compose_message(stage=GMMARStage.MIRROR, draft=normalized)
+        return normalized, message
+
     async def respond(
         self,
         *,
@@ -37,6 +101,9 @@ class GMMAROrchestrator:
         recent_history: list[dict[str, Any]],
         maximum_suggestions: int = 3,
         approved_context: list[dict[str, Any]] | None = None,
+        session_type: SessionType = SessionType.TALK,
+        follow_up_frequency: FollowUpFrequency = FollowUpFrequency.SOMETIMES,
+        interaction: Interaction | None = None,
     ) -> GMMARResult:
         """Handle one user turn end-to-end: analyze, draft, validate, and persist conversational state."""
         state = await self.state_repository.get(
@@ -65,10 +132,48 @@ class GMMAROrchestrator:
                 suggestions=[],
             )
 
-        stage = select_gmmar_stage(
+        stage = adjust_stage(
+            select_gmmar_stage(
+                analysis=analysis,
+                state=state,
+            ),
+            session_type=session_type,
             analysis=analysis,
-            state=state,
         )
+        if interaction == Interaction.SUGGESTIONS:
+            # Pressing "Give me suggestions" is an explicit request for them.
+            analysis = analysis.model_copy(update={"explicitly_requests_advice": True})
+            stage = GMMARStage.RECOMMEND
+
+        question_policy = decide_question_policy(
+            frequency=follow_up_frequency,
+            analysis=analysis,
+            stage=stage,
+            user_message=user_message,
+            recent_history=recent_history,
+            interaction=interaction,
+        )
+        if not question_policy.allowed:
+            stage = stage_without_question(stage, analysis)
+        disclosure = decide_disclosure(
+            state=state,
+            user_message=user_message,
+            recent_history=recent_history,
+        )
+        mode_instruction = "\n\n".join(
+            part
+            for part in [
+                MODE_INSTRUCTIONS[session_type],
+                initiative_instruction(
+                    frequency=follow_up_frequency,
+                    policy=question_policy,
+                    interaction=interaction,
+                ),
+                disclosure_instruction(disclosure),
+            ]
+            if part
+        )
+        questions_allowed = question_policy.allowed
 
         draft = await self.generator.generate(
             user_message=user_message,
@@ -79,21 +184,52 @@ class GMMAROrchestrator:
             recent_history=recent_history,
             approved_context=approved_context,
             maximum_suggestions=maximum_suggestions,
+            mode_instruction=mode_instruction,
         )
-
-        try:
-            normalized = normalize_draft(
-                stage=stage,
-                draft=draft,
-                maximum_suggestions=maximum_suggestions,
-            )
-        except InvalidGMMARResponse:
-            normalized = create_fallback_draft(stage)
-
-        message = compose_message(
+        normalized, message = self._compose(
             stage=stage,
-            draft=normalized,
+            draft=draft,
+            maximum_suggestions=maximum_suggestions,
+            questions_allowed=questions_allowed,
+            disclosure=disclosure,
         )
+
+        adjustments: list[str] = []
+        if session_type == SessionType.JOURNAL:
+            advice_requested = analysis.explicitly_requests_advice
+            adjustments = journal_reply_problems(message, advice_requested=advice_requested)
+            if adjustments:
+                # One retry with the broken rules named, then trim whatever
+                # still breaks them. The limits never rely on the prompt alone.
+                retry = await self.generator.generate(
+                    user_message=user_message,
+                    stage=stage,
+                    analysis=analysis,
+                    state=state,
+                    persona_instruction=persona_instruction,
+                    recent_history=recent_history,
+                    approved_context=approved_context,
+                    maximum_suggestions=maximum_suggestions,
+                    mode_instruction=mode_instruction
+                    + JOURNAL_RETRY_INSTRUCTION.format(problems=", ".join(adjustments)),
+                )
+                normalized, message = self._compose(
+                    stage=stage,
+                    draft=retry,
+                    maximum_suggestions=maximum_suggestions,
+                    questions_allowed=questions_allowed,
+                    disclosure=disclosure,
+                )
+                if journal_reply_problems(message, advice_requested=advice_requested):
+                    message = enforce_journal_limits(message, advice_requested=advice_requested)
+
+        # Last guard on the final text: suggestion explanations and the
+        # journaling trim can still carry a question mark.
+        if not questions_allowed:
+            message = remove_questions(message) or ""
+        if not message:
+            normalized = create_fallback_draft(GMMARStage.MIRROR)
+            message = compose_message(stage=GMMARStage.MIRROR, draft=normalized)
 
         new_state = update_conversation_state(
             previous=state,
@@ -113,4 +249,7 @@ class GMMAROrchestrator:
             analysis=analysis,
             needs_escalation=False,
             suggestions=normalized.suggestions,
+            source_ids=normalized.source_ids,
+            journal_adjustments=adjustments,
+            question_policy=question_policy.reason,
         )

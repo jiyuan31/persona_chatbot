@@ -1,0 +1,118 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { LiveAnnouncer } from "@/components/LiveAnnouncer";
+import { checkPersonaValues, PersonaFields, personaValuesToSave } from "@/components/PersonaFields";
+import { api, ApiError } from "@/lib/api";
+import { keys } from "@/lib/queryKeys";
+import type { OnboardingStatus, PersonaFieldValue, PersonaSchema } from "@/lib/types";
+
+/** Change how the assistant talks, including how often it asks questions. */
+export default function AssistantSettingsPage() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const schema = useQuery({ queryKey: ["persona-schema"], queryFn: api.personaSchema, staleTime: Infinity });
+  const onboarding = useQuery({ queryKey: keys.onboarding, queryFn: api.onboarding, staleTime: 5 * 60_000 });
+
+  useEffect(() => heading.current?.focus(), []);
+
+  return (
+    <>
+      <header className="panel-header">
+        <Link className="btn back-link" href="/chat">
+          ← Conversations
+        </Link>
+        <h2 ref={heading} tabIndex={-1}>
+          Assistant settings
+        </h2>
+      </header>
+      <div className="messages settings">
+        {(schema.isPending || onboarding.isPending) && <p className="empty">Loading your settings…</p>}
+        {(schema.isError || onboarding.isError) && (
+          <div className="empty" role="alert">
+            <p>We could not load your settings.</p>
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                schema.refetch();
+                onboarding.refetch();
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        {schema.data && onboarding.data && <SettingsForm schema={schema.data} status={onboarding.data} />}
+      </div>
+    </>
+  );
+}
+
+function SettingsForm({ schema, status }: { schema: PersonaSchema; status: OnboardingStatus }) {
+  const qc = useQueryClient();
+  const [values, setValues] = useState<Record<string, PersonaFieldValue>>(() => ({
+    // Settings added after setup (like follow-up questions) show their default.
+    ...schema.defaults,
+    ...(status.persona?.values as Record<string, PersonaFieldValue> | undefined),
+  }));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+
+  const setValue = (key: string, value: PersonaFieldValue) => {
+    setValues((v) => ({ ...v, [key]: value }));
+    setErrors(({ [key]: _, ...rest }) => rest);
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    const found = checkPersonaValues(schema.fields, values);
+    setErrors(found);
+    if (Object.keys(found).length) {
+      setFormError("Please check the highlighted questions.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await api.savePersona(personaValuesToSave(schema.fields, values));
+      // The chat reads the assistant's name and settings from this cache.
+      qc.setQueryData<OnboardingStatus>(keys.onboarding, (s) =>
+        s && { ...s, persona: { ...(s.persona ?? {}), values: saved.values } },
+      );
+      setAnnouncement("Your assistant settings were saved.");
+    } catch (err) {
+      const fieldErrors = ((err as ApiError).detail as { errors?: Record<string, string> } | undefined)?.errors;
+      if (fieldErrors) setErrors(fieldErrors);
+      setFormError(
+        fieldErrors ? "Please check the highlighted questions." : "We could not save your settings. Please try again.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="setup settings-form" onSubmit={save} noValidate>
+      <PersonaFields fields={schema.fields} values={values} errors={errors} onChange={setValue} />
+      {formError && (
+        <p className="notice error" role="alert">
+          {formError}
+        </p>
+      )}
+      <div>
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving ? "Saving…" : "Save settings"}
+        </button>
+      </div>
+      {announcement && !saving && (
+        <p className="memory-confirmation" role="status">
+          {announcement}
+        </p>
+      )}
+      <LiveAnnouncer message={announcement} />
+    </form>
+  );
+}

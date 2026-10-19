@@ -1,9 +1,8 @@
 import json
 from typing import Any
 
-from google import genai
-from google.genai import types
-
+from ..llm.models import LLMTask
+from ..llm.router import ModelRouter
 from .models import ActivitySelection
 
 
@@ -22,9 +21,8 @@ Rules:
 
 
 class ActivitySelector:
-    def __init__(self, *, client: genai.Client, model: str) -> None:
-        self.client = client
-        self.model = model
+    def __init__(self, *, router: ModelRouter) -> None:
+        self.router = router
 
     async def select(
         self,
@@ -52,18 +50,11 @@ USER MESSAGE
 ELIGIBLE APPROVED CANDIDATES
 {json.dumps(safe_candidates, ensure_ascii=False)}
 """
-        response = await self.client.aio.models.generate_content(
-            model=self.model,
+        routed = await self.router.generate_structured(
+            task=LLMTask.ACTIVITY_SELECTION,
             contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=ACTIVITY_SELECTION_INSTRUCTION,
-                temperature=0.1,
-                response_mime_type="application/json",
-                response_schema=ActivitySelection,
-            ),
+            system_instruction=ACTIVITY_SELECTION_INSTRUCTION,
+            temperature=0.1,
+            response_schema=ActivitySelection,
         )
-        if getattr(response, "parsed", None) is not None:
-            return ActivitySelection.model_validate(response.parsed)
-        if not response.text:
-            raise RuntimeError("Gemini returned no activity selection.")
-        return ActivitySelection.model_validate_json(response.text)
+        return routed.value

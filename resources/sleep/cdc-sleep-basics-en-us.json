@@ -1,0 +1,31 @@
+{
+  "external_id": "cdc-sleep-basics-en-us",
+  "title": "About Sleep: How Much Sleep You Need and Healthy Sleep Habits",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/sleep/about/index.html",
+  "topic": "sleep",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2024-05-15",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; the facts were checked against the source page on 2026-10-19.",
+  "metadata": {"region": "US", "source_page_date": "2024-05-15", "source_checked_on": "2026-10-19"},
+  "sections": [
+    {
+      "heading": "How much sleep older adults need",
+      "content": "CDC recommends that adults aged 65 and older get 7 to 8 hours of sleep each night. Adults aged 61 to 64 need 7 to 9 hours."
+    },
+    {
+      "heading": "Healthy sleep habits",
+      "content": "Go to bed and wake up at the same time every day.\n\nKeep the bedroom quiet, relaxing, and cool.\n\nTurn off electronic devices such as phones and TVs at least 30 minutes before bedtime.\n\nAvoid large meals and alcohol before bedtime, and avoid caffeine in the afternoon and evening.\n\nBeing physically active during the day and eating a healthy diet can also help you sleep better."
+    },
+    {
+      "heading": "When to talk to a doctor about sleep problems",
+      "content": "Talk to your doctor or health care provider if you regularly have trouble sleeping, or if you notice signs or symptoms of a common sleep disorder."
+    }
+  ]
+}

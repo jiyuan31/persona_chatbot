@@ -9,9 +9,15 @@ import os
 import re
 import uuid
 from typing import Any
+from urllib.parse import quote
+
+from dotenv import load_dotenv
+
+load_dotenv()
 
 import chainlit as cl
 import httpx
+
 try:
     from frontend.game_renderer import render_game_view
 except ModuleNotFoundError as exc:
@@ -24,28 +30,193 @@ from chainlit.input_widget import (
     Switch,
     TextInput,
 )
-from dotenv import load_dotenv
-
-
-load_dotenv()
 
 BACKEND_URL = os.getenv(
     "BACKEND_URL",
     "http://localhost:8000",
 )
 
-# Development only. Replace this with authenticated identity.
-DEV_USER_ID = os.getenv(
-    "DEV_USER_ID",
-    "test-user-1",
-)
-
 
 def auth_headers() -> dict[str, str]:
-    """Return the HTTP headers used to identify the mock development user."""
-    return {
-        "X-User-ID": DEV_USER_ID,
-    }
+    """Return the bearer header for the current server-issued session."""
+    token = cl.user_session.get("access_token")
+    if not token:
+        return {}
+    return {"Authorization": f"Bearer {token}"}
+
+
+async def ensure_application_session() -> dict[str, Any]:
+    """Validate the Chainlit-held token or start a new guest identity."""
+    token = cl.user_session.get("access_token")
+    replaced_expired_session = False
+    if token:
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.get(
+                    f"{BACKEND_URL}/auth/me",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+            if response.status_code == 200:
+                session_data = response.json()
+                cl.user_session.set(
+                    "account_type",
+                    session_data["user"]["account_type"],
+                )
+                cl.user_session.set("guest_session_replaced", False)
+                return session_data
+            if response.status_code != 401:
+                response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code != 401:
+                raise
+        cl.user_session.set("access_token", None)
+        replaced_expired_session = True
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.post(f"{BACKEND_URL}/auth/guest")
+    response.raise_for_status()
+    session_data = response.json()
+    cl.user_session.set("access_token", session_data["access_token"])
+    cl.user_session.set("account_type", session_data["user"]["account_type"])
+    cl.user_session.set("guest_session_replaced", replaced_expired_session)
+    return {"user": session_data["user"]}
+
+
+async def handle_expired_authentication(response: httpx.Response) -> None:
+    """Start a replacement guest session after 401 without replaying the request."""
+    if response.status_code != 401 or not cl.user_session.get("access_token"):
+        return
+    cl.user_session.set("access_token", None)
+    await ensure_application_session()
+    cl.user_session.set("guest_session_replaced", False)
+    await cl.Message(
+        content="Your session expired and has been refreshed."
+    ).send()
+
+
+async def offer_optional_sign_in(
+    *,
+    authentication_config: dict[str, Any],
+) -> None:
+    if (
+        not authentication_config.get("account_login_enabled")
+        or cl.user_session.get("account_type") != "guest"
+    ):
+        return
+
+    response = await cl.AskActionMessage(
+        content=(
+            "You can keep chatting as a guest. If you choose **Save guest "
+            "data to an account**, your conversations and memories will be transferred; "
+            "existing account persona, avatar, accessibility, and memory "
+            "settings will be kept."
+        ),
+        actions=[
+            cl.Action(
+                name="continue_as_guest",
+                label="Continue as guest",
+                payload={"decision": "guest"},
+            ),
+            cl.Action(
+                name="save_guest_data",
+                label="Save guest data to an account",
+                payload={"decision": "sign_in"},
+            ),
+        ],
+        timeout=600,
+    ).send()
+    decision = response.get("payload", {}).get("decision") if response else None
+    if decision == "sign_in":
+        await begin_optional_login()
+
+
+async def begin_optional_login() -> None:
+    try:
+        login_flow = await backend_post("/auth/login/start", {})
+    except httpx.HTTPError:
+        await cl.Message(
+            content=(
+                "Account sign-in could not be started. You can continue "
+                "using the guest session."
+            )
+        ).send()
+        return
+    await cl.Message(
+        content=(
+            "Open this link to sign in securely:\n\n"
+            f"[Sign in]({login_flow['authorization_url']})\n\n"
+            "The guest data transfer happens only after sign-in succeeds."
+        )
+    ).send()
+    task = asyncio.create_task(poll_login_flow(login_flow["flow_id"]))
+    cl.user_session.set("auth_login_task", task)
+
+
+async def poll_login_flow(flow_id: str) -> None:
+    for _ in range(120):
+        await asyncio.sleep(2)
+        try:
+            status = await backend_get(f"/auth/login/status/{flow_id}")
+        except httpx.HTTPError:
+            await cl.Message(
+                content=(
+                    "Sign-in could not be checked. Your guest session is "
+                    "still available; you can try signing in again."
+                )
+            ).send()
+            return
+
+        if status["status"] == "completed":
+            account_session = status.get("session")
+            if account_session is None:
+                await cl.Message(
+                    content="Sign-in completed without a usable account session."
+                ).send()
+                return
+            try:
+                await backend_post(
+                    "/auth/login/complete",
+                    {
+                        "flow_id": flow_id,
+                        "merge_guest_data": True,
+                    },
+                    headers={
+                        "Authorization": (
+                            f"Bearer {account_session['access_token']}"
+                        )
+                    },
+                )
+            except httpx.HTTPError:
+                await cl.Message(
+                    content=(
+                        "Sign-in succeeded, but guest data could not be "
+                        "transferred. You can keep using this guest session "
+                        "and try again."
+                    )
+                ).send()
+                return
+            cl.user_session.set("access_token", account_session["access_token"])
+            cl.user_session.set("account_type", "account")
+            await cl.Message(
+                content="Your account is connected and guest data was saved."
+            ).send()
+            return
+
+        if status["status"] in {"expired", "failed", "consumed"}:
+            await cl.Message(
+                content=(
+                    "Sign-in did not complete. Your guest session is still "
+                    "available, and you can try again later."
+                )
+            ).send()
+            return
+
+    await cl.Message(
+        content=(
+            "Sign-in took too long. Your guest session is still available; "
+            "you can try again later."
+        )
+    ).send()
 
 
 def normalize_game_command(content: str) -> str:
@@ -56,21 +227,15 @@ def normalize_game_command(content: str) -> str:
 
 async def backend_get(path: str) -> Any:
     """Send a GET request to the backend API and return the JSON payload."""
-    url = f"{BACKEND_URL}{path}"
-
     async with httpx.AsyncClient(
         timeout=30.0
     ) as client:
         response = await client.get(
-            url,
+            f"{BACKEND_URL}{path}",
             headers=auth_headers(),
         )
 
-    if response.status_code >= 400:
-        print("GET URL:", url)
-        print("Backend status:", response.status_code)
-        print("Backend response:", response.text)
-
+    await handle_expired_authentication(response)
     response.raise_for_status()
     return response.json()
 
@@ -80,23 +245,16 @@ async def backend_put(
     payload: dict[str, Any],
 ) -> Any:
     """Send a PUT request to the backend API and return the parsed JSON response."""
-    url = f"{BACKEND_URL}{path}"
-
-    print("PUT URL:", url)
-    print("PUT payload:", payload)
-
     async with httpx.AsyncClient(
         timeout=30.0
     ) as client:
         response = await client.put(
-            url,
+            f"{BACKEND_URL}{path}",
             headers=auth_headers(),
             json=payload,
         )
 
-    print("Backend status:", response.status_code)
-    print("Backend response:", response.text)
-
+    await handle_expired_authentication(response)
     response.raise_for_status()
     return response.json()
 
@@ -104,16 +262,33 @@ async def backend_put(
 async def backend_post(
     path: str,
     payload: dict[str, Any],
+    *,
+    headers: dict[str, str] | None = None,
 ) -> Any:
     """Send a POST request to the backend and return its JSON response."""
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.post(
             f"{BACKEND_URL}{path}",
-            headers=auth_headers(),
+            headers={**auth_headers(), **(headers or {})},
             json=payload,
         )
+    await handle_expired_authentication(response)
     response.raise_for_status()
     return response.json()
+
+
+async def ensure_backend_conversation() -> str:
+    """Register the session's client-made conversation ID with the backend.
+
+    The backend no longer creates conversations implicitly, so the first
+    message (or game) in a conversation registers it. Registration is
+    idempotent, so retrying after a failure is safe.
+    """
+    conversation_id = cl.user_session.get("conversation_id")
+    if not cl.user_session.get("conversation_registered"):
+        await backend_post("/conversations", {"id": conversation_id})
+        cl.user_session.set("conversation_registered", True)
+    return conversation_id
 
 
 async def backend_upload_audio(
@@ -129,6 +304,7 @@ async def backend_upload_audio(
             data={"language": language},
             files={"audio": ("recording", audio, mime_type)},
         )
+    await handle_expired_authentication(response)
     response.raise_for_status()
     return response.json()
 
@@ -144,6 +320,7 @@ async def backend_patch(
             headers=auth_headers(),
             json=payload,
         )
+    await handle_expired_authentication(response)
     response.raise_for_status()
     return response.json()
 
@@ -155,6 +332,7 @@ async def backend_delete(path: str) -> Any:
             f"{BACKEND_URL}{path}",
             headers=auth_headers(),
         )
+    await handle_expired_authentication(response)
     response.raise_for_status()
     return response.json()
 
@@ -298,15 +476,20 @@ async def ask_text_field(
     *,
     step: int,
     total_steps: int,
+    default_override: str | None = None,
 ) -> str:
     """Prompt the user for a text answer, enforcing the configured length limit."""
-    default = field["default"]
+    default = (
+        default_override
+        if default_override is not None
+        else str(field["default"])
+    )
 
     content = (
         f"### Step {step} of {total_steps}\n\n"
         f"## {field['question']}\n\n"
         f"{field.get('instruction', '')}\n\n"
-        f"If you are unsure, you can enter **{default}**."
+        f"The current name is **{default}**."
     )
 
     while True:
@@ -327,7 +510,13 @@ async def ask_text_field(
         value = str(result.get("output", "")).strip()
 
         if not value:
-            value = str(default)
+            await cl.Message(
+                content=(
+                    "Please type a short name, "
+                    "or enter the current name."
+                )
+            ).send()
+            continue
 
         max_length = field.get("max_length")
 
@@ -480,10 +669,24 @@ async def ask_multiple_choice_field(
 async def ask_persona_field(
     field: dict[str, Any],
     *,
+    current_value: Any,
     step: int,
     total_steps: int,
 ) -> Any:
     """Ask for a single persona field using the correct interactive prompt."""
+    onboarding_mode = field.get(
+        "onboarding_mode",
+        "ask",
+    )
+
+    if onboarding_mode == "confirm_or_edit":
+        return await ask_confirm_or_edit_field(
+            field,
+            proposed_value=current_value,
+            step=step,
+            total_steps=total_steps,
+        )
+
     if field["field_type"] == "text":
         return await ask_text_field(
             field,
@@ -757,34 +960,34 @@ async def confirm_schema_values(
     )
 
 
-# async def create_image_element(
-#     *,
-#     image_url: str,
-#     name: str,
-# ) -> cl.Image:
-#     """Fetch an image from the backend and return it as a Chainlit media element."""
-#     async with httpx.AsyncClient(
-#         timeout=30.0,
-#         follow_redirects=True,
-#     ) as client:
-#         response = await client.get(image_url)
-#         response.raise_for_status()
+async def create_image_element(
+    *,
+    image_url: str,
+    name: str,
+) -> cl.Image:
+    """Fetch an image from the backend and return it as a Chainlit media element."""
+    async with httpx.AsyncClient(
+        timeout=30.0,
+        follow_redirects=True,
+    ) as client:
+        response = await client.get(image_url)
+        response.raise_for_status()
 
-#     content_type = response.headers.get(
-#         "content-type",
-#         "",
-#     )
+    content_type = response.headers.get(
+        "content-type",
+        "",
+    )
 
-#     if not content_type.startswith("image/"):
-#         raise ValueError(
-#             f"Expected an image, received {content_type}"
-#         )
+    if not content_type.startswith("image/"):
+        raise ValueError(
+            f"Expected an image, received {content_type}"
+        )
 
-#     return cl.Image(
-#         name=name,
-#         content=response.content,
-#         display="inline",
-#     )
+    return cl.Image(
+        name=name,
+        content=response.content,
+        display="inline",
+    )
 
 
 async def create_avatar_image(
@@ -1199,29 +1402,35 @@ async def run_onboarding(
     avatar_catalog: dict,
 ) -> dict | None:
     existing_persona = status.get("persona")
+    existing_avatar = status.get("avatar")
 
-    persona_values = (
+    existing_persona_values = (
         existing_persona.get("values", {})
         if existing_persona
         else {}
     )
 
-    existing_avatar = status.get("avatar")
-    avatar_id = None
+    selected_avatar = None
 
     if (
         existing_avatar
         and existing_avatar.get("source") == "catalog"
     ):
-        avatar_id = existing_avatar.get(
+        existing_avatar_id = existing_avatar.get(
             "configuration",
             {},
         ).get("catalog_avatar_id")
 
+        selected_avatar = find_avatar(
+            avatar_catalog,
+            existing_avatar_id,
+        )
+
     await cl.Message(
         content=(
             "# Welcome\n\n"
-            "Before we begin, we will ask a few short "
+            "Before we begin, let's set up your assistant."
+            "We will ask a few short "
             "questions about your assistant.\n\n"
             "**There are no wrong answers. "
             "You can change your choices later.**"
@@ -1229,17 +1438,40 @@ async def run_onboarding(
     ).send()
 
     # Collect missing parts first.
-    if existing_persona is None:
-        persona_values = await collect_persona_values(
-            persona_schema
-        )
-
     if existing_avatar is None:
         avatar_id = await choose_catalog_avatar(
             avatar_catalog
         )
+        selected_avatar = find_avatar(
+            avatar_catalog,
+            avatar_id,
+        )
+
+    initial_persona_values = (
+        build_persona_initial_values(
+            persona_schema=persona_schema,
+            selected_avatar=selected_avatar,
+            existing_values=existing_persona_values,
+        )
+    )
+
+    if existing_persona is None:
+        persona_values = await collect_persona_values(
+            schema=persona_schema,
+            existing_values=(
+                initial_persona_values
+            ),
+        )
+    else:
+        persona_values = existing_persona_values
 
     while True:
+        avatar_id = (
+            selected_avatar["id"]
+            if selected_avatar
+            else None
+        )
+
         decision = await confirm_onboarding(
             persona_schema=persona_schema,
             persona_values=persona_values,
@@ -1335,6 +1567,13 @@ async def run_onboarding(
                 ).send()
                 continue
 
+        if decision == "change_avatar":
+            selected_avatar = find_avatar(
+                avatar_catalog,
+                await choose_catalog_avatar(avatar_catalog),
+            )
+            continue
+
         if decision == "change_persona":
             persona_values = await collect_persona_values(
                 persona_schema,
@@ -1342,21 +1581,45 @@ async def run_onboarding(
             )
             continue
 
-        if decision == "change_avatar":
-            avatar_id = await choose_catalog_avatar(
-                avatar_catalog
-            )
-            continue
-
         if decision == "restart":
-            persona_values = await collect_persona_values(
-                persona_schema
+            selected_avatar = find_avatar(
+                avatar_catalog,
+                await choose_catalog_avatar(avatar_catalog),
             )
 
-            avatar_id = await choose_catalog_avatar(
-                avatar_catalog
+            initial_persona_values = (
+                build_persona_initial_values(
+                    persona_schema=persona_schema,
+                    selected_avatar=selected_avatar,
+                )
             )
-            continue
+
+            persona_values = (
+                await collect_persona_values(
+                    schema=persona_schema,
+                    existing_values=(
+                        initial_persona_values
+                    ),
+                )
+            )
+
+
+async def initialize_chat_session() -> dict[str, Any]:
+    """Wait briefly for a backend that is still starting after a restart."""
+    for attempt in range(4):
+        try:
+            await ensure_application_session()
+            return await backend_get("/auth/config")
+        except httpx.HTTPError as exc:
+            retryable_status = (
+                isinstance(exc, httpx.HTTPStatusError)
+                and exc.response.status_code >= 500
+            )
+            if attempt == 3 or not (
+                isinstance(exc, httpx.TransportError) or retryable_status
+            ):
+                raise
+            await asyncio.sleep(2**attempt)
 
 
 # Start the app by checking whether onboarding is complete and then opening chat.
@@ -1365,10 +1628,23 @@ async def on_chat_start():
     """Initialize the session, run onboarding if needed, and open the main chat experience."""
     conversation_id = str(uuid.uuid4())
 
+    try:
+        await initialize_chat_session()
+    except (httpx.HTTPError, RuntimeError) as exc:
+        print("Authentication startup error:", repr(exc))
+        await cl.Message(
+            content=(
+                "We could not create or validate your session. "
+                "Please check your connection and try again."
+            )
+        ).send()
+        return
+
     cl.user_session.set(
         "conversation_id",
         conversation_id,
     )
+    cl.user_session.set("conversation_registered", False)
     cl.user_session.set(
         "chat_history",
         [],
@@ -1540,6 +1816,240 @@ async def on_chat_start():
             "or caregiver.\n\n"
             "**What would you like to talk about?**"
         ),
+        actions=[
+            cl.Action(
+                name="show_conversation_history",
+                label="Conversation history",
+                payload={"offset": 0},
+            ),
+            cl.Action(
+                name="start_new_conversation",
+                label="New conversation",
+                payload={},
+            ),
+        ],
+    ).send()
+
+
+@cl.action_callback("show_conversation_history")
+async def show_conversation_history(action: cl.Action) -> None:
+    offset = action.payload.get("offset", 0)
+    if (
+        not isinstance(offset, int)
+        or isinstance(offset, bool)
+        or offset < 0
+    ):
+        await cl.Message(
+            content="I couldn’t load that page of conversation history."
+        ).send()
+        return
+
+    try:
+        result = await backend_get(f"/conversations?offset={offset}")
+        conversations = result["conversations"]
+        if not isinstance(conversations, list):
+            raise ValueError("Conversation history response must be a list.")
+        next_offset = result.get("next_offset")
+        if next_offset is not None and (
+            not isinstance(next_offset, int)
+            or isinstance(next_offset, bool)
+            or next_offset <= offset
+        ):
+            raise ValueError("Conversation history next offset is invalid.")
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+        print("Conversation history could not be loaded:", repr(exc))
+        await cl.Message(
+            content="I couldn’t load your conversation history just now."
+        ).send()
+        return
+
+    if not conversations and offset == 0:
+        await cl.Message(
+            content="You don’t have any saved conversations yet."
+        ).send()
+        return
+
+    if not conversations:
+        await cl.Message(
+            content="There are no older conversations on this page.",
+            actions=[
+                cl.Action(
+                    name="show_conversation_history",
+                    label="Back to recent conversations",
+                    payload={"offset": 0},
+                )
+            ],
+        ).send()
+        return
+
+    try:
+        actions = []
+        for conversation in conversations:
+            if not isinstance(conversation, dict):
+                raise ValueError(
+                    "Conversation history entries must be objects."
+                )
+            conversation_id = conversation.get("id")
+            if not isinstance(conversation_id, str):
+                raise ValueError(
+                    "Conversation history entry is missing its ID."
+                )
+            title = conversation.get("title") or conversation.get("preview")
+            if not isinstance(title, str) or not title.strip():
+                title = f"Conversation {conversation_id[:8]}"
+            label = " ".join(title.split())
+            if len(label) > 55:
+                label = f"{label[:52].rstrip()}..."
+            actions.append(
+                cl.Action(
+                    name="open_saved_conversation",
+                    label=label,
+                    payload={"conversation_id": conversation_id},
+                )
+            )
+        actions.append(
+            cl.Action(
+                name="start_new_conversation",
+                label="New conversation",
+                payload={},
+            )
+        )
+        if offset:
+            actions.append(
+                cl.Action(
+                    name="show_conversation_history",
+                    label="Recent conversations",
+                    payload={"offset": 0},
+                )
+            )
+        if next_offset is not None:
+            actions.append(
+                cl.Action(
+                    name="show_conversation_history",
+                    label="Show older conversations",
+                    payload={"offset": next_offset},
+                )
+            )
+    except (TypeError, ValueError) as exc:
+        print("Conversation history response was invalid:", repr(exc))
+        await cl.Message(
+            content="I couldn’t display your conversation history."
+        ).send()
+        return
+    await cl.Message(
+        content=f"Choose a conversation to continue (page {offset // 10 + 1}):",
+        actions=actions,
+    ).send()
+
+
+@cl.action_callback("open_saved_conversation")
+async def open_saved_conversation(action: cl.Action) -> None:
+    conversation_id = action.payload.get("conversation_id")
+    if not isinstance(conversation_id, str) or not conversation_id:
+        await cl.Message(
+            content="I couldn’t open that conversation. Please choose it again."
+        ).send()
+        return
+
+    try:
+        conversation = await backend_get(
+            f"/conversations/{quote(conversation_id, safe='')}"
+        )
+        if not isinstance(conversation, dict):
+            raise ValueError("Conversation detail must be an object.")
+        messages = conversation["messages"]
+        if not isinstance(messages, list):
+            raise ValueError("Conversation transcript must be a list.")
+        transcript = []
+        recent_history = []
+        for message in messages:
+            if not isinstance(message, dict):
+                raise ValueError(
+                    "Conversation transcript entries must be objects."
+                )
+            role = message.get("role")
+            content = message.get("content")
+            if role == "system":
+                continue
+            if role not in {"user", "assistant"} or not isinstance(
+                content, str
+            ):
+                raise ValueError(
+                    "Conversation transcript entry was malformed."
+                )
+            speaker = "You" if role == "user" else "Assistant"
+            transcript.append(f"**{speaker}**\n\n{content}")
+            recent_history.append(
+                {
+                    "role": "user" if role == "user" else "model",
+                    "text": content,
+                }
+            )
+        title = conversation.get("title")
+        if not isinstance(title, str) or not title.strip():
+            title = "Saved conversation"
+        has_older_messages = conversation.get("has_older_messages") is True
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+        print("Conversation could not be opened:", repr(exc))
+        await cl.Message(
+            content="I couldn’t open that conversation just now."
+        ).send()
+        return
+
+    cl.user_session.set("conversation_id", conversation_id)
+    cl.user_session.set("conversation_registered", True)
+    cl.user_session.set("conversation_title", title)
+    cl.user_session.set("chat_history", recent_history[-20:])
+    cl.user_session.set("active_game_session_id", None)
+
+    content = (
+        f"## Continuing: {title}\n\n"
+        "New replies will be saved to this conversation. Earlier messages "
+        "already shown in this chat remain visible.\n\n"
+        + ("\n\n---\n\n".join(transcript) if transcript else "_No messages yet._")
+    )
+    if has_older_messages:
+        content = (
+            "Showing the latest saved messages.\n\n" + content
+        )
+    await cl.Message(
+        author=cl.user_session.get("assistant_author"),
+        content=content,
+        actions=[
+            cl.Action(
+                name="show_conversation_history",
+                label="Conversation history",
+                payload={},
+            ),
+            cl.Action(
+                name="start_new_conversation",
+                label="New conversation",
+                payload={},
+            ),
+        ],
+    ).send()
+
+
+@cl.action_callback("start_new_conversation")
+async def start_new_conversation() -> None:
+    conversation_id = str(uuid.uuid4())
+    cl.user_session.set("conversation_id", conversation_id)
+    cl.user_session.set("conversation_registered", False)
+    cl.user_session.set("conversation_title", None)
+    cl.user_session.set("chat_history", [])
+    cl.user_session.set("active_game_session_id", None)
+    await cl.Message(
+        content=(
+            "Started a new conversation. Earlier messages remain visible in "
+            "this Chainlit chat, but future replies will be saved separately."
+        ),
+        actions=[
+            cl.Action(
+                name="show_conversation_history",
+                label="Conversation history",
+                payload={},
+            ),
+        ],
     ).send()
 
 
@@ -1867,12 +2377,25 @@ async def on_message(message: cl.Message):
     )
 
     loading = cl.Message(
-        content="",
+        content="Thinking + 0s",
         author=cl.user_session.get("assistant_author"),
     )
     await loading.send()
 
+    async def update_thinking_status() -> None:
+        loop = asyncio.get_running_loop()
+        started_at = loop.time()
+        while True:
+            await asyncio.sleep(1)
+            elapsed_seconds = int(loop.time() - started_at)
+            loading.content = f"Thinking + {elapsed_seconds}s"
+            await loading.update()
+
+    thinking_task = asyncio.create_task(update_thinking_status())
+    result: dict[str, Any] | None = None
+
     try:
+        await ensure_backend_conversation()
         async with httpx.AsyncClient(
             timeout=60.0
         ) as client:
@@ -1886,40 +2409,38 @@ async def on_message(message: cl.Message):
                 },
             )
 
-        if response.status_code >= 400:
-            print(
-                "Chat backend response:",
-                response.status_code,
-                response.text,
-            )
-
+        await handle_expired_authentication(response)
         response.raise_for_status()
         result = response.json()
 
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 409:
-            loading.content = (
+            final_content = (
                 "Please complete assistant setup first."
             )
         else:
-            loading.content = (
+            final_content = (
                 "The assistant could not process your message. "
                 "Please try again."
             )
 
-        await loading.update()
-        return
-
     except httpx.RequestError:
-        loading.content = (
+        final_content = (
             "The assistant could not be reached. "
             "Please check your connection and try again."
         )
-        await loading.update()
-        return
+    else:
+        final_content = result["message"]
+    finally:
+        thinking_task.cancel()
+        await asyncio.wait({thinking_task})
+        if not thinking_task.cancelled():
+            thinking_task.result()
 
-    loading.content = result["message"]
+    loading.content = final_content
     await loading.update()
+    if result is None:
+        return
 
     activity = result.get("activity")
     if activity:
@@ -1994,47 +2515,21 @@ async def on_message(message: cl.Message):
 
 
 MAX_VOICE_BUFFER_BYTES = 10 * 1024 * 1024
-TRANSCRIPT_CONFIRMATION_TERMS = (
-    "medication",
-    "medicine",
-    "tablet",
-    "pill",
-    "dose",
-    "metformin",
-    "insulin",
-    "warfarin",
-    "aspirin",
-    "paracetamol",
-    "acetaminophen",
-    "amoxicillin",
-    "atorvastatin",
-    "lisinopril",
-    "amlodipine",
-    "-pril",
-    "-olol",
-    "-statin",
-    "chest pain",
-    "chest discomfort",
-    "cannot breathe",
-    "can't breathe",
-    "short of breath",
-    "dizzy",
-    "faint",
-    "overdose",
-    "hurt myself",
-    "kill myself",
-)
-
-
-def voice_transcript_requires_confirmation(
-    *,
-    text: str,
-    preferences: dict[str, Any],
-) -> bool:
-    normalized = text.casefold()
-    return preferences.get("confirm_voice_transcript", True) or any(
-        term in normalized for term in TRANSCRIPT_CONFIRMATION_TERMS
+try:  # The rule now lives in the backend (backend/speech/policy.py).
+    from backend.speech.policy import (
+        TRANSCRIPT_CONFIRMATION_TERMS,
+        voice_transcript_requires_confirmation,
     )
+except ModuleNotFoundError:  # pragma: no cover - backend not on sys.path
+    TRANSCRIPT_CONFIRMATION_TERMS = ()
+
+    def voice_transcript_requires_confirmation(
+        *,
+        text: str,
+        preferences: dict[str, Any],
+    ) -> bool:
+        # Fail safe: always ask the user to confirm.
+        return True
 
 
 @cl.on_audio_start
@@ -2213,8 +2708,8 @@ async def show_game_menu() -> None:
     if not isinstance(game_id, str):
         return
 
-    conversation_id = cl.user_session.get("conversation_id")
     try:
+        conversation_id = await ensure_backend_conversation()
         started = await backend_post(
             f"/games/{game_id}/sessions",
             {
@@ -2286,134 +2781,6 @@ async def run_game_session(
             return
 
 
-async def ask_text_field(
-    field: dict,
-    *,
-    step: int,
-    total_steps: int,
-) -> str:
-    default = str(field["default"])
-
-    while True:
-        result = await cl.AskUserMessage(
-            content=(
-                f"### Step {step} of {total_steps}\n\n"
-                f"## {field['question']}\n\n"
-                f"{field.get('instruction', '')}\n\n"
-                f"If you are not sure, enter **{default}**."
-            ),
-            timeout=600,
-        ).send()
-
-        if result is None:
-            await cl.Message(
-                content=(
-                    "Take your time. Please enter an answer "
-                    "when you are ready."
-                )
-            ).send()
-            continue
-
-        value = str(
-            result.get("output", "")
-        ).strip()
-
-        if not value:
-            value = default
-
-        maximum = field.get("max_length")
-
-        if maximum and len(value) > maximum:
-            await cl.Message(
-                content=(
-                    f"Please use no more than "
-                    f"{maximum} characters."
-                )
-            ).send()
-            continue
-
-        return value
-
-
-async def ask_choice_field(
-    field: dict,
-    *,
-    step: int,
-    total_steps: int,
-):
-    actions = [
-        cl.Action(
-            name=f"choose_{field['key']}",
-            label=option["label"],
-            payload={
-                "value": option["value"],
-            },
-        )
-        for option in field["options"]
-    ]
-
-    descriptions = "\n\n".join(
-        (
-            f"**{option['label']}**"
-            + (
-                f" — {option['description']}"
-                if option.get("description")
-                else ""
-            )
-        )
-        for option in field["options"]
-    )
-
-    while True:
-        result = await cl.AskActionMessage(
-            content=(
-                f"### Step {step} of {total_steps}\n\n"
-                f"## {field['question']}\n\n"
-                f"{field.get('instruction', '')}\n\n"
-                f"{descriptions}"
-            ),
-            actions=actions,
-            timeout=600,
-        ).send()
-
-        if result is None:
-            continue
-
-        payload = result.get("payload") or {}
-
-        if "value" in payload:
-            return payload["value"]
-
-
-async def ask_persona_field(
-    field: dict,
-    *,
-    step: int,
-    total_steps: int,
-):
-    if field["field_type"] == "text":
-        return await ask_text_field(
-            field,
-            step=step,
-            total_steps=total_steps,
-        )
-
-    if field["field_type"] in {
-        "choice",
-        "boolean",
-    }:
-        return await ask_choice_field(
-            field,
-            step=step,
-            total_steps=total_steps,
-        )
-
-    raise ValueError(
-        f"Unsupported field type: "
-        f"{field['field_type']}"
-    )
-
-
 async def collect_persona_values(
     schema: dict,
     existing_values: dict | None = None,
@@ -2422,12 +2789,104 @@ async def collect_persona_values(
     values = dict(existing_values or {})
 
     for index, field in enumerate(fields, start=1):
+        current_value = values.get(
+            field["key"],
+            field["default"],
+        )
         values[field["key"]] = (
             await ask_persona_field(
                 field,
+                current_value=current_value,
                 step=index,
                 total_steps=len(fields),
             )
         )
 
     return values
+
+
+def build_persona_initial_values(
+    *,
+    persona_schema: dict[str, Any],
+    selected_avatar: dict[str, Any] | None,
+    existing_values: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    values = dict(
+        persona_schema.get("defaults", {})
+    )
+
+    if selected_avatar is not None:
+        values.update(
+            selected_avatar.get(
+                "persona_defaults",
+                {},
+            )
+        )
+
+    # Existing user values should take priority over avatar defaults.
+    if existing_values:
+        values.update(existing_values)
+
+    return values
+
+
+async def ask_confirm_or_edit_field(
+    field: dict[str, Any],
+    *,
+    proposed_value: Any,
+    step: int,
+    total_steps: int,
+) -> Any:
+    template = field.get(
+        "confirmation_template"
+    ) or "Would you like to use **{value}**?"
+
+    content = template.format(
+        value=proposed_value
+    )
+
+    result = await cl.AskActionMessage(
+        content=(
+            f"### Step {step} of {total_steps}\n\n"
+            f"## {content}\n\n"
+            "You can keep this name or choose another one."
+        ),
+        actions=[
+            cl.Action(
+                name=f"keep_{field['key']}",
+                label=f"Yes, use {proposed_value}",
+                payload={
+                    "decision": "keep",
+                },
+            ),
+            cl.Action(
+                name=f"edit_{field['key']}",
+                label="Choose another name",
+                payload={
+                    "decision": "edit",
+                },
+            ),
+        ],
+        timeout=600,
+    ).send()
+
+    if result is None:
+        return proposed_value
+
+    decision = (
+        result.get("payload", {})
+        .get("decision")
+    )
+
+    if decision == "keep":
+        return proposed_value
+
+    if decision == "edit":
+        return await ask_text_field(
+            field,
+            step=step,
+            total_steps=total_steps,
+            default_override=str(proposed_value),
+        )
+
+    return proposed_value

@@ -5,8 +5,8 @@ this backend module.
 """
 
 import os
-from dataclasses import asdict, dataclass
-from typing import Literal
+from dataclasses import asdict, dataclass, field
+from typing import Any, Literal
 
 
 MEDIA_BASE_URL = os.getenv(
@@ -27,6 +27,11 @@ class CatalogAvatar:
     thumbnail_path: str
     alt_text: str
     enabled: bool = True
+
+    # Defaults proposed after selecting this avatar.
+    persona_defaults: dict[str, Any] = field(
+        default_factory=dict
+    )
 
     def public_definition(self) -> dict:
         """Serialize an avatar into the public JSON schema consumed by the frontend."""
@@ -54,11 +59,14 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Mei",
         description="Calm and friendly appearance.",
         portrait_path="avatars/mei-01.png",
-        thumbnail_path="avatars/mei-01-thumb.png",
+        thumbnail_path="avatars/mei-01.png",  # no separate thumbnail file exists yet
         alt_text=(
             "Illustrated assistant with short dark hair "
             "and a warm smile."
         ),
+        persona_defaults={
+            "display_name": "Mei",
+        },
     ),
     CatalogAvatar(
         id="ming-01",
@@ -67,8 +75,11 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Ming",
         description="Calm and friendly appearance.",
         portrait_path="avatars/ming-01.png",
-        thumbnail_path="avatars/ming-01-thumb.png",
+        thumbnail_path="avatars/ming-01.png",  # no separate thumbnail file exists yet
         alt_text="Illustrated assistant with a male-presenting appearance.",
+        persona_defaults={
+            "display_name": "Ming",
+        },
     ),
     CatalogAvatar(
         id="sarah-01",
@@ -77,8 +88,11 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Sarah",
         description="Warm and practical appearance.",
         portrait_path="avatars/sarah-01.png",
-        thumbnail_path="avatars/sarah-01-thumb.png",
+        thumbnail_path="avatars/sarah-01.png",  # no separate thumbnail file exists yet
         alt_text="Illustrated assistant with a female-presenting appearance.",
+        persona_defaults={
+            "display_name": "Sarah",
+        },
     ),
     CatalogAvatar(
         id="sam-01",
@@ -87,11 +101,14 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Sam",
         description="Warm and practical appearance.",
         portrait_path="avatars/sam-01.png",
-        thumbnail_path="avatars/sam-01-thumb.png",
+        thumbnail_path="avatars/sam-01.png",  # no separate thumbnail file exists yet
         alt_text=(
             "Illustrated assistant with glasses and "
             "a friendly expression."
         ),
+        persona_defaults={
+            "display_name": "Sam",
+        },
     ),
     CatalogAvatar(
         id="alex-01",
@@ -100,10 +117,13 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Alex",
         description="Cheerful and welcoming appearance.",
         portrait_path="avatars/alex-01.png",
-        thumbnail_path="avatars/alex-01-thumb.png",
+        thumbnail_path="avatars/alex-01.png",  # no separate thumbnail file exists yet
         alt_text=(
             "Illustrated assistant wearing smart-casual clothing."
         ),
+        persona_defaults={
+            "display_name": "Alex",
+        },
     ),
     CatalogAvatar(
         id="arthur-01",
@@ -112,8 +132,11 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Arthur",
         description="Cheerful and welcoming appearance.",
         portrait_path="avatars/arthur-01.png",
-        thumbnail_path="avatars/arthur-01-thumb.png",
+        thumbnail_path="avatars/arthur-01.png",  # no separate thumbnail file exists yet
         alt_text="Illustrated assistant with a male-presenting appearance.",
+        persona_defaults={
+            "display_name": "Arthur",
+        },
     ),
 )
 

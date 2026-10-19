@@ -1,0 +1,354 @@
+"use client";
+
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { setActiveGame } from "@/lib/activeGame";
+import { api, ApiError } from "@/lib/api";
+import { mediaUrl } from "@/lib/media";
+import type { GameAction, GameDefinition, GameOption, GameSession, GameView } from "@/lib/types";
+
+type Props = {
+  conversationId: string;
+  /** Reopen this unfinished session instead of showing the menu. */
+  resumeSessionId?: string | null;
+  onClose: () => void;
+};
+
+const FINISHED = new Set(["completed", "cancelled"]);
+
+/**
+ * Game menu and player. Games belong to a conversation (the backend records
+ * them there). The backend owns all game rules; this only renders its views
+ * and sends the user's actions.
+ */
+export function GamePanel({ conversationId, resumeSessionId, onClose }: Props) {
+  const [session, setSession] = useState<GameSession | null>(null);
+  const [resuming, setResuming] = useState(Boolean(resumeSessionId));
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [safety, setSafety] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  const games = useQuery({ queryKey: ["games"], queryFn: api.games, staleTime: 10 * 60_000 });
+
+  useEffect(() => {
+    if (!resumeSessionId) return;
+    let cancelled = false;
+    api
+      .gameSession(resumeSessionId)
+      .then((s) => {
+        if (cancelled) return;
+        if (FINISHED.has(s.status)) setActiveGame(conversationId, null);
+        else setSession(s);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setActiveGame(conversationId, null);
+        setNotice("That game could not be reopened. You can start a new one.");
+      })
+      .finally(() => !cancelled && setResuming(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [resumeSessionId, conversationId]);
+
+  // Move focus into the game when it opens and when a new game starts.
+  const sessionId = session?.session_id;
+  useEffect(() => {
+    if (!resuming) heading.current?.focus();
+  }, [sessionId, resuming]);
+
+  const apply = (s: GameSession) => {
+    setSession(s);
+    setActiveGame(conversationId, FINISHED.has(s.status) ? null : s.session_id);
+    if (s.safety_message) setSafety(s.safety_message);
+  };
+
+  const start = async (game: GameDefinition) => {
+    setBusy(true);
+    setNotice(null);
+    setSafety(null);
+    try {
+      apply(await api.startGame(game.id, conversationId));
+    } catch {
+      setNotice("I couldn’t start that game just now. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const act = async (action: GameAction) => {
+    if (!session) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      apply(await api.gameAction(session.session_id, action));
+    } catch (err) {
+      const e = err as ApiError;
+      setNotice(
+        e.status === 503
+          ? "Typed answers are unavailable right now. Please choose another option or try later."
+          : "I couldn’t update the game just now. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const backToMenu = () => {
+    setSession(null);
+    setSafety(null);
+    setNotice(null);
+  };
+
+  return (
+    <div className="messages game" aria-busy={busy}>
+      <div className="game-bar">
+        <h3 ref={heading} tabIndex={-1}>
+          {session ? session.view.title ?? "Game" : "Choose a game"}
+        </h3>
+        <button className="btn" onClick={onClose}>
+          Back to chat
+        </button>
+      </div>
+
+      {safety && (
+        <p className="notice error game-notice" role="alert">
+          {safety}
+        </p>
+      )}
+      {notice && (
+        <p className="notice error game-notice" role="alert">
+          {notice}
+        </p>
+      )}
+
+      {resuming ? (
+        <p className="empty">Opening your game…</p>
+      ) : session ? (
+        <GameScreen session={session} busy={busy} onAction={act} onPlayAgain={backToMenu} onClose={onClose} />
+      ) : (
+        <GameMenu games={games} busy={busy} onStart={start} />
+      )}
+    </div>
+  );
+}
+
+function GameMenu({
+  games,
+  busy,
+  onStart,
+}: {
+  games: UseQueryResult<{ games: GameDefinition[] }>;
+  busy: boolean;
+  onStart: (g: GameDefinition) => void;
+}) {
+  if (games.isPending) return <p className="empty">Loading games…</p>;
+  if (games.isError) {
+    return (
+      <div className="empty" role="alert">
+        <p>Games are unavailable right now.</p>
+        <button className="btn btn-primary" onClick={() => games.refetch()}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+  const list = games.data.games.filter((g) => g.enabled);
+  if (!list.length) return <p className="empty">There are no games available right now.</p>;
+
+  return (
+    <ul className="game-list">
+      {list.map((g) => {
+        const icon = mediaUrl(g.icon_url);
+        return (
+          <li key={g.id} className="game-card">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {icon && <img src={icon} alt="" width={64} height={64} />}
+            <div>
+              <h4>{g.title}</h4>
+              <p>{g.description}</p>
+              <p className="hint">
+                {g.instructions} About {g.estimated_minutes} minutes.
+              </p>
+              <button
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => onStart(g)}
+                aria-label={`Play ${g.title}`}
+              >
+                Play
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function GameScreen({
+  session,
+  busy,
+  onAction,
+  onPlayAgain,
+  onClose,
+}: {
+  session: GameSession;
+  busy: boolean;
+  onAction: (a: GameAction) => void;
+  onPlayAgain: () => void;
+  onClose: () => void;
+}) {
+  const { view, status } = session;
+  const finished = FINISHED.has(status) || view.type === "summary";
+  const image = mediaUrl(view.image_url);
+
+  return (
+    <section className="game-screen" aria-label={view.title ?? "Game"}>
+      {view.progress_text && <p className="game-progress">{view.progress_text}</p>}
+      {/* Feedback ("That's right!", "Not a match") is read out after each move. */}
+      <p className="game-message" aria-live="polite">
+        {view.message}
+      </p>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {image && <img className="game-image" src={image} alt={view.image_alt ?? ""} />}
+
+      {finished || view.type === "message" ? (
+        <div className="game-controls">
+          {finished && (
+            <button className="btn btn-primary" onClick={onPlayAgain}>
+              Play another game
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>
+            Back to chat
+          </button>
+        </div>
+      ) : status === "paused" ? (
+        <div className="game-controls">
+          <p>The game is paused.</p>
+          <button className="btn btn-primary" disabled={busy} onClick={() => onAction({ type: "resume" })}>
+            Resume
+          </button>
+          <button className="btn" disabled={busy} onClick={() => onAction({ type: "end" })}>
+            End game
+          </button>
+        </div>
+      ) : (
+        <>
+          <GameInput view={view} busy={busy} onAction={onAction} />
+          <div className="game-controls">
+            {view.can_skip && view.type !== "card_grid" && view.type !== "text_input" && (
+              <button className="btn" disabled={busy} onClick={() => onAction({ type: "skip" })}>
+                Skip
+              </button>
+            )}
+            {view.can_pause && (
+              <button className="btn" disabled={busy} onClick={() => onAction({ type: "pause" })}>
+                Pause
+              </button>
+            )}
+            {view.can_end && (
+              <button className="btn" disabled={busy} onClick={() => onAction({ type: "end" })}>
+                End game
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function GameInput({
+  view,
+  busy,
+  onAction,
+}: {
+  view: GameView;
+  busy: boolean;
+  onAction: (a: GameAction) => void;
+}) {
+  const [text, setText] = useState("");
+  const choose = (o: GameOption) => onAction({ type: "choose", option_id: o.id });
+
+  if (view.type === "card_grid") {
+    const proceed = view.options.find((o) => o.id === "continue");
+    const cards = view.options.filter((o) => o.id !== "continue");
+    return (
+      <>
+        <ul className="card-grid">
+          {cards.map((o) => {
+            const done = /^(Selected|Matched)\./.test(o.description ?? "");
+            const src = mediaUrl(o.image_url);
+            return (
+              <li key={o.id}>
+                <button
+                  className="game-card-button"
+                  // While a mismatch is shown, only Continue is available.
+                  disabled={busy || done || Boolean(proceed)}
+                  aria-label={`${o.label}. ${o.description ?? ""}`}
+                  onClick={() => choose(o)}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {src && <img src={src} alt="" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {proceed && (
+          <button className="btn btn-primary" disabled={busy} onClick={() => choose(proceed)} autoFocus>
+            {proceed.label}
+          </button>
+        )}
+      </>
+    );
+  }
+
+  if (view.type === "text_input") {
+    return (
+      <form
+        className="game-text"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (text.trim()) onAction({ type: "submit_text", text: text.trim() });
+          setText("");
+        }}
+      >
+        <label htmlFor="game-answer" className="sr-only">
+          Your answer
+        </label>
+        <input
+          id="game-answer"
+          className="text-input"
+          value={text}
+          maxLength={2000}
+          placeholder={view.input_placeholder ?? "Type your answer"}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>
+          Send answer
+        </button>
+      </form>
+    );
+  }
+
+  // choice and image_choice
+  return (
+    <div className={view.type === "image_choice" ? "game-options image-options" : "game-options"}>
+      {view.options.map((o) => {
+        const src = mediaUrl(o.image_url);
+        return (
+          <button key={o.id} className="btn game-option" disabled={busy} onClick={() => choose(o)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {src && <img src={src} alt="" />}
+            <span>{o.label}</span>
+            {o.description && <span className="choice-description">{o.description}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

@@ -2,9 +2,10 @@ from io import BytesIO
 import re
 import wave
 
-from google import genai
 from google.genai import types
 
+from ..llm.models import LLMTask
+from ..llm.router import ModelRouter
 from .models import SpeechTranscript
 
 
@@ -38,9 +39,8 @@ def prepare_audio_for_gemini(
 
 
 class GeminiSpeechToText:
-    def __init__(self, *, client: genai.Client, model: str) -> None:
-        self.client = client
-        self.model = model
+    def __init__(self, *, router: ModelRouter) -> None:
+        self.router = router
 
     async def transcribe(
         self,
@@ -53,8 +53,8 @@ class GeminiSpeechToText:
             audio=audio,
             mime_type=mime_type,
         )
-        response = await self.client.aio.models.generate_content(
-            model=self.model,
+        routed = await self.router.generate_text(
+            task=LLMTask.AUDIO_TRANSCRIPTION,
             contents=[
                 f"{TRANSCRIPTION_INSTRUCTION}\nLanguage: {language}.",
                 types.Part.from_bytes(
@@ -62,9 +62,7 @@ class GeminiSpeechToText:
                     mime_type=prepared_mime_type,
                 ),
             ],
-            config=types.GenerateContentConfig(temperature=0.0),
+            temperature=0.0,
+            required_capabilities={"text", "audio"},
         )
-        text = (response.text or "").strip()
-        if not text:
-            raise ValueError("No speech could be transcribed.")
-        return SpeechTranscript(text=text, language=language)
+        return SpeechTranscript(text=routed.value, language=language)

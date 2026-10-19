@@ -4,6 +4,8 @@ from types import SimpleNamespace
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from backend.database.base import Base
+from backend.llm.models import LLMTask
+from backend.llm.router import AllModelsUnavailableError
 from backend.schemas import ChatRequest, ChatResponse
 from backend.gmmar.models import GMMARStage
 from backend.safety.models import SafetyAssessment, SafetyCategory, SafetyLevel
@@ -69,6 +71,19 @@ def test_activity_flow_requires_safety_none(monkeypatch):
         monkeypatch.setattr(main, "safety_service", FakeSafetyService())
 
         async with sessions() as session:
+            # /chat no longer creates conversations implicitly.
+            async with session.begin():
+                for conversation_id in (
+                    "safe-conversation",
+                    "caution-conversation",
+                    "no-safety-conversation",
+                    "unavailable-model-conversation",
+                ):
+                    await main.conversation_repository.create(
+                        session=session,
+                        user_id="activity-user",
+                        conversation_id=conversation_id,
+                    )
             safe_assessment = SafetyAssessment(
                 level=SafetyLevel.NONE,
                 category=SafetyCategory.NONE,
@@ -111,6 +126,33 @@ def test_activity_flow_requires_safety_none(monkeypatch):
                 session=session,
             )
             assert len(activity_calls) == 1
+
+            async def unavailable(**_kwargs):
+                raise AllModelsUnavailableError(
+                    "All models are unavailable.",
+                    task=LLMTask.CHAT_RESPONSE,
+                    attempts=[],
+                )
+
+            monkeypatch.setattr(main.chatbot_service, "respond", unavailable)
+            result = await main.chat(
+                ChatRequest(
+                    conversation_id="unavailable-model-conversation",
+                    message="Please help me think this through.",
+                ),
+                user_id="activity-user",
+                session=session,
+            )
+            assert "Please try again shortly" in result.message
+            assert len(activity_calls) == 1
+            async with session.begin():
+                messages = await main.conversation_repository.get_recent(
+                    session=session,
+                    user_id="activity-user",
+                    conversation_id="unavailable-model-conversation",
+                )
+            assert messages[-1]["role"] == "assistant"
+            assert messages[-1]["content"] == result.message
 
         await engine.dispose()
 

@@ -1,0 +1,23 @@
+{
+  "external_id": "niddk-fluid-limits-dialysis-en-us",
+  "title": "Eating and Nutrition for Hemodialysis: Limiting Liquids",
+  "publisher": "U.S. National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK), National Institutes of Health",
+  "source_url": "https://www.niddk.nih.gov/health-information/kidney-disease/kidney-failure/hemodialysis/eating-nutrition",
+  "topic": "hydration",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2016-09-01",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked on 2026-10-19. Safety resource: makes sure general 'drink more water' advice is never given without the medical-limit caveat. The source page was last reviewed in September 2016; the published date uses the first of that month.",
+  "metadata": {"region": "US", "safety": true, "source_page_date": "2016-09", "source_checked_on": "2026-10-19"},
+  "sections": [
+    {
+      "heading": "When drinking more water is not right for you",
+      "content": "Some people must limit how much they drink. For example, people with kidney failure who are on dialysis may feel better when they keep track of and limit the liquid they eat and drink. Their health care provider and renal dietitian set a daily liquid goal that is right for them. If a doctor or dietitian has given you a fluid limit for any health reason, follow that advice rather than general tips to drink more water, and ask them before changing how much you drink."
+    }
+  ]
+}

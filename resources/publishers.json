@@ -1,0 +1,80 @@
+{
+  "_about": "Publishers whose content may be used as knowledge sources. A person reads the linked mission, funding and review pages, then fills in checked_by, checked_at and check_due_at. The source checker (python -m backend.knowledge.source_check) flags any resource whose website is not listed here or whose publisher check is missing or overdue. Links were confirmed to load on 2026-10-19; null means no working page was found and a person should look one up. The ingestion command skips this file.",
+  "publishers": [
+    {
+      "name": "U.S. Centers for Disease Control and Prevention (CDC)",
+      "domains": ["cdc.gov"],
+      "kind": "U.S. federal public health agency (part of HHS)",
+      "mission_url": "https://www.cdc.gov/about/index.html",
+      "funding": "U.S. federal government budget.",
+      "funding_url": "https://www.cdc.gov/budget/index.html",
+      "editorial_review": "Agency-reviewed content. Pages state 'last updated' and 'last reviewed' dates; individual reviewers are not named.",
+      "editorial_review_url": null,
+      "reuse_terms_url": "https://www.cdc.gov/other/agencymaterials.html",
+      "checked_by": null,
+      "checked_at": null,
+      "check_due_at": null,
+      "notes": ""
+    },
+    {
+      "name": "U.S. National Heart, Lung, and Blood Institute (NHLBI), NIH",
+      "domains": ["nhlbi.nih.gov"],
+      "kind": "U.S. federal research institute (part of NIH, HHS)",
+      "mission_url": "https://www.nhlbi.nih.gov/about",
+      "funding": "U.S. federal government budget (NIH).",
+      "funding_url": null,
+      "editorial_review": "Pages state a 'last updated' date; individual reviewers are not named.",
+      "editorial_review_url": null,
+      "reuse_terms_url": null,
+      "checked_by": null,
+      "checked_at": null,
+      "check_due_at": null,
+      "notes": "nih.gov budget pages block automated access; open them in a browser."
+    },
+    {
+      "name": "U.S. National Institute of Diabetes and Digestive and Kidney Diseases (NIDDK), NIH",
+      "domains": ["niddk.nih.gov"],
+      "kind": "U.S. federal research institute (part of NIH, HHS)",
+      "mission_url": "https://www.niddk.nih.gov/about-niddk",
+      "funding": "U.S. federal government budget (NIH).",
+      "funding_url": "https://www.niddk.nih.gov/about-niddk/budget-legislative-information",
+      "editorial_review": "Pages say: 'Content produced by NIDDK is carefully reviewed by NIDDK scientists and other experts.' Pages state a 'last reviewed' date.",
+      "editorial_review_url": null,
+      "reuse_terms_url": null,
+      "checked_by": null,
+      "checked_at": null,
+      "check_due_at": null,
+      "notes": ""
+    },
+    {
+      "name": "National Academies of Sciences, Engineering, and Medicine",
+      "domains": ["nationalacademies.org", "nap.nationalacademies.org"],
+      "kind": "Private nonprofit institution (chartered by the U.S. Congress)",
+      "mission_url": "https://www.nationalacademies.org/purpose",
+      "funding": null,
+      "funding_url": null,
+      "editorial_review": "Reports are written by expert committees and peer-reviewed.",
+      "editorial_review_url": "https://www.nationalacademies.org/process",
+      "reuse_terms_url": null,
+      "checked_by": null,
+      "checked_at": null,
+      "check_due_at": null,
+      "notes": "Copyrighted; use figures only, in our own words. The site rate-limits automated requests (HTTP 429); the process page could not be loaded automatically."
+    },
+    {
+      "name": "Dietary Guidelines for Americans (U.S. Departments of Health and Human Services and Agriculture)",
+      "domains": ["dietaryguidelines.gov", "realfood.gov"],
+      "kind": "U.S. federal dietary guidance (HHS and USDA)",
+      "mission_url": "https://realfood.gov/",
+      "funding": "U.S. federal government.",
+      "funding_url": null,
+      "editorial_review": "Issued every five years by HHS and USDA. The 2025-2030 edition was released in January 2026.",
+      "editorial_review_url": null,
+      "reuse_terms_url": null,
+      "checked_by": null,
+      "checked_at": null,
+      "check_due_at": null,
+      "notes": "The old 'About the Dietary Guidelines' pages on dietaryguidelines.gov now return 404. hhs.gov and usda.gov block automated access; open them in a browser."
+    }
+  ]
+}

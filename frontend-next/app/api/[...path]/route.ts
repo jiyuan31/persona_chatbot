@@ -1,0 +1,55 @@
+import { cookies } from "next/headers";
+import { NextRequest, NextResponse } from "next/server";
+import { backendFetch, bearer } from "@/lib/server/backend";
+import { SESSION_COOKIE } from "@/lib/server/session";
+
+// Only these backend paths are reachable from the browser.
+const ALLOWED = [
+  /^conversations(\/.*)?$/,
+  /^chat$/,
+  /^users\/me(\/.*)?$/,
+  /^(persona|user-profile|accessibility)\/schema$/,
+  /^avatars\/catalog$/,
+  /^games(\/.*)?$/,
+  /^game-sessions\/.+$/,
+  /^speech\/transcribe$/,
+  /^auth\/(me|config|logout|login\/start)$/,
+];
+
+async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  const path = (await ctx.params).path.join("/");
+  if (!ALLOWED.some((rule) => rule.test(path))) {
+    return NextResponse.json({ detail: "Not found." }, { status: 404 });
+  }
+  // CSRF guard: state-changing calls must come from our own client code.
+  if (req.method !== "GET" && req.headers.get("x-pb-client") !== "1") {
+    return NextResponse.json({ detail: "Forbidden." }, { status: 403 });
+  }
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const headers: Record<string, string> = { ...bearer(token) };
+  const contentType = req.headers.get("content-type");
+  if (contentType) headers["content-type"] = contentType; // keeps multipart boundary for voice
+  const hasBody = !["GET", "HEAD"].includes(req.method);
+  const upstream = await backendFetch(
+    `/${path}${req.nextUrl.search}`,
+    { method: req.method, headers, ...(hasBody ? { body: req.body, duplex: "half" as const } : {}) },
+    req,
+  );
+  const responseHeaders: Record<string, string> = {
+    "content-type": upstream.headers.get("content-type") ?? "application/json",
+  };
+  const retryAfter = upstream.headers.get("retry-after");
+  if (retryAfter) responseHeaders["retry-after"] = retryAfter;
+  const res = new NextResponse(upstream.status === 204 ? null : upstream.body, {
+    status: upstream.status,
+    headers: responseHeaders,
+  });
+  if (path === "auth/logout" && upstream.ok) res.cookies.delete(SESSION_COOKIE);
+  return res;
+}
+
+export const GET = proxy;
+export const POST = proxy;
+export const PUT = proxy;
+export const PATCH = proxy;
+export const DELETE = proxy;

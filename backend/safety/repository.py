@@ -37,8 +37,11 @@ class SafetyEventRepository:
                     needs_human_review=assessment.needs_human_review,
                     created_at=datetime.now(UTC),
                 )
-                session.add(event)
-                await session.flush()
+                # A savepoint keeps a failed insert from poisoning the
+                # caller's transaction (which also saves the chat turn).
+                async with session.begin_nested():
+                    session.add(event)
+                    await session.flush()
                 return {
                     "id": str(event.id),
                     "level": event.level,

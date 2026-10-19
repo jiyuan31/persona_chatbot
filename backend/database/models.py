@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -30,10 +31,190 @@ class User(Base, TimestampMixin):
     __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    account_type: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="guest",
+        server_default="guest",
+    )
+    display_name: Mapped[str | None] = mapped_column(
+        String(200),
+        nullable=True,
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,
+        server_default="true",
         nullable=False,
+    )
+    merged_into_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "account_type IN ('guest', 'account')",
+            name="valid_user_account_type",
+        ),
+    )
+
+
+class AuthSession(Base, TimestampMixin):
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    token_hash: Mapped[str] = mapped_column(
+        String(64),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
+    session_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        index=True,
+        nullable=False,
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    user_agent_hash: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True,
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "session_type IN ('guest', 'account')",
+            name="valid_auth_session_type",
+        ),
+    )
+
+
+class AuthRateLimit(Base):
+    __tablename__ = "auth_rate_limits"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        index=True,
+        nullable=False,
+    )
+    request_count: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class ExternalIdentity(Base, TimestampMixin):
+    __tablename__ = "external_identities"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    issuer: Mapped[str] = mapped_column(String(500), nullable=False)
+    subject: Mapped[str] = mapped_column(String(500), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    email_verified: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+    profile: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "issuer",
+            "subject",
+            name="uq_external_identity_issuer_subject",
+        ),
+    )
+
+
+class LoginFlow(Base, TimestampMixin):
+    __tablename__ = "login_flows"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    guest_user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    state_hash: Mapped[str] = mapped_column(
+        String(64),
+        unique=True,
+        nullable=False,
+    )
+    nonce_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    code_verifier_encrypted: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+    )
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="pending",
+        server_default="pending",
+    )
+    account_user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    account_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("auth_sessions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        index=True,
+        nullable=False,
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    consumed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    merged_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'processing', 'completed', 'failed', 'expired')",
+            name="valid_login_flow_status",
+        ),
     )
 
 
@@ -215,13 +396,96 @@ class Conversation(Base, TimestampMixin):
         nullable=False,
         default="active",
     )
+    # Set in Python whenever a message is appended. Used for list ordering so
+    # renaming or archiving never moves a conversation.
+    last_message_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    # "saved" or "ephemeral" (private session); see conversation/privacy.py.
+    privacy_mode: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="saved",
+        server_default="saved",
+    )
+    # Private sessions only: when the conversation is permanently deleted.
+    # Pushed back on every message.
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # What the user chose to do: talk, journal, information or plan
+    # (see conversation/session_modes.py).
+    session_type: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="talk",
+        server_default="talk",
+    )
+
+    @property
+    def allow_memory_extraction(self) -> bool:
+        # Derived rather than stored, so it can never disagree with the mode.
+        # Journaling never creates memories mid-reflection.
+        return self.privacy_mode == "saved" and self.session_type != "journal"
 
     __table_args__ = (
         CheckConstraint(
-            "status IN ('active', 'completed', 'archived')",
+            "status IN ('active', 'completed', 'archived', 'deleted')",
             name="valid_conversation_status",
         ),
+        CheckConstraint(
+            "privacy_mode IN ('saved', 'ephemeral')",
+            name="valid_conversation_privacy_mode",
+        ),
+        CheckConstraint(
+            "session_type IN ('talk', 'journal', 'information', 'plan')",
+            name="valid_conversation_session_type",
+        ),
+        Index("ix_conversations_privacy_expires", "privacy_mode", "expires_at"),
         Index("ix_conversations_user_created", "user_id", "created_at"),
+        Index(
+            "ix_conversations_user_status_last_message",
+            "user_id",
+            "status",
+            "last_message_at",
+        ),
+    )
+
+
+class JournalEntry(Base):
+    """A reflection the user explicitly chose to keep. Nothing is saved here
+    automatically; it survives even if its (private) conversation is purged."""
+
+    __tablename__ = "journal_entries"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    conversation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    # "summary": only the (user-reviewed) summary. "entry": summary plus
+    # the full transcript copied at the moment of saving.
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    transcript: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('summary', 'entry')", name="valid_journal_entry_kind"),
+        Index("ix_journal_entries_user_created", "user_id", "created_at"),
     )
 
 
@@ -304,10 +568,12 @@ class SafetyEvent(Base):
         index=True,
         nullable=False,
     )
-    conversation_id: Mapped[str] = mapped_column(
-        ForeignKey("conversations.id", ondelete="CASCADE"),
+    # Nullable so the safety record (no message text) outlives a private
+    # conversation that is purged; see conversation/privacy.py.
+    conversation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="SET NULL"),
         index=True,
-        nullable=False,
+        nullable=True,
     )
     level: Mapped[str] = mapped_column(String(20), nullable=False)
     category: Mapped[str] = mapped_column(String(30), nullable=False)
