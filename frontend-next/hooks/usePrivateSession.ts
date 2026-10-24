@@ -49,6 +49,6 @@ export function useEndPrivateSessionOnLeave() {
 
 /** Hours a private session is kept after its last message (from the backend). */
 export function usePrivateRetentionHours(): number | null {
-  const config = useQuery({ queryKey: ["auth-config"], queryFn: api.authConfig, staleTime: Infinity });
+  const config = useQuery({ queryKey: keys.authConfig, queryFn: api.authConfig, staleTime: Infinity });
   return config.data?.private_session_retention_hours ?? null;
 }

@@ -40,9 +40,27 @@ export type PrivacyMode = "saved" | "ephemeral";
 
 export interface AuthConfig {
   account_login_enabled: boolean;
+  account_login_error?: string | null;
+  guest_session_days?: number;
   guest_data_retention_days: number;
   private_session_retention_hours?: number;
 }
+
+export interface SessionUser {
+  id: string;
+  account_type: "guest" | "account";
+  display_name: string | null;
+}
+
+/** From the BFF poll route; the account token itself never reaches the browser. */
+export type LoginPollStatus =
+  | "pending"
+  | "processing"
+  | "completed"
+  | "expired"
+  | "failed"
+  | "consumed"
+  | "merge_failed";
 
 export interface ConversationList {
   conversations: ConversationSummary[];
@@ -215,4 +233,37 @@ export interface SpeechTranscript {
   language: string;
   /** Decided by the backend (user setting + medication/emergency words). */
   requires_confirmation: boolean;
+}
+
+// Mirrors backend/user_profile/definition.py (/user-profile/schema).
+export type ProfileFieldValue = string | string[];
+
+export interface ProfileField {
+  key: string;
+  field_type: "text" | "single_choice" | "multiple_choice";
+  default: ProfileFieldValue;
+  question: string;
+  instruction: string | null;
+  required: boolean;
+  sensitive: boolean;
+  include_in_onboarding: boolean;
+  options: { value: string; label: string; prompt_value: string | null }[];
+  max_length: number | null;
+  maximum_selections: number | null;
+  /** Only ask this field when `field` currently has one of `values`. */
+  show_if: { field: string; values: string[] } | null;
+}
+
+export interface ProfileSchema {
+  title: string;
+  introduction: string;
+  fields: ProfileField[];
+  defaults: Record<string, ProfileFieldValue>;
+}
+
+export interface UserProfile {
+  id: string;
+  version: number;
+  values: Record<string, ProfileFieldValue>;
+  onboarding_completed: boolean;
 }

@@ -25,10 +25,10 @@ def test_chat_persists_history_and_uses_confirmed_memory(monkeypatch):
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         calls = []
 
-        async def get_persona(_user_id):
+        async def get_persona(_user_id, session=None):
             return {"values": {}, "onboarding_completed": True}
 
-        async def get_avatar(_user_id):
+        async def get_avatar(_user_id, session=None):
             return {"source": "none"}
 
         async def get_profile(_user_id):

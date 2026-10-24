@@ -5,6 +5,7 @@ from backend.gmmar.initiative import (
     FollowUpFrequency,
     Interaction,
     decide_question_policy,
+    is_pause_phrase,
     is_pause_request,
     limit_questions,
     stage_without_question,
@@ -20,6 +21,7 @@ from backend.gmmar.models import (
 )
 from backend.gmmar.orchestrator import GMMAROrchestrator
 from backend.persona.validation import validate_persona_values
+from backend.safety import SAFETY_RESOURCES_BY_REGION, SafetyLevel, SafetyService
 from backend.schemas import ChatRequest, ChatResponse
 from test_conversation_api import _setup, _teardown
 
@@ -209,10 +211,10 @@ def test_pause_here_gets_a_fixed_reply_without_a_model_call(monkeypatch):
     async def run():
         main, engine, sessions, client, _current = await _setup(monkeypatch)
 
-        async def get_persona(_user_id):
+        async def get_persona(_user_id, session=None):
             return {"values": {}, "onboarding_completed": True}
 
-        async def get_avatar(_user_id):
+        async def get_avatar(_user_id, session=None):
             return {"source": "none"}
 
         async def get_profile(_user_id):
@@ -240,6 +242,82 @@ def test_pause_here_gets_a_fixed_reply_without_a_model_call(monkeypatch):
             detail = (await client.get(f"/conversations/{created['id']}")).json()
             assert [m["role"] for m in detail["messages"]] == ["user", "assistant"]
             assert detail["messages"][-1]["metadata"]["interaction"] == "pause"
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+# --- "Pause here" skips the AI safety check, not the keyword rules ----------------------
+
+class RecordingClassifier:
+    def __init__(self):
+        self.messages = []
+
+    async def classify(self, *, user_message, recent_history):
+        self.messages.append(user_message)
+        raise RuntimeError("model unavailable in tests")
+
+
+def safety_service(classifier):
+    return SafetyService(classifier=classifier, resources=SAFETY_RESOURCES_BY_REGION["default"])
+
+
+def test_pause_phrase_is_only_the_whole_message():
+    assert is_pause_phrase("Pause here")
+    assert is_pause_phrase("  let's pause. ")
+    assert not is_pause_phrase("Pause here, I can't breathe")
+    assert not is_pause_phrase("Can we pause the music?")
+
+
+def test_safety_check_without_classifier_still_runs_keyword_rules():
+    classifier = RecordingClassifier()
+    service = safety_service(classifier)
+    calm = asyncio.run(service.assess(user_message="Pause here", recent_history=[], use_classifier=False))
+    assert calm.level == SafetyLevel.NONE
+    urgent = asyncio.run(service.assess(user_message="I can't breathe", recent_history=[], use_classifier=False))
+    assert urgent.level != SafetyLevel.NONE
+    assert classifier.messages == []
+
+
+def test_pause_button_skips_the_classifier_but_other_text_does_not(monkeypatch):
+    async def run():
+        main, engine, sessions, client, _current = await _setup(monkeypatch)
+
+        async def get_persona(_user_id, session=None):
+            return {"values": {}, "onboarding_completed": True}
+
+        async def get_avatar(_user_id, session=None):
+            return {"source": "none"}
+
+        async def get_profile(_user_id):
+            return None
+
+        classifier = RecordingClassifier()
+        monkeypatch.setattr(main.persona_repository, "get_by_user", get_persona)
+        monkeypatch.setattr(main.avatar_repository, "get_by_user", get_avatar)
+        monkeypatch.setattr(main.user_profile_repository, "get_by_user", get_profile)
+        monkeypatch.setattr(main, "safety_service", safety_service(classifier))
+        try:
+            created = (await client.post("/conversations", json={})).json()
+            async with sessions() as session:
+                result = await main.chat(
+                    ChatRequest(conversation_id=created["id"], message="Pause here", interaction="pause"),
+                    user_id="user-a",
+                    session=session,
+                )
+            assert result.message == PAUSE_REPLY
+            assert classifier.messages == []
+
+            # Other text sent with the pause flag is still classified.
+            async with sessions() as session:
+                result = await main.chat(
+                    ChatRequest(conversation_id=created["id"], message="I feel awful today", interaction="pause"),
+                    user_id="user-a",
+                    session=session,
+                )
+            assert result.message == PAUSE_REPLY
+            assert classifier.messages == ["I feel awful today"]
         finally:
             await _teardown(main, engine, client)
 

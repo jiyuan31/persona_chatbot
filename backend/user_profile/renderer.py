@@ -8,10 +8,10 @@ def option_prompt_value(field, selected_value):
     """Convert a profile option into the human-readable prompt value used by the assistant."""
     for option in field.options:
         if option.value == selected_value:
-            return (
-                option.prompt_value
-                or option.label
-            )
+            # An empty prompt_value (e.g. "Prefer not to say") is left out.
+            if option.prompt_value is not None:
+                return option.prompt_value
+            return option.label
 
     return str(selected_value)
 
@@ -45,6 +45,9 @@ def render_user_profile(
         ):
             continue
 
+        if not field.is_shown(values):
+            continue
+
         value = values[field.key]
 
         if value in ("", None, []):
@@ -66,6 +69,9 @@ def render_user_profile(
         else:
             formatted = str(value)
 
+        if not formatted:
+            continue
+
         lines.append(
             f"- {field.prompt_label}: {formatted}"
         )
@@ -79,5 +85,18 @@ def render_user_profile(
         "- If current user statements conflict with the profile, "
         "follow the current statement.",
     ])
+
+    if values.get("caregiver_role") in ("caregiver", "both"):
+        lines.append(
+            "- The user is a caregiver. A message may be about the "
+            "person they care for rather than about the user; do not "
+            "assume which without checking the message."
+        )
+
+    if values.get("location"):
+        lines.append(
+            "- Use the city or region only to suggest local services, "
+            "and do not repeat it back unprompted."
+        )
 
     return "\n".join(lines)

@@ -1,4 +1,5 @@
 import os
+from collections.abc import Awaitable
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +10,7 @@ from google.genai import types
 from ..gmmar.session_modes import MAXIMUM_SUGGESTIONS, SessionType
 from ..gmmar.analyzer import TurnAnalyzer
 from ..gmmar.initiative import Interaction, normalize_frequency
+from ..gmmar.models import TurnAnalysis
 from ..gmmar.generator import ResponseGenerator
 from ..gmmar.orchestrator import GMMAROrchestrator
 from ..gmmar.state_repository import conversation_state_repository
@@ -125,6 +127,22 @@ class ChatbotService:
             state_repository=conversation_state_repository,
         )
 
+    async def analyze_turn(
+        self,
+        *,
+        user_id: str,
+        conversation_id: str,
+        user_message: str,
+        recent_history: list[ChatHistoryMessage],
+    ) -> TurnAnalysis:
+        """Start the turn analysis early; pass the result to ``respond``."""
+        return await self.gmmar_orchestrator.analyze_turn(
+            user_id=user_id,
+            conversation_id=conversation_id,
+            user_message=user_message,
+            recent_history=[turn.model_dump(mode="json") for turn in recent_history],
+        )
+
     async def respond(
         self,
         *,
@@ -138,6 +156,7 @@ class ChatbotService:
         knowledge_chunks: list[RetrievedKnowledgeChunk] | None = None,
         session_type: SessionType = SessionType.TALK,
         interaction: Interaction | None = None,
+        early_analysis: Awaitable[TurnAnalysis] | None = None,
     ) -> ChatResponse:
         """Generate the next assistant response using the persona, profile, and conversation history."""
         if user_id and conversation_id:
@@ -169,6 +188,11 @@ class ChatbotService:
                     agent_persona_values.get("follow_up_frequency")
                 ),
                 interaction=interaction,
+                **(
+                    {"early_analysis": early_analysis}
+                    if early_analysis is not None
+                    else {}
+                ),
             )
 
             return ChatResponse(

@@ -27,10 +27,10 @@ def test_activity_flow_requires_safety_none(monkeypatch):
             async def assess(self, **_kwargs):
                 return current_safety["assessment"]
 
-        async def get_persona(_user_id):
+        async def get_persona(_user_id, session=None):
             return {"values": {}, "onboarding_completed": True}
 
-        async def get_avatar(_user_id):
+        async def get_avatar(_user_id, session=None):
             return {"source": "none"}
 
         async def get_profile(_user_id):

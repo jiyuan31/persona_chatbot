@@ -940,6 +940,25 @@ dialog .actions {
   max-width: 44rem;
 }
 
+/* ---------- Account ---------- */
+.account-card {
+  padding: 16px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.account-card h3 {
+  margin: 0 0 8px;
+  font-size: var(--font-sidebar-title);
+}
+.account-card p {
+  margin: 0 0 12px;
+}
+.account-card .hint {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
 @media (max-width: 768px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);

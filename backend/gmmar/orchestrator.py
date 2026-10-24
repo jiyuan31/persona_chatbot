@@ -1,3 +1,4 @@
+from collections.abc import Awaitable
 from typing import Any
 
 from .session_modes import (
@@ -24,7 +25,7 @@ from .identity import (
     disclosure_instruction,
     strip_identity_from_draft,
 )
-from .models import GMMARResult, GMMARStage, ResponseDraft
+from .models import GMMARResult, GMMARStage, ResponseDraft, TurnAnalysis
 from .policy import select_gmmar_stage, update_conversation_state
 from .state_repository import ConversationStateRepository
 from .validator import (
@@ -91,6 +92,25 @@ class GMMAROrchestrator:
                 message = compose_message(stage=GMMARStage.MIRROR, draft=normalized)
         return normalized, message
 
+    async def analyze_turn(
+        self,
+        *,
+        user_id: str,
+        conversation_id: str,
+        user_message: str,
+        recent_history: list[dict[str, Any]],
+    ) -> TurnAnalysis:
+        """Analyze a turn on its own, so it can run alongside the safety check."""
+        state = await self.state_repository.get(
+            user_id=user_id,
+            conversation_id=conversation_id,
+        )
+        return await self.analyzer.analyze(
+            user_message=user_message,
+            state=state,
+            recent_history=recent_history,
+        )
+
     async def respond(
         self,
         *,
@@ -104,18 +124,29 @@ class GMMAROrchestrator:
         session_type: SessionType = SessionType.TALK,
         follow_up_frequency: FollowUpFrequency = FollowUpFrequency.SOMETIMES,
         interaction: Interaction | None = None,
+        early_analysis: Awaitable[TurnAnalysis] | None = None,
     ) -> GMMARResult:
-        """Handle one user turn end-to-end: analyze, draft, validate, and persist conversational state."""
+        """Handle one user turn end-to-end: analyze, draft, validate, and persist conversational state.
+
+        ``early_analysis`` is an analysis already started with
+        ``analyze_turn`` (alongside the safety check); otherwise the turn is
+        analyzed here.
+        """
+        # Read the state here even with an early analysis: the safety step
+        # may have changed it (activity reset) after the analysis started.
         state = await self.state_repository.get(
             user_id=user_id,
             conversation_id=conversation_id,
         )
 
-        analysis = await self.analyzer.analyze(
-            user_message=user_message,
-            state=state,
-            recent_history=recent_history,
-        )
+        if early_analysis is not None:
+            analysis = await early_analysis
+        else:
+            analysis = await self.analyzer.analyze(
+                user_message=user_message,
+                state=state,
+                recent_history=recent_history,
+            )
 
         if analysis.possible_safety_concern:
             return GMMARResult(

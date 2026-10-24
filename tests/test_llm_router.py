@@ -315,6 +315,9 @@ def test_default_routes_keep_the_existing_model_and_audio_capability(
     monkeypatch: pytest.MonkeyPatch,
 ):
     monkeypatch.delenv("LLM_ROUTES_JSON", raising=False)
+    # Ignore any per-task model lists from the developer's .env.
+    for task in LLMTask:
+        monkeypatch.delenv(f"LLM_{task.name}_MODELS", raising=False)
     monkeypatch.setenv("LLM_CHAT_RESPONSE_MODELS", "primary,fallback")
     monkeypatch.setenv("LLM_AUDIO_TRANSCRIPTION_MODELS", "audio-model")
 

@@ -485,11 +485,19 @@ async def ask_text_field(
         else str(field["default"])
     )
 
+    # Optional text fields with no current value (such as location)
+    # can be skipped instead of asking for a name.
+    can_skip = not field.get("required") and not default
+
     content = (
         f"### Step {step} of {total_steps}\n\n"
         f"## {field['question']}\n\n"
         f"{field.get('instruction', '')}\n\n"
-        f"The current name is **{default}**."
+        + (
+            "Type **skip** to leave this blank."
+            if can_skip
+            else f"The current name is **{default}**."
+        )
     )
 
     while True:
@@ -508,6 +516,9 @@ async def ask_text_field(
             continue
 
         value = str(result.get("output", "")).strip()
+
+        if can_skip and value.lower() == "skip":
+            return ""
 
         if not value:
             await cl.Message(
@@ -846,6 +857,17 @@ async def ask_schema_field(
     )
 
 
+def schema_field_is_shown(
+    field: dict[str, Any],
+    values: dict[str, Any],
+) -> bool:
+    """Return whether a field applies, given the answers so far (its show_if rule)."""
+    show_if = field.get("show_if")
+    if not show_if:
+        return True
+    return values.get(show_if["field"]) in show_if["values"]
+
+
 # Generic onboarding wizard used for both profile and persona configuration.
 async def run_schema_wizard(
     schema: dict[str, Any],
@@ -868,16 +890,24 @@ async def run_schema_wizard(
 
     fields = schema["fields"]
     values: dict[str, Any] = {}
+    step = 0
 
-    for index, field in enumerate(fields, start=1):
+    for field in fields:
+        if not schema_field_is_shown(field, values):
+            continue
+        step += 1
         values[field["key"]] = await ask_schema_field(
             field,
-            step=index,
+            step=step,
             total_steps=len(fields),
         )
 
     confirmed = await confirm_schema_values(
-        fields=fields,
+        fields=[
+            field
+            for field in fields
+            if field["key"] in values
+        ],
         values=values,
     )
 
