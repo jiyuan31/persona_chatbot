@@ -37,7 +37,7 @@ from fastapi.responses import JSONResponse
 # SQL statement helper for the database health check.
 from sqlalchemy import text
 # Async SQLAlchemy session type used in route dependencies.
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 # Accessibility definitions, validation, persistence, and API contracts.
 from .accessibility.definition import (
@@ -83,7 +83,7 @@ from .games.core.safety import GameSafetyService
 # Built-in plugin registration.
 from .games.bootstrap import register_games
 # Database session dependency and startup schema initialization.
-from .database.session import get_db_session, init_db
+from .database.session import async_session_factory, get_db_session, init_db
 # Persistence operations for conversations and messages.
 from .conversation.repository import (
     ConversationNotFoundError,
@@ -99,7 +99,12 @@ from .auth.cleanup import run_auth_cleanup_daily
 from .conversation.cleanup import run_private_session_cleanup
 from .gmmar.session_modes import SessionType
 # When the assistant may ask follow-up questions, and the reply controls.
-from .gmmar.initiative import PAUSE_REPLY, Interaction, is_pause_request
+from .gmmar.initiative import (
+    PAUSE_REPLY,
+    Interaction,
+    is_pause_phrase,
+    is_pause_request,
+)
 from .journal.routes import router as journal_router
 from .journal.summary import JournalSummarizer
 # In-memory conversation-stage state management.
@@ -229,6 +234,36 @@ logger = logging.getLogger(__name__)
 persona_repository = PersonaRepository()
 user_profile_repository = UserProfileRepository()
 avatar_repository = AvatarRepository()
+
+
+# Personas and avatars live in the database. Without a session the
+# repositories fall back to process memory, which loses every user's setup on
+# restart and cannot be moved to an account at sign-in. Each helper opens its
+# own session so callers that manage a request transaction are unaffected.
+async def _get_persona(user_id: str):
+    async with async_session_factory() as session:
+        return await persona_repository.get_by_user(user_id, session=session)
+
+
+async def _get_avatar(user_id: str):
+    async with async_session_factory() as session:
+        return await avatar_repository.get_by_user(user_id, session=session)
+
+
+async def _save_persona(*, user_id: str, values: dict):
+    async with async_session_factory() as session:
+        async with session.begin():
+            await conversation_repository.ensure_user(session=session, user_id=user_id)
+            return await persona_repository.save_for_user(
+                user_id=user_id, values=values, session=session
+            )
+
+
+async def _save_avatar(*, user_id: str, **avatar):
+    async with async_session_factory() as session:
+        async with session.begin():
+            await conversation_repository.ensure_user(session=session, user_id=user_id)
+            return await avatar_repository.save(user_id=user_id, session=session, **avatar)
 gmmar_state_repository = conversation_state_repository
 conversation_repository = ConversationRepository()
 memory_repository = MemoryRepository()
@@ -262,6 +297,131 @@ speech_to_text_provider = GeminiSpeechToText(
     router=chatbot_service.router,
 )
 
+# Work that runs after a chat reply has been sent: memory extraction and
+# the conversation summary. Neither changes the reply, so the user should
+# not wait for them. Tasks are kept here so they are not garbage-collected
+# and can be awaited at shutdown and in tests.
+_background_tasks: set[asyncio.Task] = set()
+_summaries_in_progress: set[str] = set()
+
+
+async def _run_after_reply(coroutine) -> None:
+    """Start work that must not delay the reply (tests run it inline)."""
+    task = asyncio.create_task(coroutine)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+
+def _discard_task(task: asyncio.Task | None) -> None:
+    """Cancel a task whose result is no longer needed, without warnings."""
+    if task is None:
+        return
+    if not task.done():
+        task.cancel()
+    # Mark any exception as retrieved ("Task exception was never retrieved").
+    task.add_done_callback(lambda t: t.cancelled() or t.exception())
+
+
+async def wait_for_background_work() -> None:
+    """Wait until every after-reply task has finished."""
+    while _background_tasks:
+        await asyncio.gather(*list(_background_tasks), return_exceptions=True)
+
+
+async def _offer_memory_after_reply(
+    *,
+    sessions: async_sessionmaker,
+    user_id: str,
+    conversation_id: str,
+    source_message_id: str,
+    user_message: str,
+    recent_history: list[dict],
+    existing_memories: list[dict],
+) -> None:
+    """Extract at most one memory offer; it is shown with the next reply."""
+    try:
+        extraction = await memory_extractor.extract(
+            user_message=user_message,
+            recent_history=recent_history,
+            existing_memories=existing_memories,
+        )
+    except AllModelsUnavailableError as exc:
+        logger.warning(
+            "Memory extraction unavailable; attempts=%d",
+            len(exc.attempts),
+        )
+        return
+    except Exception:
+        logger.exception("Memory extraction failed.")
+        return
+    try:
+        for candidate in extraction.candidates:
+            if not candidate_is_allowed(candidate):
+                continue
+            async with sessions() as session, session.begin():
+                current = await memory_repository.find_current_by_key(
+                    session=session,
+                    user_id=user_id,
+                    key=candidate.key,
+                )
+                if (
+                    current is not None
+                    and current["value"].strip().casefold()
+                    == candidate.value.strip().casefold()
+                ):
+                    continue
+                await memory_repository.create_candidate(
+                    session=session,
+                    user_id=user_id,
+                    conversation_id=conversation_id,
+                    source_message_id=source_message_id,
+                    candidate=candidate,
+                )
+            break
+    except Exception:
+        # E.g. the conversation was deleted before extraction finished.
+        logger.exception("Saving a memory offer failed.")
+
+
+async def _update_summary_after_reply(
+    *,
+    sessions: async_sessionmaker,
+    user_id: str,
+    conversation_id: str,
+    previous_summary: str | None,
+    covered_count: int,
+    messages: list[dict],
+) -> None:
+    if conversation_id in _summaries_in_progress:
+        return  # A summary started by an earlier reply covers these messages.
+    _summaries_in_progress.add(conversation_id)
+    try:
+        try:
+            summary_result = await conversation_summarizer.summarize(
+                previous_summary=previous_summary,
+                messages=messages,
+            )
+        except AllModelsUnavailableError as exc:
+            logger.warning(
+                "Conversation summary unavailable; attempts=%d",
+                len(exc.attempts),
+            )
+            return
+        async with sessions() as session, session.begin():
+            await conversation_summary_repository.save(
+                session=session,
+                user_id=user_id,
+                conversation_id=conversation_id,
+                summary=summary_result.summary,
+                covered_message_count=covered_count + len(messages),
+                last_message_id=messages[-1]["id"],
+            )
+    except Exception:
+        logger.exception("Updating the conversation summary failed.")
+    finally:
+        _summaries_in_progress.discard(conversation_id)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Initialize application-wide resources when the FastAPI app starts."""
@@ -280,6 +440,11 @@ async def lifespan(app: FastAPI):
                 await task
             except asyncio.CancelledError:
                 pass
+        # Let memory extraction / summaries from the last replies finish.
+        try:
+            await asyncio.wait_for(wait_for_background_work(), timeout=15)
+        except TimeoutError:
+            logger.warning("Background work still running at shutdown; dropped.")
 
 
 app = FastAPI(
@@ -661,9 +826,7 @@ async def get_my_persona(
     user_id: str = Depends(get_current_user_id),
 ):
     """Fetch the current persona configuration for the authenticated user."""
-    persona = await persona_repository.get_by_user(
-        user_id
-    )
+    persona = await _get_persona(user_id)
 
     if persona is None:
         return None
@@ -691,7 +854,7 @@ async def save_my_persona(
         request.values
     )
 
-    saved = await persona_repository.save_for_user(
+    saved = await _save_persona(
         user_id=user_id,
         values=validated_values,
     )
@@ -797,7 +960,7 @@ async def select_my_avatar(
     catalog_avatar_id = payload.catalog_avatar_id
 
     if catalog_avatar_id is None:
-        saved = await avatar_repository.save(
+        saved = await _save_avatar(
             user_id=user_id,
             source="none",
             portrait_asset_id=None,
@@ -827,8 +990,8 @@ async def select_my_avatar(
             },
         )
 
-    saved = await avatar_repository.save(
-        user_id=user_id,
+    saved = await _save_avatar(
+            user_id=user_id,
         source="catalog",
         portrait_asset_id=catalog_avatar.id,
         configuration={
@@ -847,7 +1010,7 @@ async def get_my_avatar(
     user_id: str = Depends(get_current_user_id),
 ):
     """Return the current avatar selection for the authenticated user."""
-    saved = await avatar_repository.get_by_user(user_id)
+    saved = await _get_avatar(user_id)
 
     if saved is None:
         return None
@@ -863,13 +1026,9 @@ async def get_my_onboarding_status(
     user_id: str = Depends(get_current_user_id),
 ):
     """Return the onboarding completion state and any saved persona/avatar data."""
-    persona = await persona_repository.get_by_user(
-        user_id
-    )
+    persona = await _get_persona(user_id)
 
-    saved_avatar = await avatar_repository.get_by_user(
-        user_id
-    )
+    saved_avatar = await _get_avatar(user_id)
 
     avatar = resolve_avatar(saved_avatar)
 
@@ -933,21 +1092,21 @@ async def complete_my_onboarding(
             )
 
     # 2. Save persona.
-    persona = await persona_repository.save_for_user(
+    persona = await _save_persona(
         user_id=user_id,
         values=persona_values,
     )
 
     # 3. Save avatar decision.
     if catalog_avatar is None:
-        saved_avatar = await avatar_repository.save(
+        saved_avatar = await _save_avatar(
             user_id=user_id,
             source="none",
             portrait_asset_id=None,
             configuration={},
         )
     else:
-        saved_avatar = await avatar_repository.save(
+        saved_avatar = await _save_avatar(
             user_id=user_id,
             source="catalog",
             portrait_asset_id=catalog_avatar.id,
@@ -1019,13 +1178,9 @@ async def chat(
     session: AsyncSession = Depends(get_db_session),
 ):
     """Generate the next assistant reply for a validated chat request."""
-    persona = await persona_repository.get_by_user(
-        user_id
-    )
+    persona = await _get_persona(user_id)
 
-    avatar = await avatar_repository.get_by_user(
-        user_id
-    )
+    avatar = await _get_avatar(user_id)
 
     if persona is None or avatar is None:
         raise HTTPException(
@@ -1118,6 +1273,25 @@ async def chat(
         for turn in stored_history
     ]
     safety = None
+    interaction = (
+        Interaction(request.interaction) if request.interaction else None
+    )
+    early_analysis: asyncio.Task | None = None
+    if safety_service is not None and not is_pause_request(request.message, interaction):
+        # The turn analysis does not depend on the safety result, so it
+        # runs alongside the safety check. A flagged message never uses it
+        # (the analysis is cancelled), so safety still decides first.
+        early_analysis = asyncio.create_task(
+            chatbot_service.analyze_turn(
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                user_message=request.message,
+                recent_history=[
+                    ChatHistoryMessage.model_validate(turn)
+                    for turn in recent_history
+                ],
+            )
+        )
 
     if safety_service is not None:
         safety_history = [
@@ -1127,10 +1301,19 @@ async def chat(
             }
             for turn in recent_history
         ]
-        safety = await safety_service.assess(
-            user_message=request.message,
-            recent_history=safety_history,
-        )
+        try:
+            safety = await safety_service.assess(
+                user_message=request.message,
+                recent_history=safety_history,
+                # A bare pause phrase ("Pause here") carries no risk content,
+                # so only the keyword rules run and the pause reply is instant.
+                # Checked on the text, not the interaction flag, so a request
+                # that sends other text with interaction=pause is still classified.
+                use_classifier=not is_pause_phrase(request.message),
+            )
+        except BaseException:
+            _discard_task(early_analysis)
+            raise
 
     if safety is None or safety.level != SafetyLevel.NONE:
         activity_state = await gmmar_state_repository.get(
@@ -1167,6 +1350,7 @@ async def chat(
                 session=session,
             )
 
+        _discard_task(early_analysis)
         return ChatResponse(
             message=response_message,
             gmmar_stage=None,
@@ -1184,9 +1368,6 @@ async def chat(
             ),
         )
 
-    interaction = (
-        Interaction(request.interaction) if request.interaction else None
-    )
     if (
         (safety is None or safety.level == SafetyLevel.NONE)
         and is_pause_request(request.message, interaction)
@@ -1327,6 +1508,11 @@ async def chat(
             knowledge_chunks=knowledge_chunks,
             session_type=session_type,
             interaction=interaction,
+            **(
+                {"early_analysis": early_analysis}
+                if early_analysis is not None
+                else {}
+            ),
         )
     except AllModelsUnavailableError as exc:
         logger.warning(
@@ -1341,6 +1527,10 @@ async def chat(
                 "shortly. Your message has been saved."
             ),
         )
+    finally:
+        # Normally already awaited by respond(); this only cleans up when
+        # respond() failed before using it.
+        _discard_task(early_analysis)
 
     activity_handled = False
     if (
@@ -1573,67 +1763,33 @@ async def chat(
         assistant_record
     )
 
-    if (
+    # Background work opens its own sessions on the same database: the
+    # request's session is closed once the reply has been sent.
+    background_sessions = async_sessionmaker(session.bind, expire_on_commit=False)
+    may_offer_memory = (
         memory_enabled
         and not activity_handled
         and (safety is None or safety.level == SafetyLevel.NONE)
         and not result.needs_escalation
         and not model_unavailable
         and not user_asked_not_to_remember(request.message)
-    ):
-        extraction_candidates = []
-        try:
-            extraction = await memory_extractor.extract(
+    )
+    if may_offer_memory:
+        # Runs after the reply is sent; an offer it finds is shown with the
+        # next reply (below, as a pending memory).
+        await _run_after_reply(
+            _offer_memory_after_reply(
+                sessions=background_sessions,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                source_message_id=user_message_record["id"],
                 user_message=request.message,
                 recent_history=recent_history,
                 existing_memories=active_memories,
             )
-            extraction_candidates = extraction.candidates
-        except AllModelsUnavailableError as exc:
-            logger.warning(
-                "Memory extraction unavailable; attempts=%d",
-                len(exc.attempts),
-            )
-        for candidate in extraction_candidates:
-            if not candidate_is_allowed(candidate):
-                continue
-            async with session.begin():
-                current = await memory_repository.find_current_by_key(
-                    session=session,
-                    user_id=user_id,
-                    key=candidate.key,
-                )
-                if (
-                    current is not None
-                    and current["value"].strip().casefold()
-                    == candidate.value.strip().casefold()
-                ):
-                    continue
-                pending = await memory_repository.create_candidate(
-                    session=session,
-                    user_id=user_id,
-                    conversation_id=request.conversation_id,
-                    source_message_id=user_message_record["id"],
-                    candidate=candidate,
-                )
-            result.memory_candidates = [
-                MemoryCandidateResponse(
-                    id=pending["id"],
-                    memory_type=pending["memory_type"],
-                    value=pending["value"],
-                )
-            ]
-            break
+        )
 
-    if (
-        memory_enabled
-        and not activity_handled
-        and not result.memory_candidates
-        and (safety is None or safety.level == SafetyLevel.NONE)
-        and not result.needs_escalation
-        and not model_unavailable
-        and not user_asked_not_to_remember(request.message)
-    ):
+    if may_offer_memory:
         async with session.begin():
             pending_memories = await memory_repository.get_pending(
                 session=session,
@@ -1674,31 +1830,20 @@ async def chat(
             else []
         )
     if messages_to_summarize and not model_unavailable:
-        try:
-            summary_result = await conversation_summarizer.summarize(
+        # The summary is only context for later replies, so this one does
+        # not wait for it.
+        await _run_after_reply(
+            _update_summary_after_reply(
+                sessions=background_sessions,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
                 previous_summary=(
                     summary["summary"] if summary is not None else None
                 ),
+                covered_count=covered_count,
                 messages=messages_to_summarize,
             )
-        except AllModelsUnavailableError as exc:
-            logger.warning(
-                "Conversation summary unavailable; attempts=%d",
-                len(exc.attempts),
-            )
-            summary_result = None
-        if summary_result is not None:
-            async with session.begin():
-                await conversation_summary_repository.save(
-                    session=session,
-                    user_id=user_id,
-                    conversation_id=request.conversation_id,
-                    summary=summary_result.summary,
-                    covered_message_count=(
-                        covered_count + len(messages_to_summarize)
-                    ),
-                    last_message_id=messages_to_summarize[-1]["id"],
-                )
+        )
     return result
 
 

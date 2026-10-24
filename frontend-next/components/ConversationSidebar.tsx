@@ -183,10 +183,24 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           </Link>
           <Link
             className="btn-link"
+            href="/chat/profile"
+            aria-current={pathname === "/chat/profile" ? "page" : undefined}
+          >
+            About you
+          </Link>
+          <Link
+            className="btn-link"
             href="/chat/settings"
             aria-current={pathname === "/chat/settings" ? "page" : undefined}
           >
             Assistant settings
+          </Link>
+          <Link
+            className="btn-link"
+            href="/chat/account"
+            aria-current={pathname === "/chat/account" ? "page" : undefined}
+          >
+            Account
           </Link>
           {toast && (
             <div className="toast" role="status">

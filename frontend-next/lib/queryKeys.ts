@@ -6,6 +6,10 @@ export const keys = {
   accessibility: ["accessibility"] as const,
   memories: ["memories"] as const,
   journal: ["journal"] as const,
+  authConfig: ["auth-config"] as const,
+  me: ["me"] as const,
+  profile: ["profile"] as const,
+  profileSchema: ["profile-schema"] as const,
   /** "Remember this?" offers from replies, per conversation. Client-only (never fetched). */
   memoryOffers: (conversationId: string) => ["memory-offers", conversationId] as const,
   /** One-shot flag: open the game menu once this (just created) conversation mounts. */

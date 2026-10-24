@@ -125,10 +125,10 @@ def test_private_chat_skips_memory_and_summaries_but_keeps_safety(monkeypatch):
         main, engine, sessions, client, current = await _setup(monkeypatch)
         calls = {"respond": [], "extract": 0, "summarize": 0, "safety": 0}
 
-        async def get_persona(_user_id):
+        async def get_persona(_user_id, session=None):
             return {"values": {}, "onboarding_completed": True}
 
-        async def get_avatar(_user_id):
+        async def get_avatar(_user_id, session=None):
             return {"source": "none"}
 
         async def get_profile(_user_id):

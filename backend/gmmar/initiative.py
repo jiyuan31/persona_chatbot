@@ -106,8 +106,13 @@ def _plain(message: str) -> str:
     return message.replace("’", "'").replace("‘", "'").strip()
 
 
+def is_pause_phrase(message: str) -> bool:
+    """The whole message is a pause phrase, e.g. the "Pause here" button text."""
+    return bool(PAUSE_TEXT.match(_plain(message)))
+
+
 def is_pause_request(message: str, interaction: Interaction | None) -> bool:
-    return interaction == Interaction.PAUSE or bool(PAUSE_TEXT.match(_plain(message)))
+    return interaction == Interaction.PAUSE or is_pause_phrase(message)
 
 
 def wants_no_questions(message: str) -> str | None:

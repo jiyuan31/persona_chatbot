@@ -37,6 +37,17 @@ class ProfileField:
     max_length: int | None = None
     maximum_selections: int | None = None
 
+    # Only ask this field when another field has one of these values,
+    # e.g. ("caregiver_role", ("caregiver", "both")).
+    show_if: tuple[str, tuple[str, ...]] | None = None
+
+    def is_shown(self, values: dict[str, Any]) -> bool:
+        """Return whether this field applies given the other profile values."""
+        if self.show_if is None:
+            return True
+        controlling_key, allowed_values = self.show_if
+        return values.get(controlling_key) in allowed_values
+
     def public_definition(self) -> dict[str, Any]:
         """Serialize a profile field or option for the frontend schema."""
         result = asdict(self)
@@ -45,6 +56,14 @@ class ProfileField:
             asdict(option)
             for option in self.options
         ]
+        result["show_if"] = (
+            {
+                "field": self.show_if[0],
+                "values": list(self.show_if[1]),
+            }
+            if self.show_if is not None
+            else None
+        )
 
         # Do not expose backend-only metadata if unnecessary.
         result.pop("prompt_label", None)
@@ -133,6 +152,149 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
                 "Daily routines",
             ),
         ),
+    ),
+    ProfileField(
+        key="caregiver_role",
+        field_type="single_choice",
+        default="self",
+        question="Who are you looking for support for?",
+        instruction=(
+            "This helps your assistant understand who you are "
+            "talking about. You can change this later."
+        ),
+        prompt_label="Who the support is for",
+        options=(
+            ProfileOption(
+                "self",
+                "Myself",
+                "The user is looking for support for themself.",
+            ),
+            ProfileOption(
+                "caregiver",
+                "Someone I care for",
+                (
+                    "The user is a caregiver looking for support "
+                    "in caring for someone else."
+                ),
+            ),
+            ProfileOption(
+                "both",
+                "Both",
+                (
+                    "The user is a caregiver and also wants "
+                    "support for themself."
+                ),
+            ),
+        ),
+    ),
+    ProfileField(
+        key="care_recipient_relationship",
+        field_type="single_choice",
+        default="prefer_not_to_say",
+        question="Who do you care for?",
+        instruction="Choose the closest answer.",
+        prompt_label="Person the user cares for",
+        sensitive=True,
+        show_if=("caregiver_role", ("caregiver", "both")),
+        options=(
+            ProfileOption("parent", "A parent"),
+            ProfileOption("spouse_or_partner", "My spouse or partner"),
+            ProfileOption("child", "My child"),
+            ProfileOption("other_relative", "Another relative"),
+            ProfileOption("friend_or_neighbor", "A friend or neighbor"),
+            ProfileOption(
+                "prefer_not_to_say",
+                "Prefer not to say",
+                "",
+            ),
+        ),
+    ),
+    ProfileField(
+        key="care_recipient_conditions",
+        field_type="multiple_choice",
+        default=[],
+        question="What do they need help with?",
+        instruction=(
+            "Choose any that apply, or skip this question. "
+            "Please do not add names or medical details."
+        ),
+        prompt_label="Care recipient's needs (as described by the user)",
+        sensitive=True,
+        show_if=("caregiver_role", ("caregiver", "both")),
+        options=(
+            ProfileOption("dementia_or_memory", "Dementia or memory problems"),
+            ProfileOption("mobility", "Moving around or falls"),
+            ProfileOption("chronic_illness", "A long-term illness"),
+            ProfileOption("recovery", "Recovering from illness or surgery"),
+            ProfileOption("daily_tasks", "Everyday tasks"),
+            ProfileOption("other", "Something else"),
+        ),
+    ),
+    ProfileField(
+        key="care_recipient_living",
+        field_type="single_choice",
+        default="prefer_not_to_say",
+        question="Where do they live?",
+        instruction="Choose the closest answer.",
+        prompt_label="Where the care recipient lives",
+        sensitive=True,
+        show_if=("caregiver_role", ("caregiver", "both")),
+        options=(
+            ProfileOption("with_user", "With me"),
+            ProfileOption("separately", "In their own home"),
+            ProfileOption("care_facility", "In a care home or facility"),
+            ProfileOption(
+                "prefer_not_to_say",
+                "Prefer not to say",
+                "",
+            ),
+        ),
+    ),
+    ProfileField(
+        key="country",
+        field_type="single_choice",
+        default="prefer_not_to_say",
+        question="Which country do you live in?",
+        instruction=(
+            "Used to choose health information and support "
+            "services for your country."
+        ),
+        prompt_label="Country",
+        options=(
+            ProfileOption("united_states", "United States"),
+            ProfileOption("singapore", "Singapore"),
+            # Left out of the prompt; the typed country_other is used instead.
+            ProfileOption("other", "Another country", ""),
+            ProfileOption(
+                "prefer_not_to_say",
+                "Prefer not to say",
+                "",
+            ),
+        ),
+    ),
+    ProfileField(
+        key="country_other",
+        field_type="text",
+        default="",
+        question="Which country?",
+        instruction="Type the name of your country.",
+        prompt_label="Country",
+        show_if=("country", ("other",)),
+        max_length=60,
+    ),
+    ProfileField(
+        key="location",
+        field_type="text",
+        default="",
+        question="Which city or area do you live in?",
+        instruction=(
+            "Optional. Enter a city or region only, not your "
+            "street address. Used only to find support services "
+            "near you."
+        ),
+        prompt_label="City or region",
+        sensitive=True,
+        max_length=60,
     ),
     # ProfileField(
     #     key="interaction_preference",

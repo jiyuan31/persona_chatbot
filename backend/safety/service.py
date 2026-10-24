@@ -35,9 +35,45 @@ class SafetyService:
         *,
         user_message: str,
         recent_history: list[dict[str, Any]],
+        use_classifier: bool = True,
     ) -> SafetyAssessment:
-        """Assess the message with rule checks and model classification before responding."""
+        """Assess the message with rule checks and model classification before responding.
+
+        ``use_classifier=False`` runs the rule checks only. It is meant for
+        fixed control phrases (such as "Pause here") that cannot carry risk
+        content, so they need no model call.
+        """
         rule_matches = run_safety_rules(user_message)
+        if not use_classifier:
+            classification = SafetyClassification(
+                level=SafetyLevel.NONE,
+                category=SafetyCategory.NONE,
+                concise_reason="Classifier skipped for a control phrase; rule result used.",
+            )
+        else:
+            classification = await self._classify(
+                user_message=user_message,
+                recent_history=recent_history,
+            )
+
+        level, category, source = determine_final_level(
+            rule_matches=rule_matches,
+            classification=classification,
+        )
+        return self._assessment(
+            level=level,
+            category=category,
+            source=source,
+            rule_matches=rule_matches,
+            classification=classification,
+        )
+
+    async def _classify(
+        self,
+        *,
+        user_message: str,
+        recent_history: list[dict[str, Any]],
+    ) -> SafetyClassification:
         try:
             classification = await asyncio.wait_for(
                 self.classifier.classify(
@@ -60,12 +96,17 @@ class SafetyService:
                     "Classifier unavailable; rule result used."
                 ),
             )
+        return classification
 
-        level, category, source = determine_final_level(
-            rule_matches=rule_matches,
-            classification=classification,
-        )
-
+    def _assessment(
+        self,
+        *,
+        level: SafetyLevel,
+        category: SafetyCategory,
+        source: Any,
+        rule_matches: Any,
+        classification: SafetyClassification,
+    ) -> SafetyAssessment:
         if level == SafetyLevel.NONE:
             return SafetyAssessment(
                 level=level,

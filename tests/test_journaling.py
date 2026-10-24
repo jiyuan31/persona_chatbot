@@ -155,10 +155,10 @@ def test_journal_session_chat_summary_and_entries(monkeypatch):
         main, engine, sessions, client, current = await _setup(monkeypatch)
         calls = {"respond": [], "extract": 0, "knowledge": 0}
 
-        async def get_persona(_user_id):
+        async def get_persona(_user_id, session=None):
             return {"values": {}, "onboarding_completed": True}
 
-        async def get_avatar(_user_id):
+        async def get_avatar(_user_id, session=None):
             return {"source": "none"}
 
         async def get_profile(_user_id):

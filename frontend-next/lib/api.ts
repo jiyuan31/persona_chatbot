@@ -15,10 +15,15 @@ import type {
   OnboardingStatus,
   PersonaFieldValue,
   PersonaSchema,
+  ProfileFieldValue,
+  ProfileSchema,
+  UserProfile,
   JournalEntry,
   JournalSummary,
+  LoginPollStatus,
   PrivacyMode,
   SessionType,
+  SessionUser,
   SpeechTranscript,
 } from "./types";
 
@@ -105,6 +110,19 @@ export const api = {
   }) => request<JournalEntry>("/users/me/journal", { method: "POST", body: JSON.stringify(entry) }),
   deleteJournalEntry: (id: string) => request<void>(`/users/me/journal/${enc(id)}`, { method: "DELETE" }),
   authConfig: () => request<AuthConfig>("/auth/config"),
+  me: () => request<{ user: SessionUser }>("/auth/me"),
+  startLogin: () =>
+    request<{ flow_id: string; authorization_url: string; expires_in: number }>("/auth/login/start", {
+      method: "POST",
+      body: "{}",
+    }),
+  /** Not `request()`: failure statuses still carry a `status` body to show. */
+  pollLogin: async (flowId: string): Promise<{ status: LoginPollStatus }> => {
+    const res = await fetch(`/api/auth/login/poll/${enc(flowId)}`, { cache: "no-store" });
+    const body = await res.json().catch(() => ({}));
+    return { status: (body?.status as LoginPollStatus) ?? "failed" };
+  },
+  logout: () => request<unknown>("/auth/logout", { method: "POST", body: "{}" }),
   getConversation: (id: string) => request<ConversationDetail>(`/conversations/${enc(id)}`),
   olderMessages: (id: string, before: string) =>
     request<MessagesPage>(`/conversations/${enc(id)}/messages?before=${enc(before)}`),
@@ -162,6 +180,14 @@ export const api = {
     }),
   savePersona: (values: Record<string, PersonaFieldValue>) =>
     request<{ values: Record<string, PersonaFieldValue> }>("/users/me/persona", {
+      method: "PUT",
+      body: JSON.stringify({ values }),
+    }),
+  profileSchema: () => request<ProfileSchema>("/user-profile/schema"),
+  /** null until the user first saves their profile. */
+  profile: () => request<UserProfile | null>("/users/me/profile"),
+  saveProfile: (values: Record<string, ProfileFieldValue>) =>
+    request<UserProfile>("/users/me/profile", {
       method: "PUT",
       body: JSON.stringify({ values }),
     }),

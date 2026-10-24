@@ -199,10 +199,10 @@ def test_older_messages_pagination(monkeypatch):
 def test_chat_game_and_activity_reject_unknown_and_foreign_ids(monkeypatch):
     main, _s, _u = _make_app(monkeypatch)
 
-    async def get_persona(_user_id):
+    async def get_persona(_user_id, session=None):
         return {"values": {}, "onboarding_completed": True}
 
-    async def get_avatar(_user_id):
+    async def get_avatar(_user_id, session=None):
         return {"source": "none"}
 
     async def get_profile(_user_id):

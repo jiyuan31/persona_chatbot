@@ -35,6 +35,12 @@ def validate_user_profile(
             errors[key] = "Unknown profile field."
 
     for field in USER_PROFILE_FIELDS:
+        # A field that does not apply (for example, care-recipient
+        # questions for someone who is not a caregiver) is reset to its
+        # default so stale answers are not kept.
+        if not field.is_shown(validated):
+            continue
+
         value = submitted.get(field.key, field.default)
 
         if field.field_type == "text":
