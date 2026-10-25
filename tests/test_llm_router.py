@@ -187,6 +187,37 @@ def test_non_retryable_failure_does_not_try_fallback():
     assert provider.calls == ["primary"]
 
 
+def test_missing_model_uses_fallback_and_is_then_skipped():
+    provider = FakeProvider({
+        "retired": [NonRetryableLLMError("no longer available", status_code=404)],
+        "fallback": [AnswerModel(answer="Fallback"), AnswerModel(answer="Fallback")],
+    })
+    router = build_router(
+        provider,
+        [model_route("retired", 1), model_route("fallback", 2)],
+    )
+
+    async def generate_twice():
+        return await generate(router), await generate(router)
+
+    first, second = asyncio.run(generate_twice())
+
+    assert first.model == second.model == "fallback"
+    assert [attempt.error_code for attempt in first.attempts] == [404, None]
+    # Not asked again: it would only answer 404 again.
+    assert provider.calls == ["retired", "fallback", "fallback"]
+
+
+def test_only_missing_models_end_as_all_unavailable():
+    provider = FakeProvider({
+        "retired": [NonRetryableLLMError("no longer available", status_code=404)],
+    })
+    router = build_router(provider, [model_route("retired", 1)])
+
+    with pytest.raises(AllModelsUnavailableError):
+        asyncio.run(generate(router))
+
+
 def test_invalid_structured_output_does_not_try_fallback():
     provider = FakeProvider({
         "primary": [InvalidModelOutputError("invalid schema")],
@@ -283,6 +314,40 @@ def test_circuit_breaker_skips_repeatedly_failing_model():
     assert len(first.attempts) == len(second.attempts) == 2
     assert len(third.attempts) == 1
     assert provider.calls.count("primary") == 2
+
+
+def test_circuit_breaker_counts_each_task_separately():
+    # Safety and analysis failing on the same model at once used to open
+    # its circuit for every task.
+    provider = FakeProvider({
+        "shared": [
+            RetryableLLMError("busy", status_code=503),
+            RetryableLLMError("busy", status_code=503),
+            AnswerModel(answer="Shared"),
+        ],
+        "fallback": [AnswerModel(answer="Fallback"), AnswerModel(answer="Fallback")],
+    })
+    router = ModelRouter(
+        providers={"gemini": provider},
+        routes={
+            task: [model_route("shared", 1), model_route("fallback", 2)]
+            for task in (LLMTask.SAFETY_CLASSIFICATION, LLMTask.GMMAR_ANALYSIS, LLMTask.MEMORY_EXTRACTION)
+        },
+        circuit_breaker=CircuitBreaker(failure_threshold=2, cooldown_seconds=30),
+    )
+
+    def ask(task):
+        return router.generate_structured(
+            task=task, contents="Hello", system_instruction="Respond", response_schema=AnswerModel
+        )
+
+    async def run():
+        await asyncio.gather(ask(LLMTask.SAFETY_CLASSIFICATION), ask(LLMTask.GMMAR_ANALYSIS))
+        return await ask(LLMTask.MEMORY_EXTRACTION)
+
+    memory = asyncio.run(run())
+
+    assert memory.model == "shared"
 
 
 def test_audio_requests_require_an_audio_capable_route():

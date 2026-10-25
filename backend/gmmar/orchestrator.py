@@ -1,5 +1,9 @@
-from collections.abc import Awaitable
+import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
+
+from ..llm.provider import LLMProviderError
+from ..llm.router import AllModelsUnavailableError
 
 from .session_modes import (
     MODE_INSTRUCTIONS,
@@ -33,7 +37,7 @@ from .identity import (
     disclosure_instruction,
     strip_identity_from_draft,
 )
-from .models import GMMARResult, GMMARStage, ResponseDraft, TurnAnalysis
+from .models import GMMARResult, GMMARStage, ResponseDraft, TurnAnalysis, UserIntent
 from .policy import select_gmmar_stage, update_conversation_state
 from .repetition import (
     UNRESOLVED,
@@ -42,12 +46,29 @@ from .repetition import (
     retry_instruction,
 )
 from .state_repository import ConversationStateRepository
+from .streaming import SentenceStream
 from .validator import (
     InvalidGMMARResponse,
     compose_message,
     create_fallback_draft,
     normalize_draft,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def unavailable_analysis() -> TurnAnalysis:
+    """The analysis used when the analysis models fail.
+
+    Neutral on purpose: no advice request, no clarification, no safety
+    signal (the separate safety check still decides that). The reply then
+    answers what was said instead of the whole turn failing.
+    """
+    return TurnAnalysis(
+        intent=UserIntent.OTHER,
+        concise_reason="Turn analysis unavailable; neutral default used.",
+    )
+
 
 JOURNAL_RETRY_INSTRUCTION = """
 YOUR PREVIOUS DRAFT BROKE THE JOURNALING RULES ({problems}).
@@ -144,12 +165,19 @@ class GMMAROrchestrator:
         interaction: Interaction | None = None,
         early_analysis: Awaitable[TurnAnalysis] | None = None,
         caregiver_context: str | None = None,
+        on_text: Callable[[str], Awaitable[None]] | None = None,
+        support_nudge: bool = False,
     ) -> GMMARResult:
         """Handle one user turn end-to-end: analyze, draft, validate, and persist conversational state.
 
         ``early_analysis`` is an analysis already started with
         ``analyze_turn`` (alongside the safety check); otherwise the turn is
         analyzed here.
+
+        ``on_text`` receives checked sentences of the first draft as they are
+        written (see streaming.py); the returned message is still the final
+        reply. Journaling replies are not streamed: they are the ones most
+        often rewritten by the journaling limits.
         """
         # Read the state here even with an early analysis: the safety step
         # may have changed it (activity reset) after the analysis started.
@@ -164,15 +192,23 @@ class GMMAROrchestrator:
         ):
             state.greeted = True
 
-        if early_analysis is not None:
-            analysis = await early_analysis
-        else:
-            analysis = await self.analyzer.analyze(
-                user_message=user_message,
-                state=state,
-                recent_history=recent_history,
-                caregiver_context=caregiver_context,
-            )
+        analysis_unavailable = False
+        try:
+            if early_analysis is not None:
+                analysis = await early_analysis
+            else:
+                analysis = await self.analyzer.analyze(
+                    user_message=user_message,
+                    state=state,
+                    recent_history=recent_history,
+                    caregiver_context=caregiver_context,
+                )
+        except (AllModelsUnavailableError, LLMProviderError) as exc:
+            # Like the safety check falling back to its rules: the reply
+            # model may still work, so do not fail the whole turn.
+            logger.warning("Turn analysis unavailable (%s); using a neutral default.", type(exc).__name__)
+            analysis = unavailable_analysis()
+            analysis_unavailable = True
 
         if analysis.possible_safety_concern:
             return GMMARResult(
@@ -202,6 +238,10 @@ class GMMAROrchestrator:
             analysis=analysis,
             session_type=session_type,
         )
+        if analysis_unavailable and stage == GMMARStage.ASK:
+            # Ask means "check before advising" and needs a known intent;
+            # without one, answer what was said (Match gives no advice).
+            stage = GMMARStage.MATCH
         if interaction == Interaction.SUGGESTIONS:
             # Pressing "Give me suggestions" is an explicit request for them.
             analysis = analysis.model_copy(update={"explicitly_requests_advice": True})
@@ -222,6 +262,7 @@ class GMMAROrchestrator:
             state=state,
             question_policy=question_policy,
             session_type=session_type,
+            support_nudge=support_nudge,
         )
         disclosure = decide_disclosure(
             state=state,
@@ -245,6 +286,15 @@ class GMMAROrchestrator:
         )
         questions_allowed = question_policy.allowed
 
+        stream = (
+            SentenceStream(
+                emit=on_text,
+                strip_identity=disclosure == Disclosure.NONE,
+                questions_allowed=questions_allowed,
+            )
+            if on_text is not None and session_type != SessionType.JOURNAL
+            else None
+        )
         draft = await self.generator.generate(
             user_message=user_message,
             stage=stage,
@@ -255,6 +305,7 @@ class GMMAROrchestrator:
             approved_context=approved_context,
             maximum_suggestions=maximum_suggestions,
             mode_instruction=mode_instruction,
+            **({"on_text": stream.feed} if stream is not None else {}),
         )
         normalized, message = self._compose(
             stage=stage,
@@ -378,4 +429,6 @@ class GMMAROrchestrator:
                 if checked_in and caregiving.check_in != CheckIn.NONE
                 else None
             ),
+            affect=analysis.affect.value,
+            analysis_unavailable=analysis_unavailable,
         )

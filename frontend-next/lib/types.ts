@@ -15,7 +15,12 @@ export interface ConversationSummary {
   /** Private sessions only: when the server deletes it permanently. */
   expires_at?: string | null;
   session_type?: SessionType;
+  /** "care": started with "Help caring for someone" (caregiver mode). */
+  focus?: ConversationFocus;
 }
+
+/** Who a conversation is mainly about: the user, or the person they care for. */
+export type ConversationFocus = "self" | "care";
 
 /** POST /conversations: the saved opening greeting, when one was asked for. */
 export interface CreatedConversation extends ConversationSummary {
@@ -115,6 +120,10 @@ export interface MessageMetadata {
   activity?: unknown;
   pending?: boolean;
   failed?: boolean;
+  /** A reply still being written (client only). */
+  streaming?: boolean;
+  /** Caregiver mode: who the turn was about. */
+  subject?: "self" | "care_recipient" | "both" | "unclear";
 }
 
 export interface ConversationDetail extends ConversationSummary {
@@ -139,6 +148,13 @@ export interface MemoryCandidate {
 }
 
 // Mirrors backend/games/core/models.py.
+export interface GameLevel {
+  id: string;
+  label: string;
+  description: string;
+  preferences: Record<string, unknown>;
+}
+
 export interface GameDefinition {
   id: string;
   title: string;
@@ -147,6 +163,8 @@ export interface GameDefinition {
   estimated_minutes: number;
   icon_url: string | null;
   enabled: boolean;
+  /** Difficulty choices; absent from older backends, empty when the game has none. */
+  levels?: GameLevel[];
 }
 
 export type GameStatus = "active" | "paused" | "completed" | "cancelled";
@@ -170,6 +188,8 @@ export interface GameView {
   can_pause: boolean;
   can_end: boolean;
   progress_text: string | null;
+  /** On a finished game's summary: the player made no mistakes. */
+  perfect_score?: boolean;
 }
 
 export interface GameSession {

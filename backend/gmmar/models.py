@@ -186,10 +186,16 @@ class GMMARResult(BaseModel):
     journal_adjustments: list[str] = Field(default_factory=list)
     # What the first draft repeated from recent replies ("repeated_opening",
     # ..., plus "unresolved" if the retry still repeated); see gmmar/repetition.py.
-    repetition_adjustments: list[str] = Field(default_factory=list)
+    # [] means checked and fresh; None means the check did not run (safety
+    # replies), so repetition rates count only replies that were checked.
+    repetition_adjustments: list[str] | None = None
     # Whether a follow-up question was allowed this turn and why
     # ("allowed", "blocked:venting", ...), recorded for evaluation.
     question_policy: str | None = None
     # Caregiver check-in this turn ("question", "statement") when the
     # reply checked on the caregiver themself; None otherwise.
     caregiver_check_in: str | None = None
+    # The user's mood this turn, from the analysis (stored for phase 6).
+    affect: str | None = None
+    # The turn analysis failed and a neutral default was used.
+    analysis_unavailable: bool = False

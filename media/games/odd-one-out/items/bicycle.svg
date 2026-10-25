@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red bicycle">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g fill="none" stroke="#1f2933" stroke-width="8"><circle cx="70" cy="152" r="36"/><circle cx="170" cy="152" r="36"/></g>
+  <path d="M70 152 L112 152 L98 100 Z M98 100 L152 100 L112 152 M152 100 L170 152" fill="none" stroke="#e65353" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M152 100 L146 82 M138 80 H156 M86 92 H108" stroke="#1f2933" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="112" cy="152" r="8" fill="#1f2933"/>
+</svg>

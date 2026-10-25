@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An orange cat's face">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M66 96 L72 44 L110 76 Z M174 96 L168 44 L130 76 Z" fill="#e8963a"/>
+  <path d="M76 86 L79 58 L100 76 Z M164 86 L161 58 L140 76 Z" fill="#f5c6a5"/>
+  <circle cx="120" cy="128" r="58" fill="#f2a93b"/>
+  <ellipse cx="98" cy="118" rx="7" ry="10" fill="#1f2933"/>
+  <ellipse cx="142" cy="118" rx="7" ry="10" fill="#1f2933"/>
+  <path d="M112 142 H128 L120 152 Z" fill="#e57b8c"/>
+  <path d="M120 152 C116 160 108 160 104 156 M120 152 C124 160 132 160 136 156" fill="none" stroke="#1f2933" stroke-width="3" stroke-linecap="round"/>
+  <path d="M60 140 H92 M62 154 L92 148 M180 140 H148 M178 154 L148 148" stroke="#7a5230" stroke-width="3" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A piano keyboard">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="40" y="76" width="160" height="96" rx="8" fill="#ffffff" stroke="#1f2933" stroke-width="5"/>
+  <path d="M60 76 V172 M80 76 V172 M100 76 V172 M120 76 V172 M140 76 V172 M160 76 V172 M180 76 V172" stroke="#1f2933" stroke-width="3"/>
+  <g fill="#1f2933">
+    <rect x="53" y="76" width="14" height="56" rx="2"/>
+    <rect x="73" y="76" width="14" height="56" rx="2"/>
+    <rect x="113" y="76" width="14" height="56" rx="2"/>
+    <rect x="133" y="76" width="14" height="56" rx="2"/>
+    <rect x="153" y="76" width="14" height="56" rx="2"/>
+  </g>
+</svg>

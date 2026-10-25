@@ -15,10 +15,18 @@ and initiative limits:
 """
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from enum import Enum
 
-from .initiative import QuestionPolicy, reply_asks_question
-from .models import ConversationState, GMMARStage, Subject, TurnAnalysis
+from .initiative import QuestionPolicy, reply_asks_question, wants_no_questions
+from .models import (
+    Affect,
+    ConversationState,
+    GMMARStage,
+    HealthTopic,
+    Subject,
+    TurnAnalysis,
+)
 from .session_modes import SessionType
 
 # Care-recipient turns in a row before the caregiver is checked on.
@@ -43,6 +51,8 @@ class CheckIn(str, Enum):
 class CaregivingPlan:
     care_turn: bool
     check_in: CheckIn = CheckIn.NONE
+    # Phase 6: suggest human support or a break this turn.
+    support_nudge: bool = False
 
 
 CARE_TURN_INSTRUCTION = """
@@ -120,10 +130,17 @@ def plan_caregiving(
     state: ConversationState,
     question_policy: QuestionPolicy,
     session_type: SessionType,
+    support_nudge: bool = False,
 ) -> CaregivingPlan:
-    """Decide the caregiving instruction and check-in for this turn."""
+    """Decide the caregiving instruction and check-in for this turn.
+
+    A support nudge already turns to the caregiver themself, so it takes
+    the place of this turn's check-in.
+    """
     if not is_care_turn(analysis):
-        return CaregivingPlan(care_turn=False)
+        return CaregivingPlan(care_turn=False, support_nudge=support_nudge)
+    if support_nudge:
+        return CaregivingPlan(care_turn=True, support_nudge=True)
     # Only turns solely about the care recipient count toward the check-in;
     # a "both" turn already includes the user's own feelings.
     if (
@@ -143,10 +160,12 @@ def caregiving_instruction(
     *,
     analysis: TurnAnalysis,
 ) -> str:
-    """System-instruction block for this turn, or "" for non-care turns."""
+    """System-instruction block for this turn, or "" when there is none."""
     if not plan.care_turn:
-        return ""
+        return SUPPORT_NUDGE_INSTRUCTION.strip() if plan.support_nudge else ""
     parts = [CARE_TURN_INSTRUCTION.strip()]
+    if plan.support_nudge:
+        parts.append(SUPPORT_NUDGE_INSTRUCTION.strip())
     if analysis.subject == Subject.BOTH:
         parts.append(BOTH_INSTRUCTION.strip())
     if plan.check_in == CheckIn.QUESTION:
@@ -162,7 +181,8 @@ def check_in_done(plan: CaregivingPlan, message: str) -> bool:
     A statement check-in cannot be verified reliably, so it counts as done;
     a question check-in counts only if the reply still asks something.
     """
-    if plan.check_in == CheckIn.STATEMENT:
+    # A support nudge also turns to the caregiver themself.
+    if plan.check_in == CheckIn.STATEMENT or plan.support_nudge:
         return True
     if plan.check_in == CheckIn.QUESTION:
         return reply_asks_question(message)
@@ -181,3 +201,108 @@ def update_care_turn_count(
     elif analysis.subject == Subject.CARE_RECIPIENT:
         state.care_turns_since_check_in += 1
     return state
+
+
+# --- Phase 6: caregiver strain over time -------------------------------------
+#
+# Each assistant message records the user's mood (``affect``) and whether
+# the turn was a strained caregiving turn (``caregiver_strain``). When a
+# caregiver sounds worn out several times in a row, or often over a week,
+# the reply gently suggests human support or a break, at most once every
+# few days. It never says the mood was tracked.
+
+NEGATIVE_AFFECTS = {
+    Affect.WORRIED,
+    Affect.SAD,
+    Affect.FRUSTRATED,
+    Affect.TIRED,
+    Affect.ANGRY,
+}
+# Strained caregiving turns in a row (this one included) before a nudge.
+STRAIN_RUN = 3
+# ...or this many strained caregiving turns within STRAIN_WINDOW.
+STRAIN_WINDOW = timedelta(days=7)
+STRAIN_WINDOW_COUNT = 6
+# No second nudge this soon after the last one.
+NUDGE_COOLDOWN = timedelta(days=3)
+
+
+@dataclass(frozen=True)
+class MoodRecord:
+    """One earlier turn, from its assistant message metadata."""
+    strained: bool
+    nudged: bool
+    created_at: datetime
+
+
+class SupportNudge(str, Enum):
+    # Recorded in the message metadata as the reason for the nudge.
+    RUN = "run"
+    WEEK = "week"
+
+
+SUPPORT_NUDGE_INSTRUCTION = """
+CAREGIVER SUPPORT
+The user has sounded worn out in several recent messages about caring for
+someone. After responding to what they said, add one or two gentle
+sentences suggesting one kind of human support: someone they trust, a
+caregiver support group, or a short break (respite care). If approved
+sources about caregiver support or respite are provided, you may use and
+cite them. Offer it as an option, never as an instruction; do not list
+many options, do not lecture, and do not say that you noticed or tracked
+their mood.
+"""
+
+
+def is_strained_care_turn(
+    analysis: TurnAnalysis,
+    *,
+    caregiver: bool,
+) -> bool:
+    """A caregiver sounding worn out about caregiving this turn."""
+    if not caregiver or analysis.affect not in NEGATIVE_AFFECTS:
+        return False
+    if analysis.subject in CARE_SUBJECTS:
+        return True
+    # "I'm exhausted" from a caregiver counts when it is about caregiving.
+    return (
+        analysis.subject == Subject.SELF
+        and HealthTopic.CAREGIVING in analysis.health_topics
+    )
+
+
+def decide_support_nudge(
+    *,
+    strained_now: bool,
+    recent: list[MoodRecord],
+    now: datetime,
+    user_message: str,
+    session_type: SessionType,
+) -> SupportNudge | None:
+    """Whether this reply should suggest human support or a break.
+
+    ``recent`` holds earlier turns across the user's saved conversations,
+    newest first. Venting, refusals and journaling are never redirected.
+    """
+    if not strained_now or session_type == SessionType.JOURNAL:
+        return None
+    if wants_no_questions(user_message):
+        return None
+    if any(
+        record.nudged and now - record.created_at < NUDGE_COOLDOWN
+        for record in recent
+    ):
+        return None
+    earlier_run = recent[: STRAIN_RUN - 1]
+    if len(earlier_run) == STRAIN_RUN - 1 and all(
+        record.strained for record in earlier_run
+    ):
+        return SupportNudge.RUN
+    in_window = sum(
+        1
+        for record in recent
+        if record.strained and now - record.created_at < STRAIN_WINDOW
+    )
+    if in_window + 1 >= STRAIN_WINDOW_COUNT:
+        return SupportNudge.WEEK
+    return None

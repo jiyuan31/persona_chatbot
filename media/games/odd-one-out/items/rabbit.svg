@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A grey rabbit's face">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <ellipse cx="96" cy="66" rx="17" ry="46" transform="rotate(-8 96 66)" fill="#d8d3cc"/>
+  <ellipse cx="144" cy="66" rx="17" ry="46" transform="rotate(8 144 66)" fill="#d8d3cc"/>
+  <ellipse cx="96" cy="68" rx="8" ry="34" transform="rotate(-8 96 68)" fill="#f2b8c6"/>
+  <ellipse cx="144" cy="68" rx="8" ry="34" transform="rotate(8 144 68)" fill="#f2b8c6"/>
+  <circle cx="120" cy="146" r="52" fill="#e8e3dc"/>
+  <circle cx="100" cy="136" r="7" fill="#1f2933"/>
+  <circle cx="140" cy="136" r="7" fill="#1f2933"/>
+  <ellipse cx="120" cy="156" rx="8" ry="6" fill="#e57b8c"/>
+  <rect x="113" y="166" width="14" height="14" rx="2" fill="#ffffff" stroke="#c9c2b8" stroke-width="2"/>
+</svg>

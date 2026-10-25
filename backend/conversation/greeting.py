@@ -51,6 +51,16 @@ _QUIET = {
 }
 
 
+# "Help caring for someone" conversations (caregiver mode); talk only.
+_CARE_ASKING = (
+    "{hello}. I'm {assistant}. What's happening with the person you care for today?",
+    "{hello}. I'm {assistant}. How can I help with caring for your loved one today?",
+)
+_CARE_QUIET = (
+    "{hello}. I'm {assistant}. Tell me what's happening with the person you care for, whenever you're ready.",
+)
+
+
 def time_of_day_hello(local_hour: int | None) -> str:
     if local_hour is None:
         return "Hello"
@@ -71,13 +81,16 @@ def render_greeting(
     follow_up_frequency: FollowUpFrequency,
     local_hour: int | None = None,
     variant: int = 0,
+    focus: str = "self",
 ) -> str:
     hello = time_of_day_hello(local_hour)
     name = " ".join((preferred_name or "").split())
     if name:
         hello = f"{hello}, {name}"
-    templates = (
-        _QUIET if follow_up_frequency == FollowUpFrequency.ONLY_WHEN_NEEDED else _ASKING
-    )[session_type]
+    quiet = follow_up_frequency == FollowUpFrequency.ONLY_WHEN_NEEDED
+    if focus == "care" and session_type == SessionType.TALK:
+        templates = _CARE_QUIET if quiet else _CARE_ASKING
+    else:
+        templates = (_QUIET if quiet else _ASKING)[session_type]
     template = templates[variant % len(templates)]
     return template.format(hello=hello, assistant=assistant_name.strip() or "your assistant")

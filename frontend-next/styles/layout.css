@@ -627,6 +627,15 @@ dialog .actions {
 /* ---------- Games ---------- */
 .header-action {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Sized in em so it scales with the text-size setting. */
+.btn-icon {
+  width: 1.3em;
+  height: 1.3em;
+  flex: none;
 }
 .game-resume {
   display: flex;
@@ -685,8 +694,98 @@ dialog .actions {
   gap: 16px;
   max-width: 46rem;
 }
+.game-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.game-level {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 16px;
+  line-height: 1.25;
+}
+.game-level-detail {
+  font-size: var(--font-small);
+  opacity: 0.9;
+}
 .game-screen > .btn {
   align-self: flex-start;
+}
+/* Perfect-score celebration. Fixed light colours keep it legible in every contrast mode. */
+.celebration {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 16px 18px;
+  text-align: center;
+  color: #1f2933;
+  background: linear-gradient(180deg, #fff8e1 0%, #ffefb8 100%);
+  border: 3px solid #f2c14e;
+  border-radius: var(--radius);
+}
+.celebration-trophy {
+  width: 6em;
+  height: 6em;
+  animation: celebration-pop 600ms ease-out 1 both;
+}
+.celebration-title {
+  margin: 4px 0 2px;
+  font-size: 1.8em;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #7a4b00;
+}
+.celebration-text {
+  margin: 0;
+  font-size: var(--font-body);
+}
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.confetti span {
+  position: absolute;
+  top: -16px;
+  left: var(--x);
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--colour);
+  opacity: 0;
+  animation: confetti-fall 2.6s ease-in var(--delay) 1 forwards;
+}
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), 280px) rotate(540deg);
+  }
+}
+@keyframes celebration-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+  .celebration-trophy {
+    animation: none;
+  }
 }
 .game-progress {
   margin: 0;
@@ -1047,4 +1146,18 @@ dialog .actions {
   .composer.recording textarea {
     flex-basis: 100%;
   }
+}
+
+/* ---------- Caregiver mode: who the conversation is about ---------- */
+.panel-title {
+  flex: 1;
+  min-width: 0;
+}
+.panel-title h2 {
+  flex: none;
+}
+.about-label {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 0.9em;
 }

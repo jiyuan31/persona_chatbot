@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pair of trousers">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M76 40 H164 L174 204 H132 L120 102 L108 204 H66 Z" fill="#4f6d8f"/>
+  <rect x="76" y="40" width="88" height="16" fill="#3e5873"/>
+  <path d="M120 56 V96" stroke="#3e5873" stroke-width="4"/>
+  <path d="M84 64 C92 76 100 78 108 74 M156 64 C148 76 140 78 132 74" fill="none" stroke="#3e5873" stroke-width="4" stroke-linecap="round"/>
+</svg>

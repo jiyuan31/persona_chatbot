@@ -23,6 +23,9 @@ _RATE_LIMITS: dict[str, tuple[int, int]] = {
 def _request_policy(path: str) -> tuple[str, int, int] | None:
     if path.startswith("/auth/login/status/"):
         key = "/auth/login/status"
+    elif path == "/chat/stream":
+        # Streamed replies share the /chat limit.
+        key = "/chat"
     else:
         key = path
     limits = _RATE_LIMITS.get(key)

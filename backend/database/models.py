@@ -425,6 +425,14 @@ class Conversation(Base, TimestampMixin):
         default="talk",
         server_default="talk",
     )
+    # Who the conversation is mainly about: "self", or "care" when a
+    # caregiver started it with "Help caring for someone" (caregiver mode).
+    focus: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="self",
+        server_default="self",
+    )
 
     @property
     def allow_memory_extraction(self) -> bool:
@@ -444,6 +452,10 @@ class Conversation(Base, TimestampMixin):
         CheckConstraint(
             "session_type IN ('talk', 'journal', 'information', 'plan')",
             name="valid_conversation_session_type",
+        ),
+        CheckConstraint(
+            "focus IN ('self', 'care')",
+            name="valid_conversation_focus",
         ),
         Index("ix_conversations_privacy_expires", "privacy_mode", "expires_at"),
         Index("ix_conversations_user_created", "user_id", "created_at"),

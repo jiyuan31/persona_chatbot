@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A metal fork">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g fill="#9aa5b1">
+    <rect x="94" y="38" width="9" height="56" rx="4"/>
+    <rect x="108" y="38" width="9" height="56" rx="4"/>
+    <rect x="123" y="38" width="9" height="56" rx="4"/>
+    <rect x="137" y="38" width="9" height="56" rx="4"/>
+    <path d="M94 86 H146 V96 C146 112 134 120 120 120 C106 120 94 112 94 96 Z"/>
+    <rect x="113" y="114" width="14" height="94" rx="7"/>
+  </g>
+</svg>

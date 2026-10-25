@@ -1,0 +1,134 @@
+[
+  {
+    "id": "words-fruit",
+    "items": [
+      {"id": "apple", "label": "Apple", "image": "picture-matching/apple.svg"},
+      {"id": "banana", "label": "Banana", "image": "odd-one-out/items/banana.svg"},
+      {"id": "pear", "label": "Pear", "image": "odd-one-out/items/pear.svg"},
+      {"id": "chair", "label": "Chair", "image": "odd-one-out/items/chair.svg"}
+    ],
+    "answer": "chair",
+    "explanation": "Apple, banana and pear are fruits. A chair is furniture."
+  },
+  {
+    "id": "words-seasons",
+    "items": [
+      {"id": "spring", "label": "Spring", "image": "odd-one-out/items/spring.svg"},
+      {"id": "summer", "label": "Summer", "image": "odd-one-out/items/summer.svg"},
+      {"id": "tuesday", "label": "Tuesday", "image": "odd-one-out/items/tuesday.svg"},
+      {"id": "winter", "label": "Winter", "image": "odd-one-out/items/winter.svg"}
+    ],
+    "answer": "tuesday",
+    "explanation": "Spring, summer and winter are seasons. Tuesday is a day of the week."
+  },
+  {
+    "id": "words-flowers",
+    "items": [
+      {"id": "rose", "label": "Rose", "image": "odd-one-out/items/rose.svg"},
+      {"id": "tulip", "label": "Tulip", "image": "odd-one-out/items/tulip.svg"},
+      {"id": "daisy", "label": "Daisy", "image": "odd-one-out/items/daisy.svg"},
+      {"id": "carrot", "label": "Carrot", "image": "odd-one-out/items/carrot.svg"}
+    ],
+    "answer": "carrot",
+    "explanation": "Rose, tulip and daisy are flowers. A carrot is a vegetable."
+  },
+  {
+    "id": "words-cutlery",
+    "items": [
+      {"id": "spoon", "label": "Spoon", "image": "odd-one-out/items/spoon.svg"},
+      {"id": "fork", "label": "Fork", "image": "odd-one-out/items/fork.svg"},
+      {"id": "knife", "label": "Knife", "image": "odd-one-out/items/knife.svg"},
+      {"id": "pillow", "label": "Pillow", "image": "odd-one-out/items/pillow.svg"}
+    ],
+    "answer": "pillow",
+    "explanation": "We eat with a spoon, fork and knife. A pillow is for resting your head."
+  },
+  {
+    "id": "words-instruments",
+    "items": [
+      {"id": "piano", "label": "Piano", "image": "odd-one-out/items/piano.svg"},
+      {"id": "violin", "label": "Violin", "image": "odd-one-out/items/violin.svg"},
+      {"id": "guitar", "label": "Guitar", "image": "odd-one-out/items/guitar.svg"},
+      {"id": "teapot", "label": "Teapot", "image": "odd-one-out/items/teapot.svg"}
+    ],
+    "answer": "teapot",
+    "explanation": "Piano, violin and guitar are musical instruments. A teapot is for making tea."
+  },
+  {
+    "id": "words-colours",
+    "items": [
+      {"id": "red", "label": "Red", "image": "odd-one-out/items/red.svg"},
+      {"id": "blue", "label": "Blue", "image": "odd-one-out/items/blue.svg"},
+      {"id": "green", "label": "Green", "image": "odd-one-out/items/green.svg"},
+      {"id": "square", "label": "Square", "image": "odd-one-out/items/square.svg"}
+    ],
+    "answer": "square",
+    "explanation": "Red, blue and green are colours. A square is a shape."
+  },
+  {
+    "id": "words-birds",
+    "items": [
+      {"id": "sparrow", "label": "Sparrow", "image": "odd-one-out/items/sparrow.svg"},
+      {"id": "robin", "label": "Robin", "image": "odd-one-out/items/robin.svg"},
+      {"id": "salmon", "label": "Salmon", "image": "odd-one-out/items/salmon.svg"},
+      {"id": "pigeon", "label": "Pigeon", "image": "odd-one-out/items/pigeon.svg"}
+    ],
+    "answer": "salmon",
+    "explanation": "Sparrow, robin and pigeon are birds. A salmon is a fish."
+  },
+  {
+    "id": "words-clothes",
+    "items": [
+      {"id": "shirt", "label": "Shirt", "image": "odd-one-out/items/shirt.svg"},
+      {"id": "trousers", "label": "Trousers", "image": "odd-one-out/items/trousers.svg"},
+      {"id": "scarf", "label": "Scarf", "image": "odd-one-out/items/scarf.svg"},
+      {"id": "kettle", "label": "Kettle", "image": "odd-one-out/items/kettle.svg"}
+    ],
+    "answer": "kettle",
+    "explanation": "A shirt, trousers and a scarf are things we wear. A kettle boils water."
+  },
+  {
+    "id": "words-transport",
+    "items": [
+      {"id": "bus", "label": "Bus", "image": "odd-one-out/items/bus.svg"},
+      {"id": "train", "label": "Train", "image": "odd-one-out/items/train.svg"},
+      {"id": "bicycle", "label": "Bicycle", "image": "odd-one-out/items/bicycle.svg"},
+      {"id": "oven", "label": "Oven", "image": "odd-one-out/items/oven.svg"}
+    ],
+    "answer": "oven",
+    "explanation": "A bus, train and bicycle help us travel. An oven is for cooking."
+  },
+  {
+    "id": "words-pets",
+    "items": [
+      {"id": "dog", "label": "Dog", "image": "odd-one-out/items/dog.svg"},
+      {"id": "cat", "label": "Cat", "image": "odd-one-out/items/cat.svg"},
+      {"id": "rabbit", "label": "Rabbit", "image": "odd-one-out/items/rabbit.svg"},
+      {"id": "oak", "label": "Oak", "image": "odd-one-out/items/oak.svg"}
+    ],
+    "answer": "oak",
+    "explanation": "Dogs, cats and rabbits are animals people keep as pets. An oak is a tree."
+  },
+  {
+    "id": "pictures-garden",
+    "items": [
+      {"id": "apple", "label": "Apple", "image": "picture-matching/apple.svg"},
+      {"id": "flower", "label": "Flower", "image": "picture-matching/flower.svg"},
+      {"id": "tree", "label": "Tree", "image": "picture-matching/tree.svg"},
+      {"id": "teacup", "label": "Teacup", "image": "picture-matching/teacup.svg"}
+    ],
+    "answer": "teacup",
+    "explanation": "An apple, a flower and a tree all grow outdoors. A teacup is made, not grown."
+  },
+  {
+    "id": "pictures-animal",
+    "items": [
+      {"id": "bird", "label": "Bird", "image": "picture-matching/bird.svg"},
+      {"id": "apple", "label": "Apple", "image": "picture-matching/apple.svg"},
+      {"id": "flower", "label": "Flower", "image": "picture-matching/flower.svg"},
+      {"id": "tree", "label": "Tree", "image": "picture-matching/tree.svg"}
+    ],
+    "answer": "bird",
+    "explanation": "An apple, a flower and a tree are plants. The bird is an animal."
+  }
+]

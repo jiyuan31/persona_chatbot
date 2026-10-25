@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A soft pillow">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M46 78 Q120 56 194 78 Q210 120 194 162 Q120 184 46 162 Q30 120 46 78 Z" fill="#cfe0f0" stroke="#8fb0cf" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M66 94 Q120 80 174 94 Q184 120 174 146 Q120 160 66 146 Q56 120 66 94 Z" fill="none" stroke="#8fb0cf" stroke-width="3" stroke-dasharray="8 7"/>
+</svg>

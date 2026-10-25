@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A robin with an orange-red breast">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M62 134 L28 116 L34 152 Z" fill="#6d523c"/>
+  <ellipse cx="112" cy="140" rx="58" ry="40" fill="#8a6a4f"/>
+  <ellipse cx="126" cy="154" rx="38" ry="24" fill="#e2603a"/>
+  <ellipse cx="98" cy="132" rx="36" ry="20" transform="rotate(-14 98 132)" fill="#6d523c"/>
+  <circle cx="160" cy="104" r="30" fill="#8a6a4f"/>
+  <path d="M140 116 C150 132 150 150 140 164 L170 132 Z" fill="#e2603a"/>
+  <circle cx="170" cy="98" r="5" fill="#1f2933"/>
+  <path d="M188 102 L210 110 L188 118 Z" fill="#f2a93b"/>
+  <path d="M110 178 L106 200 M128 178 L132 200" stroke="#b07a4a" stroke-width="5" stroke-linecap="round"/>
+</svg>

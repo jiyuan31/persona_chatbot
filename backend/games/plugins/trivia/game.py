@@ -19,6 +19,7 @@ ICON_URL = f"{MEDIA_BASE_URL}/games/friendly-quiz/icon.svg"
 CONTENT_PATH = Path(__file__).with_name("content.json")
 QUESTIONS = json.loads(CONTENT_PATH.read_text(encoding="utf-8"))
 QUESTIONS_BY_ID = {question["id"]: question for question in QUESTIONS}
+DEFAULT_QUESTION_COUNT = 5
 
 
 class TriviaState(BaseModel):
@@ -55,7 +56,8 @@ class TriviaGame(GamePlugin):
         user_id: str,
         preferences: dict[str, Any],
     ) -> dict[str, Any]:
-        question_count = preferences.get("question_count", 2)
+        # 5 questions fits the "about 4 minutes" in the definition.
+        question_count = preferences.get("question_count", DEFAULT_QUESTION_COUNT)
         if (
             not isinstance(question_count, int)
             or isinstance(question_count, bool)
@@ -96,6 +98,10 @@ class TriviaGame(GamePlugin):
                 can_pause=False,
                 can_end=False,
                 progress_text="Finished",
+                perfect_score=(
+                    not validated.cancelled
+                    and correct_count == len(validated.question_ids)
+                ),
             )
 
         question_id = validated.question_ids[validated.current_index]

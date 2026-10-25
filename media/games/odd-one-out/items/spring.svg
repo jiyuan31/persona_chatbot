@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A young plant sprouting from the soil">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <ellipse cx="120" cy="192" rx="74" ry="18" fill="#8c6b50"/>
+  <path d="M120 190 V104" stroke="#5f9a59" stroke-width="10" stroke-linecap="round"/>
+  <path d="M120 140 C96 140 70 124 66 96 C94 92 118 108 120 140 Z" fill="#6fb35a"/>
+  <path d="M120 118 C140 116 168 100 172 72 C144 70 122 88 120 118 Z" fill="#6fb35a"/>
+  <circle cx="120" cy="96" r="12" fill="#f5a6c0"/>
+  <circle cx="120" cy="96" r="5" fill="#f2c14e"/>
+</svg>

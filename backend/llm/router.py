@@ -20,6 +20,7 @@ from .provider import (
     ModelContents,
     NonRetryableLLMError,
     RetryableLLMError,
+    TextCallback,
 )
 
 
@@ -27,6 +28,8 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 R = TypeVar("R")
 RouteCall = Callable[[LLMProvider, ModelRoute], Awaitable[R]]
+# How long a model that answered 404 is skipped (for the task that hit it).
+MISSING_MODEL_COOLDOWN_SECONDS = 600.0
 
 
 class AllModelsUnavailableError(RuntimeError):
@@ -85,7 +88,10 @@ class ModelRouter:
         response_schema: type[T],
         temperature: float = 0.3,
         required_capabilities: set[str] | None = None,
+        on_text: TextCallback | None = None,
     ) -> RoutedResult[T]:
+        """``on_text`` streams the reply. A route that fails part-way is
+        retried from the start, so the text passed to it can start over."""
         async def call(provider: LLMProvider, route: ModelRoute) -> T:
             return await self._call_route(
                 route=route,
@@ -95,6 +101,7 @@ class ModelRouter:
                     system_instruction=system_instruction,
                     response_schema=response_schema,
                     temperature=temperature,
+                    **({"on_text": on_text} if on_text is not None else {}),
                 ),
             )
 
@@ -162,6 +169,7 @@ class ModelRouter:
                     if not await self.circuit_breaker.is_available(
                         provider=route.provider,
                         model=route.model,
+                        task=task.value,
                     ):
                         logger.info(
                             "Skipping model with open circuit: task=%s provider=%s model=%s",
@@ -194,6 +202,7 @@ class ModelRouter:
                                 provider=route.provider,
                                 model=route.model,
                                 cooldown_override=exc.retry_after_seconds,
+                                task=task.value,
                             )
                             logger.warning(
                                 "Retryable model failure: task=%s provider=%s model=%s status=%s latency_ms=%d",
@@ -249,6 +258,23 @@ class ModelRouter:
                                     error_code=exc.status_code,
                                 )
                             )
+                            if exc.status_code == 404:
+                                # This model is not available to this account
+                                # (retired or unknown): another model may be,
+                                # and this one is not tried again for a while.
+                                await self.circuit_breaker.open(
+                                    provider=route.provider,
+                                    model=route.model,
+                                    seconds=MISSING_MODEL_COOLDOWN_SECONDS,
+                                    task=task.value,
+                                )
+                                logger.error(
+                                    "Model not available, trying the next one: task=%s provider=%s model=%s",
+                                    task.value,
+                                    route.provider,
+                                    route.model,
+                                )
+                                break
                             logger.error(
                                 "Non-retryable model failure: task=%s provider=%s model=%s status=%s",
                                 task.value,
@@ -271,6 +297,7 @@ class ModelRouter:
                             await self.circuit_breaker.record_success(
                                 provider=route.provider,
                                 model=route.model,
+                                task=task.value,
                             )
                             logger.info(
                                 "Model request succeeded: task=%s provider=%s model=%s attempts=%d fallback=%s latencies_ms=%s",

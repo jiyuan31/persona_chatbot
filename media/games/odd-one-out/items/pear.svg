@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A green pear">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M120 62 C106 62 100 76 100 92 C100 108 70 122 70 162 C70 192 94 208 120 208 C146 208 170 192 170 162 C170 122 140 108 140 92 C140 76 134 62 120 62 Z" fill="#b5cc5a"/>
+  <path d="M120 64 V40" stroke="#755039" stroke-width="8" stroke-linecap="round"/>
+  <path d="M124 50 C138 34 158 36 162 46 C150 58 134 58 124 50 Z" fill="#5f9a59"/>
+  <path d="M92 150 C92 136 98 128 106 124" fill="none" stroke="#d6e38f" stroke-width="7" stroke-linecap="round"/>
+</svg>
