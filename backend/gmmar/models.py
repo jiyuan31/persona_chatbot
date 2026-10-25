@@ -1,6 +1,6 @@
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class GMMARStage(str, Enum):
@@ -37,6 +37,26 @@ class Affect(str, Enum):
     UNCERTAIN = "uncertain"
 
 
+class Subject(str, Enum):
+    """Who a user turn is about: the user, the person they care for, or both."""
+    SELF = "self"
+    CARE_RECIPIENT = "care_recipient"
+    BOTH = "both"
+    UNCLEAR = "unclear"
+
+
+class HealthTopic(str, Enum):
+    """Approved-knowledge topics; values match ``HEALTH_TOPIC_KEYWORDS``."""
+    SLEEP = "sleep"
+    NUTRITION = "nutrition"
+    PHYSICAL_ACTIVITY = "physical_activity"
+    HYDRATION = "hydration"
+    CAREGIVING = "caregiving"
+
+
+MAXIMUM_HEALTH_TOPICS = 3
+
+
 class TurnAnalysis(BaseModel):
     """Structured classification of one user turn for conversational planning."""
     intent: UserIntent
@@ -54,6 +74,17 @@ class TurnAnalysis(BaseModel):
     # final escalation decision.
     possible_safety_concern: bool = False
 
+    # Only set by the analyzer for caregivers; always "self" otherwise.
+    subject: Subject = Subject.SELF
+
+    # Which approved-knowledge topics the turn asks about, and a standalone
+    # search query for them. Empty when the turn is not a health question.
+    health_topics: list[HealthTopic] = Field(default_factory=list)
+    knowledge_query: str | None = None
+    # The user asks what to do about their own (or the care recipient's)
+    # medicines, symptoms or conditions, which general sources cannot settle.
+    personal_health_question: bool = False
+
     concise_reason: str = Field(
         description=(
             "A short explanation for backend logs. "
@@ -61,6 +92,19 @@ class TurnAnalysis(BaseModel):
         ),
         max_length=200,
     )
+
+    # Trimmed rather than rejected: an over-long list or query should not
+    # fail the whole turn analysis.
+    @field_validator("health_topics")
+    @classmethod
+    def _limit_health_topics(cls, value: list[HealthTopic]) -> list[HealthTopic]:
+        return list(dict.fromkeys(value))[:MAXIMUM_HEALTH_TOPICS]
+
+    @field_validator("knowledge_query")
+    @classmethod
+    def _limit_knowledge_query(cls, value: str | None) -> str | None:
+        value = (value or "").strip()[:300]
+        return value or None
 
 
 class ConversationState(BaseModel):
@@ -80,6 +124,10 @@ class ConversationState(BaseModel):
 
     consecutive_unanswered_prompts: int = 0
     turn_count: int = 0
+
+    # Caregiver mode: turns only about the care recipient since the user's
+    # own wellbeing last came up (see gmmar/caregiving.py).
+    care_turns_since_check_in: int = 0
 
 
 class Suggestion(BaseModel):
@@ -111,6 +159,16 @@ class ResponseDraft(BaseModel):
         default_factory=list,
         max_length=6,
     )
+    # One short sentence on what the cited sources do not cover; empty when
+    # they answer the whole question or no source was used.
+    not_covered: str | None = None
+
+    # Trimmed rather than rejected, like TurnAnalysis.knowledge_query.
+    @field_validator("not_covered")
+    @classmethod
+    def _limit_not_covered(cls, value: str | None) -> str | None:
+        value = (value or "").strip()[:300]
+        return value or None
 
 
 class GMMARResult(BaseModel):
@@ -122,9 +180,16 @@ class GMMARResult(BaseModel):
     needs_escalation: bool = False
     suggestions: list[Suggestion] = Field(default_factory=list)
     source_ids: list[str] = Field(default_factory=list)
+    not_covered: str | None = None
     # Journaling limits the first draft broke ("therapy_technique", …),
     # recorded for evaluation; empty when the reply passed as generated.
     journal_adjustments: list[str] = Field(default_factory=list)
+    # What the first draft repeated from recent replies ("repeated_opening",
+    # ..., plus "unresolved" if the retry still repeated); see gmmar/repetition.py.
+    repetition_adjustments: list[str] = Field(default_factory=list)
     # Whether a follow-up question was allowed this turn and why
     # ("allowed", "blocked:venting", ...), recorded for evaluation.
     question_policy: str | None = None
+    # Caregiver check-in this turn ("question", "statement") when the
+    # reply checked on the caregiver themself; None otherwise.
+    caregiver_check_in: str | None = None

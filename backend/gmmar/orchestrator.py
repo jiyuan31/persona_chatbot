@@ -9,6 +9,14 @@ from .session_modes import (
     journal_reply_problems,
 )
 from .analyzer import TurnAnalyzer
+from .caregiving import (
+    CheckIn,
+    adjust_stage_for_caregiving,
+    caregiving_instruction,
+    check_in_done,
+    plan_caregiving,
+    update_care_turn_count,
+)
 from .initiative import (
     FollowUpFrequency,
     Interaction,
@@ -27,6 +35,12 @@ from .identity import (
 )
 from .models import GMMARResult, GMMARStage, ResponseDraft, TurnAnalysis
 from .policy import select_gmmar_stage, update_conversation_state
+from .repetition import (
+    UNRESOLVED,
+    find_repetition,
+    repetition_instruction,
+    retry_instruction,
+)
 from .state_repository import ConversationStateRepository
 from .validator import (
     InvalidGMMARResponse,
@@ -65,7 +79,9 @@ class GMMAROrchestrator:
         maximum_suggestions: int,
         questions_allowed: bool = True,
         disclosure: Disclosure = Disclosure.NONE,
+        recent_history: list[dict[str, Any]] | None = None,
     ) -> tuple[ResponseDraft, str]:
+        history = recent_history or []
         try:
             if disclosure == Disclosure.NONE:
                 # No repeat introductions or "As an AI, I don't ..." caveats.
@@ -83,12 +99,12 @@ class GMMAROrchestrator:
         except InvalidGMMARResponse:
             # compose_message can also reject a draft (e.g. an empty body),
             # so fall back for both steps instead of returning a 500.
-            normalized = limit_questions(create_fallback_draft(stage), allowed=questions_allowed)
+            normalized = limit_questions(create_fallback_draft(stage, history), allowed=questions_allowed)
             try:
                 message = compose_message(stage=stage, draft=normalized)
             except InvalidGMMARResponse:
                 # e.g. the Greeting fallback with its question removed.
-                normalized = create_fallback_draft(GMMARStage.MIRROR)
+                normalized = create_fallback_draft(GMMARStage.MIRROR, history)
                 message = compose_message(stage=GMMARStage.MIRROR, draft=normalized)
         return normalized, message
 
@@ -99,6 +115,7 @@ class GMMAROrchestrator:
         conversation_id: str,
         user_message: str,
         recent_history: list[dict[str, Any]],
+        caregiver_context: str | None = None,
     ) -> TurnAnalysis:
         """Analyze a turn on its own, so it can run alongside the safety check."""
         state = await self.state_repository.get(
@@ -109,6 +126,7 @@ class GMMAROrchestrator:
             user_message=user_message,
             state=state,
             recent_history=recent_history,
+            caregiver_context=caregiver_context,
         )
 
     async def respond(
@@ -125,6 +143,7 @@ class GMMAROrchestrator:
         follow_up_frequency: FollowUpFrequency = FollowUpFrequency.SOMETIMES,
         interaction: Interaction | None = None,
         early_analysis: Awaitable[TurnAnalysis] | None = None,
+        caregiver_context: str | None = None,
     ) -> GMMARResult:
         """Handle one user turn end-to-end: analyze, draft, validate, and persist conversational state.
 
@@ -138,6 +157,12 @@ class GMMAROrchestrator:
             user_id=user_id,
             conversation_id=conversation_id,
         )
+        # The assistant already spoke (an opening greeting, or earlier turns
+        # whose in-memory state was lost on restart): do not greet again.
+        if not state.greeted and any(
+            turn.get("role") in {"model", "assistant"} for turn in recent_history
+        ):
+            state.greeted = True
 
         if early_analysis is not None:
             analysis = await early_analysis
@@ -146,6 +171,7 @@ class GMMAROrchestrator:
                 user_message=user_message,
                 state=state,
                 recent_history=recent_history,
+                caregiver_context=caregiver_context,
             )
 
         if analysis.possible_safety_concern:
@@ -171,6 +197,11 @@ class GMMAROrchestrator:
             session_type=session_type,
             analysis=analysis,
         )
+        stage = adjust_stage_for_caregiving(
+            stage,
+            analysis=analysis,
+            session_type=session_type,
+        )
         if interaction == Interaction.SUGGESTIONS:
             # Pressing "Give me suggestions" is an explicit request for them.
             analysis = analysis.model_copy(update={"explicitly_requests_advice": True})
@@ -186,6 +217,12 @@ class GMMAROrchestrator:
         )
         if not question_policy.allowed:
             stage = stage_without_question(stage, analysis)
+        caregiving = plan_caregiving(
+            analysis=analysis,
+            state=state,
+            question_policy=question_policy,
+            session_type=session_type,
+        )
         disclosure = decide_disclosure(
             state=state,
             user_message=user_message,
@@ -201,6 +238,8 @@ class GMMAROrchestrator:
                     interaction=interaction,
                 ),
                 disclosure_instruction(disclosure),
+                caregiving_instruction(caregiving, analysis=analysis),
+                repetition_instruction(recent_history),
             ]
             if part
         )
@@ -223,6 +262,7 @@ class GMMAROrchestrator:
             maximum_suggestions=maximum_suggestions,
             questions_allowed=questions_allowed,
             disclosure=disclosure,
+            recent_history=recent_history,
         )
 
         adjustments: list[str] = []
@@ -250,22 +290,70 @@ class GMMAROrchestrator:
                     maximum_suggestions=maximum_suggestions,
                     questions_allowed=questions_allowed,
                     disclosure=disclosure,
+                    recent_history=recent_history,
                 )
                 if journal_reply_problems(message, advice_requested=advice_requested):
                     message = enforce_journal_limits(message, advice_requested=advice_requested)
+
+        repetition = find_repetition(
+            message,
+            recent_history=recent_history,
+            suggestion_titles=[suggestion.title for suggestion in normalized.suggestions],
+        )
+        repetition_adjustments = list(repetition.problems)
+        if repetition:
+            # One retry with the repeated text named. The retry is kept only
+            # if it repeats less and, when journaling, still keeps the
+            # journaling limits; otherwise the first reply stands.
+            retry = await self.generator.generate(
+                user_message=user_message,
+                stage=stage,
+                analysis=analysis,
+                state=state,
+                persona_instruction=persona_instruction,
+                recent_history=recent_history,
+                approved_context=approved_context,
+                maximum_suggestions=maximum_suggestions,
+                mode_instruction=mode_instruction + retry_instruction(repetition),
+            )
+            retry_normalized, retry_message = self._compose(
+                stage=stage,
+                draft=retry,
+                maximum_suggestions=maximum_suggestions,
+                questions_allowed=questions_allowed,
+                disclosure=disclosure,
+                recent_history=recent_history,
+            )
+            retry_repetition = find_repetition(
+                retry_message,
+                recent_history=recent_history,
+                suggestion_titles=[suggestion.title for suggestion in retry_normalized.suggestions],
+            )
+            breaks_journal = session_type == SessionType.JOURNAL and bool(
+                journal_reply_problems(retry_message, advice_requested=analysis.explicitly_requests_advice)
+            )
+            if not breaks_journal and len(retry_repetition.repeated) < len(repetition.repeated):
+                normalized, message = retry_normalized, retry_message
+            if retry_repetition or breaks_journal:
+                repetition_adjustments.append(UNRESOLVED)
 
         # Last guard on the final text: suggestion explanations and the
         # journaling trim can still carry a question mark.
         if not questions_allowed:
             message = remove_questions(message) or ""
         if not message:
-            normalized = create_fallback_draft(GMMARStage.MIRROR)
+            normalized = create_fallback_draft(GMMARStage.MIRROR, recent_history)
             message = compose_message(stage=GMMARStage.MIRROR, draft=normalized)
 
-        new_state = update_conversation_state(
-            previous=state,
-            selected_stage=stage,
+        checked_in = check_in_done(caregiving, message)
+        new_state = update_care_turn_count(
+            update_conversation_state(
+                previous=state,
+                selected_stage=stage,
+                analysis=analysis,
+            ),
             analysis=analysis,
+            checked_in=checked_in,
         )
 
         await self.state_repository.save(
@@ -281,6 +369,13 @@ class GMMAROrchestrator:
             needs_escalation=False,
             suggestions=normalized.suggestions,
             source_ids=normalized.source_ids,
+            not_covered=normalized.not_covered,
             journal_adjustments=adjustments,
+            repetition_adjustments=repetition_adjustments,
             question_policy=question_policy.reason,
+            caregiver_check_in=(
+                caregiving.check_in.value
+                if checked_in and caregiving.check_in != CheckIn.NONE
+                else None
+            ),
         )

@@ -100,17 +100,23 @@ from .conversation.cleanup import run_private_session_cleanup
 from .gmmar.session_modes import SessionType
 # When the assistant may ask follow-up questions, and the reply controls.
 from .gmmar.initiative import (
-    PAUSE_REPLY,
+    PAUSE_REPLIES,
     Interaction,
     is_pause_phrase,
     is_pause_request,
+    normalize_frequency,
 )
 from .journal.routes import router as journal_router
 from .journal.summary import JournalSummarizer
 # In-memory conversation-stage state management.
 from .gmmar.state_repository import conversation_state_repository
+# Rotates fixed replies so the same canned text is not sent twice in a row.
+from .gmmar.repetition import pick_unused
 # GMMAR stages for activity recommendation gating.
-from .gmmar.models import GMMARStage
+from .gmmar.models import GMMARStage, TurnAnalysis
+from .gmmar.analyzer import caregiver_profile_context
+# The profile's country picks health sources and emergency numbers.
+from .user_profile.country import knowledge_locale_for, safety_region_for
 # Persona defaults and public onboarding schema.
 from .persona.definition import (
     get_persona_defaults,
@@ -183,7 +189,9 @@ from .memory.models import (
     MemoryListResponse,
     MemorySettingsRequest,
     MemorySettingsResponse,
+    MemorySubject,
     MemoryUpdateRequest,
+    readable_memory_value,
 )
 # Rules controlling memory extraction and updates.
 from .memory.policy import (
@@ -199,6 +207,8 @@ from .memory.retrieval import (
     select_memories_for_prompt,
 )
 # Approved knowledge retrieval for factual wellness answers.
+from .knowledge.grounding import asks_for_information, determine_grounding
+from .knowledge.policy import KnowledgeNeed, build_query_plan
 from .knowledge.renderer import render_retrieved_context
 from .knowledge.retrieval import knowledge_service
 # Conversation summaries and summary persistence.
@@ -248,6 +258,24 @@ async def _get_persona(user_id: str):
 async def _get_avatar(user_id: str):
     async with async_session_factory() as session:
         return await avatar_repository.get_by_user(user_id, session=session)
+
+
+async def _greeting_context(user_id: str) -> dict:
+    """Names and question setting for the opening greeting (conversation/greeting.py)."""
+    persona = await _get_persona(user_id)
+    persona_values = (persona or {}).get("values") or {}
+    assistant_name = persona_values.get("display_name") or (
+        resolve_avatar(await _get_avatar(user_id)) or {}
+    ).get("display_name")
+    profile = await user_profile_repository.get_by_user(user_id)
+    profile_values = (profile or {}).get("values") or {}
+    return {
+        "assistant_name": str(assistant_name or ""),
+        "preferred_name": profile_values.get("preferred_name"),
+        "follow_up_frequency": normalize_frequency(
+            persona_values.get("follow_up_frequency")
+        ),
+    }
 
 
 async def _save_persona(*, user_id: str, values: dict):
@@ -322,6 +350,22 @@ def _discard_task(task: asyncio.Task | None) -> None:
     task.add_done_callback(lambda t: t.cancelled() or t.exception())
 
 
+async def _finished_analysis(task: asyncio.Task | None) -> TurnAnalysis | None:
+    """Wait for an early turn analysis; None if there is none or it failed.
+
+    A failure is left on the task, so ``respond`` still sees and handles it.
+    """
+    if task is None:
+        return None
+    await asyncio.wait({task})
+    if task.cancelled() or task.exception() is not None:
+        logger.warning(
+            "Turn analysis unavailable for knowledge topics; using keywords."
+        )
+        return None
+    return task.result()
+
+
 async def wait_for_background_work() -> None:
     """Wait until every after-reply task has finished."""
     while _background_tasks:
@@ -337,13 +381,19 @@ async def _offer_memory_after_reply(
     user_message: str,
     recent_history: list[dict],
     existing_memories: list[dict],
+    caregiver_context: str | None = None,
 ) -> None:
-    """Extract at most one memory offer; it is shown with the next reply."""
+    """Extract at most one memory offer; it is shown with the next reply.
+
+    ``caregiver_context`` (caregivers only) also allows a memory about the
+    person they care for, under the stricter rules in memory/policy.py.
+    """
     try:
         extraction = await memory_extractor.extract(
             user_message=user_message,
             recent_history=recent_history,
             existing_memories=existing_memories,
+            caregiver_context=caregiver_context,
         )
     except AllModelsUnavailableError as exc:
         logger.warning(
@@ -356,13 +406,17 @@ async def _offer_memory_after_reply(
         return
     try:
         for candidate in extraction.candidates:
-            if not candidate_is_allowed(candidate):
+            if not candidate_is_allowed(
+                candidate,
+                caregiver=caregiver_context is not None,
+            ):
                 continue
             async with sessions() as session, session.begin():
                 current = await memory_repository.find_current_by_key(
                     session=session,
                     user_id=user_id,
                     key=candidate.key,
+                    subject=candidate.subject,
                 )
                 if (
                     current is not None
@@ -452,6 +506,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.user_profile_repository = user_profile_repository
+# Used by POST /conversations and GET /conversations/greeting.
+app.state.greeting_context = _greeting_context
 app.include_router(auth_router)
 app.include_router(conversation_router)
 app.include_router(journal_router)
@@ -1276,6 +1332,18 @@ async def chat(
     interaction = (
         Interaction(request.interaction) if request.interaction else None
     )
+    # Rendered once per turn and shared by the turn analysis and the safety
+    # check; None for non-caregivers.
+    caregiver_context = caregiver_profile_context(
+        profile["values"] if profile is not None else None
+    )
+    safety_resources = SAFETY_RESOURCES_BY_REGION.get(
+        safety_region_for(
+            profile["values"] if profile is not None else None,
+            os.getenv("DEPLOYMENT_REGION", "default"),
+        ),
+        SAFETY_RESOURCES_BY_REGION["default"],
+    )
     early_analysis: asyncio.Task | None = None
     if safety_service is not None and not is_pause_request(request.message, interaction):
         # The turn analysis does not depend on the safety result, so it
@@ -1290,6 +1358,7 @@ async def chat(
                     ChatHistoryMessage.model_validate(turn)
                     for turn in recent_history
                 ],
+                caregiver_context=caregiver_context,
             )
         )
 
@@ -1310,6 +1379,9 @@ async def chat(
                 # Checked on the text, not the interaction flag, so a request
                 # that sends other text with interaction=pause is still classified.
                 use_classifier=not is_pause_phrase(request.message),
+                # Lets the safety check tell "Mom fell" from "I fell".
+                caregiver_context=caregiver_context,
+                resources=safety_resources,
             )
         except BaseException:
             _discard_task(early_analysis)
@@ -1374,6 +1446,7 @@ async def chat(
     ):
         # "Pause here" gets a fixed, question-free reply with no model call:
         # pausing must never be met with "Before you go, ...?"
+        pause_reply = pick_unused(PAUSE_REPLIES, recent_history)
         pause_metadata = {
             "safety_level": "none",
             "interaction": Interaction.PAUSE.value,
@@ -1385,11 +1458,11 @@ async def chat(
                 user_id=user_id,
                 conversation_id=request.conversation_id,
                 role="assistant",
-                content=PAUSE_REPLY,
+                content=pause_reply,
                 metadata=pause_metadata,
             )
         return ChatResponse(
-            message=PAUSE_REPLY,
+            message=pause_reply,
             gmmar_stage=GMMARStage.MIRROR,
             question_policy="blocked:pause",
             conversation_id=request.conversation_id,
@@ -1441,6 +1514,7 @@ async def chat(
         memories=active_memories,
         user_message=request.message,
         limit=10,
+        include_care_recipient=caregiver_context is not None,
     )
     if memory_enabled:
         approved_context.append(
@@ -1450,19 +1524,56 @@ async def chat(
             }
         )
     knowledge_chunks = []
+    # Whether this turn asked a health question that approved sources should
+    # answer; a reply without a valid citation is then shown as unsourced.
+    health_question = False
+    # Whether the user asked something (not "Thanks, that helps").
+    asked_question = False
     # Like the activity flow, approved sources are only added to ordinary
     # turns; safety-flagged turns keep their constrained context. Journaling
     # skips them: "I slept badly" is a reflection, not a question.
     if (safety is None or safety.level == SafetyLevel.NONE) and session_type != SessionType.JOURNAL:
+        # The analyzer picks the topic when it has succeeded; otherwise
+        # retrieval falls back to keyword matching.
+        knowledge_analysis = await _finished_analysis(early_analysis)
+        knowledge_plan = build_query_plan(
+            user_message=request.message,
+            locale=knowledge_locale_for(
+                profile["values"] if profile is not None else None,
+                os.getenv(
+                    "KNOWLEDGE_LOCALE",
+                    os.getenv("ACTIVITY_LOCALE", "en-SG"),
+                ),
+            ),
+            analysis_topics=(
+                [topic.value for topic in knowledge_analysis.health_topics]
+                if knowledge_analysis is not None
+                else None
+            ),
+            analysis_query=(
+                knowledge_analysis.knowledge_query
+                if knowledge_analysis is not None
+                else None
+            ),
+        )
+        health_question = knowledge_plan.need != KnowledgeNeed.NONE
+        asked_question = asks_for_information(
+            message=request.message,
+            intent=(
+                knowledge_analysis.intent.value
+                if knowledge_analysis is not None
+                else None
+            ),
+            requests_advice=(
+                knowledge_analysis is not None
+                and knowledge_analysis.explicitly_requests_advice
+            ),
+        )
         try:
             async with session.begin():
-                knowledge_chunks = await knowledge_service.retrieve(
+                knowledge_chunks = await knowledge_service.search(
                     session=session,
-                    user_message=request.message,
-                    locale=os.getenv(
-                        "KNOWLEDGE_LOCALE",
-                        os.getenv("ACTIVITY_LOCALE", "en-SG"),
-                    ),
+                    plan=knowledge_plan,
                 )
         except Exception:
             logger.warning(
@@ -1508,6 +1619,7 @@ async def chat(
             knowledge_chunks=knowledge_chunks,
             session_type=session_type,
             interaction=interaction,
+            caregiver_context=caregiver_context,
             **(
                 {"early_analysis": early_analysis}
                 if early_analysis is not None
@@ -1702,6 +1814,21 @@ async def chat(
             result.message,
         )
 
+    # A fixed fallback or the activity flow replaced the model's answer, so
+    # there is nothing for sources to back.
+    if model_unavailable or activity_handled:
+        health_question = False
+        result.citations = []
+        result.not_covered = None
+    result.grounding = determine_grounding(
+        health_question=health_question,
+        citations=result.citations,
+        not_covered=result.not_covered,
+        asked=asked_question,
+    ).value
+    if not health_question:
+        result.not_covered = None
+
     assistant_metadata = {
         "safety_level": (
             safety.level.value if safety is not None else "none"
@@ -1720,11 +1847,37 @@ async def chat(
     if result.journal_adjustments:
         # For evaluating how often the journaling limits had to step in.
         assistant_metadata["journal_adjustments"] = result.journal_adjustments
+    if result.repetition_adjustments:
+        # For evaluating how often replies repeat (see gmmar/repetition.py).
+        assistant_metadata["repetition_adjustments"] = result.repetition_adjustments
     if result.question_policy:
         # For evaluating conversational initiative (see gmmar/initiative.py).
         assistant_metadata["question_policy"] = result.question_policy
+    if result.subject:
+        # Who the turn was about (caregiver mode, see gmmar/models.py).
+        assistant_metadata["subject"] = result.subject
+    if result.caregiver_check_in:
+        # How often caregivers are asked about themselves (gmmar/caregiving.py).
+        assistant_metadata["caregiver_check_in"] = result.caregiver_check_in
     if interaction is not None:
         assistant_metadata["interaction"] = interaction.value
+    if result.grounding != "none":
+        # Shown under the reply, also when the conversation is reopened.
+        assistant_metadata["grounding"] = result.grounding
+        assistant_metadata["citations"] = [
+            citation.model_dump(mode="json") for citation in result.citations
+        ]
+        if result.not_covered:
+            assistant_metadata["not_covered"] = result.not_covered
+    # A flagged turn already starts with the safety notice ("worth
+    # discussing with a qualified healthcare professional"), so the
+    # "ask your doctor" note would only repeat it.
+    if (
+        result.personal_health_question
+        and not model_unavailable
+        and (safety is None or safety.level == SafetyLevel.NONE)
+    ):
+        assistant_metadata["personal_health_question"] = True
     async with session.begin():
         assistant_record = await conversation_repository.append(
             session=session,
@@ -1786,6 +1939,7 @@ async def chat(
                 user_message=request.message,
                 recent_history=recent_history,
                 existing_memories=active_memories,
+                caregiver_context=caregiver_context,
             )
         )
 
@@ -1795,6 +1949,9 @@ async def chat(
                 session=session,
                 user_id=user_id,
                 limit=1,
+                # An offer about the care recipient made before the user
+                # stopped being a caregiver is not shown.
+                include_care_recipient=caregiver_context is not None,
             )
         if pending_memories:
             pending = pending_memories[0]
@@ -1802,7 +1959,9 @@ async def chat(
                 MemoryCandidateResponse(
                     id=pending["id"],
                     memory_type=pending["memory_type"],
-                    value=pending["value"],
+                    # Also labels offers saved before values had to be phrases.
+                    value=readable_memory_value(pending["key"], pending["value"]),
+                    subject=pending["subject"],
                 )
             ]
 
@@ -1932,7 +2091,8 @@ async def list_my_memories(
             MemoryCandidateResponse(
                 id=item["id"],
                 memory_type=item["memory_type"],
-                value=item["value"],
+                value=readable_memory_value(item["key"], item["value"]),
+                subject=item["subject"],
             )
             for item in memories
         ],
@@ -2030,13 +2190,18 @@ async def update_memory(
 
 @app.delete("/users/me/memories")
 async def delete_all_memories(
+    subject: MemorySubject | None = None,
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
 ):
+    """Delete all memories, or with ``?subject=care_recipient`` only those
+    about the person the user cares for (offered when they stop being a
+    caregiver)."""
     async with session.begin():
         deleted_count = await memory_repository.delete_all(
             session=session,
             user_id=user_id,
+            subject=subject,
         )
     return {"deleted_count": deleted_count}
 

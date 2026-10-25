@@ -279,3 +279,34 @@ def test_expired_memories_are_not_retrieved():
         await engine.dispose()
 
     asyncio.run(run())
+
+
+def test_bare_memory_values_get_a_label_from_the_key():
+    from backend.memory.models import readable_memory_value
+
+    # The offer shows only the value: "60" alone means nothing.
+    assert readable_memory_value("user_age", "60") == "Age: 60"
+    assert readable_memory_value("diet", "vegetarian") == "Diet: vegetarian"
+    assert readable_memory_value("walk_minutes", "30 min") == "Walk minutes: 30 min"
+    assert readable_memory_value("my_hobby", "  Gardening ") == "Hobby: Gardening"
+    # Phrases that already make sense are kept.
+    assert readable_memory_value("user_age", "Is 60 years old") == "Is 60 years old"
+    assert (
+        readable_memory_value("morning_drink", "Prefers tea in the morning")
+        == "Prefers tea in the morning"
+    )
+
+
+def test_memory_candidates_are_stored_with_readable_values():
+    from backend.memory.models import MemoryCandidate
+
+    candidate = MemoryCandidate(
+        memory_type="temporary_context",
+        key="user_age",
+        value="60",
+        confidence=1.0,
+        sensitivity="low",
+        explicitly_stated=True,
+        expires_in_days=365,
+    )
+    assert candidate.value == "Age: 60"

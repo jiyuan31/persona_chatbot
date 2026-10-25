@@ -134,6 +134,7 @@ class ChatbotService:
         conversation_id: str,
         user_message: str,
         recent_history: list[ChatHistoryMessage],
+        caregiver_context: str | None = None,
     ) -> TurnAnalysis:
         """Start the turn analysis early; pass the result to ``respond``."""
         return await self.gmmar_orchestrator.analyze_turn(
@@ -141,6 +142,7 @@ class ChatbotService:
             conversation_id=conversation_id,
             user_message=user_message,
             recent_history=[turn.model_dump(mode="json") for turn in recent_history],
+            caregiver_context=caregiver_context,
         )
 
     async def respond(
@@ -157,6 +159,7 @@ class ChatbotService:
         session_type: SessionType = SessionType.TALK,
         interaction: Interaction | None = None,
         early_analysis: Awaitable[TurnAnalysis] | None = None,
+        caregiver_context: str | None = None,
     ) -> ChatResponse:
         """Generate the next assistant response using the persona, profile, and conversation history."""
         if user_id and conversation_id:
@@ -188,6 +191,7 @@ class ChatbotService:
                     agent_persona_values.get("follow_up_frequency")
                 ),
                 interaction=interaction,
+                caregiver_context=caregiver_context,
                 **(
                     {"early_analysis": early_analysis}
                     if early_analysis is not None
@@ -200,7 +204,10 @@ class ChatbotService:
                 gmmar_stage=result.gmmar_stage,
                 needs_escalation=result.needs_escalation,
                 journal_adjustments=result.journal_adjustments,
+                repetition_adjustments=result.repetition_adjustments,
                 question_policy=result.question_policy,
+                subject=result.analysis.subject.value,
+                caregiver_check_in=result.caregiver_check_in,
                 suggestions=[
                     suggestion.model_dump(mode="json")
                     for suggestion in result.suggestions
@@ -208,6 +215,10 @@ class ChatbotService:
                 citations=resolve_known_citations(
                     requested_source_ids=result.source_ids,
                     chunks=knowledge_chunks or [],
+                ),
+                not_covered=result.not_covered,
+                personal_health_question=(
+                    result.analysis.personal_health_question
                 ),
             )
 

@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import RetrievedKnowledgeChunk
-from .policy import KnowledgeNeed, build_query_plan
+from .policy import KnowledgeNeed, KnowledgeQueryPlan, build_query_plan
 from .repository import KnowledgeRepository
 
 
@@ -16,9 +16,25 @@ class KnowledgeRetrievalService:
         user_message: str,
         locale: str,
         limit: int = 6,
+        analysis_topics: list[str] | None = None,
+        analysis_query: str | None = None,
     ) -> list[RetrievedKnowledgeChunk]:
-        plan = build_query_plan(user_message=user_message, locale=locale)
+        plan = build_query_plan(
+            user_message=user_message,
+            locale=locale,
+            analysis_topics=analysis_topics,
+            analysis_query=analysis_query,
+        )
+        return await self.search(session=session, plan=plan, limit=limit)
 
+    async def search(
+        self,
+        *,
+        session: AsyncSession,
+        plan: KnowledgeQueryPlan,
+        limit: int = 6,
+    ) -> list[RetrievedKnowledgeChunk]:
+        """Run an already-built query plan."""
         if plan.need == KnowledgeNeed.NONE:
             return []
 

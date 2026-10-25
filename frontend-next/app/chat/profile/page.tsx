@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { ProfileFields } from "@/components/ProfileFields";
 import { api, ApiError } from "@/lib/api";
+import { splitMemoriesBySubject, stoppedBeingCaregiver } from "@/lib/memories";
 import { checkProfileValues, initialProfileValues, profileValuesToSave } from "@/lib/profile";
 import { keys } from "@/lib/queryKeys";
 import type { ProfileFieldValue, ProfileSchema, UserProfile } from "@/lib/types";
@@ -57,6 +58,46 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  // The caregiver answer as last saved, to notice caregiver mode being switched off.
+  const savedRole = useRef(profile?.values?.caregiver_role);
+  // How many saved memories are about the person they cared for; > 0 shows
+  // "Also forget what I saved about the person you care for?".
+  const [careMemoryCount, setCareMemoryCount] = useState(0);
+  const [forgetting, setForgetting] = useState(false);
+  const forgetDialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (careMemoryCount > 0) forgetDialog.current?.showModal();
+    else forgetDialog.current?.close();
+  }, [careMemoryCount]);
+
+  const offerToForgetCareMemories = async () => {
+    try {
+      const list = await qc.fetchQuery({ queryKey: keys.memories, queryFn: api.memories, staleTime: 0 });
+      setCareMemoryCount(splitMemoriesBySubject(list.memories).careRecipient.length);
+    } catch {
+      // Not being asked is safe: the memories stay listed on the memories page.
+    }
+  };
+
+  const forgetCareMemories = async () => {
+    setForgetting(true);
+    try {
+      await api.deleteAllMemories("care_recipient");
+      setAnnouncement("I forgot what I saved about the person you cared for.");
+    } catch {
+      setFormError("We could not forget those memories. You can delete them on the Memories page.");
+    } finally {
+      setCareMemoryCount(0);
+      setForgetting(false);
+      qc.invalidateQueries({ queryKey: keys.memories });
+    }
+  };
+
+  const keepCareMemories = () => {
+    setCareMemoryCount(0);
+    setAnnouncement("Your answers were saved. Memories about the person you cared for are kept but not used.");
+  };
 
   const setValue = (key: string, value: ProfileFieldValue) => {
     setValues((v) => ({ ...v, [key]: value }));
@@ -78,6 +119,9 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
       qc.setQueryData(keys.profile, saved);
       setValues(initialProfileValues(schema, saved.values));
       setAnnouncement("Your answers were saved.");
+      const switchedOff = stoppedBeingCaregiver(savedRole.current, saved.values.caregiver_role);
+      savedRole.current = saved.values.caregiver_role;
+      if (switchedOff) await offerToForgetCareMemories();
     } catch (err) {
       const fieldErrors = ((err as ApiError).detail as { errors?: Record<string, string> } | undefined)?.errors;
       if (fieldErrors) setErrors(fieldErrors);
@@ -109,6 +153,24 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
         </p>
       )}
       <LiveAnnouncer message={announcement} />
+
+      <dialog ref={forgetDialog} aria-labelledby="forget-care-title" onClose={() => setCareMemoryCount(0)}>
+        <h2 id="forget-care-title">Also forget what I saved about the person you care for?</h2>
+        <p>
+          {careMemoryCount === 1
+            ? "I have 1 saved memory about them. I won’t use it now that support is just for you. If you keep it, it comes back if you switch this on again."
+            : `I have ${careMemoryCount} saved memories about them. I won’t use them now that support is just for you. If you keep them, they come back if you switch this on again.`}{" "}
+          Forgetting cannot be undone.
+        </p>
+        <div className="actions">
+          <button type="button" className="btn" onClick={keepCareMemories} autoFocus disabled={forgetting}>
+            Keep them
+          </button>
+          <button type="button" className="btn btn-danger" onClick={forgetCareMemories} disabled={forgetting}>
+            {forgetting ? "Forgetting…" : "Forget them"}
+          </button>
+        </div>
+      </dialog>
     </form>
   );
 }

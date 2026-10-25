@@ -1,4 +1,7 @@
+from collections.abc import Sequence
+
 from .models import GMMARStage, ResponseDraft, Suggestion
+from .repetition import pick_unused
 
 
 class InvalidGMMARResponse(ValueError):
@@ -51,39 +54,69 @@ def normalize_draft(
     return ResponseDraft.model_validate(data)
 
 
+# Several wordings per fixed fallback, so a model outage does not send the
+# same canned sentence twice in a row (see gmmar/repetition.py). The first
+# of each is the original text and is used when nothing has been sent yet.
+FALLBACK_GREETINGS = (
+    "Hello. I’m here to help with general wellness support.",
+    "Hello again. I’m here whenever you’d like to talk.",
+    "Hi. It’s good to hear from you.",
+)
+FALLBACK_GREETING_QUESTIONS = (
+    "What would you like to talk about?",
+    "What’s on your mind today?",
+    "Where would you like to start?",
+)
+FALLBACK_ACKNOWLEDGMENTS = (
+    "Thank you for telling me. I understand that this matters to you.",
+    "I appreciate you sharing that with me.",
+    "That sounds important, and I’m glad you mentioned it.",
+    "Thanks for letting me know how things are going.",
+)
+FALLBACK_QUESTIONS = (
+    "Would you like to tell me a little more?",
+    "Is there more you’d like to share about that?",
+    "What part of this feels most important to you right now?",
+)
+FALLBACK_SUGGESTION_INTROS = (
+    "Here is one optional next step.",
+    "If it helps, here is one idea you could try.",
+    "One option, only if it feels right for you:",
+)
+FALLBACK_RESPONSES = (
+    "Thank you. I’ll keep the response clear and focused on what you shared.",
+    "Thanks. Let’s keep this focused on what matters to you.",
+    "Thank you for that. I’m listening.",
+)
+
+
 def create_fallback_draft(
     stage: GMMARStage,
+    recent_history: Sequence[dict] = (),
 ) -> ResponseDraft:
-    """Create a safe fallback draft when generation fails or produces invalid output."""
+    """Create a safe fallback draft when generation fails or produces invalid output.
+
+    With ``recent_history``, each text is the wording the user has seen
+    least recently.
+    """
+    def pick(options: Sequence[str]) -> str:
+        return pick_unused(options, recent_history)
+
     if stage == GMMARStage.GREETING:
         return ResponseDraft(
-            main_response=(
-                "Hello. I’m here to help with general "
-                "wellness support."
-            ),
-            question="What would you like to talk about?",
+            main_response=pick(FALLBACK_GREETINGS),
+            question=pick(FALLBACK_GREETING_QUESTIONS),
         )
 
     if stage == GMMARStage.MIRROR:
-        return ResponseDraft(
-            acknowledgment=(
-                "Thank you for telling me. "
-                "I understand that this matters to you."
-            )
-        )
+        return ResponseDraft(acknowledgment=pick(FALLBACK_ACKNOWLEDGMENTS))
 
     if stage == GMMARStage.ASK:
-        return ResponseDraft(
-            question=(
-                "Would you like to tell me a little more?"
-            )
-        )
+        return ResponseDraft(question=pick(FALLBACK_QUESTIONS))
 
     if stage == GMMARStage.RECOMMEND:
         return ResponseDraft(
-            main_response=(
-                "Here is one optional next step."
-            ),
+            main_response=pick(FALLBACK_SUGGESTION_INTROS),
             suggestions=[
                 Suggestion(
                     title="Choose a small step",
@@ -95,12 +128,7 @@ def create_fallback_draft(
             ],
         )
 
-    return ResponseDraft(
-        main_response=(
-            "Thank you. I’ll keep the response clear "
-            "and focused on what you shared."
-        )
-    )
+    return ResponseDraft(main_response=pick(FALLBACK_RESPONSES))
 
 
 def compose_message(

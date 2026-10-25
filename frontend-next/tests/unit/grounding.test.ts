@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { PERSONAL_NOTE, UNSOURCED_NOTE, describeSources, formatReviewed } from "@/lib/grounding";
+import type { KnowledgeCitation } from "@/lib/types";
+
+const cdc: KnowledgeCitation = {
+  source_id: "S1",
+  title: "About Sleep",
+  publisher: "CDC",
+  url: "https://www.cdc.gov/sleep/",
+  reviewed_at: "2026-10-19T00:00:00",
+};
+const nhlbi: KnowledgeCitation = { ...cdc, source_id: "S2", title: "Healthy Sleep Habits", publisher: "NHLBI" };
+
+describe("source note", () => {
+  it("shows nothing for ordinary chat", () => {
+    expect(describeSources({})).toBeNull();
+    expect(describeSources({ grounding: "none" })).toBeNull();
+    expect(describeSources(undefined)).toBeNull();
+  });
+
+  it("names each publisher once for a sourced reply", () => {
+    const note = describeSources({ grounding: "sourced", citations: [cdc, { ...cdc, source_id: "S3" }, nhlbi] });
+    expect(note?.summary).toBe("From approved sources: CDC, NHLBI");
+    expect(note?.citations).toHaveLength(3);
+    expect(note?.notes).toEqual([]);
+    expect(note?.announcement).toBe("From approved sources: CDC, NHLBI.");
+  });
+
+  it("adds what the sources do not cover for a partial reply", () => {
+    const note = describeSources({
+      grounding: "partial",
+      citations: [cdc],
+      not_covered: "These sources do not cover sleep with back pain.",
+    });
+    expect(note?.notes).toEqual(["These sources do not cover sleep with back pain."]);
+    expect(note?.announcement).toBe("From approved sources: CDC. These sources do not cover sleep with back pain.");
+  });
+
+  it("says plainly when no approved source answered", () => {
+    const note = describeSources({ grounding: "unsourced", citations: [] });
+    expect(note?.summary).toBe("Not from approved sources");
+    expect(note?.notes).toEqual([UNSOURCED_NOTE]);
+  });
+
+  it("adds the doctor note for personal questions, even without a health topic", () => {
+    expect(describeSources({ personal_health_question: true })?.notes).toEqual([PERSONAL_NOTE]);
+    expect(describeSources({ grounding: "sourced", citations: [cdc], personal_health_question: true })?.notes).toEqual([
+      PERSONAL_NOTE,
+    ]);
+  });
+
+  it("drops links that are not web pages", () => {
+    const note = describeSources({ grounding: "sourced", citations: [{ ...cdc, url: "javascript:alert(1)" }] });
+    expect(note?.citations).toEqual([]);
+    expect(note?.summary).toBe("Not from approved sources");
+  });
+});
+
+describe("review date", () => {
+  it("keeps the calendar month of a date stored as midnight UTC", () => {
+    const october = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" }).format(
+      Date.UTC(2026, 9, 1),
+    );
+    expect(formatReviewed("2026-10-01T00:00:00")).toBe(october);
+    expect(formatReviewed("2026-10-01T00:00:00Z")).toBe(october);
+    expect(formatReviewed(null)).toBe("");
+  });
+});
+
+describe("personal note with a safety notice", () => {
+  it("is left out when the reply already carries the safety notice", () => {
+    expect(describeSources({ safety_level: "caution", personal_health_question: true })).toBeNull();
+    expect(describeSources({ safety_level: "none", personal_health_question: true })?.notes).toEqual([PERSONAL_NOTE]);
+  });
+});

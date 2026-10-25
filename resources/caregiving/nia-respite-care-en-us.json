@@ -1,0 +1,35 @@
+{
+  "external_id": "nia-respite-care-en-us",
+  "title": "What Is Respite Care?",
+  "publisher": "U.S. National Institute on Aging (NIA), NIH",
+  "source_url": "https://www.nia.nih.gov/health/caregiving/what-respite-care",
+  "topic": "caregiving",
+  "locale": "en-US",
+  "audience": "caregivers",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2023-10-12",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; the facts were checked against the source page on 2026-10-25 (page shows 'Content reviewed: October 12, 2023'). The Medicare hospice respite and insurance statements are as written on that page; coverage rules can change, so a reviewer should confirm them against medicare.gov before approval. Left out on purpose: the downloadable worksheet and the list of contact organizations other than the Eldercare Locator.",
+  "metadata": {"region": "US", "source_page_date": "2023-10-12", "source_checked_on": "2026-10-25"},
+  "sections": [
+    {
+      "heading": "What respite care is",
+      "content": "Respite care gives a primary caregiver a short break, so they can rest, travel, or spend time with family and friends. It can last from a few hours to several weeks. It can happen at home, in a health care facility, or at an adult day care center."
+    },
+    {
+      "heading": "Finding respite care",
+      "content": "Family, friends, or volunteers can sometimes provide respite care, and there are also professional services. NIA suggests the ARCH National Respite Locator Service to search for local respite resources, such as state-sponsored programs, adult day care centers, and services for veterans. NIA also lists the Eldercare Locator (800-677-1116) for more information.\n\nIf asking others for help is hard, start with small requests, or send a text or email. Think about each person's skills and interests, be honest about what you need, and try not to take a no personally."
+    },
+    {
+      "heading": "Costs of respite care",
+      "content": "Help from a friend, relative, or volunteer may cost nothing. Professional services charge by the hour or by the number of days or weeks.\n\nFor a person in hospice care, Medicare covers most of the cost of up to five days in a row of respite care in a hospital or skilled nursing facility. Medicaid may also help pay. Most private health insurance plans do not cover respite care, but some long-term care insurance plans may. Any cost not covered by insurance or government programs must be paid by the family."
+    },
+    {
+      "heading": "Helping a primary caregiver get a break",
+      "content": "A primary caregiver, especially a spouse, may not want to ask for a break. Others can help by offering to stay with the older person for an afternoon each week, or by arranging regular respite from a volunteer, an in-home aide, or an adult day care program. Someone who lives far away could come and stay for a few days so the caregiver can take time off. Ask the caregiver what would help most, and if they say no at first, offer again later."
+    }
+  ]
+}

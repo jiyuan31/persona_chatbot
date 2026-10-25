@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { api, ApiError } from "@/lib/api";
+import { splitMemoriesBySubject } from "@/lib/memories";
 import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate, MemoryList } from "@/lib/types";
 
@@ -74,6 +75,14 @@ export default function MemoriesPage() {
   };
 
   const data = memories.data;
+  const groups = data ? splitMemoriesBySubject(data.memories) : null;
+  const memoryList = (list: MemoryCandidate[]) => (
+    <ul className="memory-list">
+      {list.map((m) => (
+        <MemoryRow key={m.id} memory={m} onSave={saveEdit} onForget={forget} />
+      ))}
+    </ul>
+  );
 
   return (
     <>
@@ -103,7 +112,7 @@ export default function MemoriesPage() {
           </div>
         )}
 
-        {data && (
+        {data && groups && (
           <>
             <section className="memory-setting" aria-labelledby="memory-setting-title">
               <h3 id="memory-setting-title">Memory is {data.memory_enabled ? "on" : "off"}</h3>
@@ -123,16 +132,27 @@ export default function MemoriesPage() {
 
             <section aria-labelledby="memory-list-title">
               <h3 id="memory-list-title">Things you asked me to remember</h3>
-              {data.memories.length === 0 ? (
-                <p>I don’t have any saved memories.</p>
+              {groups.self.length === 0 ? (
+                <p>
+                  {groups.careRecipient.length === 0
+                    ? "I don’t have any saved memories."
+                    : "I don’t have any saved memories about you."}
+                </p>
               ) : (
-                <ul className="memory-list">
-                  {data.memories.map((m) => (
-                    <MemoryRow key={m.id} memory={m} onSave={saveEdit} onForget={forget} />
-                  ))}
-                </ul>
+                memoryList(groups.self)
               )}
             </section>
+
+            {groups.careRecipient.length > 0 && (
+              <section aria-labelledby="care-memory-list-title">
+                <h3 id="care-memory-list-title">About the person you care for</h3>
+                <p>
+                  Practical things you asked me to remember about them. They never agreed to be remembered, so please
+                  keep these brief and forget anything you no longer need.
+                </p>
+                {memoryList(groups.careRecipient)}
+              </section>
+            )}
 
             {data.memories.length > 0 && (
               <div>

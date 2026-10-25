@@ -672,6 +672,14 @@ class UserMemory(Base, TimestampMixin):
         nullable=False,
         default=0,
     )
+    # Who the memory is about: the user, or the person they care for
+    # (caregiver mode, see backend/memory/policy.py).
+    subject: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="self",
+        server_default="self",
+    )
     memory_metadata: Mapped[dict[str, Any]] = mapped_column(
         "metadata",
         JSONB,
@@ -694,6 +702,10 @@ class UserMemory(Base, TimestampMixin):
         CheckConstraint(
             "sensitivity IN ('low', 'medium', 'high')",
             name="valid_memory_sensitivity",
+        ),
+        CheckConstraint(
+            "subject IN ('self', 'care_recipient')",
+            name="valid_memory_subject",
         ),
         Index(
             "ix_user_memories_active",

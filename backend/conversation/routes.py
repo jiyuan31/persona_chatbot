@@ -1,20 +1,23 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.session import get_db_session
 from ..dependencies import get_current_user_id
 from ..gmmar.state_repository import conversation_state_repository
 from ..schemas import (
+    ConversationCreatedResponse,
     ConversationCreateRequest,
     ConversationDetailResponse,
     ConversationHistoryResponse,
     ConversationMessagesPage,
     ConversationSummary,
     ConversationUpdateRequest,
+    GreetingPreview,
 )
+from .greeting import render_greeting
 from .privacy import ConversationPrivacyMode
 from ..gmmar.session_modes import SessionType
 from .repository import ConversationNotFoundError, ConversationRepository
@@ -66,12 +69,65 @@ async def list_conversations(
     )
 
 
-@router.post("", response_model=ConversationSummary, status_code=201)
+async def _greeting_text(
+    request: Request,
+    *,
+    user_id: str,
+    session_type: SessionType,
+    local_hour: int | None,
+    variant: int,
+) -> str:
+    context = await request.app.state.greeting_context(user_id)
+    return render_greeting(
+        session_type=session_type,
+        local_hour=local_hour,
+        variant=variant,
+        **context,
+    )
+
+
+# Registered before "/{conversation_id}" so "greeting" is not read as an id.
+@router.get("/greeting", response_model=GreetingPreview)
+async def preview_greeting(
+    request: Request,
+    session_type: Literal["talk", "journal", "information", "plan"] = Query("talk"),
+    local_hour: int | None = Query(None, ge=0, le=23),
+    variant: int = Query(0, ge=0, le=1000),
+    user_id: str = Depends(get_current_user_id),
+) -> GreetingPreview:
+    """The greeting shown on the empty new-conversation screen.
+
+    Nothing is stored; POST /conversations with the same ``greeting``
+    options saves the same text as the first message.
+    """
+    return GreetingPreview(
+        message=await _greeting_text(
+            request,
+            user_id=user_id,
+            session_type=SessionType(session_type),
+            local_hour=local_hour,
+            variant=variant,
+        )
+    )
+
+
+@router.post("", response_model=ConversationCreatedResponse, status_code=201)
 async def create_conversation(
     payload: ConversationCreateRequest,
+    request: Request,
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
-) -> ConversationSummary:
+) -> ConversationCreatedResponse:
+    greeting_text = None
+    if payload.greeting is not None:
+        greeting_text = await _greeting_text(
+            request,
+            user_id=user_id,
+            session_type=SessionType(payload.session_type),
+            local_hour=payload.greeting.local_hour,
+            variant=payload.greeting.variant,
+        )
+    greeting_message = None
     async with session.begin():
         try:
             conversation = await repository.create(
@@ -84,8 +140,31 @@ async def create_conversation(
             )
         except ConversationNotFoundError:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
-        summary = _summary(conversation)
-    return summary
+        # Creating with a known id is idempotent: only greet an empty one.
+        if greeting_text is not None and not await repository.count_messages(
+            session=session,
+            user_id=user_id,
+            conversation_id=conversation.id,
+        ):
+            # The assistant speaks first. Marked so the reply controls and
+            # the journal summary offer are not shown under it.
+            greeting_message = await repository.append(
+                session=session,
+                user_id=user_id,
+                conversation_id=conversation.id,
+                role="assistant",
+                content=greeting_text,
+                metadata={
+                    "greeting": True,
+                    "gmmar_stage": "greeting",
+                    "safety_level": "none",
+                },
+            )
+        summary = _summary(conversation, message_count=1 if greeting_message else 0)
+    return ConversationCreatedResponse(
+        **summary.model_dump(),
+        greeting_message=greeting_message,
+    )
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetailResponse)

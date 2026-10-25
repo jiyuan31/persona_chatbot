@@ -32,4 +32,26 @@ SAFETY_RESOURCES_BY_REGION: dict[
         police_label="local police emergency service",
         police_number="",
     ),
+    # Chosen by the profile's country (backend/user_profile/country.py) or
+    # DEPLOYMENT_REGION.
+    "US": SafetyResources(
+        region_code="US",
+        region_name="the United States",
+        emergency_medical_label="emergency services",
+        emergency_medical_number="911",
+        police_label="the police",
+        police_number="911",
+        crisis_support_label="the 988 Suicide & Crisis Lifeline (call or text)",
+        crisis_support_number="988",
+    ),
+    "SG": SafetyResources(
+        region_code="SG",
+        region_name="Singapore",
+        emergency_medical_label="the SCDF ambulance service",
+        emergency_medical_number="995",
+        police_label="the police",
+        police_number="999",
+        crisis_support_label="Samaritans of Singapore (24 hours)",
+        crisis_support_number="1767",
+    ),
 }

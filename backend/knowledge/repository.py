@@ -136,6 +136,7 @@ class KnowledgeRepository:
                     locale=resource.locale,
                     heading=chunk.heading,
                     content=chunk.content,
+                    reviewed_at=resource.reviewed_at,
                     score=score,
                 )
             )
@@ -173,6 +174,7 @@ class KnowledgeRepository:
                 r.source_url,
                 r.topic,
                 r.locale,
+                r.reviewed_at,
                 c.heading,
                 c.content,
                 ts_rank_cd(
@@ -214,6 +216,7 @@ class KnowledgeRepository:
                 locale=row.locale,
                 heading=row.heading,
                 content=row.content,
+                reviewed_at=row.reviewed_at,
                 score=float(row.score),
             )
             for row in result

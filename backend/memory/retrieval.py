@@ -11,15 +11,32 @@ IMPORTANT_TYPES = {
 }
 
 
+SUBJECT_LABELS = {
+    "self": "the user",
+    "care_recipient": "the person the user cares for",
+}
+
+
 def select_memories_for_prompt(
     *,
     memories: list[dict[str, Any]],
     user_message: str,
     limit: int = 10,
+    include_care_recipient: bool = False,
 ) -> list[dict[str, str]]:
-    """Prioritize user boundaries and preferences, then lexical relevance."""
+    """Prioritize user boundaries and preferences, then lexical relevance.
+
+    Memories about the person the user cares for are only used while the
+    user is a caregiver; otherwise they stay saved for review or deletion.
+    """
     if limit <= 0:
         return []
+    if not include_care_recipient:
+        memories = [
+            memory
+            for memory in memories
+            if memory.get("subject", "self") == "self"
+        ]
 
     selected: list[dict[str, Any]] = []
     for memory in memories:
@@ -53,6 +70,7 @@ def select_memories_for_prompt(
             "type": item["memory_type"],
             "key": item["key"],
             "value": item["value"],
+            "subject": item.get("subject", "self"),
         }
         if "id" in item:
             selected_item["id"] = str(item["id"])
@@ -69,6 +87,9 @@ def render_memory_context(memories: list[dict[str, Any]]) -> str:
             + json.dumps(
                 [
                     {
+                        "about": SUBJECT_LABELS.get(
+                            memory.get("subject", "self"), "the user"
+                        ),
                         "type": memory["type"],
                         "key": memory["key"],
                         "value": memory["value"],

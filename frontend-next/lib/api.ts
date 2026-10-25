@@ -7,10 +7,13 @@ import type {
   ConversationDetail,
   ConversationList,
   ConversationSummary,
+  CreatedConversation,
+  GreetingOptions,
   GameAction,
   GameDefinition,
   GameSession,
   MemoryList,
+  MemorySubject,
   MessagesPage,
   OnboardingStatus,
   PersonaFieldValue,
@@ -93,11 +96,20 @@ export const api = {
     }),
   listConversations: (offset = 0, status: "active" | "archived" = "active", limit = 20) =>
     request<ConversationList>(`/conversations?offset=${offset}&limit=${limit}&status=${status}`),
-  createConversation: (privacyMode: PrivacyMode = "saved", sessionType: SessionType = "talk") =>
-    request<ConversationSummary>("/conversations", {
+  createConversation: (
+    privacyMode: PrivacyMode = "saved",
+    sessionType: SessionType = "talk",
+    greeting: GreetingOptions | null = null,
+  ) =>
+    request<CreatedConversation>("/conversations", {
       method: "POST",
-      body: JSON.stringify({ privacy_mode: privacyMode, session_type: sessionType }),
+      body: JSON.stringify({ privacy_mode: privacyMode, session_type: sessionType, greeting }),
     }),
+  /** The greeting for the empty new-conversation screen; the same options save it on create. */
+  greetingPreview: (sessionType: SessionType, greeting: GreetingOptions) =>
+    request<{ message: string }>(
+      `/conversations/greeting?session_type=${sessionType}&local_hour=${greeting.local_hour}&variant=${greeting.variant}`,
+    ),
   /** A private summary for the user to read; the server does not store it. */
   journalSummary: (conversationId: string) =>
     request<JournalSummary>(`/conversations/${enc(conversationId)}/journal-summary`, { method: "POST" }),
@@ -163,7 +175,11 @@ export const api = {
     }),
   deleteMemory: (id: string) =>
     request<unknown>(`/users/me/memories/${enc(id)}`, { method: "DELETE" }),
-  deleteAllMemories: () => request<unknown>("/users/me/memories", { method: "DELETE" }),
+  /** Deletes every memory, or only those about `subject` (e.g. "care_recipient"). */
+  deleteAllMemories: (subject?: MemorySubject) =>
+    request<unknown>(subject ? `/users/me/memories?subject=${enc(subject)}` : "/users/me/memories", {
+      method: "DELETE",
+    }),
   accessibility: () => request<{ values: AccessibilityValues }>("/users/me/accessibility"),
   transcribe: (audio: Blob, language: string) => {
     const form = new FormData();

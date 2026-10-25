@@ -1,10 +1,18 @@
+from datetime import UTC, datetime
+
 from backend.knowledge.models import (
     KnowledgeCitation,
     KnowledgeResourceInput,
     ResourceSectionInput,
     RetrievedKnowledgeChunk,
 )
-from backend.knowledge.policy import KnowledgeNeed, build_query_plan
+from backend.gmmar.models import HealthTopic, ResponseDraft, TurnAnalysis, UserIntent
+from backend.knowledge.grounding import Grounding, determine_grounding
+from backend.knowledge.policy import (
+    HEALTH_TOPIC_KEYWORDS,
+    KnowledgeNeed,
+    build_query_plan,
+)
 from backend.knowledge.text_processing import split_section
 from backend.knowledge.validator import InvalidCitationError, validate_and_resolve_citations
 
@@ -31,6 +39,69 @@ def test_build_query_plan_matches_everyday_words_at_word_starts():
     # Keywords must start a word: no match inside other words.
     assert topics("That sounds great, thanks") == []
     assert topics("Can you pass me a napkin?") == []
+
+
+def test_analyzer_topics_decide_when_available():
+    # A paraphrase with no keyword: the analyzer's topic and query are used.
+    plan = build_query_plan(
+        user_message="I'm tossing and turning all night",
+        locale="en-US",
+        analysis_topics=["sleep"],
+        analysis_query="trouble staying asleep at night",
+    )
+    assert plan.need == KnowledgeNeed.WELLNESS_GUIDANCE
+    assert plan.topics == ["sleep"]
+    assert plan.search_query == "trouble staying asleep at night"
+
+    # Without a query, the message itself is searched.
+    plan = build_query_plan(
+        user_message="She barely eats anymore",
+        locale="en-US",
+        analysis_topics=["nutrition"],
+    )
+    assert plan.search_query == "She barely eats anymore"
+
+
+def test_empty_analyzer_topics_override_keyword_false_hits():
+    plan = build_query_plan(
+        user_message="I spent the morning watering the plants",
+        locale="en-US",
+        analysis_topics=[],
+    )
+    assert plan.need == KnowledgeNeed.NONE
+    # The keyword match alone would have searched hydration sources.
+    assert build_query_plan(
+        user_message="I spent the morning watering the plants", locale="en-US"
+    ).topics == ["hydration"]
+
+
+def test_unknown_analyzer_topics_are_ignored():
+    plan = build_query_plan(
+        user_message="Tell me about my knees",
+        locale="en-US",
+        analysis_topics=["joint_pain"],
+    )
+    assert plan.need == KnowledgeNeed.NONE
+
+
+def test_health_topics_match_keyword_topics():
+    assert {topic.value for topic in HealthTopic} == set(HEALTH_TOPIC_KEYWORDS)
+
+
+def test_turn_analysis_trims_health_topics_and_query():
+    analysis = TurnAnalysis(
+        intent=UserIntent.INFORMATION_REQUEST,
+        concise_reason="test",
+        health_topics=["sleep", "sleep", "nutrition", "hydration", "physical_activity"],
+        knowledge_query="  " + "x" * 400,
+    )
+    assert analysis.health_topics == [
+        HealthTopic.SLEEP, HealthTopic.NUTRITION, HealthTopic.HYDRATION,
+    ]
+    assert analysis.knowledge_query == "x" * 300
+    assert TurnAnalysis(
+        intent=UserIntent.OTHER, concise_reason="test", knowledge_query="  "
+    ).knowledge_query is None
 
 
 def test_split_section_keeps_short_sections_single_chunk():
@@ -265,3 +336,67 @@ def test_resolve_known_citations_drops_unknown_ids():
         chunks=[chunk],
     )
     assert [citation.source_id for citation in citations] == ["S1"]
+
+
+def test_grounding_is_decided_from_question_citations_and_gaps():
+    citation = KnowledgeCitation(
+        source_id="S1", title="T", publisher="P", url="https://example.org"
+    )
+
+    def grounding(**kwargs):
+        return determine_grounding(
+            **{"health_question": True, "citations": [], "not_covered": None, **kwargs}
+        )
+
+    assert grounding(health_question=False, citations=[citation]) == Grounding.NONE
+    assert grounding() == Grounding.UNSOURCED
+    # A gap note without a citation is still unsourced.
+    assert grounding(not_covered="Gap.") == Grounding.UNSOURCED
+    assert grounding(citations=[citation]) == Grounding.SOURCED
+    assert grounding(citations=[citation], not_covered="Gap.") == Grounding.PARTIAL
+
+
+def test_response_draft_trims_not_covered():
+    assert ResponseDraft(not_covered="   ").not_covered is None
+    assert ResponseDraft(not_covered="x" * 400).not_covered == "x" * 300
+
+
+def test_citations_carry_the_review_date():
+    reviewed = datetime(2026, 10, 19, tzinfo=UTC)
+    chunk = RetrievedKnowledgeChunk(
+        chunk_id="1", resource_id="1", external_id="sleep-1",
+        title="Sleep Guidance", publisher="Health Authority",
+        source_url="https://example.org", topic="sleep", locale="en-SG",
+        content="Use a regular sleep schedule.", reviewed_at=reviewed,
+    )
+
+    citations = validate_and_resolve_citations(
+        requested_source_ids=["S1"], chunks=[chunk]
+    )
+    assert citations[0].reviewed_at == reviewed
+
+
+def test_unsourced_is_only_shown_when_the_user_asked_something():
+    citation = KnowledgeCitation(
+        source_id="S1", title="T", publisher="P", url="https://example.org"
+    )
+    # "Thanks, that helps" after a sleep question: no warning.
+    assert determine_grounding(
+        health_question=True, citations=[], not_covered=None, asked=False
+    ) == Grounding.NONE
+    # Sources a reply did use are still shown.
+    assert determine_grounding(
+        health_question=True, citations=[citation], not_covered=None, asked=False
+    ) == Grounding.SOURCED
+
+
+def test_asks_for_information_uses_the_analysis_or_the_wording():
+    from backend.knowledge.grounding import asks_for_information
+
+    assert asks_for_information(message="Thanks, that helps.", intent="feedback") is False
+    assert asks_for_information(message="How much water?", intent="information_request")
+    assert asks_for_information(message="I can't sleep", intent="emotional_disclosure", requests_advice=True)
+    # Without an analysis: question marks and question openings.
+    assert asks_for_information(message="Thanks, that helps.", intent=None) is False
+    assert asks_for_information(message="Is it ok to nap", intent=None)
+    assert asks_for_information(message="Island trip was fun", intent=None) is False

@@ -32,6 +32,7 @@ def validate_and_resolve_citations(
                 title=chunk.title,
                 publisher=chunk.publisher,
                 url=chunk.source_url,
+                reviewed_at=chunk.reviewed_at,
             )
         )
         seen.add(source_id)

@@ -100,11 +100,30 @@ class ConversationMessagesPage(BaseModel):
     has_older_messages: bool
 
 
+class GreetingOptions(BaseModel):
+    """Inputs for the opening greeting (backend/conversation/greeting.py)."""
+    # The client's local hour, for "Good morning"; None gives "Hello".
+    local_hour: int | None = Field(default=None, ge=0, le=23)
+    # Which wording to use; wraps around the available templates.
+    variant: int = Field(default=0, ge=0, le=1000)
+
+
 class ConversationCreateRequest(BaseModel):
     id: UUID | None = None  # legacy Chainlit only; the Next.js app omits it
     title: str | None = Field(default=None, min_length=1, max_length=200)
     privacy_mode: Literal["saved", "ephemeral"] = "saved"
     session_type: Literal["talk", "journal", "information", "plan"] = "talk"
+    # When set, the assistant's greeting is saved as the first message.
+    greeting: GreetingOptions | None = None
+
+
+class GreetingPreview(BaseModel):
+    message: str
+
+
+class ConversationCreatedResponse(ConversationSummary):
+    # The saved greeting, so the client can show it without refetching.
+    greeting_message: ConversationHistoryMessage | None = None
 
 
 class ConversationUpdateRequest(BaseModel):
@@ -135,12 +154,28 @@ class ChatResponse(BaseModel):
     # Approved sources the reply relied on, resolved server-side from the
     # source ids the model cited; never taken from model output directly.
     citations: list[KnowledgeCitation] = Field(default_factory=list)
+    # How well the reply is backed by approved sources ("none", "sourced",
+    # "partial", "unsourced"; see knowledge/grounding.py), what the cited
+    # sources do not cover, and whether the user asked about their own
+    # medicines or conditions. Stored in the assistant message metadata.
+    grounding: str = "none"
+    not_covered: str | None = None
+    personal_health_question: bool = False
     # Journaling limits the first draft broke and that were then corrected
     # (also stored in the assistant message metadata for evaluation).
     journal_adjustments: list[str] = Field(default_factory=list)
+    # What the first draft repeated from recent replies and whether the one
+    # retry fixed it (also stored in the message metadata for evaluation).
+    repetition_adjustments: list[str] = Field(default_factory=list)
     # Whether a follow-up question was allowed this turn and why
     # ("allowed", "blocked:venting", "blocked:pause", ...), for evaluation.
     question_policy: str | None = None
+    # Who the turn was about ("self", "care_recipient", "both", "unclear");
+    # see TurnAnalysis.subject. Stored in the message metadata.
+    subject: str | None = None
+    # Whether the reply checked on the caregiver themself ("question" or
+    # "statement"; see gmmar/caregiving.py). Stored in the message metadata.
+    caregiver_check_in: str | None = None
     # Additive fields so the client does not need to refetch the conversation.
     conversation_id: str | None = None
     conversation_title: str | None = None

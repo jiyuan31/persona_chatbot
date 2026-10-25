@@ -34,6 +34,14 @@ HEALTH_TOPIC_KEYWORDS = {
         "fitness",
     },
     "hydration": {"water", "hydrat", "dehydrat", "drink enough", "thirst", "fluid", "dialysis"},
+    # Caring for someone else: practical care, respite, caregiver wellbeing
+    # and finding local help. Only used when the analyzer is unavailable.
+    "caregiving": {
+        "caregiv", "carer", "respite", "dementia", "alzheimer", "sundown",
+        "adult day", "home care", "home health aide", "memory care",
+        "caring for my", "looking after my", "wanders off", "wandered off",
+        "wandering off",
+    },
 }
 
 
@@ -49,7 +57,31 @@ _TOPIC_PATTERNS = {
 }
 
 
-def build_query_plan(*, user_message: str, locale: str) -> KnowledgeQueryPlan:
+def build_query_plan(
+    *,
+    user_message: str,
+    locale: str,
+    analysis_topics: list[str] | None = None,
+    analysis_query: str | None = None,
+) -> KnowledgeQueryPlan:
+    """Plan a knowledge search for one turn.
+
+    ``analysis_topics`` comes from the turn analyzer, which understands
+    paraphrases, follow-ups and non-health uses of words like "water". When
+    it is given (even empty) it decides; ``None`` means the analysis is not
+    available, and the keyword match below is used instead.
+    """
+    if analysis_topics is not None:
+        topics = [topic for topic in analysis_topics if topic in HEALTH_TOPIC_KEYWORDS]
+        if not topics:
+            return KnowledgeQueryPlan(need=KnowledgeNeed.NONE, locale=locale)
+        return KnowledgeQueryPlan(
+            need=KnowledgeNeed.WELLNESS_GUIDANCE,
+            search_query=(analysis_query or user_message)[:300],
+            topics=topics[:3],
+            locale=locale,
+        )
+
     normalized = user_message.lower()
     matched_topics: list[str] = []
 

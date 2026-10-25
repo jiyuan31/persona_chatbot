@@ -6,7 +6,12 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.models import UserMemory, UserMemorySetting
-from .models import MemoryCandidate, MemoryStatus
+from .models import (
+    MemoryCandidate,
+    MemorySensitivity,
+    MemoryStatus,
+    MemorySubject,
+)
 from .policy import memory_value_is_allowed
 
 
@@ -74,18 +79,23 @@ class MemoryRepository:
         session: AsyncSession,
         user_id: str,
         limit: int = 1,
+        include_care_recipient: bool = False,
     ) -> list[dict[str, Any]]:
+        """Pending offers; care-recipient ones only while the user is a caregiver."""
         now = datetime.now(UTC)
+        conditions = [
+            UserMemory.user_id == user_id,
+            UserMemory.status == MemoryStatus.PENDING.value,
+            or_(
+                UserMemory.expires_at.is_(None),
+                UserMemory.expires_at > now,
+            ),
+        ]
+        if not include_care_recipient:
+            conditions.append(UserMemory.subject == MemorySubject.SELF.value)
         result = await session.execute(
             select(UserMemory)
-            .where(
-                UserMemory.user_id == user_id,
-                UserMemory.status == MemoryStatus.PENDING.value,
-                or_(
-                    UserMemory.expires_at.is_(None),
-                    UserMemory.expires_at > now,
-                ),
-            )
+            .where(*conditions)
             .order_by(UserMemory.created_at)
             .limit(limit)
         )
@@ -97,12 +107,16 @@ class MemoryRepository:
         session: AsyncSession,
         user_id: str,
         key: str,
+        subject: MemorySubject = MemorySubject.SELF,
     ) -> dict[str, Any] | None:
+        # The same key can hold a fact about the user and one about the
+        # person they care for (e.g. "bedtime"); they never replace each other.
         result = await session.execute(
             select(UserMemory)
             .where(
                 UserMemory.user_id == user_id,
                 UserMemory.key == key.strip().lower(),
+                UserMemory.subject == subject.value,
                 UserMemory.status.in_(
                     [
                         MemoryStatus.PENDING.value,
@@ -130,6 +144,13 @@ class MemoryRepository:
             if candidate.expires_in_days is not None
             else None
         )
+        sensitivity = candidate.sensitivity
+        if (
+            candidate.subject == MemorySubject.CARE_RECIPIENT
+            and sensitivity == MemorySensitivity.LOW
+        ):
+            # Facts about someone who did not agree to be remembered.
+            sensitivity = MemorySensitivity.MEDIUM
         memory = UserMemory(
             user_id=user_id,
             memory_type=candidate.memory_type.value,
@@ -137,7 +158,8 @@ class MemoryRepository:
             value=candidate.value.strip(),
             status=MemoryStatus.PENDING.value,
             confidence=candidate.confidence,
-            sensitivity=candidate.sensitivity.value,
+            sensitivity=sensitivity.value,
+            subject=candidate.subject.value,
             source_conversation_id=conversation_id,
             source_message_id=UUID(source_message_id),
             source_type="model_extracted",
@@ -175,6 +197,7 @@ class MemoryRepository:
                 select(UserMemory).where(
                     UserMemory.user_id == user_id,
                     UserMemory.key == memory.key,
+                    UserMemory.subject == memory.subject,
                     UserMemory.status == MemoryStatus.ACTIVE.value,
                     UserMemory.id != memory.id,
                 ).with_for_update()
@@ -218,14 +241,19 @@ class MemoryRepository:
         *,
         session: AsyncSession,
         user_id: str,
+        subject: MemorySubject | None = None,
     ) -> int:
+        """Delete every memory, or only those about ``subject`` (pending ones too)."""
         now = datetime.now(UTC)
+        conditions = [
+            UserMemory.user_id == user_id,
+            UserMemory.status != MemoryStatus.DELETED.value,
+        ]
+        if subject is not None:
+            conditions.append(UserMemory.subject == subject.value)
         result = await session.execute(
             update(UserMemory)
-            .where(
-                UserMemory.user_id == user_id,
-                UserMemory.status != MemoryStatus.DELETED.value,
-            )
+            .where(*conditions)
             .values(
                 status=MemoryStatus.DELETED.value,
                 value="[deleted]",
@@ -294,6 +322,7 @@ class MemoryRepository:
             "status": memory.status,
             "confidence": memory.confidence,
             "sensitivity": memory.sensitivity,
+            "subject": memory.subject or MemorySubject.SELF.value,
             "expires_at": (
                 memory.expires_at.isoformat()
                 if memory.expires_at is not None

@@ -85,6 +85,13 @@ PAUSE_REPLY = (
     "Of course. We can pause here. I’ll be here whenever you’d like to "
     "carry on."
 )
+# Rotated so a second pause in one conversation is not word-for-word the
+# first (gmmar/repetition.py); all stay question-free.
+PAUSE_REPLIES = (
+    PAUSE_REPLY,
+    "That’s fine. Let’s stop here for now. You can come back any time.",
+    "Sure, we can leave it there. I’ll be here when you want to talk again.",
+)
 
 
 @dataclass(frozen=True)

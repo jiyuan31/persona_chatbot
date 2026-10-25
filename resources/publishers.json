@@ -75,6 +75,36 @@
       "checked_at": null,
       "check_due_at": null,
       "notes": "The old 'About the Dietary Guidelines' pages on dietaryguidelines.gov now return 404. hhs.gov and usda.gov block automated access; open them in a browser."
+    },
+    {
+      "name": "U.S. National Institute on Aging (NIA), NIH",
+      "domains": ["nia.nih.gov"],
+      "kind": "U.S. federal research institute (part of NIH, HHS)",
+      "mission_url": "https://www.nia.nih.gov/about",
+      "funding": "U.S. federal government budget (NIH).",
+      "funding_url": "https://www.nia.nih.gov/about/budget",
+      "editorial_review": "Pages say the content is provided by NIA and that NIA scientists and other experts review it to keep it accurate and up to date. Pages state a 'Content reviewed' date; individual reviewers are not named.",
+      "editorial_review_url": null,
+      "reuse_terms_url": null,
+      "checked_by": null,
+      "checked_at": null,
+      "check_due_at": null,
+      "notes": "nia.nih.gov returned HTTP 405 to automated requests on 2026-10-25; the links above were confirmed to load in a browser that day. The mission_url is the About NIA page, which links to a separate Mission page."
+    },
+    {
+      "name": "U.S. Administration for Community Living (ACL)",
+      "domains": ["acl.gov", "eldercare.acl.gov"],
+      "kind": "U.S. federal agency (part of HHS)",
+      "mission_url": "https://acl.gov/about-acl",
+      "funding": "U.S. federal government budget.",
+      "funding_url": "https://acl.gov/about-acl/budget",
+      "editorial_review": "Pages state a 'Last modified' date; no medical review process or reviewers are named.",
+      "editorial_review_url": null,
+      "reuse_terms_url": null,
+      "checked_by": null,
+      "checked_at": null,
+      "check_due_at": null,
+      "notes": "Links confirmed to load in a browser on 2026-10-25. The Eldercare Locator's contact email is at usaging.org (USAging); a person should confirm how USAging is involved in running the service."
     }
   ]
 }

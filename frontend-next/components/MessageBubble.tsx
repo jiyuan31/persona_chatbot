@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { mediaUrl } from "@/lib/media";
 import type { ChatMessage } from "@/lib/types";
+import { SourceNote } from "./SourceNote";
 
 type Props = {
   message: ChatMessage;
@@ -28,6 +29,7 @@ export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, o
       </div>
       {/* Raw HTML stays disabled (react-markdown default). */}
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+      {!isUser && <SourceNote metadata={m.metadata} />}
       {m.metadata?.failed && (
         <div className="failed" role="alert">
           <span>Not sent.</span>

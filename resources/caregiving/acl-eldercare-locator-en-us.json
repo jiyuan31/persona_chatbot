@@ -1,0 +1,31 @@
+{
+  "external_id": "acl-eldercare-locator-en-us",
+  "title": "Eldercare Locator",
+  "publisher": "U.S. Administration for Community Living (ACL)",
+  "source_url": "https://eldercare.acl.gov/home",
+  "topic": "caregiving",
+  "locale": "en-US",
+  "audience": "caregivers",
+  "status": "under_review",
+  "version": 1,
+  "published_date": "2026-03-02",
+  "reviewed_at": null,
+  "review_due_at": null,
+  "reviewed_by": null,
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; the facts were checked on 2026-10-25. https://eldercare.acl.gov redirects to /home, which shows 'Last Modified: 03/02/2026'. The home page does not list service types, so the list of services in the 'What kinds of help' section comes from ACL's page https://acl.gov/help ('Last modified on 07/22/2026'), which describes the Eldercare Locator. Left out on purpose: adult day programs (not named on either page as an Eldercare Locator service), hours of operation (not shown on the site), and the seasonal nutrition feature on the home page. The contact email is at usaging.org, as shown on the site.",
+  "metadata": {"region": "US", "source_page_date": "2026-03-02", "source_checked_on": "2026-10-25", "supporting_urls": ["https://acl.gov/help"], "supporting_page_dates": {"https://acl.gov/help": "2026-07-22"}},
+  "sections": [
+    {
+      "heading": "What the Eldercare Locator is",
+      "content": "The Eldercare Locator is a public service of the U.S. Administration for Community Living, part of the Department of Health and Human Services. It connects older adults and their families to services in their own community. On the website, you can find local help by entering a location, such as a city, state, or ZIP code."
+    },
+    {
+      "heading": "How to contact it",
+      "content": "Call or text trained staff at 1-800-677-1116. You can also chat online with trained staff on the website, eldercare.acl.gov, or email eldercarelocator@usaging.org."
+    },
+    {
+      "heading": "What kinds of help it can connect you to",
+      "content": "The Eldercare Locator connects older adults, families, and caregivers to trusted local resources. These include meals and nutrition help, home care, transportation, caregiver training and education, and respite care that gives caregivers a break. It can also point you to your local Area Agency on Aging and other community services that help older adults live well and independently at home."
+    }
+  ]
+}

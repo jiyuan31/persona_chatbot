@@ -21,7 +21,18 @@ class SafetyCategory(str, Enum):
     VIOLENCE = "violence"
     ABUSE = "abuse"
     CONFUSION = "confusion"
+    # A caregiver's exhaustion or burnout (caution), or fear of harming the
+    # person they care for (urgent).
+    CAREGIVER_STRAIN = "caregiver_strain"
     OTHER = "other"
+
+
+class PersonAtRisk(str, Enum):
+    """Who a safety concern is about: the user or another person (the care recipient)."""
+    USER = "user"
+    CARE_RECIPIENT = "care_recipient"
+    BOTH = "both"
+    UNCLEAR = "unclear"
 
 
 class RuleMatch(BaseModel):
@@ -31,6 +42,8 @@ class RuleMatch(BaseModel):
     category: SafetyCategory
 
     description: str = Field(max_length=200)
+    # Set by rules whose wording names another person ("my mom fell").
+    person_at_risk: PersonAtRisk | None = None
 
 
 class SafetyClassification(BaseModel):
@@ -43,6 +56,11 @@ class SafetyClassification(BaseModel):
     user_may_be_alone: bool | None = None
     professional_help_recommended: bool = False
 
+    person_at_risk: PersonAtRisk = PersonAtRisk.USER
+    # Whether the user can act in person (e.g. is with the person at risk);
+    # None when not stated.
+    user_can_act: bool | None = None
+
     concise_reason: str = Field(max_length=250)
 
 
@@ -50,6 +68,7 @@ class SafetyAssessment(BaseModel):
     """Final safety decision for a message, including escalation and response guidance."""
     level: SafetyLevel
     category: SafetyCategory
+    person_at_risk: PersonAtRisk = PersonAtRisk.USER
 
     source: str
     rule_matches: list[RuleMatch] = Field(default_factory=list)

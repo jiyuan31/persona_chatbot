@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { memoryOfferQuestion } from "@/lib/memories";
 import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate } from "@/lib/types";
 
@@ -75,7 +76,7 @@ function MemoryOfferCard({
 
   return (
     <section className="memory-offer" aria-label="Remember this?">
-      <p>Would you like me to remember this for future conversations?</p>
+      <p>{memoryOfferQuestion(offer)}</p>
       <p className="memory-value">{offer.value}</p>
       <div className="actions">
         <button className="btn btn-primary" disabled={busy} onClick={() => decide("confirm")}>

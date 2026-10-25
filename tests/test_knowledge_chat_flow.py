@@ -1,8 +1,10 @@
 import asyncio
+from types import SimpleNamespace
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from backend.database.base import Base
+from backend.gmmar.models import HealthTopic, TurnAnalysis, UserIntent
 from backend.knowledge.ingestion import ingest_resource
 from backend.knowledge.models import (
     KnowledgeCitation,
@@ -10,6 +12,7 @@ from backend.knowledge.models import (
     RetrievedKnowledgeChunk,
 )
 from backend.memory.models import MemoryExtractionResult
+from backend.safety.models import SafetyAssessment, SafetyCategory, SafetyLevel
 from backend.schemas import ChatRequest, ChatResponse
 
 
@@ -31,7 +34,13 @@ SLEEP_RESOURCE = {
 }
 
 
-def _run_chat(monkeypatch, messages, respond_result=None):
+def _run_chat(
+    monkeypatch, messages, respond_result=None, analysis=None, safety=None
+):
+    """``analysis`` is the early turn analysis (a TurnAnalysis, or an
+    exception it raises); without it there is none and keywords are used.
+    ``safety`` is the safety check's result (default: nothing flagged).
+    """
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     # Match the fixture's locale regardless of the developer's .env.
     monkeypatch.setenv("KNOWLEDGE_LOCALE", "en-SG")
@@ -68,7 +77,33 @@ def _run_chat(monkeypatch, messages, respond_result=None):
         monkeypatch.setattr(
             main.user_profile_repository, "get_by_user", get_profile
         )
-        monkeypatch.setattr(main, "safety_service", None)
+        if analysis is None and safety is None:
+            monkeypatch.setattr(main, "safety_service", None)
+        else:
+            async def assess(**_kwargs):
+                if safety is not None:
+                    return safety
+                return SimpleNamespace(
+                    level=SafetyLevel.NONE,
+                    category=None,
+                    bypass_normal_chat=False,
+                    permitted_gmmar_context=None,
+                    response_message=None,
+                )
+
+            async def analyze_turn(**_kwargs):
+                if isinstance(analysis, Exception):
+                    raise analysis
+                return analysis or TurnAnalysis(
+                    intent=UserIntent.OTHER, concise_reason="test"
+                )
+
+            monkeypatch.setattr(
+                main, "safety_service", SimpleNamespace(assess=assess)
+            )
+            monkeypatch.setattr(
+                main.chatbot_service, "analyze_turn", analyze_turn
+            )
         monkeypatch.setattr(main.chatbot_service, "respond", respond)
         monkeypatch.setattr(main.memory_extractor, "extract", extract)
 
@@ -199,3 +234,172 @@ def test_chatbot_service_resolves_only_known_source_ids(monkeypatch):
     )
 
     assert [citation.source_id for citation in result.citations] == ["S1"]
+
+
+def _analysis(*topics, query=None):
+    return TurnAnalysis(
+        intent=UserIntent.INFORMATION_REQUEST,
+        concise_reason="test",
+        health_topics=list(topics),
+        knowledge_query=query,
+    )
+
+
+def test_chat_uses_analyzer_topics_for_paraphrases(monkeypatch):
+    # No sleep keyword, but the analyzer recognises the topic.
+    calls, _ = _run_chat(
+        monkeypatch,
+        ["I keep tossing and turning"],
+        analysis=_analysis(HealthTopic.SLEEP, query="same time each day sleep schedule"),
+    )
+
+    assert [chunk.external_id for chunk in calls[0]["knowledge_chunks"]] == [
+        "sleep-1"
+    ]
+
+
+def test_chat_skips_sources_when_analyzer_finds_no_topic(monkeypatch):
+    # "wake up" is a sleep keyword, but the analyzer says it is not a
+    # health question.
+    calls, _ = _run_chat(
+        monkeypatch,
+        ["Remind me to wake up my grandson for school"],
+        analysis=_analysis(),
+    )
+
+    assert calls[0]["knowledge_chunks"] == []
+    assert _knowledge_entries(calls[0]) == []
+
+
+def test_chat_falls_back_to_keywords_when_analysis_fails(monkeypatch):
+    calls, _ = _run_chat(
+        monkeypatch,
+        ["How can I sleep better at night?"],
+        analysis=RuntimeError("analyzer down"),
+    )
+
+    assert [chunk.external_id for chunk in calls[0]["knowledge_chunks"]] == [
+        "sleep-1"
+    ]
+
+
+# --- grounding shown with the reply --------------------------------------------
+
+SLEEP_CITATION = KnowledgeCitation(
+    source_id="S1",
+    title="Healthy Sleep Habits",
+    publisher="Health Authority",
+    url="https://example.org/sleep",
+)
+
+
+def _metadata(response):
+    return response.assistant_message.metadata
+
+
+def test_cited_health_reply_is_sourced_and_stored(monkeypatch):
+    _, responses = _run_chat(
+        monkeypatch,
+        ["How can I sleep better?"],
+        respond_result=lambda _kwargs: ChatResponse(
+            message="Keep a regular schedule.", citations=[SLEEP_CITATION]
+        ),
+    )
+
+    assert responses[0].grounding == "sourced"
+    metadata = _metadata(responses[0])
+    assert metadata["grounding"] == "sourced"
+    assert metadata["citations"][0]["publisher"] == "Health Authority"
+    assert "not_covered" not in metadata
+
+
+def test_partly_covered_reply_is_partial(monkeypatch):
+    _, responses = _run_chat(
+        monkeypatch,
+        ["How can I sleep better with my back pain?"],
+        respond_result=lambda _kwargs: ChatResponse(
+            message="Keep a regular schedule.",
+            citations=[SLEEP_CITATION],
+            not_covered="These sources do not cover sleeping with back pain.",
+        ),
+    )
+
+    assert responses[0].grounding == "partial"
+    assert _metadata(responses[0])["not_covered"] == (
+        "These sources do not cover sleeping with back pain."
+    )
+
+
+def test_health_question_without_a_source_is_unsourced(monkeypatch):
+    # Nutrition question, but only a sleep resource is approved.
+    _, responses = _run_chat(monkeypatch, ["What should I eat for lunch?"])
+
+    assert responses[0].grounding == "unsourced"
+    assert _metadata(responses[0])["grounding"] == "unsourced"
+    assert _metadata(responses[0])["citations"] == []
+
+
+def test_ordinary_chat_has_no_grounding(monkeypatch):
+    _, responses = _run_chat(
+        monkeypatch,
+        ["Good morning, how are you?"],
+        respond_result=lambda _kwargs: ChatResponse(
+            message="Good morning!",
+            # Ignored: not a health question.
+            not_covered="Something.",
+        ),
+    )
+
+    assert responses[0].grounding == "none"
+    assert responses[0].not_covered is None
+    assert "grounding" not in _metadata(responses[0])
+
+
+def test_personal_health_question_is_stored(monkeypatch):
+    _, responses = _run_chat(
+        monkeypatch,
+        ["Should I take less of my blood pressure pill?"],
+        respond_result=lambda _kwargs: ChatResponse(
+            message="That is a question for your doctor.",
+            personal_health_question=True,
+        ),
+    )
+
+    assert _metadata(responses[0])["personal_health_question"] is True
+
+
+
+def test_personal_note_is_skipped_when_the_safety_notice_is_shown(monkeypatch):
+    _, responses = _run_chat(
+        monkeypatch,
+        ["My friend John has back pain. What can I do for him?"],
+        respond_result=lambda _kwargs: ChatResponse(
+            message="Being there for John is a wonderful way to support him.",
+            personal_health_question=True,
+        ),
+        safety=SafetyAssessment(
+            level=SafetyLevel.CAUTION,
+            category=SafetyCategory.MEDICAL,
+            source="test",
+            response_message=(
+                "This is worth discussing with a qualified healthcare professional."
+            ),
+        ),
+    )
+
+    metadata = _metadata(responses[0])
+    assert metadata["safety_level"] == "caution"
+    assert "personal_health_question" not in metadata
+
+
+def test_thanks_after_a_health_question_gets_no_unsourced_warning(monkeypatch):
+    # The analyzer may still carry the topic over from the previous turn.
+    thanks = TurnAnalysis(
+        intent=UserIntent.FEEDBACK,
+        concise_reason="test",
+        health_topics=[HealthTopic.NUTRITION],
+    )
+    _, responses = _run_chat(monkeypatch, ["Thanks, that helps."], analysis=thanks)
+
+    assert responses[0].grounding == "none"
+    assert "grounding" not in _metadata(responses[0])
