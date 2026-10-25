@@ -45,6 +45,8 @@ class RetrievedKnowledgeChunk(BaseModel):
 
     heading: str | None = None
     content: str
+    # When a person last checked the resource against its source.
+    reviewed_at: datetime | None = None
 
     score: float = 0.0
 
@@ -54,3 +56,4 @@ class KnowledgeCitation(BaseModel):
     title: str
     publisher: str
     url: str
+    reviewed_at: datetime | None = None

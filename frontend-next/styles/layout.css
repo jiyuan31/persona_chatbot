@@ -307,6 +307,68 @@ textarea {
 .bubble p:last-child {
   margin-bottom: 0;
 }
+/* Under the opening greeting on the new-conversation screen. */
+.greeting-hint {
+  margin: 0;
+  font-size: var(--font-small);
+  color: var(--text-muted);
+}
+
+/* Sources and limits under a reply (components/SourceNote.tsx). */
+.source-note {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: var(--border-width) solid var(--border);
+  font-size: var(--font-small);
+  color: var(--text-muted);
+}
+.source-note summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  /* display:flex hides the browser's ▸ marker; .source-toggle replaces it. */
+  list-style: none;
+}
+.source-note summary::-webkit-details-marker {
+  display: none;
+}
+.source-toggle {
+  padding: 2px 10px;
+  border: var(--border-width) solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.source-note summary:hover .source-toggle {
+  background: var(--selected-bg);
+}
+.source-toggle .when-open,
+.source-note details[open] .source-toggle .when-closed {
+  display: none;
+}
+.source-note details[open] .source-toggle .when-open {
+  display: inline;
+}
+.source-note ul {
+  margin: 4px 0 0;
+  padding-left: 1.2em;
+}
+.source-note li {
+  margin-bottom: 6px;
+}
+.source-note a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.bubble .source-note p {
+  margin: 6px 0 0;
+}
+.source-note .source-limit {
+  color: var(--text);
+}
 .failed {
   display: flex;
   gap: 8px;

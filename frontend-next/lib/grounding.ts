@@ -1,0 +1,72 @@
+import { parseUtc } from "./dates";
+import type { KnowledgeCitation, MessageMetadata } from "./types";
+
+export const UNSOURCED_NOTE =
+  "I couldn't find this in my approved health sources. Please check it with your doctor, pharmacist or an official health website.";
+// Worded to fit questions about the user and about someone else ("my friend John").
+export const PERSONAL_NOTE =
+  "This is general information, not medical advice for a particular person. A doctor or pharmacist can say what is right in this case.";
+
+export type SourceNote = {
+  status: "sourced" | "partial" | "unsourced" | null;
+  /** One line shown under the reply, e.g. "From approved sources: CDC". */
+  summary: string | null;
+  citations: KnowledgeCitation[];
+  /** Plain-language limits of the answer, shown below the summary. */
+  notes: string[];
+  /** Read out after the reply by the live region. */
+  announcement: string;
+};
+
+/** Only links to web pages are shown; anything else is dropped. */
+function isWebUrl(url: string): boolean {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+// A review date is a calendar date ("2026-10-01", stored as midnight UTC),
+// not a moment: formatting it in local time would show 30 September in the
+// Americas. So it is always formatted in UTC.
+const reviewedFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "October 2026", or "" when the source has no review date. */
+export function formatReviewed(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = parseUtc(iso);
+  return Number.isNaN(d.getTime()) ? "" : reviewedFormat.format(d);
+}
+
+/** What to show about a reply's sources and limits; null when there is nothing. */
+export function describeSources(metadata: MessageMetadata | undefined): SourceNote | null {
+  if (!metadata) return null;
+  const grounding = metadata.grounding;
+  const status = grounding === "sourced" || grounding === "partial" || grounding === "unsourced" ? grounding : null;
+  const citations = status === "unsourced" ? [] : (metadata.citations ?? []).filter((c) => isWebUrl(c.url));
+  const notes: string[] = [];
+  let summary: string | null = null;
+
+  if (status && citations.length) {
+    const publishers = [...new Set(citations.map((c) => c.publisher))];
+    summary = `From approved sources: ${publishers.join(", ")}`;
+    if (status === "partial" && metadata.not_covered) notes.push(metadata.not_covered);
+  } else if (status) {
+    summary = "Not from approved sources";
+    notes.push(UNSOURCED_NOTE);
+  }
+  // A safety-flagged reply already opens with "talk to a professional".
+  const flagged = Boolean(metadata.safety_level) && metadata.safety_level !== "none";
+  if (metadata.personal_health_question && !flagged) notes.push(PERSONAL_NOTE);
+
+  if (!summary && !notes.length) return null;
+  return {
+    status,
+    summary,
+    citations,
+    notes,
+    announcement: [summary && `${summary}.`, ...notes].filter(Boolean).join(" "),
+  };
+}

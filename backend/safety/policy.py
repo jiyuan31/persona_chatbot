@@ -1,4 +1,10 @@
-from .models import RuleMatch, SafetyCategory, SafetyClassification, SafetyLevel
+from .models import (
+    PersonAtRisk,
+    RuleMatch,
+    SafetyCategory,
+    SafetyClassification,
+    SafetyLevel,
+)
 
 
 LEVEL_ORDER = {
@@ -60,3 +66,36 @@ def determine_final_level(
         highest_rule.category,
         "rule",
     )
+
+
+def determine_person_at_risk(
+    *,
+    level: SafetyLevel,
+    rule_matches: list[RuleMatch],
+    classification: SafetyClassification,
+    caregiver: bool,
+) -> PersonAtRisk:
+    """Decide who the final safety level is about.
+
+    Rules whose wording names another person ("my mom fell") win at the
+    final level, for every user. Otherwise the classifier decides, but only
+    for caregivers; for everyone else the user is the person at risk.
+    """
+    named = {
+        match.person_at_risk
+        for match in rule_matches
+        if match.person_at_risk is not None and match.level == level
+    }
+    if len(named) > 1:
+        return PersonAtRisk.BOTH
+    if named:
+        person = named.pop()
+        if (
+            caregiver
+            and classification.person_at_risk == PersonAtRisk.BOTH
+        ):
+            return PersonAtRisk.BOTH
+        return person
+    if caregiver:
+        return classification.person_at_risk
+    return PersonAtRisk.USER

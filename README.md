@@ -55,6 +55,15 @@ detail]”**, or turn memory on/off. Memory can also be managed through:
 - `PATCH` and `DELETE /users/me/memories/{memory_id}`
 - `DELETE /users/me/memories` to delete all memories
 
+**Caregivers.** When the profile says the user cares for someone, a memory
+can also be about that person (`subject: "care_recipient"`, migration
+`20261024_12`). Only practical routines and preferences the user stated
+are allowed: no names, conditions, medicines or incidents
+(`backend/memory/policy.py`). They are stored as at least medium
+sensitivity, still need the user's confirmation, are labelled in the
+prompt, are used only while the user is a caregiver, and appear in their
+own section of the memories page.
+
 Every memory API operation is scoped to the authenticated user. Disabling
 memory prevents future extraction and retrieval but preserves saved entries
 for review or deletion. Chat history and conversation summaries remain
@@ -71,6 +80,23 @@ are saved to the selected conversation.
 
 - `GET /conversations` lists the current user's conversations 10 at a time.
 - `GET /conversations/{conversation_id}` returns that user's saved transcript.
+
+## Opening greeting
+
+The assistant speaks first. After the user picks what to do and saved or
+private, the Next.js app shows a greeting from
+`GET /conversations/greeting?session_type=…&local_hour=…&variant=…`, and
+sends the same options as `greeting` in `POST /conversations`, which saves
+that text as the first assistant message (metadata `greeting: true`).
+Conversations are still created on the first message or game, so an
+unused greeting leaves nothing in the history.
+
+Greetings are fixed templates (`backend/conversation/greeting.py`), not
+model output: they use the persona name, the preferred name and the time of
+day, never memories, and fit the session type ("How was your day?" when
+journaling). With *Only when needed* follow-up questions they ask nothing.
+Once the assistant has spoken, the first user turn is no longer treated as
+the greeting stage. The legacy Chainlit app does not send `greeting`.
 
 ## Session types and reflective journaling
 
@@ -164,18 +190,41 @@ safety records outlive a purged conversation.
 
 ## Approved knowledge sources
 
-When a chat message mentions sleep, nutrition, physical activity, or
-hydration, `/chat` searches the approved knowledge base and, if anything
+When a chat message mentions sleep, nutrition, physical activity,
+hydration, or caregiving (caring for someone else: wandering, respite,
+adult day programs, the caregiver's own stress), `/chat` searches the approved knowledge base and, if anything
 matches, adds a `knowledge_sources` entry to the prompt telling the model to
 use only those sources (labelled `S1`, `S2`, …) for health facts. Turns with a
 safety concern skip this step. Source ids the model cites are checked against
 the retrieved sources and returned as `citations` (title, publisher, URL) in
 the `ChatResponse`; unknown ids are dropped.
 
+Each reply also gets a `grounding` state, decided in code
+(`backend/knowledge/grounding.py`), never by the model rating itself:
+
+| State | When | Shown under the reply |
+|---|---|---|
+| `none` | Not a health question (or journaling, a safety concern, the activity flow) | Nothing |
+| `sourced` | A health question answered with at least one valid citation | "From approved sources: CDC" (opens to title, link, review date) |
+| `partial` | As above, but the model set `not_covered` (what the sources don't cover) | The same, plus that sentence |
+| `unsourced` | A health question with no valid citation | "Not from approved sources" and a note to check with a doctor, pharmacist or official site |
+
+Separately, the analyzer sets `personal_health_question` when the user asks
+what to do about their own (or the care recipient's) medicines, symptoms or
+conditions; the reply then carries a "general information, ask your doctor"
+note. All of this is stored in the assistant message metadata, so it
+reappears when a conversation is reopened, and is read out by the live
+region after the reply.
+
 Search uses PostgreSQL full-text search (`to_tsvector`) on PostgreSQL and a
 term-matching search on SQLite. Both only return resources that are
-`approved`, match the locale (`KNOWLEDGE_LOCALE`, default `ACTIVITY_LOCALE`
-or `en-SG`), and are not past `review_due_at`. On SQLite, chunks from the
+`approved`, match the locale, and are not past `review_due_at`. The locale
+comes from the user's profile country (United States → `en-US`, Singapore
+→ `en-SG`, `backend/user_profile/country.py`); otherwise from
+`KNOWLEDGE_LOCALE` (default `ACTIVITY_LOCALE` or `en-SG`). The same country
+answer picks the emergency and crisis numbers in safety replies (U.S.: 911
+and 988; Singapore: 995, 999 and Samaritans of Singapore 1767; anyone else:
+`DEPLOYMENT_REGION`, which gives no numbers by default). On SQLite, chunks from the
 detected topic are always candidates and are ranked by how many query terms
 they contain.
 
@@ -191,11 +240,32 @@ database in `DATABASE_URL` (default `persona_chatbot.db`), so set
 `DATABASE_URL` to try it on a copy first. Re-running it updates resources by
 `external_id` and replaces their chunks.
 
+### Resource status
+
+Each resource file has a `status`. The database accepts only these four
+values; a typo such as `"aproved"` is rejected when the files are loaded.
+
+| Status | Meaning | Used by `/chat`? |
+|---|---|---|
+| `draft` | Still being written | No |
+| `under_review` | Written; waiting for a person to check it against the source | No |
+| `approved` | Checked and signed off | Yes, until `review_due_at` passes |
+| `retired` | No longer used (source changed, replaced or withdrawn), kept as a record | No |
+
+The usual path is `draft` → `under_review` → `approved` → `retired`. When a
+source changes, move the resource from `approved` back to `under_review`,
+re-check it, and approve it again.
+
+An `approved` resource whose `review_due_at` has passed is skipped by search
+even though its status still says `approved`. The source checker flags it as
+`REVIEW_OVERDUE`; review it again or set it to `retired`.
+
 > **The `*-en-sg.json` samples are placeholders.** The four files in
 > `resources/{activity,local_services,nutrition,sleep}` ending in `-en-sg`
 > use a made-up publisher (“Approved health authority”) and `example.gov`
 > URLs. They are tagged `en-SG`, so with `KNOWLEDGE_LOCALE=en-US` they are
-> never used.
+> never used. They are still marked `approved`; set them to `retired` (or
+> delete them) before any study use.
 
 ### U.S. resources (`*-en-us.json`)
 
@@ -227,7 +297,9 @@ approves them. To approve a file:
 Keep the NIDDK fluid-limits file approved whenever any other hydration file
 is, so "drink more water" advice always comes with the medical-limit caveat.
 
-Set `KNOWLEDGE_LOCALE=en-US` in `.env` so `/chat` searches these files.
+Set `KNOWLEDGE_LOCALE=en-US` in `.env` so `/chat` searches these files
+for users whose profile names no country (users who chose the United
+States always get them).
 
 ### Checking sources and publishers
 

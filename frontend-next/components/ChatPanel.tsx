@@ -14,10 +14,11 @@ import { api, ApiError } from "@/lib/api";
 import { writeDraft } from "@/lib/drafts";
 import { setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
-import type { ChatInteraction, ChatMessage, ConversationDetail, PrivacyMode, SessionType } from "@/lib/types";
+import type { ChatInteraction, ChatMessage, ConversationDetail, GreetingOptions, PrivacyMode, SessionType } from "@/lib/types";
 import { displayTitle } from "./ConversationListItem";
 import { GamePanel } from "./GamePanel";
 import { LiveAnnouncer } from "./LiveAnnouncer";
+import { describeSources } from "@/lib/grounding";
 import { MemoryOffers } from "./MemoryOffers";
 import { MessageBubble } from "./MessageBubble";
 import { MessageComposer } from "./MessageComposer";
@@ -74,6 +75,12 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
   // ...and before that: what would you like to do?
   const [chosenPurpose, setChosenPurpose] = useState<SessionType | null>(null);
   const sessionType: SessionType = conversationId === null ? (chosenPurpose ?? "talk") : (data?.session_type ?? "talk");
+  // The assistant greets first. The same options preview the greeting on the
+  // empty screen and save it as the first message when the conversation is created.
+  const [greetingOptions] = useState<GreetingOptions>(() => ({
+    local_hour: new Date().getHours(),
+    variant: Math.floor(Math.random() * 1000),
+  }));
 
   // Voice input: allowed by the user's settings and possible in this browser.
   const accessibility = useAccessibilityValues();
@@ -124,7 +131,10 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
     }
     if (lastAssistant && lastAssistant.id !== lastAssistantId.current) {
       lastAssistantId.current = lastAssistant.id;
-      setAnnouncement(`${assistantName} replied: ${lastAssistant.content}`);
+      const sources = describeSources(lastAssistant.metadata);
+      setAnnouncement(
+        `${assistantName} replied: ${lastAssistant.content}${sources ? ` ${sources.announcement}` : ""}`,
+      );
     }
   }, [data, assistantName]);
 
@@ -198,10 +208,11 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
 
   // Lazy creation: the row exists only once there is a first message (or game).
   const createConversation = async () => {
-    const created = await api.createConversation(chosenMode ?? "saved", chosenPurpose ?? "talk");
+    const created = await api.createConversation(chosenMode ?? "saved", chosenPurpose ?? "talk", greetingOptions);
+    const { greeting_message: greetingMessage, ...summary } = created;
     qc.setQueryData<ConversationDetail>(keys.detail(created.id), {
-      ...created,
-      messages: [],
+      ...summary,
+      messages: greetingMessage ? [greetingMessage] : [],
       has_older_messages: false,
     });
     qc.invalidateQueries({ queryKey: keys.lists }); // show it in the sidebar right away
@@ -334,6 +345,18 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
   const title = conversationId === null ? "New conversation" : displayTitle(data?.title ?? null);
   const archived = data?.status === "archived";
   const choosing = conversationId === null && (chosenPurpose === null || chosenMode === null);
+  const greetingPreview = useQuery({
+    queryKey: keys.greeting(sessionType, greetingOptions.local_hour, greetingOptions.variant),
+    queryFn: () => api.greetingPreview(sessionType, greetingOptions),
+    enabled: conversationId === null && !choosing,
+    staleTime: Infinity,
+  });
+  const greetingText = conversationId === null ? greetingPreview.data?.message : undefined;
+  // Read the greeting out once it appears (after the privacy choice).
+  useEffect(() => {
+    if (!greetingText) return;
+    setAnnouncement(`${isPrivate ? "Private session. " : ""}${assistantName} says: ${greetingText}`);
+  }, [greetingText, assistantName, isPrivate]);
   // Reply controls follow the latest reply, never a safety message.
   const lastMessage = data?.messages.filter((m) => m.role !== "system").at(-1);
   const showReplyControls =
@@ -341,6 +364,7 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
     !archived &&
     !sending &&
     lastMessage?.role === "assistant" &&
+    !lastMessage.metadata?.greeting && // nothing to continue yet
     (lastMessage.metadata?.safety_level ?? "none") === "none";
   const justPaused = lastMessage?.role === "assistant" && lastMessage.metadata?.interaction === "pause";
 
@@ -414,7 +438,27 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
               <PrivacyChoice onChoose={choose} recommended={chosenPurpose === "journal" ? "ephemeral" : "saved"} />
             ))}
 
-          {conversationId === null && !choosing && (
+          {conversationId === null && !choosing && greetingText && (
+            <>
+              <MessageBubble
+                message={{
+                  id: "greeting-preview",
+                  role: "assistant",
+                  content: greetingText,
+                  created_at: new Date().toISOString(),
+                  metadata: { greeting: true },
+                }}
+                assistantName={assistantName}
+                avatarUrl={avatarUrl}
+                onRetry={() => {}}
+                onRemove={() => {}}
+              />
+              <p className="greeting-hint">Type your message below to begin.</p>
+            </>
+          )}
+
+          {/* Shown until the greeting loads, or if it cannot be loaded. */}
+          {conversationId === null && !choosing && !greetingText && (
             <div className="empty">
               <p>
                 Hello! I’m {assistantName}.{" "}
@@ -460,7 +504,7 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
             />
           )}
 
-          {sessionType === "journal" && conversationId !== null && data?.messages.some((m) => m.role === "assistant") && (
+          {sessionType === "journal" && conversationId !== null && data?.messages.some((m) => m.role === "assistant" && !m.metadata?.greeting) && (
             <JournalSummaryCard
               key={conversationId}
               conversationId={conversationId}

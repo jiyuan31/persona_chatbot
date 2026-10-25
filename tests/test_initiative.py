@@ -1,6 +1,7 @@
 import asyncio
 
 from backend.gmmar.initiative import (
+    PAUSE_REPLIES,
     PAUSE_REPLY,
     FollowUpFrequency,
     Interaction,
@@ -316,7 +317,9 @@ def test_pause_button_skips_the_classifier_but_other_text_does_not(monkeypatch):
                     user_id="user-a",
                     session=session,
                 )
-            assert result.message == PAUSE_REPLY
+            # A second pause in the same conversation gets a different wording.
+            assert result.message in PAUSE_REPLIES and result.message != PAUSE_REPLY
+            assert "?" not in result.message
             assert classifier.messages == ["I feel awful today"]
         finally:
             await _teardown(main, engine, client)

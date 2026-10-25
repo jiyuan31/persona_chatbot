@@ -17,6 +17,17 @@ export interface ConversationSummary {
   session_type?: SessionType;
 }
 
+/** POST /conversations: the saved opening greeting, when one was asked for. */
+export interface CreatedConversation extends ConversationSummary {
+  greeting_message?: ChatMessage | null;
+}
+
+/** Inputs for the opening greeting (backend/conversation/greeting.py). */
+export interface GreetingOptions {
+  local_hour: number;
+  variant: number;
+}
+
 /** What the user chose to do: talk freely, reflect (journal), ask, or plan a small step. */
 export type SessionType = "talk" | "journal" | "information" | "plan";
 
@@ -78,8 +89,26 @@ export interface ChatMessage {
 /** Reply controls under the assistant's message (backend/gmmar/initiative.py). */
 export type ChatInteraction = "keep_talking" | "suggestions" | "pause";
 
+/** An approved source a reply relied on (backend/knowledge/models.py). */
+export interface KnowledgeCitation {
+  source_id: string;
+  title: string;
+  publisher: string;
+  url: string;
+  reviewed_at?: string | null;
+}
+
+/** How well a reply is backed by approved sources (backend/knowledge/grounding.py). */
+export type Grounding = "none" | "sourced" | "partial" | "unsourced";
+
 export interface MessageMetadata {
   safety_level?: "none" | "caution" | "urgent" | "emergency" | string;
+  /** The assistant's opening message, sent before the user typed. */
+  greeting?: boolean;
+  grounding?: Grounding;
+  citations?: KnowledgeCitation[];
+  not_covered?: string;
+  personal_health_question?: boolean;
   interaction?: ChatInteraction;
   question_policy?: string;
   gmmar_stage?: string | null;
@@ -98,10 +127,15 @@ export interface MessagesPage {
   has_older_messages: boolean;
 }
 
+// Who a memory is about: the user, or (caregivers only) the person they
+// care for. Older responses have no subject; that means "self".
+export type MemorySubject = "self" | "care_recipient";
+
 export interface MemoryCandidate {
   id: string;
   memory_type: string;
   value: string;
+  subject?: MemorySubject;
 }
 
 // Mirrors backend/games/core/models.py.
@@ -161,6 +195,10 @@ export interface ChatResponse {
   needs_escalation: boolean;
   question_policy?: string | null;
   safety_level: string;
+  citations?: KnowledgeCitation[];
+  grounding?: Grounding;
+  not_covered?: string | null;
+  personal_health_question?: boolean;
   memory_candidates: MemoryCandidate[];
   activity: unknown;
   conversation_id: string | null;

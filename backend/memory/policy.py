@@ -3,6 +3,7 @@ import re
 from .models import (
     MemoryCandidate,
     MemorySensitivity,
+    MemorySubject,
     MemoryType,
 )
 
@@ -77,10 +78,63 @@ def memory_value_is_allowed(key: str, value: str) -> bool:
     return True
 
 
-def candidate_is_allowed(candidate: MemoryCandidate) -> bool:
-    """Allow only explicit, low-risk, useful statements for user review."""
+# What a caregiver may have remembered about the person they care for:
+# practical, care-relevant facts ("Gets restless in the late afternoon",
+# "Likes the radio on at bedtime"), never goals or rejected suggestions,
+# which belong to the user.
+CARE_RECIPIENT_MEMORY_TYPES = {
+    MemoryType.STABLE_PREFERENCE,
+    MemoryType.ROUTINE,
+    MemoryType.INTEREST,
+    MemoryType.ACCESSIBILITY_NEED,
+    MemoryType.AVOIDED_TOPIC,
+    MemoryType.TEMPORARY_CONTEXT,
+}
+
+# The care recipient never agreed to be remembered, so no conditions
+# (the profile already has coarse ones) and no incidents.
+CARE_RECIPIENT_BLOCKED_PATTERNS = (
+    re.compile(
+        r"\b(?:dementia|alzheimer\w*|parkinson\w*|stroke|cancer|diabet\w*|"
+        r"depress\w*|anxiety|schizophren\w*|bipolar|copd|heart failure|"
+        r"kidney disease|disease|disorder|syndrome)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:fell|falls?|fallen|hospital\w*|ambulance|police|injur\w*|"
+        r"bruis\w*|hit|hits|hitting|violent|aggressive)\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def care_recipient_value_is_allowed(value: str) -> bool:
+    return not any(
+        pattern.search(value)
+        for pattern in CARE_RECIPIENT_BLOCKED_PATTERNS
+    )
+
+
+def candidate_is_allowed(
+    candidate: MemoryCandidate,
+    *,
+    caregiver: bool = False,
+) -> bool:
+    """Allow only explicit, low-risk, useful statements for user review.
+
+    A memory about the person the user cares for is only possible for
+    caregivers, and only for practical, care-relevant facts.
+    """
     if not memory_value_is_allowed(candidate.key, candidate.value):
         return False
+
+    if candidate.subject == MemorySubject.CARE_RECIPIENT:
+        if not caregiver:
+            return False
+        if candidate.memory_type not in CARE_RECIPIENT_MEMORY_TYPES:
+            return False
+        if not care_recipient_value_is_allowed(candidate.value):
+            return False
 
     if candidate.sensitivity == MemorySensitivity.HIGH:
         return False

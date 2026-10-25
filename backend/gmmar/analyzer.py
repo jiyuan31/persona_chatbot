@@ -3,7 +3,8 @@ from typing import Any
 
 from ..llm.models import LLMTask
 from ..llm.router import ModelRouter
-from .models import ConversationState, TurnAnalysis
+from ..user_profile.renderer import render_user_profile
+from .models import ConversationState, Subject, TurnAnalysis
 
 
 ANALYSIS_SYSTEM_INSTRUCTION = """
@@ -28,7 +29,73 @@ Important:
 - Set possible_safety_concern to true for possible urgent medical
   symptoms, immediate danger, self-harm, abuse, a serious fall,
   loss of consciousness, or a medication emergency.
+
+Health topics (used to look up approved health sources):
+- Set health_topics to the topics the user is asking about or describing
+  for their own health, or the health of a person they care for:
+  - "sleep": sleeping, waking at night, tiredness from poor sleep, naps;
+  - "nutrition": food, meals, appetite, diet, salt, sugar, vitamins;
+  - "physical_activity": exercise, walking, strength, balance, stretching;
+  - "hydration": drinking water or fluids, thirst, fluid limits;
+  - "caregiving": caring for someone else (for example with dementia):
+    wandering, agitation or late-day confusion, daily care, respite,
+    adult day programs, finding local help, or the caregiver's own
+    stress and need for a break.
+- Use recent conversation for follow-ups: after a question about sleep,
+  "what about at night?" is still "sleep".
+- Leave health_topics empty when a word only looks related, e.g. "watering
+  the plants", "walking the dog", "dinner with my daughter", "balance my
+  checkbook", or when the user is only greeting or chatting.
+- Also leave it empty when the current message adds nothing about health,
+  even right after a health question: "thanks, that helps", "okay",
+  "good to know", "bye".
+- When health_topics is not empty, set knowledge_query to a short,
+  standalone search query in English that includes context from earlier
+  turns, e.g. "waking up at night sleep tips". Otherwise leave it empty.
+- Set personal_health_question to true when the user asks what they (or
+  the person they care for) should do about specific medicines, symptoms,
+  test results or a diagnosed condition, e.g. "should I take less of my
+  blood pressure pill?" or "is this rash serious?". General questions such
+  as "how much water should older adults drink?" are false.
 """
+
+CAREGIVER_SUBJECT_INSTRUCTION = """
+CAREGIVER CONTEXT
+The user is a caregiver. Set subject to who the current message is about:
+- "self": the user's own feelings, health, or situation, including their
+  own stress or tiredness from caregiving;
+- "care_recipient": the person they care for (described in the profile
+  below), e.g. "Mom fell", "she won't eat", "he keeps forgetting";
+- "both": clearly both of them;
+- "unclear": you cannot tell, e.g. "he" or "she" with no earlier mention
+  of who that is. Do not guess.
+Use the profile and recent conversation to resolve names such as "Mom" or
+pronouns such as "she".
+"""
+
+# Profile fields the analyzer and safety classifier need to resolve "who".
+CAREGIVER_PROFILE_KEYS = {
+    "caregiver_role",
+    "care_recipient_relationship",
+    "care_recipient_living",
+}
+
+
+def caregiver_profile_context(
+    user_profile_values: dict[str, Any] | None,
+) -> str | None:
+    """Return the caregiver part of the profile, or None for non-caregivers."""
+    if not user_profile_values or user_profile_values.get(
+        "caregiver_role"
+    ) not in ("caregiver", "both"):
+        return None
+    try:
+        return render_user_profile(
+            user_profile_values,
+            allowed_keys=CAREGIVER_PROFILE_KEYS,
+        )
+    except ValueError:
+        return None
 
 
 class TurnAnalyzer:
@@ -47,8 +114,19 @@ class TurnAnalyzer:
         user_message: str,
         state: ConversationState,
         recent_history: list[dict[str, Any]],
+        caregiver_context: str | None = None,
     ) -> TurnAnalysis:
-        """Classify the current user turn and return a structured analysis payload."""
+        """Classify the current user turn and return a structured analysis payload.
+
+        Only caregivers are asked who the turn is about: ``caregiver_context``
+        is ``caregiver_profile_context(profile)``, rendered once per turn by
+        the caller. Without it ``subject`` is always "self".
+        """
+        system_instruction = ANALYSIS_SYSTEM_INSTRUCTION
+        if caregiver_context is not None:
+            system_instruction += (
+                CAREGIVER_SUBJECT_INSTRUCTION + "\n" + caregiver_context
+            )
         prompt = f"""
 CONVERSATION STATE
 {state.model_dump_json()}
@@ -67,8 +145,11 @@ Classify the current user message.
         routed = await self.router.generate_structured(
             task=LLMTask.GMMAR_ANALYSIS,
             contents=prompt,
-            system_instruction=ANALYSIS_SYSTEM_INSTRUCTION,
+            system_instruction=system_instruction,
             temperature=0.0,
             response_schema=TurnAnalysis,
         )
-        return routed.value
+        analysis = routed.value
+        if caregiver_context is None and analysis.subject != Subject.SELF:
+            analysis = analysis.model_copy(update={"subject": Subject.SELF})
+        return analysis
