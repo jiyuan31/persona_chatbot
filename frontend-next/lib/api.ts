@@ -5,6 +5,7 @@ import type {
   ChatInteraction,
   ChatResponse,
   ConversationDetail,
+  ConversationFocus,
   ConversationList,
   ConversationSummary,
   CreatedConversation,
@@ -29,6 +30,7 @@ import type {
   SessionUser,
   SpeechTranscript,
 } from "./types";
+import { readEvents } from "./sse";
 
 export class ApiError extends Error {
   constructor(
@@ -65,17 +67,57 @@ async function request<T>(path: string, init: RequestInit = {}, retried = false)
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    const detail = body?.detail;
-    const retryAfter = Number(res.headers.get("retry-after")) || undefined;
-    throw new ApiError(
-      res.status,
-      typeof detail === "object" && detail ? detail.code : undefined,
-      typeof detail === "object" && detail ? detail.message : detail,
-      retryAfter,
-      detail,
-    );
+    throw apiError(res.status, body?.detail, Number(res.headers.get("retry-after")) || undefined);
   }
   return res.status === 204 ? (undefined as T) : res.json();
+}
+
+function apiError(status: number, detail: unknown, retryAfter?: number) {
+  const fields = typeof detail === "object" && detail ? (detail as { code?: string; message?: string }) : null;
+  return new ApiError(
+    status,
+    fields ? fields.code : undefined,
+    fields ? fields.message : (detail as string | undefined),
+    retryAfter,
+    detail,
+  );
+}
+
+/**
+ * POST /chat/stream: `onText` gets checked reply text as it is written; the
+ * result is the same as /chat's, and its message replaces the streamed text.
+ */
+async function streamChat(body: object, onText: (text: string) => void): Promise<ChatResponse> {
+  const res = await fetch("/api/chat/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-pb-client": "1" },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401) {
+    await fetch("/api/session", { method: "POST" });
+    throw new SessionReplacedError(
+      401,
+      "SESSION_REPLACED",
+      "Your session expired and was refreshed. Please try again.",
+    );
+  }
+  if (!res.ok || !res.body) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw apiError(res.status, errorBody?.detail, Number(res.headers.get("retry-after")) || undefined);
+  }
+  let result: ChatResponse | null = null;
+  let failure: ApiError | null = null;
+  await readEvents(res.body, ({ event, data }) => {
+    if (event === "delta") onText((data as { text: string }).text);
+    else if (event === "done") result = data as ChatResponse;
+    else if (event === "error") {
+      const { status, detail } = data as { status: number; detail: unknown };
+      failure = apiError(status, detail);
+    }
+  });
+  if (failure) throw failure;
+  if (!result) throw new ApiError(0, undefined, "The reply was interrupted.");
+  return result;
 }
 
 const enc = encodeURIComponent;
@@ -100,15 +142,16 @@ export const api = {
     privacyMode: PrivacyMode = "saved",
     sessionType: SessionType = "talk",
     greeting: GreetingOptions | null = null,
+    focus: ConversationFocus = "self",
   ) =>
     request<CreatedConversation>("/conversations", {
       method: "POST",
-      body: JSON.stringify({ privacy_mode: privacyMode, session_type: sessionType, greeting }),
+      body: JSON.stringify({ privacy_mode: privacyMode, session_type: sessionType, greeting, focus }),
     }),
   /** The greeting for the empty new-conversation screen; the same options save it on create. */
-  greetingPreview: (sessionType: SessionType, greeting: GreetingOptions) =>
+  greetingPreview: (sessionType: SessionType, greeting: GreetingOptions, focus: ConversationFocus = "self") =>
     request<{ message: string }>(
-      `/conversations/greeting?session_type=${sessionType}&local_hour=${greeting.local_hour}&variant=${greeting.variant}`,
+      `/conversations/greeting?session_type=${sessionType}&local_hour=${greeting.local_hour}&variant=${greeting.variant}&focus=${focus}`,
     ),
   /** A private summary for the user to read; the server does not store it. */
   journalSummary: (conversationId: string) =>
@@ -146,10 +189,10 @@ export const api = {
   deleteConversation: (id: string) =>
     request<void>(`/conversations/${enc(id)}`, { method: "DELETE" }),
   games: () => request<{ games: GameDefinition[] }>("/games"),
-  startGame: (gameId: string, conversationId: string) =>
+  startGame: (gameId: string, conversationId: string, preferences: Record<string, unknown> = {}) =>
     request<GameSession>(`/games/${enc(gameId)}/sessions`, {
       method: "POST",
-      body: JSON.stringify({ conversation_id: conversationId, preferences: {} }),
+      body: JSON.stringify({ conversation_id: conversationId, preferences }),
     }),
   gameSession: (sessionId: string) => request<GameSession>(`/game-sessions/${enc(sessionId)}`),
   gameAction: (sessionId: string, action: GameAction) =>
@@ -194,6 +237,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ conversation_id: conversationId, message, ...(interaction ? { interaction } : {}) }),
     }),
+  streamMessage: (
+    conversationId: string,
+    message: string,
+    interaction: ChatInteraction | undefined,
+    onText: (text: string) => void,
+  ) => streamChat({ conversation_id: conversationId, message, ...(interaction ? { interaction } : {}) }, onText),
   savePersona: (values: Record<string, PersonaFieldValue>) =>
     request<{ values: Record<string, PersonaFieldValue> }>("/users/me/persona", {
       method: "PUT",

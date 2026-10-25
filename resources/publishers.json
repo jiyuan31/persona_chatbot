@@ -78,7 +78,7 @@
     },
     {
       "name": "U.S. National Institute on Aging (NIA), NIH",
-      "domains": ["nia.nih.gov"],
+      "domains": ["nia.nih.gov", "alzheimers.gov"],
       "kind": "U.S. federal research institute (part of NIH, HHS)",
       "mission_url": "https://www.nia.nih.gov/about",
       "funding": "U.S. federal government budget (NIH).",

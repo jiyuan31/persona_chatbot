@@ -1,5 +1,5 @@
 import os
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -160,8 +160,13 @@ class ChatbotService:
         interaction: Interaction | None = None,
         early_analysis: Awaitable[TurnAnalysis] | None = None,
         caregiver_context: str | None = None,
+        on_text: Callable[[str], Awaitable[None]] | None = None,
+        support_nudge: bool = False,
     ) -> ChatResponse:
-        """Generate the next assistant response using the persona, profile, and conversation history."""
+        """Generate the next assistant response using the persona, profile, and conversation history.
+
+        ``on_text`` receives checked reply text as it is written (GMMAR path only).
+        """
         if user_id and conversation_id:
             instruction_parts = [
                 render_persona_instruction(agent_persona_values)
@@ -192,11 +197,13 @@ class ChatbotService:
                 ),
                 interaction=interaction,
                 caregiver_context=caregiver_context,
+                support_nudge=support_nudge,
                 **(
                     {"early_analysis": early_analysis}
                     if early_analysis is not None
                     else {}
                 ),
+                **({"on_text": on_text} if on_text is not None else {}),
             )
 
             return ChatResponse(
@@ -208,6 +215,8 @@ class ChatbotService:
                 question_policy=result.question_policy,
                 subject=result.analysis.subject.value,
                 caregiver_check_in=result.caregiver_check_in,
+                affect=result.affect,
+                analysis_unavailable=result.analysis_unavailable,
                 suggestions=[
                     suggestion.model_dump(mode="json")
                     for suggestion in result.suggestions

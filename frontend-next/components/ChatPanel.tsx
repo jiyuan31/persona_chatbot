@@ -14,7 +14,16 @@ import { api, ApiError } from "@/lib/api";
 import { writeDraft } from "@/lib/drafts";
 import { setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
-import type { ChatInteraction, ChatMessage, ConversationDetail, GreetingOptions, PrivacyMode, SessionType } from "@/lib/types";
+import { conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
+import type {
+  ChatInteraction,
+  ChatMessage,
+  ConversationDetail,
+  ConversationFocus,
+  GreetingOptions,
+  PrivacyMode,
+  SessionType,
+} from "@/lib/types";
 import { displayTitle } from "./ConversationListItem";
 import { GamePanel } from "./GamePanel";
 import { LiveAnnouncer } from "./LiveAnnouncer";
@@ -28,6 +37,24 @@ import { ReplyControls } from "./ReplyControls";
 import { PurposeChoice } from "./SessionStart";
 
 const NEAR_BOTTOM_PX = 120;
+
+/** Decorative: the button's text names the action. Uses currentColor so it follows contrast settings. */
+function GameControllerIcon() {
+  return (
+    <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M7 6h10a5 5 0 0 1 4.9 4l1 5.2a2.6 2.6 0 0 1-4.5 2.2L16 15.5H8l-2.4 1.9a2.6 2.6 0 0 1-4.5-2.2l1-5.2A5 5 0 0 1 7 6Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M8 9v4M6 11h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="15.5" cy="10" r="1.3" fill="currentColor" />
+      <circle cx="17.8" cy="12.6" r="1.3" fill="currentColor" />
+    </svg>
+  );
+}
 
 const GAME_COMMANDS = new Set(["games", "play a game", "play games"]);
 const RESUME_COMMANDS = new Set(["resume game", "continue game"]);
@@ -75,6 +102,11 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
   // ...and before that: what would you like to do?
   const [chosenPurpose, setChosenPurpose] = useState<SessionType | null>(null);
   const sessionType: SessionType = conversationId === null ? (chosenPurpose ?? "talk") : (data?.session_type ?? "talk");
+  // Caregivers can start with "Help caring for someone" (focus "care").
+  const [chosenFocus, setChosenFocus] = useState<ConversationFocus>("self");
+  const focus: ConversationFocus = conversationId === null ? chosenFocus : (data?.focus ?? "self");
+  const profile = useQuery({ queryKey: keys.profile, queryFn: api.profile, staleTime: 5 * 60_000 });
+  const caregiver = isCaregiver(profile.data?.values);
   // The assistant greets first. The same options preview the greeting on the
   // empty screen and save it as the first message when the conversation is created.
   const [greetingOptions] = useState<GreetingOptions>(() => ({
@@ -124,7 +156,8 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
   // --- announce replies (never history) --------------------------------------
   useEffect(() => {
     if (!data) return;
-    const lastAssistant = [...data.messages].reverse().find((m) => m.role === "assistant");
+    // A reply still being written is read out once, when it is final.
+    const lastAssistant = [...data.messages].reverse().find((m) => m.role === "assistant" && !m.metadata?.streaming);
     if (lastAssistantId.current === undefined) {
       lastAssistantId.current = lastAssistant?.id ?? null; // baseline: existing history is not read out
       return;
@@ -146,12 +179,15 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
   }, []);
 
   const messageCount = data?.messages.length ?? 0;
+  // The reply being written, if any; it grows without adding messages.
+  const streamingReply = data?.messages.find((m) => m.metadata?.streaming);
+  const streamedLength = streamingReply?.content.length ?? 0;
   const prepending = useRef(false);
   useLayoutEffect(() => {
     if (prepending.current) return; // keep position while older messages load
     if (nearBottom.current) scrollToBottom();
     else if (messageCount) setShowJump(true);
-  }, [messageCount, sending, scrollToBottom]);
+  }, [messageCount, sending, streamedLength, scrollToBottom]);
 
   const onScroll = () => {
     const el = scroller.current;
@@ -208,7 +244,12 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
 
   // Lazy creation: the row exists only once there is a first message (or game).
   const createConversation = async () => {
-    const created = await api.createConversation(chosenMode ?? "saved", chosenPurpose ?? "talk", greetingOptions);
+    const created = await api.createConversation(
+      chosenMode ?? "saved",
+      chosenPurpose ?? "talk",
+      greetingOptions,
+      chosenFocus,
+    );
     const { greeting_message: greetingMessage, ...summary } = created;
     qc.setQueryData<ConversationDetail>(keys.detail(created.id), {
       ...summary,
@@ -344,10 +385,15 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
   const notFound = (detail.error as ApiError | null)?.status === 404;
   const title = conversationId === null ? "New conversation" : displayTitle(data?.title ?? null);
   const archived = data?.status === "archived";
+  // Who the conversation is about (caregiver mode); null for everyone else.
+  const aboutLabel = conversationAboutLabel(
+    conversationId === null && chosenPurpose === null ? undefined : focus,
+    caregiver ? data?.messages : undefined,
+  );
   const choosing = conversationId === null && (chosenPurpose === null || chosenMode === null);
   const greetingPreview = useQuery({
-    queryKey: keys.greeting(sessionType, greetingOptions.local_hour, greetingOptions.variant),
-    queryFn: () => api.greetingPreview(sessionType, greetingOptions),
+    queryKey: keys.greeting(sessionType, greetingOptions.local_hour, greetingOptions.variant, focus),
+    queryFn: () => api.greetingPreview(sessionType, greetingOptions, focus),
     enabled: conversationId === null && !choosing,
     staleTime: Infinity,
   });
@@ -374,11 +420,15 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
         <Link className="btn back-link" href="/chat">
           ← Conversations
         </Link>
-        <h2 ref={heading} tabIndex={-1}>
-          {title}
-        </h2>
+        <div className="panel-title">
+          <h2 ref={heading} tabIndex={-1}>
+            {title}
+          </h2>
+          {aboutLabel && <p className="about-label">{aboutLabel}</p>}
+        </div>
         {!game && !notFound && !archived && !choosing && (conversationId === null || data) && (
           <button className="btn header-action" onClick={() => openGames()}>
+            <GameControllerIcon />
             Play a game
           </button>
         )}
@@ -433,7 +483,13 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
 
           {choosing &&
             (chosenPurpose === null ? (
-              <PurposeChoice onChoose={setChosenPurpose} />
+              <PurposeChoice
+                showCare={caregiver}
+                onChoose={(type, chosen) => {
+                  setChosenFocus(chosen);
+                  setChosenPurpose(type);
+                }}
+              />
             ) : (
               <PrivacyChoice onChoose={choose} recommended={chosenPurpose === "journal" ? "ephemeral" : "saved"} />
             ))}
@@ -514,7 +570,7 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
             />
           )}
 
-          {sending && (
+          {sending && !streamingReply && (
             <p className="thinking" role="status">
               Thinking… {thinkingSeconds}s
             </p>

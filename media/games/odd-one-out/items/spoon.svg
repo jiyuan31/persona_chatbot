@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A metal spoon">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <ellipse cx="120" cy="76" rx="30" ry="40" fill="#b8c2cc"/>
+  <ellipse cx="112" cy="66" rx="10" ry="16" fill="#e3e8ec"/>
+  <rect x="112" y="110" width="16" height="98" rx="8" fill="#9aa5b1"/>
+</svg>

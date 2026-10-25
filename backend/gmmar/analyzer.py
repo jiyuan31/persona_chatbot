@@ -81,21 +81,35 @@ CAREGIVER_PROFILE_KEYS = {
 }
 
 
+CARE_FOCUS_NOTE = (
+    "\n- The user started this conversation to get help caring for "
+    "someone. Expect messages to be about the person they care for, "
+    "unless the user is clearly talking about themself."
+)
+
+
 def caregiver_profile_context(
     user_profile_values: dict[str, Any] | None,
+    *,
+    care_focus: bool = False,
 ) -> str | None:
-    """Return the caregiver part of the profile, or None for non-caregivers."""
+    """Return the caregiver part of the profile, or None for non-caregivers.
+
+    ``care_focus`` (a "Help caring for someone" conversation) only sets the
+    expected subject; every message is still checked on its own.
+    """
     if not user_profile_values or user_profile_values.get(
         "caregiver_role"
     ) not in ("caregiver", "both"):
         return None
     try:
-        return render_user_profile(
+        context = render_user_profile(
             user_profile_values,
             allowed_keys=CAREGIVER_PROFILE_KEYS,
         )
     except ValueError:
         return None
+    return context + CARE_FOCUS_NOTE if care_focus else context
 
 
 class TurnAnalyzer:

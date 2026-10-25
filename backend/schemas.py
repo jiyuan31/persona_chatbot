@@ -75,6 +75,8 @@ class ConversationSummary(BaseModel):
     # Private sessions only: when the conversation will be permanently deleted.
     expires_at: datetime | None = None
     session_type: Literal["talk", "journal", "information", "plan"] = "talk"
+    # "care": started with "Help caring for someone" (caregiver mode).
+    focus: Literal["self", "care"] = "self"
 
 
 class ConversationHistoryResponse(BaseModel):
@@ -113,6 +115,8 @@ class ConversationCreateRequest(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     privacy_mode: Literal["saved", "ephemeral"] = "saved"
     session_type: Literal["talk", "journal", "information", "plan"] = "talk"
+    # "care": the user is a caregiver and wants help caring for someone.
+    focus: Literal["self", "care"] = "self"
     # When set, the assistant's greeting is saved as the first message.
     greeting: GreetingOptions | None = None
 
@@ -166,7 +170,8 @@ class ChatResponse(BaseModel):
     journal_adjustments: list[str] = Field(default_factory=list)
     # What the first draft repeated from recent replies and whether the one
     # retry fixed it (also stored in the message metadata for evaluation).
-    repetition_adjustments: list[str] = Field(default_factory=list)
+    # None when the check did not run (pause, safety and game replies).
+    repetition_adjustments: list[str] | None = None
     # Whether a follow-up question was allowed this turn and why
     # ("allowed", "blocked:venting", "blocked:pause", ...), for evaluation.
     question_policy: str | None = None
@@ -176,6 +181,14 @@ class ChatResponse(BaseModel):
     # Whether the reply checked on the caregiver themself ("question" or
     # "statement"; see gmmar/caregiving.py). Stored in the message metadata.
     caregiver_check_in: str | None = None
+    # The user's mood this turn ("worried", "tired", ...), and caregiver
+    # strain (gmmar/caregiving.py, phase 6). Stored in the message metadata.
+    affect: str | None = None
+    caregiver_strain: bool = False
+    support_nudge: str | None = None
+    # The turn analysis failed and a neutral default was used (see
+    # GMMAROrchestrator.respond). Stored in the message metadata.
+    analysis_unavailable: bool = False
     # Additive fields so the client does not need to refetch the conversation.
     conversation_id: str | None = None
     conversation_title: str | None = None

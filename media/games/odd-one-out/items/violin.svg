@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A violin with its bow">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M56 206 L196 50" stroke="#6b4a2e" stroke-width="6" stroke-linecap="round"/>
+  <path d="M62 206 L200 54" stroke="#e8dcc4" stroke-width="3" stroke-linecap="round"/>
+  <rect x="113" y="30" width="14" height="66" rx="5" fill="#3b2a1e"/>
+  <circle cx="120" cy="30" r="10" fill="#3b2a1e"/>
+  <path d="M120 82 C150 82 154 104 144 120 C140 126 140 132 146 140 C164 162 150 200 120 200 C90 200 76 162 94 140 C100 132 100 126 96 120 C86 104 90 82 120 82 Z" fill="#a8532a"/>
+  <path d="M104 138 C98 146 100 156 106 160 M136 138 C142 146 140 156 134 160" fill="none" stroke="#3b2a1e" stroke-width="4" stroke-linecap="round"/>
+  <path d="M116 90 V186 M124 90 V186" stroke="#e8dcc4" stroke-width="2"/>
+  <rect x="108" y="184" width="24" height="6" rx="2" fill="#3b2a1e"/>
+</svg>

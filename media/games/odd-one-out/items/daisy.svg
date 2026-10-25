@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A white daisy">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M120 150 V206" stroke="#5f9a59" stroke-width="8" stroke-linecap="round"/>
+  <g fill="#ffffff" stroke="#d9d2c5" stroke-width="3">
+    <ellipse cx="120" cy="66" rx="15" ry="30"/>
+    <ellipse cx="120" cy="66" rx="15" ry="30" transform="rotate(45 120 104)"/>
+    <ellipse cx="120" cy="66" rx="15" ry="30" transform="rotate(90 120 104)"/>
+    <ellipse cx="120" cy="66" rx="15" ry="30" transform="rotate(135 120 104)"/>
+    <ellipse cx="120" cy="66" rx="15" ry="30" transform="rotate(180 120 104)"/>
+    <ellipse cx="120" cy="66" rx="15" ry="30" transform="rotate(225 120 104)"/>
+    <ellipse cx="120" cy="66" rx="15" ry="30" transform="rotate(270 120 104)"/>
+    <ellipse cx="120" cy="66" rx="15" ry="30" transform="rotate(315 120 104)"/>
+  </g>
+  <circle cx="120" cy="104" r="22" fill="#f2c14e"/>
+</svg>

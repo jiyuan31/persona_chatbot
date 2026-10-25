@@ -6,7 +6,7 @@ import { SESSION_COOKIE } from "@/lib/server/session";
 // Only these backend paths are reachable from the browser.
 const ALLOWED = [
   /^conversations(\/.*)?$/,
-  /^chat$/,
+  /^chat(\/stream)?$/,
   /^users\/me(\/.*)?$/,
   /^(persona|user-profile|accessibility)\/schema$/,
   /^avatars\/catalog$/,
@@ -40,6 +40,9 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   };
   const retryAfter = upstream.headers.get("retry-after");
   if (retryAfter) responseHeaders["retry-after"] = retryAfter;
+  // Streamed replies: "no-transform" also stops compression from buffering them.
+  const cacheControl = upstream.headers.get("cache-control");
+  if (cacheControl) responseHeaders["cache-control"] = cacheControl;
   const res = new NextResponse(upstream.status === 204 ? null : upstream.body, {
     status: upstream.status,
     headers: responseHeaders,

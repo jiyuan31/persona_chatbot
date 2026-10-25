@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A bright sun">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g stroke="#f2a93b" stroke-width="12" stroke-linecap="round">
+    <path d="M120 30 V54 M120 186 V210 M30 120 H54 M186 120 H210"/>
+    <path d="M56 56 L73 73 M167 167 L184 184 M184 56 L167 73 M73 167 L56 184"/>
+  </g>
+  <circle cx="120" cy="120" r="46" fill="#f2c14e"/>
+</svg>

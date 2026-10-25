@@ -10,6 +10,13 @@ class CircuitState:
 
 
 class CircuitBreaker:
+    """Skips a model after repeated failures, separately for each task.
+
+    Tasks are counted apart so that, for example, the safety check and the
+    turn analysis failing on the same model at once do not also block that
+    model for memory extraction and summaries.
+    """
+
     def __init__(
         self,
         *,
@@ -22,12 +29,12 @@ class CircuitBreaker:
             raise ValueError("cooldown_seconds must be positive.")
         self.failure_threshold = failure_threshold
         self.cooldown_seconds = cooldown_seconds
-        self._states: dict[tuple[str, str], CircuitState] = {}
+        self._states: dict[tuple[str | None, str, str], CircuitState] = {}
         self._lock = asyncio.Lock()
 
-    async def is_available(self, *, provider: str, model: str) -> bool:
+    async def is_available(self, *, provider: str, model: str, task: str | None = None) -> bool:
         async with self._lock:
-            state = self._states.get((provider, model))
+            state = self._states.get((task, provider, model))
             if state is None:
                 return True
             if state.open_until == 0.0:
@@ -38,9 +45,22 @@ class CircuitBreaker:
                 return True
             return False
 
-    async def record_success(self, *, provider: str, model: str) -> None:
+    async def record_success(self, *, provider: str, model: str, task: str | None = None) -> None:
         async with self._lock:
-            self._states[(provider, model)] = CircuitState()
+            self._states[(task, provider, model)] = CircuitState()
+
+    async def open(
+        self,
+        *,
+        provider: str,
+        model: str,
+        seconds: float,
+        task: str | None = None,
+    ) -> None:
+        """Skip the model for ``seconds`` right away (e.g. it does not exist)."""
+        async with self._lock:
+            state = self._states.setdefault((task, provider, model), CircuitState())
+            state.open_until = time.monotonic() + max(0.0, seconds)
 
     async def record_failure(
         self,
@@ -48,10 +68,11 @@ class CircuitBreaker:
         provider: str,
         model: str,
         cooldown_override: float | None = None,
+        task: str | None = None,
     ) -> None:
         async with self._lock:
             state = self._states.setdefault(
-                (provider, model),
+                (task, provider, model),
                 CircuitState(),
             )
             state.consecutive_failures += 1

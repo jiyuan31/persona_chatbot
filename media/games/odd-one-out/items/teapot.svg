@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A terracotta teapot">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M64 120 C34 120 34 168 66 166" fill="none" stroke="#b5583f" stroke-width="12" stroke-linecap="round"/>
+  <path d="M164 140 C182 136 192 118 206 96" fill="none" stroke="#e07a5f" stroke-width="16" stroke-linecap="round"/>
+  <ellipse cx="116" cy="146" rx="56" ry="48" fill="#e07a5f"/>
+  <ellipse cx="116" cy="102" rx="34" ry="10" fill="#b5583f"/>
+  <circle cx="116" cy="88" r="9" fill="#b5583f"/>
+  <path d="M84 140 C84 124 94 114 108 110" fill="none" stroke="#f2a98f" stroke-width="7" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Three blue circles and one red triangle">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="40" y="40" width="72" height="72" rx="14" fill="#ffffff" stroke="#e3d6c4" stroke-width="3"/>
+  <rect x="128" y="40" width="72" height="72" rx="14" fill="#ffffff" stroke="#e3d6c4" stroke-width="3"/>
+  <rect x="40" y="128" width="72" height="72" rx="14" fill="#ffffff" stroke="#e3d6c4" stroke-width="3"/>
+  <rect x="128" y="128" width="72" height="72" rx="14" fill="#fff8e1" stroke="#f2c14e" stroke-width="7"/>
+  <circle cx="76" cy="76" r="22" fill="#77a9d0"/>
+  <circle cx="164" cy="76" r="22" fill="#77a9d0"/>
+  <circle cx="76" cy="164" r="22" fill="#77a9d0"/>
+  <path d="M164 141l25 43h-50Z" fill="#e65353" stroke="#e65353" stroke-width="6" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A yellow banana">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M40 120 C64 212 196 206 206 88 C198 76 182 78 178 92 C170 158 108 176 64 112 Z" fill="#f2c94c" stroke="#c99a2e" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M72 140 C102 170 150 168 176 130" fill="none" stroke="#f7dd7e" stroke-width="8" stroke-linecap="round"/>
+  <path d="M199 92 L204 66 L218 70 L210 94 Z" fill="#7a5a3a"/>
+  <circle cx="44" cy="120" r="7" fill="#6b4f2a"/>
+</svg>

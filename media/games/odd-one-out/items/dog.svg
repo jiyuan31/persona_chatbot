@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A brown dog's face">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <ellipse cx="66" cy="112" rx="22" ry="44" transform="rotate(16 66 112)" fill="#8a5d34"/>
+  <ellipse cx="174" cy="112" rx="22" ry="44" transform="rotate(-16 174 112)" fill="#8a5d34"/>
+  <circle cx="120" cy="120" r="58" fill="#c48a54"/>
+  <ellipse cx="120" cy="150" rx="32" ry="24" fill="#ecd3b3"/>
+  <circle cx="98" cy="110" r="7" fill="#1f2933"/>
+  <circle cx="142" cy="110" r="7" fill="#1f2933"/>
+  <ellipse cx="120" cy="138" rx="12" ry="9" fill="#1f2933"/>
+  <path d="M120 146 V156 M108 158 C114 164 126 164 132 158" fill="none" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+</svg>

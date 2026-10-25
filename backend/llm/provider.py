@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, TypeVar
 
 import httpx
@@ -8,6 +9,8 @@ from pydantic import BaseModel, ValidationError
 
 T = TypeVar("T", bound=BaseModel)
 ModelContents = str | list[str | types.Part | types.Content]
+# Receives the whole text generated so far, each time a chunk arrives.
+TextCallback = Callable[[str], Awaitable[None]]
 
 RETRYABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504}
 NON_RETRYABLE_STATUS_CODES = {400, 401, 403, 404, 422}
@@ -60,6 +63,7 @@ class LLMProvider(Protocol):
         system_instruction: str,
         response_schema: type[T],
         temperature: float,
+        on_text: TextCallback | None = None,
     ) -> T: ...
 
     async def generate_text(
@@ -151,34 +155,74 @@ class GeminiProvider:
         system_instruction: str,
         response_schema: type[T],
         temperature: float,
+        on_text: TextCallback | None = None,
     ) -> T:
+        config = types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            temperature=temperature,
+            response_mime_type="application/json",
+            response_schema=response_schema,
+        )
+        if on_text is not None:
+            text = await self._stream_text(
+                model=model,
+                contents=contents,
+                config=config,
+                on_text=on_text,
+            )
+            return _parse_structured(text, response_schema)
+
         try:
             response = await self.client.aio.models.generate_content(
                 model=model,
                 contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    temperature=temperature,
-                    response_mime_type="application/json",
-                    response_schema=response_schema,
-                ),
+                config=config,
             )
         except Exception as exc:
             raise translate_provider_error(exc) from exc
 
-        try:
-            parsed: Any = getattr(response, "parsed", None)
-            if parsed is not None:
+        parsed: Any = getattr(response, "parsed", None)
+        if parsed is not None:
+            try:
                 return response_schema.model_validate(parsed)
-            if not response.text:
+            except ValidationError as exc:
                 raise InvalidModelOutputError(
-                    "The model returned no structured content."
-                )
-            return response_schema.model_validate_json(response.text)
-        except ValidationError as exc:
-            raise InvalidModelOutputError(
-                "The model returned invalid structured content."
-            ) from exc
+                    "The model returned invalid structured content."
+                ) from exc
+        return _parse_structured(response.text, response_schema)
+
+    async def _stream_text(
+        self,
+        *,
+        model: str,
+        contents: ModelContents,
+        config: types.GenerateContentConfig,
+        on_text: TextCallback,
+    ) -> str:
+        """Collect a streamed reply, passing the text so far to ``on_text``.
+
+        Only provider errors are translated: an error raised by ``on_text``
+        is not a model failure and must not move the request to another model.
+        """
+        try:
+            stream = await self.client.aio.models.generate_content_stream(
+                model=model,
+                contents=contents,
+                config=config,
+            )
+        except Exception as exc:
+            raise translate_provider_error(exc) from exc
+        text = ""
+        while True:
+            try:
+                chunk = await anext(stream)
+            except StopAsyncIteration:
+                return text
+            except Exception as exc:
+                raise translate_provider_error(exc) from exc
+            if chunk.text:
+                text += chunk.text
+                await on_text(text)
 
     async def generate_text(
         self,
@@ -204,3 +248,16 @@ class GeminiProvider:
                 "The model returned no text."
             )
         return text
+
+
+def _parse_structured(text: str | None, response_schema: type[T]) -> T:
+    if not text:
+        raise InvalidModelOutputError(
+            "The model returned no structured content."
+        )
+    try:
+        return response_schema.model_validate_json(text)
+    except ValidationError as exc:
+        raise InvalidModelOutputError(
+            "The model returned invalid structured content."
+        ) from exc

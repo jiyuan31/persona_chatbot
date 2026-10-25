@@ -19,7 +19,11 @@ export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, o
   const caution = !isUser && m.metadata?.safety_level && m.metadata.safety_level !== "none";
   const thumb = mediaUrl(avatarUrl);
   return (
-    <article className={`bubble ${isUser ? "user" : "assistant"}${caution ? " caution" : ""}`}>
+    <article
+      className={`bubble ${isUser ? "user" : "assistant"}${caution ? " caution" : ""}`}
+      // Still being written: assistive technology waits for the final reply.
+      aria-busy={m.metadata?.streaming || undefined}
+    >
       <div className="who">
         {!isUser && thumb && (
           // eslint-disable-next-line @next/next/no-img-element

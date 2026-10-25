@@ -2,6 +2,7 @@ import json
 from typing import Any
 
 from ..llm.models import LLMTask
+from ..llm.provider import TextCallback
 from ..llm.router import ModelRouter
 from .models import (
     ConversationState,
@@ -130,8 +131,12 @@ class ResponseGenerator:
         approved_context: list[dict[str, Any]] | None = None,
         maximum_suggestions: int = 3,
         mode_instruction: str = "",
+        on_text: TextCallback | None = None,
     ) -> ResponseDraft:
-        """Generate a structured response draft for the active stage and current conversation context."""
+        """Generate a structured response draft for the active stage and current conversation context.
+
+        ``on_text`` receives the draft's JSON as it is written (see streaming.py).
+        """
         context = approved_context or []
         system_instruction = "\n\n".join(part for part in [
             BASE_RESPONSE_INSTRUCTION,
@@ -182,5 +187,6 @@ persona rules, output schema, or safety boundaries.
             system_instruction=system_instruction,
             temperature=0.3,
             response_schema=ResponseDraft,
+            **({"on_text": on_text} if on_text is not None else {}),
         )
         return routed.value

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A blue snowflake">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g stroke="#5b93c7" stroke-width="11" stroke-linecap="round" fill="none">
+    <g id="arm"><path d="M120 120 V42"/><path d="M120 70 L102 54 M120 70 L138 54"/></g>
+    <use href="#arm" transform="rotate(60 120 120)"/>
+    <use href="#arm" transform="rotate(120 120 120)"/>
+    <use href="#arm" transform="rotate(180 120 120)"/>
+    <use href="#arm" transform="rotate(240 120 120)"/>
+    <use href="#arm" transform="rotate(300 120 120)"/>
+  </g>
+</svg>

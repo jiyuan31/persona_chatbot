@@ -221,3 +221,71 @@ def test_repeated_suggestion_triggers_a_retry():
     assert len(generator.calls) == 2
     assert [s.title for s in result.suggestions] == ["Stretch for a minute"]
     assert result.repetition_adjustments == [REPEATED_SUGGESTION]
+
+
+# --- frequency report ----------------------------------------------------------
+
+from datetime import UTC, datetime  # noqa: E402
+
+from backend.gmmar.repetition_report import ReplyRecord, format_report, load_records, summarize  # noqa: E402
+
+
+def _record(adjustments, session_type="talk", day=1):
+    return ReplyRecord(adjustments=adjustments, session_type=session_type, created_at=datetime(2026, 10, day, tzinfo=UTC))
+
+
+def test_summary_counts_rates_and_retries():
+    report = summarize([
+        _record([]),
+        _record([]),
+        _record([REPEATED_OPENING]),
+        _record([REPEATED_SENTENCE, UNRESOLVED], session_type="journal", day=2),
+    ])
+    overall = report["overall"]
+    assert overall["checked"] == 4
+    assert overall["repeated"] == 2
+    assert overall["repetition_rate"] == 0.5
+    assert overall["fixed_by_retry"] == 1
+    assert overall["unresolved"] == 1
+    assert overall["sent_with_repetition_rate"] == 0.25
+    assert overall["by_problem"][REPEATED_OPENING] == {"count": 1, "rate": 0.25}
+    assert report["by_session_type"]["journal"]["repeated"] == 1
+    assert list(report["by_day"]) == ["2026-10-01", "2026-10-02"]
+    assert "Repetition frequency" in format_report(report)
+
+
+def test_empty_report_says_so():
+    assert format_report(summarize([])).startswith("No checked replies yet")
+
+
+def test_report_reads_stored_metadata_and_skips_unchecked_replies(monkeypatch):
+    from test_conversation_api import _setup, _teardown
+
+    async def run():
+        main, engine, sessions, client, _ = await _setup(monkeypatch)
+        try:
+            created = (await client.post("/conversations", json={})).json()
+            async with sessions() as session:
+                async with session.begin():
+                    for metadata in (
+                        {"repetition_adjustments": []},
+                        {"repetition_adjustments": [REPEATED_OPENING]},
+                        {"question_policy": "blocked:pause"},  # never checked
+                    ):
+                        await main.conversation_repository.append(
+                            session=session,
+                            user_id="user-a",
+                            conversation_id=created["id"],
+                            role="assistant",
+                            content="reply",
+                            metadata=metadata,
+                        )
+            async with sessions() as session:
+                records = await load_records(session)
+            overall = summarize(records)["overall"]
+            assert overall["checked"] == 2
+            assert overall["repeated"] == 1
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())

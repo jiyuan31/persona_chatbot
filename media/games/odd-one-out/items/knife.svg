@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A table knife">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M108 34 C134 40 140 84 132 142 H108 Z" fill="#d3dae1" stroke="#9aa5b1" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="104" y="140" width="32" height="68" rx="10" fill="#7a5230"/>
+  <circle cx="120" cy="158" r="4" fill="#c69460"/>
+  <circle cx="120" cy="188" r="4" fill="#c69460"/>
+</svg>

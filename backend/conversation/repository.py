@@ -122,6 +122,7 @@ class ConversationRepository:
         title: str | None = None,
         privacy_mode: ConversationPrivacyMode = ConversationPrivacyMode.SAVED,
         session_type: SessionType = SessionType.TALK,
+        focus: str = "self",
     ) -> Conversation:
         await self.ensure_user(session=session, user_id=user_id)
         if conversation_id is not None:
@@ -142,6 +143,7 @@ class ConversationRepository:
             last_message_at=now,
             privacy_mode=privacy_mode.value,
             session_type=session_type.value,
+            focus=focus,
             expires_at=(
                 private_expiry(now)
                 if privacy_mode == ConversationPrivacyMode.EPHEMERAL
@@ -274,6 +276,34 @@ class ConversationRepository:
             await self.purge(session=session, conversation_id=conversation_id)
         return expired
 
+    async def recent_assistant_metadata(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        since: datetime,
+        limit: int = 30,
+    ) -> list[tuple[dict[str, Any], datetime]]:
+        """Metadata of the user's recent replies in saved conversations, newest first.
+
+        Used to notice caregiver strain over several conversations; private
+        sessions are never included.
+        """
+        result = await session.execute(
+            select(Message.message_metadata, Message.created_at)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(
+                Message.user_id == user_id,
+                Message.role == "assistant",
+                Message.created_at >= since,
+                Conversation.privacy_mode == ConversationPrivacyMode.SAVED.value,
+                Conversation.status != "deleted",
+            )
+            .order_by(Message.created_at.desc())
+            .limit(limit)
+        )
+        return [(metadata or {}, created_at) for metadata, created_at in result.all()]
+
     async def list_for_user(
         self,
         *,
@@ -337,6 +367,7 @@ class ConversationRepository:
                 "privacy_mode": conversation.privacy_mode,
                 "expires_at": conversation.expires_at,
                 "session_type": conversation.session_type,
+                "focus": conversation.focus or "self",
             }
             for conversation, count, latest_message in result
         ]

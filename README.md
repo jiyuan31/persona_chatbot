@@ -103,7 +103,18 @@ the greeting stage. The legacy Chainlit app does not send `greeting`.
 A conversation is created with a `session_type`: `talk` (default),
 `journal` ("Reflect on my day"), `information` or `plan` ("Plan a small next
 step"). The mode is a system-level instruction to the response generator
-(`backend/gmmar/session_modes.py`) and also changes the GMMAR stage choice:
+(`backend/gmmar/session_modes.py`) and also changes the GMMAR stage choice
+(table below).
+
+Caregivers (profile: "Someone I care for" or "Both") also see **Help caring
+for someone** when starting. It creates a `talk` conversation with
+`focus: "care"` (migration `20261025_13`): the greeting asks about the
+person they care for, and the turn analysis, safety check and memory
+extraction are told to expect messages about that person unless the user
+is clearly talking about themself. Each message is still checked on its
+own. The chat header shows "Caring for someone", or, in other caregiver
+conversations, who the latest reply was about.
+
 
 | Mode | Behaviour |
 |---|---|
@@ -128,6 +139,24 @@ copy of the transcript) or *Don't save*: `POST /users/me/journal`.
 `GET /users/me/journal` lists entries and `DELETE /users/me/journal/{id}`
 deletes one permanently. Saved entries survive the end of a private session.
 Migration `20261019_10` adds `conversations.session_type` and `journal_entries`.
+
+## Mood and caregiver strain
+
+Every reply records the user's mood for that turn (`affect`: positive,
+neutral, worried, sad, frustrated, tired, angry or uncertain, from the turn
+analysis) in the assistant message metadata. For caregivers, a turn where
+they sound worried, sad, frustrated, tired or angry about caregiving is
+also marked `caregiver_strain` (`backend/gmmar/caregiving.py`).
+
+When a caregiver has sounded strained on 3 turns in a row, or on 6 turns
+within 7 days (across their saved conversations; private sessions are
+never counted), the reply adds one or two gentle sentences suggesting one
+kind of human support: someone they trust, a caregiver support group, or a
+short break (respite care). That turn also searches the approved caregiving
+sources so the suggestion can be cited. It happens at most once every 3
+days, never while the user is venting or has said "not now", and never in
+journaling; the reply never says the mood was tracked. Each nudge is
+recorded as `support_nudge` (`run` or `week`) for evaluation.
 
 ## Follow-up questions (conversational initiative)
 
@@ -154,6 +183,28 @@ question-free reply with no model call (typing “pause here” works too).
 Each assistant message records `question_policy` (for example
 `allowed`, `blocked:venting`, `blocked:recent_question`) and any
 `interaction` in its metadata, for evaluation.
+
+## Repetition controls
+
+`backend/gmmar/repetition.py` keeps replies from recycling earlier ones.
+The model is told which openings, questions and suggestions the last five
+replies used. The finished reply is then compared with those replies (same
+first four words, a sentence about 70% the same, or a suggestion already
+given), and a repeat is regenerated once. Fallback and *Pause here* texts
+rotate between several wordings.
+
+Each checked reply stores `repetition_adjustments` in its metadata: `[]`
+when fresh, otherwise what the first draft repeated, plus `unresolved` if
+the retry still repeated. Safety, pause and game replies are not checked
+and have no entry. To see how often replies repeat:
+
+```bash
+python -m backend.gmmar.repetition_report --days 7 --json report.json
+```
+
+It prints the repetition rate overall, by session type, by problem and by
+day, how many repeats the retry fixed, and how many extra model calls that
+cost. It is read-only. Private sessions count only until they are deleted.
 
 ## Private sessions
 

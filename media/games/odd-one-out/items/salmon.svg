@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pink salmon fish">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M54 120 L20 92 L26 120 L20 148 Z" fill="#e06a5a"/>
+  <ellipse cx="116" cy="120" rx="66" ry="36" fill="#f08a7a"/>
+  <path d="M100 88 L120 70 L140 88 Z" fill="#e06a5a"/>
+  <path d="M70 128 C100 140 140 140 176 124" fill="none" stroke="#fbc2b6" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="158" cy="112" r="6" fill="#1f2933"/>
+  <path d="M180 124 C176 128 170 130 164 128" fill="none" stroke="#b44f42" stroke-width="4" stroke-linecap="round"/>
+</svg>

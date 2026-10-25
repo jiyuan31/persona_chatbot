@@ -25,6 +25,15 @@ GameActionType = Literal[
 ]
 
 
+class GameLevel(BaseModel):
+    """A difficulty the player can pick; `preferences` is what the game starts with."""
+
+    id: str = Field(min_length=1, max_length=50)
+    label: str = Field(min_length=1, max_length=50)
+    description: str = Field(min_length=1, max_length=200)
+    preferences: dict[str, Any] = Field(default_factory=dict)
+
+
 class GameDefinition(BaseModel):
     id: str = Field(min_length=1, max_length=100)
     version: int = Field(default=1, ge=1)
@@ -39,6 +48,9 @@ class GameDefinition(BaseModel):
     requires_images: bool = False
     minimum_players: int = Field(default=1, ge=1)
     maximum_players: int = Field(default=1, ge=1)
+    # Optional difficulty choices shown before the game starts. Empty means
+    # the game starts straight away with its defaults.
+    levels: list[GameLevel] = Field(default_factory=list)
 
 
 class GameOption(BaseModel):
@@ -61,6 +73,9 @@ class GameView(BaseModel):
     can_pause: bool = True
     can_end: bool = True
     progress_text: str | None = None
+    # Set on a finished game's summary when the player made no mistakes, so
+    # the client can celebrate. Always False while playing or when stopped early.
+    perfect_score: bool = False
 
 
 class GameAction(BaseModel):

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A striped knitted scarf">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <ellipse cx="120" cy="80" rx="54" ry="26" fill="none" stroke="#d94a5a" stroke-width="26"/>
+  <g transform="rotate(8 146 140)">
+    <rect x="130" y="88" width="34" height="104" rx="6" fill="#d94a5a"/>
+    <rect x="130" y="120" width="34" height="10" fill="#f2c14e"/>
+    <rect x="130" y="150" width="34" height="10" fill="#f2c14e"/>
+    <path d="M134 192 V206 M142 192 V206 M150 192 V206 M158 192 V206" stroke="#d94a5a" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

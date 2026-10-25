@@ -6,16 +6,20 @@ service so the frontend can drive persona customization and conversation flows.
 
 # Environment variables and operating-system access.
 import asyncio
+import json
 import logging
 import os
 # Cleanup of generated response text.
 import re
 # FastAPI application startup and shutdown lifecycle.
 from contextlib import asynccontextmanager
+# Time windows for caregiver strain (gmmar/caregiving.py).
+from datetime import UTC, datetime
 # Project paths for configuration and media assets.
 from pathlib import Path
 # Type annotations for request parameters.
 from typing import Annotated
+from collections.abc import AsyncIterator, Awaitable, Callable
 # UUID parsing for API path parameters.
 from uuid import UUID
 
@@ -32,8 +36,8 @@ from fastapi import (
     Query,
     UploadFile,
 )
-# JSON-formatted HTTP error responses.
-from fastapi.responses import JSONResponse
+# JSON-formatted HTTP error responses and streamed chat replies.
+from fastapi.responses import JSONResponse, StreamingResponse
 # SQL statement helper for the database health check.
 from sqlalchemy import text
 # Async SQLAlchemy session type used in route dependencies.
@@ -98,6 +102,14 @@ from .auth.routes import router as auth_router
 from .auth.cleanup import run_auth_cleanup_daily
 from .conversation.cleanup import run_private_session_cleanup
 from .gmmar.session_modes import SessionType
+# Caregiver strain over several turns (caregiver mode, phase 6).
+from .gmmar.caregiving import (
+    STRAIN_WINDOW,
+    MoodRecord,
+    SupportNudge,
+    decide_support_nudge,
+    is_strained_care_turn,
+)
 # When the assistant may ask follow-up questions, and the reply controls.
 from .gmmar.initiative import (
     PAUSE_REPLIES,
@@ -348,6 +360,47 @@ def _discard_task(task: asyncio.Task | None) -> None:
         task.cancel()
     # Mark any exception as retrieved ("Task exception was never retrieved").
     task.add_done_callback(lambda t: t.cancelled() or t.exception())
+
+
+async def _support_nudge_for(
+    *,
+    session: AsyncSession,
+    user_id: str,
+    user_message: str,
+    session_type: SessionType,
+) -> SupportNudge | None:
+    """Whether a strained caregiver's reply should suggest support or a break.
+
+    Looks at the moods recorded on the user's recent replies across saved
+    conversations (see gmmar/caregiving.py).
+    """
+    now = datetime.now(UTC)
+    async with session.begin():
+        rows = await conversation_repository.recent_assistant_metadata(
+            session=session,
+            user_id=user_id,
+            since=now - STRAIN_WINDOW,
+        )
+    recent = [
+        MoodRecord(
+            strained=bool(metadata.get("caregiver_strain")),
+            nudged=bool(metadata.get("support_nudge")),
+            # SQLite returns naive UTC datetimes.
+            created_at=(
+                created_at
+                if created_at.tzinfo is not None
+                else created_at.replace(tzinfo=UTC)
+            ),
+        )
+        for metadata, created_at in rows
+    ]
+    return decide_support_nudge(
+        strained_now=True,
+        recent=recent,
+        now=now,
+        user_message=user_message,
+        session_type=session_type,
+    )
 
 
 async def _finished_analysis(task: asyncio.Task | None) -> TurnAnalysis | None:
@@ -1234,6 +1287,92 @@ async def chat(
     session: AsyncSession = Depends(get_db_session),
 ):
     """Generate the next assistant reply for a validated chat request."""
+    return await _chat_turn(request=request, user_id=user_id, session=session)
+
+
+def _server_event(event: str, data: object) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+@app.post("/chat/stream")
+async def chat_stream(
+    request: ChatRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    """Like /chat, but sends the reply as server-sent events while it is written.
+
+    ``delta`` events carry checked text to append (see gmmar/streaming.py).
+    The last event is ``done``, with the same body as /chat, whose message
+    replaces the streamed text, or ``error``. Errors before any text is sent
+    (setup required, unknown conversation, ...) are ordinary HTTP errors.
+    """
+    events: asyncio.Queue[tuple[str, object]] = asyncio.Queue()
+    # The turn has its own session and keeps running if the client
+    # disconnects, so the reply is still saved, as with /chat.
+    sessions = async_sessionmaker(session.bind, expire_on_commit=False)
+
+    async def on_text(delta: str) -> None:
+        await events.put(("delta", {"text": delta}))
+
+    async def run_turn() -> None:
+        try:
+            async with sessions() as turn_session:
+                result = await _chat_turn(
+                    request=request,
+                    user_id=user_id,
+                    session=turn_session,
+                    on_text=on_text,
+                )
+        except HTTPException as exc:
+            await events.put(("error", {"status": exc.status_code, "detail": exc.detail}))
+            raise
+        except Exception:
+            logger.exception("Streamed chat turn failed.")
+            await events.put(("error", {"status": 500, "detail": "The reply could not be completed."}))
+            raise
+        await events.put(("done", result.model_dump(mode="json")))
+
+    turn = asyncio.create_task(run_turn())
+    _background_tasks.add(turn)
+    turn.add_done_callback(_background_tasks.discard)
+    # Its error is reported as an event; mark it retrieved.
+    turn.add_done_callback(lambda t: t.cancelled() or t.exception())
+
+    first = await events.get()
+    if first[0] == "error" and not turn.done():
+        await asyncio.wait({turn})
+    if first[0] == "error" and isinstance(turn.exception(), HTTPException):
+        # Nothing was streamed yet: answer exactly like /chat would.
+        raise turn.exception()
+
+    async def body() -> AsyncIterator[str]:
+        event = first
+        while True:
+            yield _server_event(*event)
+            if event[0] != "delta":
+                return
+            event = await events.get()
+
+    return StreamingResponse(
+        body(),
+        media_type="text/event-stream",
+        headers={
+            # Proxies must pass each event on as soon as it arrives.
+            "cache-control": "no-cache, no-transform",
+            "x-accel-buffering": "no",
+        },
+    )
+
+
+async def _chat_turn(
+    *,
+    request: ChatRequest,
+    user_id: str,
+    session: AsyncSession,
+    on_text: Callable[[str], Awaitable[None]] | None = None,
+) -> ChatResponse:
+    """One chat turn for /chat and /chat/stream; ``on_text`` streams the reply."""
     persona = await _get_persona(user_id)
 
     avatar = await _get_avatar(user_id)
@@ -1294,6 +1433,8 @@ async def chat(
         # never created mid-reflection). Safety checks still run below.
         is_private = conversation.privacy_mode == "ephemeral"
         session_type = SessionType(conversation.session_type)
+        # "care": started with "Help caring for someone" (caregiver mode).
+        care_focus = conversation.focus == "care"
         stored_history = await conversation_repository.get_recent(
             session=session,
             user_id=user_id,
@@ -1335,7 +1476,8 @@ async def chat(
     # Rendered once per turn and shared by the turn analysis and the safety
     # check; None for non-caregivers.
     caregiver_context = caregiver_profile_context(
-        profile["values"] if profile is not None else None
+        profile["values"] if profile is not None else None,
+        care_focus=care_focus,
     )
     safety_resources = SAFETY_RESOURCES_BY_REGION.get(
         safety_region_for(
@@ -1529,6 +1671,9 @@ async def chat(
     health_question = False
     # Whether the user asked something (not "Thanks, that helps").
     asked_question = False
+    # Caregiver strain this turn, and whether the reply suggests support.
+    caregiver_strain = False
+    support_nudge: SupportNudge | None = None
     # Like the activity flow, approved sources are only added to ordinary
     # turns; safety-flagged turns keep their constrained context. Journaling
     # skips them: "I slept badly" is a reflection, not a question.
@@ -1569,6 +1714,34 @@ async def chat(
                 and knowledge_analysis.explicitly_requests_advice
             ),
         )
+        if knowledge_analysis is not None and caregiver_context is not None:
+            caregiver_strain = is_strained_care_turn(
+                knowledge_analysis,
+                caregiver=True,
+            )
+            if caregiver_strain:
+                try:
+                    support_nudge = await _support_nudge_for(
+                        session=session,
+                        user_id=user_id,
+                        user_message=request.message,
+                        session_type=session_type,
+                    )
+                except Exception:
+                    logger.warning("Caregiver strain check failed.", exc_info=True)
+        if support_nudge is not None and "caregiving" not in knowledge_plan.topics:
+            # Let the reply cite approved caregiver-support and respite
+            # sources. health_question is already decided, so a turn that
+            # was not a health question is not marked "unsourced".
+            knowledge_plan = knowledge_plan.model_copy(
+                update={
+                    "need": KnowledgeNeed.WELLNESS_GUIDANCE,
+                    "topics": knowledge_plan.topics[:2] + ["caregiving"],
+                    "search_query": (
+                        f"{knowledge_plan.search_query} caregiver support respite break"
+                    ).strip(),
+                }
+            )
         try:
             async with session.begin():
                 knowledge_chunks = await knowledge_service.search(
@@ -1599,6 +1772,27 @@ async def chat(
             }
         )
 
+    # Stream only when the model's reply is what will be saved, apart from
+    # the checks in gmmar/streaming.py: a caution notice is put in front of
+    # it, and the activity flow below can replace it.
+    streamed: list[str] = []
+    stream_text = None
+    if on_text is not None and (safety is None or safety.level == SafetyLevel.NONE):
+        activity_may_replace = False
+        if safety is not None and session_type in (SessionType.TALK, SessionType.PLAN):
+            stream_state = await gmmar_state_repository.get(
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+            )
+            activity_may_replace = (
+                stream_state.pending_activity_request
+                or activity_request_detected(request.message)
+            )
+        if not activity_may_replace:
+            async def stream_text(delta: str) -> None:
+                streamed.append(delta)
+                await on_text(delta)
+
     model_unavailable = False
     try:
         result = await chatbot_service.respond(
@@ -1620,12 +1814,17 @@ async def chat(
             session_type=session_type,
             interaction=interaction,
             caregiver_context=caregiver_context,
+            support_nudge=support_nudge is not None,
             **(
                 {"early_analysis": early_analysis}
                 if early_analysis is not None
                 else {}
             ),
+            **({"on_text": stream_text} if stream_text is not None else {}),
         )
+        result.caregiver_strain = caregiver_strain
+        if support_nudge is not None:
+            result.support_nudge = support_nudge.value
     except AllModelsUnavailableError as exc:
         logger.warning(
             "Chat response unavailable; task=%s attempts=%d",
@@ -1847,8 +2046,9 @@ async def chat(
     if result.journal_adjustments:
         # For evaluating how often the journaling limits had to step in.
         assistant_metadata["journal_adjustments"] = result.journal_adjustments
-    if result.repetition_adjustments:
-        # For evaluating how often replies repeat (see gmmar/repetition.py).
+    if result.repetition_adjustments is not None:
+        # Stored even when empty, so the repetition report can tell a fresh
+        # reply from one that was never checked (gmmar/repetition_report.py).
         assistant_metadata["repetition_adjustments"] = result.repetition_adjustments
     if result.question_policy:
         # For evaluating conversational initiative (see gmmar/initiative.py).
@@ -1856,11 +2056,28 @@ async def chat(
     if result.subject:
         # Who the turn was about (caregiver mode, see gmmar/models.py).
         assistant_metadata["subject"] = result.subject
+    if result.affect:
+        # The user's mood this turn, kept over time (caregiver mode, phase 6).
+        assistant_metadata["affect"] = result.affect
+    if result.caregiver_strain:
+        assistant_metadata["caregiver_strain"] = True
+    if result.support_nudge:
+        # Why the reply suggested human support or a break ("run", "week").
+        assistant_metadata["support_nudge"] = result.support_nudge
     if result.caregiver_check_in:
         # How often caregivers are asked about themselves (gmmar/caregiving.py).
         assistant_metadata["caregiver_check_in"] = result.caregiver_check_in
+    if result.analysis_unavailable:
+        # For evaluating how often replies ran without a turn analysis.
+        assistant_metadata["analysis_unavailable"] = True
     if interaction is not None:
         assistant_metadata["interaction"] = interaction.value
+    if streamed and not " ".join(result.message.split()).startswith(
+        " ".join("".join(streamed).split())
+    ):
+        # For evaluating how often streamed text had to be replaced by the
+        # checked reply (see gmmar/streaming.py).
+        assistant_metadata["stream_replaced"] = True
     if result.grounding != "none":
         # Shown under the reply, also when the conversation is reopened.
         assistant_metadata["grounding"] = result.grounding

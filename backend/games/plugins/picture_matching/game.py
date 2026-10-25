@@ -6,7 +6,13 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from ...core.base import GamePlugin
-from ...core.models import GameAction, GameDefinition, GameOption, GameView
+from ...core.models import (
+    GameAction,
+    GameDefinition,
+    GameLevel,
+    GameOption,
+    GameView,
+)
 
 
 MEDIA_BASE_URL = os.getenv(
@@ -138,15 +144,35 @@ class PictureMatchingGame(GamePlugin):
             title="Picture Matching",
             description="Find matching pairs by turning over the picture cards.",
             instructions=(
-                "Choose two cards to find a matching pair. Mismatched cards "
-                "stay visible until you choose Continue. There is no time "
-                "limit, and you can pause or stop whenever you like."
+                "Choose two cards to find a matching pair. Cards that do not "
+                "match stay visible until you choose your next card. There is "
+                "no time limit, and you can pause or stop whenever you like."
             ),
             estimated_minutes=5,
             supports=["visual_attention", "visual_memory", "enjoyment"],
             icon_url=f"{IMAGE_DIRECTORY}/apple.svg",
             uses_gemini=False,
             requires_images=True,
+            levels=[
+                GameLevel(
+                    id="easy",
+                    label="Easy",
+                    description="2 pairs (4 cards)",
+                    preferences={"number_of_pairs": 2},
+                ),
+                GameLevel(
+                    id="medium",
+                    label="Medium",
+                    description="3 pairs (6 cards)",
+                    preferences={"number_of_pairs": 3},
+                ),
+                GameLevel(
+                    id="hard",
+                    label="Hard",
+                    description="5 pairs (10 cards)",
+                    preferences={"number_of_pairs": 5},
+                ),
+            ],
         )
 
     async def create_initial_state(
@@ -218,17 +244,25 @@ class PictureMatchingGame(GamePlugin):
                     if not current.cancelled
                     else "Finished"
                 ),
+                # Perfect = every pair found without a single mismatch.
+                perfect_score=(
+                    not current.cancelled
+                    and current.turns == current.number_of_pairs
+                ),
             )
 
         selected = set(current.selected_card_ids)
         matched = set(current.matched_card_ids)
+        mismatch = current.phase == "showing_mismatch"
         options: list[GameOption] = []
         for position, card in enumerate(current.cards, start=1):
             revealed = card.id in selected or card.id in matched
             if card.id in matched:
                 description = f"Matched. {card.alt_text}"
             elif card.id in selected:
-                description = f"Selected. {card.alt_text}"
+                # A shown mismatch can still be chosen: it turns back over first.
+                prefix = "Not a match" if mismatch else "Selected"
+                description = f"{prefix}. {card.alt_text}"
             else:
                 description = "Face-down card."
             options.append(
@@ -240,11 +274,11 @@ class PictureMatchingGame(GamePlugin):
                 )
             )
 
-        if current.phase == "showing_mismatch":
-            options.append(GameOption(id="continue", label="Continue"))
+        if mismatch:
             message = (
                 f"{current.feedback}\n\n"
-                "Take your time, then choose Continue to turn them over."
+                "Take your time. They will turn back over when you choose "
+                "your next card."
             )
         else:
             message = current.feedback
@@ -284,12 +318,14 @@ class PictureMatchingGame(GamePlugin):
             raise ValueError("That action is not supported by picture matching.")
 
         if current.phase == "showing_mismatch":
-            if action.option_id != "continue":
-                raise ValueError("Choose Continue to turn over the mismatched cards.")
+            # The mismatched pair stays visible until the next pick, which
+            # turns it back over and then counts as the first card of a new turn.
             current.selected_card_ids = []
             current.phase = "playing"
-            current.feedback = "Choose another card."
-            return current.model_dump()
+            if action.option_id == "continue":
+                # Sessions saved while the board still offered Continue.
+                current.feedback = "Choose another card."
+                return current.model_dump()
 
         card = next(
             (card for card in current.cards if card.id == action.option_id),

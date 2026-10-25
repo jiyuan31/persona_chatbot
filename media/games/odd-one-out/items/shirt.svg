@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A blue shirt">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M88 48 L60 60 L34 100 L62 116 L76 98 V198 H164 V98 L178 116 L206 100 L180 60 L152 48 C146 62 134 70 120 70 C106 70 94 62 88 48 Z" fill="#77a9d0"/>
+  <path d="M88 48 L104 80 L120 70 L136 80 L152 48" fill="#5b8fb8"/>
+  <g fill="#ffffff"><circle cx="120" cy="100" r="5"/><circle cx="120" cy="130" r="5"/><circle cx="120" cy="160" r="5"/></g>
+</svg>

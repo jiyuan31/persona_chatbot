@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red rose">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M120 150 V206" stroke="#5f9a59" stroke-width="8" stroke-linecap="round"/>
+  <path d="M120 186 C100 186 84 176 80 160 C98 158 114 168 120 186 Z" fill="#5f9a59"/>
+  <circle cx="120" cy="104" r="50" fill="#d94a5a"/>
+  <path d="M114 104 a6 6 0 1 1 12 0 a12 12 0 1 1 -24 0 a20 20 0 1 1 40 0 a28 28 0 1 1 -56 0" fill="none" stroke="#a8323f" stroke-width="5" stroke-linecap="round"/>
+</svg>

@@ -44,6 +44,7 @@ def _summary(conversation, *, preview=None, message_count=0) -> ConversationSumm
         privacy_mode=conversation.privacy_mode,
         expires_at=conversation.expires_at,
         session_type=conversation.session_type,
+        focus=conversation.focus or "self",
     )
 
 
@@ -76,12 +77,14 @@ async def _greeting_text(
     session_type: SessionType,
     local_hour: int | None,
     variant: int,
+    focus: str = "self",
 ) -> str:
     context = await request.app.state.greeting_context(user_id)
     return render_greeting(
         session_type=session_type,
         local_hour=local_hour,
         variant=variant,
+        focus=focus,
         **context,
     )
 
@@ -93,6 +96,7 @@ async def preview_greeting(
     session_type: Literal["talk", "journal", "information", "plan"] = Query("talk"),
     local_hour: int | None = Query(None, ge=0, le=23),
     variant: int = Query(0, ge=0, le=1000),
+    focus: Literal["self", "care"] = Query("self"),
     user_id: str = Depends(get_current_user_id),
 ) -> GreetingPreview:
     """The greeting shown on the empty new-conversation screen.
@@ -107,6 +111,7 @@ async def preview_greeting(
             session_type=SessionType(session_type),
             local_hour=local_hour,
             variant=variant,
+            focus=focus,
         )
     )
 
@@ -126,6 +131,7 @@ async def create_conversation(
             session_type=SessionType(payload.session_type),
             local_hour=payload.greeting.local_hour,
             variant=payload.greeting.variant,
+            focus=payload.focus,
         )
     greeting_message = None
     async with session.begin():
@@ -137,6 +143,7 @@ async def create_conversation(
                 title=payload.title,
                 privacy_mode=ConversationPrivacyMode(payload.privacy_mode),
                 session_type=SessionType(payload.session_type),
+                focus=payload.focus,
             )
         except ConversationNotFoundError:
             raise HTTPException(status_code=404, detail=NOT_FOUND)

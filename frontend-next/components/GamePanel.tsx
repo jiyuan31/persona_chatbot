@@ -2,10 +2,11 @@
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { Celebration } from "./Celebration";
 import { setActiveGame } from "@/lib/activeGame";
 import { api, ApiError } from "@/lib/api";
 import { mediaUrl } from "@/lib/media";
-import type { GameAction, GameDefinition, GameOption, GameSession, GameView } from "@/lib/types";
+import type { GameAction, GameDefinition, GameLevel, GameOption, GameSession, GameView } from "@/lib/types";
 
 type Props = {
   conversationId: string;
@@ -64,12 +65,12 @@ export function GamePanel({ conversationId, resumeSessionId, onClose }: Props) {
     if (s.safety_message) setSafety(s.safety_message);
   };
 
-  const start = async (game: GameDefinition) => {
+  const start = async (game: GameDefinition, level?: GameLevel) => {
     setBusy(true);
     setNotice(null);
     setSafety(null);
     try {
-      apply(await api.startGame(game.id, conversationId));
+      apply(await api.startGame(game.id, conversationId, level?.preferences));
     } catch {
       setNotice("I couldn’t start that game just now. Please try again.");
     } finally {
@@ -141,7 +142,7 @@ function GameMenu({
 }: {
   games: UseQueryResult<{ games: GameDefinition[] }>;
   busy: boolean;
-  onStart: (g: GameDefinition) => void;
+  onStart: (g: GameDefinition, level?: GameLevel) => void;
 }) {
   if (games.isPending) return <p className="empty">Loading games…</p>;
   if (games.isError) {
@@ -171,14 +172,32 @@ function GameMenu({
               <p className="hint">
                 {g.instructions} About {g.estimated_minutes} minutes.
               </p>
-              <button
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={() => onStart(g)}
-                aria-label={`Play ${g.title}`}
-              >
-                Play
-              </button>
+              {g.levels?.length ? (
+                // One button per difficulty, so choosing and starting is a single step.
+                <div className="game-levels" role="group" aria-label={`Choose how hard ${g.title} is`}>
+                  {g.levels.map((level) => (
+                    <button
+                      key={level.id}
+                      className="btn btn-primary game-level"
+                      disabled={busy}
+                      onClick={() => onStart(g, level)}
+                      aria-label={`Play ${g.title}, ${level.label}: ${level.description}`}
+                    >
+                      <span>{level.label}</span>
+                      <span className="game-level-detail">{level.description}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <button
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={() => onStart(g)}
+                  aria-label={`Play ${g.title}`}
+                >
+                  Play
+                </button>
+              )}
             </div>
           </li>
         );
@@ -206,6 +225,7 @@ function GameScreen({
 
   return (
     <section className="game-screen" aria-label={view.title ?? "Game"}>
+      {finished && view.perfect_score && <Celebration />}
       {view.progress_text && <p className="game-progress">{view.progress_text}</p>}
       {/* Feedback ("That's right!", "Not a match") is read out after each move. */}
       <p className="game-message" aria-live="polite">
@@ -274,36 +294,27 @@ function GameInput({
   const choose = (o: GameOption) => onAction({ type: "choose", option_id: o.id });
 
   if (view.type === "card_grid") {
-    const proceed = view.options.find((o) => o.id === "continue");
-    const cards = view.options.filter((o) => o.id !== "continue");
     return (
-      <>
-        <ul className="card-grid">
-          {cards.map((o) => {
-            const done = /^(Selected|Matched)\./.test(o.description ?? "");
-            const src = mediaUrl(o.image_url);
-            return (
-              <li key={o.id}>
-                <button
-                  className="game-card-button"
-                  // While a mismatch is shown, only Continue is available.
-                  disabled={busy || done || Boolean(proceed)}
-                  aria-label={`${o.label}. ${o.description ?? ""}`}
-                  onClick={() => choose(o)}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {src && <img src={src} alt="" />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        {proceed && (
-          <button className="btn btn-primary" disabled={busy} onClick={() => choose(proceed)} autoFocus>
-            {proceed.label}
-          </button>
-        )}
-      </>
+      <ul className="card-grid">
+        {view.options.map((o) => {
+          // A shown mismatch ("Not a match.") stays choosable: the next pick turns it back over.
+          const done = /^(Selected|Matched)\./.test(o.description ?? "");
+          const src = mediaUrl(o.image_url);
+          return (
+            <li key={o.id}>
+              <button
+                className="game-card-button"
+                disabled={busy || done}
+                aria-label={`${o.label}. ${o.description ?? ""}`}
+                onClick={() => choose(o)}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {src && <img src={src} alt="" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     );
   }
 
