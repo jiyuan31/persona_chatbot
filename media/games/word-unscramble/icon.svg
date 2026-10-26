@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Three letter tiles being swapped around">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M72 92 C80 50 160 50 168 92" fill="none" stroke="#77a9d0" stroke-width="10" stroke-linecap="round"/>
+  <path d="M154 84 L170 98 L180 78" fill="none" stroke="#77a9d0" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="700" text-anchor="middle" fill="#1f2933">
+    <rect x="34" y="108" width="56" height="64" rx="10" fill="#ffffff" stroke="#c99a2e" stroke-width="5"/>
+    <rect x="92" y="108" width="56" height="64" rx="10" fill="#ffffff" stroke="#c99a2e" stroke-width="5"/>
+    <rect x="150" y="108" width="56" height="64" rx="10" fill="#fff1c2" stroke="#c99a2e" stroke-width="5"/>
+    <text x="62" y="157">W</text>
+    <text x="120" y="157">R</text>
+    <text x="178" y="157">O</text>
+  </g>
+  <path d="M52 192 H188" stroke="#e3d6c4" stroke-width="6" stroke-linecap="round"/>
+</svg>

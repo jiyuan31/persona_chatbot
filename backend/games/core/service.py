@@ -73,6 +73,34 @@ class GameService:
         view = await game.render(state=state, user_context=user_context)
         return record, view
 
+    async def is_low_risk_text(
+        self,
+        *,
+        session: AsyncSession,
+        session_id: str,
+        user_id: str,
+        text: str,
+    ) -> bool:
+        """Ask the session's game whether `text` needs only rule-based safety checks.
+
+        Any doubt (unknown session, finished game, invalid state) answers False,
+        so the caller falls back to the full check.
+        """
+        async with session.begin():
+            record = await self.repository.get(
+                session=session,
+                session_id=session_id,
+                user_id=user_id,
+            )
+        if record is None or record["status"] != "active":
+            return False
+        try:
+            game = self._get_registered_game(record["game_id"])
+            state = await self._migrate_and_validate(game, record)
+            return await game.is_low_risk_text(state=state, text=text)
+        except (HTTPException, ValueError):
+            return False
+
     async def perform_action(
         self,
         *,

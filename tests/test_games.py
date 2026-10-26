@@ -334,6 +334,342 @@ def test_quiz_default_length_matches_its_time_estimate():
     asyncio.run(run())
 
 
+def test_word_unscramble_content_is_consistent():
+    from backend.games.plugins.word_unscramble.game import WORDS
+
+    assert len({entry["id"] for entry in WORDS}) == len(WORDS)
+    for entry in WORDS:
+        assert entry["word"].isalpha() and entry["word"].isupper()
+        assert 4 <= len(entry["word"]) <= 8
+        assert entry["clue"]
+
+
+def test_word_unscramble_game_contract_and_actions():
+    from backend.games.plugins.word_unscramble.game import (
+        MAX_ATTEMPTS,
+        MAX_HINTS,
+        WORDS_BY_ID,
+        WordUnscrambleGame,
+    )
+
+    def word(state):
+        return WORDS_BY_ID[state["word_ids"][state["current_index"]]]["word"]
+
+    async def act(game, state, **action):
+        return await game.handle_action(state=state, action=GameAction(**action), user_context={})
+
+    async def run():
+        game = WordUnscrambleGame()
+        state = await game.create_initial_state(user_id="u", preferences={"word_count": 4})
+        state = await game.validate_state(state)
+        view = await game.render(state=state, user_context={})
+        assert view.type == "text_input"
+        assert view.can_hint is True
+        assert view.progress_text == "Word 1 of 4"
+        letters = "".join(option.label for option in view.options)
+        assert sorted(letters) == sorted(word(state)) and letters != word(state)
+
+        # Word 1: hints reveal the start, up to MAX_HINTS.
+        for n in range(1, MAX_HINTS + 1):
+            state = await act(game, state, type="hint")
+            hinted = await game.render(state=state, user_context={})
+            assert " ".join(word(state)[:n]) in hinted.message
+        assert (await game.render(state=state, user_context={})).can_hint is False
+        with pytest.raises(ValueError):
+            await act(game, state, type="hint")
+        # Answers are case- and space-insensitive.
+        state = await act(game, state, type="submit_text", text=f"  {word(state).lower()} ")
+        assert state["current_index"] == 1 and state["responses"][0]["solved"] is True
+        assert state["hints_used"] == 0  # reset for the next word
+
+        # Word 2: wrong answers until the word is shown.
+        answer = word(state)
+        for attempt in range(1, MAX_ATTEMPTS):
+            state = await act(game, state, type="submit_text", text="nope")
+            assert state["current_index"] == 1 and state["feedback"] == "Not quite. Have another go."
+        state = await act(game, state, type="submit_text", text="nope")
+        assert state["current_index"] == 2 and answer in state["feedback"]
+        assert state["responses"][1]["solved"] is False
+
+        # Word 3: skip shows the answer.
+        answer = word(state)
+        state = await act(game, state, type="skip")
+        assert answer in state["feedback"] and state["responses"][2]["solved"] is False
+
+        # Word 4: solve; game ends, 2 of 4, not perfect.
+        state = await act(game, state, type="submit_text", text=word(state))
+        assert await game.is_complete(state)
+        summary = await game.render(state=state, user_context={})
+        assert summary.type == "summary" and "2 of 4" in summary.message
+        assert summary.perfect_score is False
+
+        # Perfect only when every word is solved without hints.
+        state = await game.create_initial_state(user_id="u", preferences={"word_count": 2})
+        state = await act(game, state, type="submit_text", text=word(state))
+        state = await act(game, state, type="submit_text", text="wrong")  # a wrong try is fine
+        state = await act(game, state, type="submit_text", text=word(state))
+        assert (await game.render(state=state, user_context={})).perfect_score is True
+
+        state = await game.create_initial_state(user_id="u", preferences={"word_count": 1})
+        state = await act(game, state, type="hint")
+        state = await act(game, state, type="submit_text", text=word(state))
+        assert (await game.render(state=state, user_context={})).perfect_score is False
+
+        with pytest.raises(ValueError):
+            await game.create_initial_state(user_id="u", preferences={"word_count": 0})
+        tampered = dict(state, scrambles=["ZZZZZ"])
+        with pytest.raises(ValueError):
+            await game.validate_state(tampered)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("typed", "close"),
+    [
+        ("pencil", True),  # right
+        ("PENCIL", True),
+        ("  pencil ", True),
+        ("pencli", True),  # rearranged tiles, wrong order
+        ("pencal", True),  # one wrong letter (not one of the tiles)
+        ("pensil", True),
+        ("pencill", True),  # one extra letter
+        ("pncl", True),  # two missing
+        ("pxncxx", False),  # three changes: not close any more
+        ("help", False),
+        ("pencil please", False),  # more than one word
+        ("I feel dizzy", False),
+        ("pencil!", False),  # punctuation
+        ("", False),
+    ],
+)
+def test_word_unscramble_close_attempts(typed, close):
+    from backend.games.plugins.word_unscramble.game import is_close_attempt
+
+    assert is_close_attempt(typed, "PENCIL") is close
+
+
+def test_word_unscramble_skips_model_check_only_for_close_attempts(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    import backend.main as main
+    from backend.games.plugins.word_unscramble.game import WORDS_BY_ID
+
+    calls = []
+
+    class RecordingSafetyService:
+        async def check_user_input(self, *, text, use_classifier=True):
+            calls.append((text, use_classifier))
+            return SafetyAssessment(
+                level=SafetyLevel.NONE,
+                category=SafetyCategory.NONE,
+                source="test",
+            )
+
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        main.register_games()
+        monkeypatch.setattr(main, "game_safety_service", RecordingSafetyService())
+
+        async with sessions() as session:
+            async with session.begin():
+                await main.conversation_repository.create(
+                    session=session, user_id="word-user", conversation_id="word-chat"
+                )
+            started = await main.start_game(
+                game_id="word_unscramble",
+                request=StartGameRequest(conversation_id="word-chat", preferences={"word_count": 2}),
+                user_id="word-user",
+                session=session,
+            )
+            letters = "".join(option.label for option in started.view.options)
+            word = next(e["word"] for e in WORDS_BY_ID.values() if sorted(e["word"]) == sorted(letters))
+
+            async def submit(text):
+                return await main.perform_game_action(
+                    session_id=started.session_id,
+                    request=GameActionRequest(action=GameAction(type="submit_text", text=text)),
+                    user_id="word-user",
+                    session=session,
+                )
+
+            await submit(word[::-1].lower())  # a wrong arrangement of the tiles
+            await submit("I feel dizzy")  # free text: must get the model check
+            response = await submit(word.lower())  # right answer
+            assert response.view.progress_text == "Word 2 of 2"
+
+        await engine.dispose()
+
+    asyncio.run(run())
+    assert [use for _, use in calls] == [False, True, False]
+
+
+def _money(amount):
+    return f"${amount:.2f}" if amount != int(amount) or "." in str(amount) else f"${int(amount)}"
+
+
+def _clock(hours, minutes, suffix=""):
+    return f"{hours}:{minutes:02d}{suffix}"
+
+
+# Every answer worked out again here, independently of content.json.
+EVERYDAY_MATHS_EXPECTED = {
+    "easy-shopping-total": _money(3 + 2),
+    "easy-change": _money(10 - 6),
+    "easy-bus": _clock(10, 0 + 15),
+    "easy-water": str(2 * 3),
+    "easy-eggs": str(6 * 2),
+    "easy-cake": str(8 - 3),
+    "easy-apples": _money(1 * 4),
+    "easy-walk": _clock(9, 0 + 30),
+    "easy-biscuits": str(20 // 2),
+    "easy-weeks": str(7 * 2),
+    "harder-change-cents": f"${10 - 4.50:.2f}",
+    "harder-cafe": f"${3.20 + 2.80:.2f}",
+    "harder-sale": _money(int(40 * (1 - 0.25))),
+    "harder-train": _clock(*divmod(14 * 60 + 45 + 90, 60), " pm").replace("16:", "4:"),
+    "harder-recipe": f"{200 * 2 // 4} g",
+    "harder-bill": _money(12 // 3),
+    "harder-distance": f"{2 * 7} km",
+    "harder-bananas": f"${1.50 / 3:.2f}",
+    "harder-appointment": _clock(*divmod(11 * 60 + 15 - 40, 60)),
+    "harder-budget": f"${50 - 18.75:.2f}",
+}
+
+
+def test_everyday_maths_content_is_correct():
+    from backend.games.plugins.everyday_maths.game import LEVELS, QUESTIONS
+
+    assert len({q["id"] for q in QUESTIONS}) == len(QUESTIONS)
+    assert set(EVERYDAY_MATHS_EXPECTED) == {q["id"] for q in QUESTIONS}
+    for level in LEVELS:
+        assert sum(q["level"] == level for q in QUESTIONS) >= 5
+    for q in QUESTIONS:
+        labels = {o["id"]: o["label"] for o in q["options"]}
+        assert len(labels) == 3 and len(set(labels.values())) == 3
+        answer = labels[q["answer"]]
+        assert answer == EVERYDAY_MATHS_EXPECTED[q["id"]], q["id"]
+        assert answer in q["explanation"], q["id"]
+
+
+def test_everyday_maths_levels_contract_and_perfect_score():
+    from backend.games.plugins.everyday_maths.game import QUESTIONS_BY_ID, EverydayMathsGame
+
+    async def act(game, state, **action):
+        return await game.handle_action(state=state, action=GameAction(**action), user_context={})
+
+    def right(state):
+        return QUESTIONS_BY_ID[state["question_ids"][state["current_index"]]]["answer"]
+
+    async def run():
+        game = EverydayMathsGame()
+        assert [level.id for level in game.definition.levels] == ["gentle", "harder"]
+        for level in game.definition.levels:
+            state = await game.create_initial_state(user_id="u", preferences=level.preferences)
+            state = await game.validate_state(state)
+            assert all(QUESTIONS_BY_ID[q]["level"] == level.id for q in state["question_ids"])
+            view = await game.render(state=state, user_context={})
+            assert view.type == "choice" and len(view.options) == 3
+            assert view.progress_text == "Question 1 of 5"
+
+        # Default is gentle; all right → perfect.
+        state = await game.create_initial_state(user_id="u", preferences={})
+        assert state["level"] == "gentle"
+        while not await game.is_complete(state):
+            state = await act(game, state, type="choose", option_id=right(state))
+        summary = await game.render(state=state, user_context={})
+        assert summary.perfect_score is True and "5 of 5" in summary.message
+
+        # A wrong answer and a skip: feedback names the answer; not perfect.
+        state = await game.create_initial_state(user_id="u", preferences={"level": "harder"})
+        q = QUESTIONS_BY_ID[state["question_ids"][0]]
+        wrong = next(o["id"] for o in q["options"] if o["id"] != q["answer"])
+        state = await act(game, state, type="choose", option_id=wrong)
+        answer_label = next(o["label"] for o in q["options"] if o["id"] == q["answer"])
+        assert state["feedback"].startswith(f"Good try. The answer is {answer_label}.")
+        state = await act(game, state, type="skip")
+        assert "We skipped that one" in state["feedback"]
+        while not await game.is_complete(state):
+            state = await act(game, state, type="choose", option_id=right(state))
+        summary = await game.render(state=state, user_context={})
+        assert summary.perfect_score is False and "3 of 5" in summary.message
+
+        with pytest.raises(ValueError):
+            await game.create_initial_state(user_id="u", preferences={"level": "expert"})
+        with pytest.raises(ValueError):
+            await game.validate_state(dict(state, level="harder", question_ids=["easy-eggs"], option_orders=[["a", "b", "c"]]))
+
+    asyncio.run(run())
+
+
+def test_memory_lane_content_is_consistent():
+    from backend.games.plugins.memory_lane.game import PROMPTS
+
+    assert len({p["id"] for p in PROMPTS}) == len(PROMPTS) >= 3
+    for prompt in PROMPTS:
+        assert prompt["prompt"].strip() and prompt["follow_up"].strip()
+
+
+def test_memory_lane_flow_privacy_and_safety():
+    import json as _json
+
+    from backend.games.plugins.memory_lane.game import MemoryLaneGame
+
+    secret = "My grandmother's kitchen on Elm Street, 1962"
+
+    async def act(game, state, **action):
+        return await game.handle_action(state=state, action=GameAction(**action), user_context={})
+
+    async def run():
+        game = MemoryLaneGame()
+        state = await game.validate_state(
+            await game.create_initial_state(user_id="u", preferences={})
+        )
+        view = await game.render(state=state, user_context={})
+        assert view.type == "text_input" and view.input_multiline is True
+        assert view.progress_text == "Memory 1 of 3" and view.can_skip is True
+
+        # Every typed answer gets the full safety check: no rules-only shortcut.
+        assert await game.is_low_risk_text(state=state, text="pizza") is False
+
+        # Topic 1: answer, then the follow-up, then on to topic 2.
+        state = await act(game, state, type="submit_text", text=secret)
+        follow_up = await game.render(state=state, user_context={})
+        assert state["stage"] == "follow_up" and follow_up.message.startswith("Thank you")
+        state = await act(game, state, type="submit_text", text=secret)
+        assert state["current_index"] == 1 and state["stage"] == "prompt"
+
+        # Nothing the person wrote is kept in the saved state.
+        assert "Elm Street" not in _json.dumps(state)
+
+        # Topic 2: skip the follow-up; topic 3: skip straight away → finished.
+        state = await act(game, state, type="submit_text", text="Gardening")
+        state = await act(game, state, type="skip")
+        assert state["current_index"] == 2 and "different one" in state["feedback"]
+        state = await act(game, state, type="skip")
+        assert await game.is_complete(state) and state["feedback"] is None
+        summary = await game.render(state=state, user_context={})
+        assert summary.type == "summary" and summary.perfect_score is False
+        assert summary.message.startswith("Thank you for sharing these memories")
+
+        # Skipping everything gets a reassuring ending, not a thank-you.
+        state = await game.create_initial_state(user_id="u", preferences={"topic_count": 1})
+        state = await act(game, state, type="skip")
+        assert (await game.render(state=state, user_context={})).message.startswith("That is perfectly fine")
+
+        # Stopping early.
+        state = await game.create_initial_state(user_id="u", preferences={})
+        state = await act(game, state, type="end")
+        assert (await game.render(state=state, user_context={})).message.startswith("We stopped here")
+
+        with pytest.raises(ValueError):
+            await act(game, state, type="choose", option_id="a")
+
+    asyncio.run(run())
+
+
 def test_picture_matching_levels_all_start():
     async def run():
         game = PictureMatchingGame()
@@ -552,10 +888,11 @@ def test_game_api_pauses_on_safety_concern(monkeypatch):
     import backend.main as main
 
     class FakeGameSafetyService:
-        async def check_user_input(self, *, text):
+        async def check_user_input(self, *, text, use_classifier=True):
             assert text == "I feel unwell."
+            assert use_classifier is True  # quiz answers always get the full check
             return SafetyAssessment(
-                level=SafetyLevel.CAUTION,
+                level=SafetyLevel.URGENT,
                 category=SafetyCategory.MEDICAL,
                 source="test",
                 response_message="Let’s pause and get support.",
@@ -603,6 +940,64 @@ def test_game_api_pauses_on_safety_concern(monkeypatch):
             )
             assert response.status == "paused"
             assert response.safety_message == "Let’s pause and get support."
+
+        await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_game_api_caution_continues_with_a_note(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    import backend.main as main
+
+    recorded = []
+
+    class CautionSafetyService:
+        async def check_user_input(self, *, text, use_classifier=True):
+            return SafetyAssessment(
+                level=SafetyLevel.CAUTION,
+                category=SafetyCategory.OTHER,
+                source="test",
+                response_message="I'm sorry for your loss.",
+            )
+
+    class RecordingEvents:
+        async def record(self, *, user_id, conversation_id, assessment, session):
+            recorded.append((conversation_id, assessment.level))
+
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        main.register_games()
+        monkeypatch.setattr(main, "game_safety_service", CautionSafetyService())
+        monkeypatch.setattr(main, "safety_event_repository", RecordingEvents())
+
+        async with sessions() as session:
+            async with session.begin():
+                await main.conversation_repository.create(
+                    session=session, user_id="caution-user", conversation_id="lane-chat"
+                )
+            started = await main.start_game(
+                game_id="memory_lane",
+                request=StartGameRequest(conversation_id="lane-chat", preferences={}),
+                user_id="caution-user",
+                session=session,
+            )
+            response = await main.perform_game_action(
+                session_id=started.session_id,
+                request=GameActionRequest(
+                    action=GameAction(type="submit_text", text="He passed away last spring.")
+                ),
+                user_id="caution-user",
+                session=session,
+            )
+            # The game carries on to the follow-up question, with the note alongside.
+            assert response.status == "active"
+            assert response.safety_message == "I'm sorry for your loss."
+            assert response.view.message.startswith("Thank you")
+            assert recorded == [("lane-chat", SafetyLevel.CAUTION)]
 
         await engine.dispose()
 

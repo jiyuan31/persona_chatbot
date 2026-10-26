@@ -1,0 +1,16 @@
+[
+  {"id": "apple", "word": "APPLE", "clue": "A crunchy fruit."},
+  {"id": "chair", "word": "CHAIR", "clue": "Something to sit on."},
+  {"id": "piano", "word": "PIANO", "clue": "A musical instrument with black and white keys."},
+  {"id": "train", "word": "TRAIN", "clue": "It runs on rails."},
+  {"id": "beach", "word": "BEACH", "clue": "Sand by the sea."},
+  {"id": "river", "word": "RIVER", "clue": "Water flowing to the sea."},
+  {"id": "honey", "word": "HONEY", "clue": "Sweet food made by bees."},
+  {"id": "clock", "word": "CLOCK", "clue": "It tells the time."},
+  {"id": "kettle", "word": "KETTLE", "clue": "It boils water for tea."},
+  {"id": "window", "word": "WINDOW", "clue": "You look out of it."},
+  {"id": "orange", "word": "ORANGE", "clue": "A fruit and a colour."},
+  {"id": "pencil", "word": "PENCIL", "clue": "Something to write or draw with."},
+  {"id": "butter", "word": "BUTTER", "clue": "You spread it on toast."},
+  {"id": "summer", "word": "SUMMER", "clue": "The warmest season."}
+]

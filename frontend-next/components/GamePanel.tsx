@@ -62,8 +62,12 @@ export function GamePanel({ conversationId, resumeSessionId, onClose }: Props) {
   const apply = (s: GameSession) => {
     setSession(s);
     setActiveGame(conversationId, FINISHED.has(s.status) ? null : s.session_id);
-    if (s.safety_message) setSafety(s.safety_message);
+    // Each response replaces the last message: a caution note lasts one question.
+    setSafety(s.safety_message ?? null);
   };
+  // A safety message on a paused game is an alert; on a game that carries on
+  // (a CAUTION result) it is a gentle note above the next question.
+  const paused = session?.status === "paused";
 
   const start = async (game: GameDefinition, level?: GameLevel) => {
     setBusy(true);
@@ -113,7 +117,7 @@ export function GamePanel({ conversationId, resumeSessionId, onClose }: Props) {
         </button>
       </div>
 
-      {safety && (
+      {safety && paused && (
         <p className="notice error game-notice" role="alert">
           {safety}
         </p>
@@ -127,7 +131,14 @@ export function GamePanel({ conversationId, resumeSessionId, onClose }: Props) {
       {resuming ? (
         <p className="empty">Opening your game…</p>
       ) : session ? (
-        <GameScreen session={session} busy={busy} onAction={act} onPlayAgain={backToMenu} onClose={onClose} />
+        <GameScreen
+          session={session}
+          note={paused ? null : safety}
+          busy={busy}
+          onAction={act}
+          onPlayAgain={backToMenu}
+          onClose={onClose}
+        />
       ) : (
         <GameMenu games={games} busy={busy} onStart={start} />
       )}
@@ -208,12 +219,15 @@ function GameMenu({
 
 function GameScreen({
   session,
+  note,
   busy,
   onAction,
   onPlayAgain,
   onClose,
 }: {
   session: GameSession;
+  /** A gentle safety note shown above the next question (CAUTION). */
+  note: string | null;
   busy: boolean;
   onAction: (a: GameAction) => void;
   onPlayAgain: () => void;
@@ -227,6 +241,11 @@ function GameScreen({
     <section className="game-screen" aria-label={view.title ?? "Game"}>
       {finished && view.perfect_score && <Celebration />}
       {view.progress_text && <p className="game-progress">{view.progress_text}</p>}
+      {note && (
+        <p className="game-note" role="status">
+          {note}
+        </p>
+      )}
       {/* Feedback ("That's right!", "Not a match") is read out after each move. */}
       <p className="game-message" aria-live="polite">
         {view.message}
@@ -259,7 +278,12 @@ function GameScreen({
         <>
           <GameInput view={view} busy={busy} onAction={onAction} />
           <div className="game-controls">
-            {view.can_skip && view.type !== "card_grid" && view.type !== "text_input" && (
+            {view.can_hint && (
+              <button className="btn" disabled={busy} onClick={() => onAction({ type: "hint" })}>
+                Give me a hint
+              </button>
+            )}
+            {view.can_skip && (
               <button className="btn" disabled={busy} onClick={() => onAction({ type: "skip" })}>
                 Skip
               </button>
@@ -319,30 +343,62 @@ function GameInput({
   }
 
   if (view.type === "text_input") {
+    // Options on a typed-answer screen are things to look at (e.g. scrambled letters), not choices.
+    const tiles = view.options.map((o) => o.label);
     return (
-      <form
-        className="game-text"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (text.trim()) onAction({ type: "submit_text", text: text.trim() });
-          setText("");
-        }}
-      >
-        <label htmlFor="game-answer" className="sr-only">
-          Your answer
-        </label>
-        <input
-          id="game-answer"
-          className="text-input"
-          value={text}
-          maxLength={2000}
-          placeholder={view.input_placeholder ?? "Type your answer"}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>
-          Send answer
-        </button>
-      </form>
+      <>
+        {tiles.length > 0 && (
+          <>
+            <p className="sr-only">The letters are {tiles.join(", ")}.</p>
+            <ul className="letter-tiles" aria-hidden="true">
+              {view.options.map((o) => (
+                <li key={o.id}>{o.label}</li>
+              ))}
+            </ul>
+          </>
+        )}
+        <form
+          className="game-text"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (text.trim()) onAction({ type: "submit_text", text: text.trim() });
+            setText("");
+          }}
+        >
+          <label htmlFor="game-answer" className="sr-only">
+            Your answer
+          </label>
+          {view.input_multiline ? (
+            // Longer answers in people's own words: normal spellcheck, Enter adds a new line.
+            <textarea
+              id="game-answer"
+              className="text-input game-textarea"
+              rows={4}
+              value={text}
+              maxLength={2000}
+              placeholder={view.input_placeholder ?? "Type your answer"}
+              onChange={(e) => setText(e.target.value)}
+            />
+          ) : (
+            <input
+              id="game-answer"
+              className="text-input"
+              value={text}
+              maxLength={2000}
+              placeholder={view.input_placeholder ?? "Type your answer"}
+              // Answers are single words: no autocorrect or suggestions changing them.
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(e) => setText(e.target.value)}
+            />
+          )}
+          {/* Typed answers pass the safety check first, which takes a few seconds. */}
+          <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>
+            {busy ? "Checking…" : "Send answer"}
+          </button>
+        </form>
+      </>
     );
   }
 
