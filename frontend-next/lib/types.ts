@@ -184,9 +184,13 @@ export interface GameView {
   image_url: string | null;
   image_alt: string | null;
   input_placeholder: string | null;
+  /** Show a multi-line answer box; absent from older backends. */
+  input_multiline?: boolean;
   can_skip: boolean;
   can_pause: boolean;
   can_end: boolean;
+  /** Offer "Give me a hint"; absent from older backends. */
+  can_hint?: boolean;
   progress_text: string | null;
   /** On a finished game's summary: the player made no mistakes. */
   perfect_score?: boolean;
@@ -203,7 +207,7 @@ export interface GameSession {
 export type GameAction =
   | { type: "choose"; option_id: string }
   | { type: "submit_text"; text: string }
-  | { type: "skip" | "pause" | "resume" | "end" };
+  | { type: "skip" | "hint" | "pause" | "resume" | "end" };
 
 export interface MemoryList {
   memory_enabled: boolean;

@@ -69,9 +69,13 @@ class GameView(BaseModel):
     image_alt: str | None = None
     allow_text_input: bool = False
     input_placeholder: str | None = None
+    # A multi-line answer box, for answers longer than a word or two.
+    input_multiline: bool = False
     can_skip: bool = True
     can_pause: bool = True
     can_end: bool = True
+    # Offer a "hint" action. Off by default; games that support hints turn it on.
+    can_hint: bool = False
     progress_text: str | None = None
     # Set on a finished game's summary when the player made no mistakes, so
     # the client can celebrate. Always False while playing or when stopped early.

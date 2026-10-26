@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A calculator and a gold coin">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="50" y="30" width="118" height="176" rx="16" fill="#5b8fb8"/>
+  <rect x="64" y="46" width="90" height="38" rx="7" fill="#eef6fb"/>
+  <text x="146" y="76" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="700" fill="#1f2933">12</text>
+  <g fill="#ffffff">
+    <rect x="64" y="98" width="24" height="22" rx="5"/><rect x="97" y="98" width="24" height="22" rx="5"/>
+    <rect x="64" y="130" width="24" height="22" rx="5"/><rect x="97" y="130" width="24" height="22" rx="5"/>
+    <rect x="64" y="162" width="24" height="22" rx="5"/><rect x="97" y="162" width="24" height="22" rx="5"/>
+  </g>
+  <rect x="130" y="98" width="24" height="86" rx="5" fill="#f2a93b"/>
+  <path d="M142 128 V154 M129 141 H155" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="176" cy="176" r="38" fill="#f2c14e" stroke="#c99a2e" stroke-width="6"/>
+  <circle cx="176" cy="176" r="27" fill="none" stroke="#e0aa3a" stroke-width="3"/>
+  <text x="176" y="191" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="700" fill="#8a5d1a">$</text>
+</svg>

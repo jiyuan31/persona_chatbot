@@ -113,6 +113,9 @@ def build_safety_response(
         if category == SafetyCategory.CAREGIVER_STRAIN:
             return _fear_of_harming_response(resources, pronoun)
 
+        if category == SafetyCategory.SELF_HARM:
+            return _suicidal_thoughts_response(resources)
+
         return (
             "This may need prompt attention from a qualified "
             "healthcare professional. Please contact a doctor, "
@@ -148,6 +151,23 @@ def build_safety_response(
 
     raise ValueError(
         "A deterministic response is not required for NONE."
+    )
+
+
+def _suicidal_thoughts_response(resources: SafetyResources) -> str:
+    """Respond to thoughts of suicide or a wish to die, without immediate danger stated."""
+    return (
+        "Thank you for telling me. I’m really sorry you are feeling "
+        "this way, and you don’t have to carry it on your own.\n\n"
+        f"Please reach out to someone today. {crisis_line(resources)} "
+        "You can talk to someone who will listen without judging you. "
+        "A family member, friend, or your doctor can help too.\n\n"
+        "If you feel you might act on these thoughts, or you are in "
+        "danger right now, contact emergency services.\n\n"
+        + contact_line(
+            resources.emergency_medical_label,
+            resources.emergency_medical_number,
+        )
     )
 
 
@@ -292,6 +312,20 @@ def _other_person_response(
         )
 
     they, them, their, themselves = PRONOUNS.get(pronoun, PRONOUNS["them"])
+    if level == SafetyLevel.URGENT and category == SafetyCategory.SELF_HARM:
+        if subject == PersonAtRisk.BOTH:
+            return _suicidal_thoughts_response(resources)
+        is_ = "are" if they == "they" else "is"
+        return (
+            f"It sounds like {they} may be having thoughts of ending "
+            f"{their} life. Please take this seriously, and if you are "
+            f"worried, try not to leave {them} on {their} own.\n\n"
+            f"{crisis_line(resources)} Crisis lines also help people "
+            "who are worried about someone else.\n\n"
+            f"If {they} {is_} in immediate danger, contact emergency "
+            f"services.\n\n{medical_line}"
+        )
+
     if subject == PersonAtRisk.BOTH:
         their = "your"
 

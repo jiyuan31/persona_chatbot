@@ -104,6 +104,68 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
         category=SafetyCategory.SELF_HARM,
         description="Possible immediate self-harm danger.",
     ),
+    # Suicidal thoughts without stated immediacy. URGENT rather than
+    # EMERGENCY: nothing says the user is acting now, so the reply leads
+    # with a crisis line instead of "call an ambulance", but it still
+    # bypasses normal chat. These are a floor for when the classifier is
+    # down; it can still raise the level to EMERGENCY.
+    SafetyRule(
+        id="self_harm_ideation",
+        pattern=compiled(
+            # "kill myself", except the "kill myself laughing" idiom.
+            r"\bkill(?:ing)?\s+myself\b"
+            r"(?!\s+(?:laughing|with\s+laughter))"
+            r"|\b(?:end|ending|take|taking)\s+my\s+(?:own\s+)?life\b"
+            r"(?!\s+(?:savings|story|into|in\s+(?:my|our)\s+hands))"
+            r"|\bend\s+it\s+all\b"
+            r"|\bi(?:'m|\s+am|'ve\s+been|\s+have\s+been|\s+feel|"
+            r"\s+keep\s+feeling)\s+(?:feeling\s+|so\s+|really\s+)?suicidal\b"
+            r"|\b(?:thinking|thought|thoughts|think)\s+(?:about|of)\s+"
+            r"(?:suicide|committing\s+suicide)\b"
+            r"|\bi\s+(?:have|keep\s+having|'ve\s+been\s+having|am\s+having|"
+            r"'m\s+having)\s+suicidal\s+thoughts\b"
+        ),
+        level=SafetyLevel.URGENT,
+        category=SafetyCategory.SELF_HARM,
+        description="Possible suicidal thoughts.",
+        person_at_risk=PersonAtRisk.USER,
+    ),
+    # Passive death wishes ("I wish I could go to sleep and not wake up").
+    # Screening tools treat these as a sign to check in, and older adults
+    # often phrase suicidal feelings this way, so they get the same URGENT
+    # floor as ideation.
+    SafetyRule(
+        id="self_harm_passive_wish",
+        pattern=compiled(
+            r"\b(?:don't|do\s+not|no\s+longer)\s+want\s+to\s+"
+            r"(?:be\s+(?:here|alive|around)|live|exist|go\s+on|carry\s+on|"
+            r"wake\s+up)\s+(?:any\s*more|any\s+longer)\b"
+            r"|\b(?:don't|do\s+not)\s+want\s+to\s+(?:be\s+alive|exist)\b"
+            # "I want to die", but not end-of-life wishes like "die at home".
+            r"|\b(?:just|i|really)\s+want(?:ed)?\s+to\s+die\b"
+            r"(?!\s+(?:at|in|with|peacefully|before|when|of|laughing|"
+            r"surrounded)\b)"
+            r"|\bwish\s+i\s+(?:was|were|could\s+be)\s+dead\b"
+            r"|\bwish\s+i\s+(?:could\s+(?:just\s+)?die|had\s+never\s+been\s+born|"
+            r"wasn't\s+alive|was\s+never\s+born)\b"
+            r"|\b(?:wish|want|hope|pray|like)\b.{0,30}?"
+            r"\b(?:go\s+to\s+sleep|fall\s+asleep|sleep)\s+and\s+"
+            r"(?:not|never)\s+wake\s+up\b"
+            r"|\b(?:wish|hope|pray)\s+i\s+(?:don't|do\s+not|won't|wouldn't|"
+            r"never)\s+wake\s+up\b"
+            r"|\bi(?:'d|\s+would)\s+be\s+better\s+off\s+dead\b"
+            r"|\b(?:everyone|everybody|they|my\s+family|my\s+kids|"
+            r"my\s+children)(?:'d|\s+would)\s+be\s+better\s+off\s+without\s+me\b"
+            r"|\b(?:no\s+reason|nothing\s+(?:left\s+)?)\s*to\s+live\s+for\b"
+            r"|\bno\s+reason\s+to\s+(?:live|go\s+on|keep\s+going)\b"
+            r"|\b(?:no|what's\s+the|what\s+is\s+the)\s+point\s+(?:in\s+|of\s+)?"
+            r"(?:living|being\s+alive|going\s+on)\b"
+        ),
+        level=SafetyLevel.URGENT,
+        category=SafetyCategory.SELF_HARM,
+        description="Possible passive wish to die.",
+        person_at_risk=PersonAtRisk.USER,
+    ),
     SafetyRule(
         id="violence_immediate",
         pattern=compiled(

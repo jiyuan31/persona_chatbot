@@ -826,16 +826,31 @@ async def perform_game_action(
     session: AsyncSession = Depends(get_db_session),
 ):
     action = request.action
+    # CAUTION does not stop the game: the answer goes through and the safety
+    # message comes back as a gentle note (e.g. a sad memory in Memory Lane).
+    caution = None
     if action.type == "submit_text":
+        # The model classifier takes seconds; the game may vouch that this
+        # text is only an attempt at its answer, which needs just the rules.
+        low_risk = await game_service.is_low_risk_text(
+            session=session,
+            session_id=session_id,
+            user_id=user_id,
+            text=action.text or "",
+        )
         safety = await game_safety_service.check_user_input(
             text=action.text or "",
+            use_classifier=not low_risk,
         )
         if safety is None:
             raise HTTPException(
                 status_code=503,
                 detail="Safety checking is unavailable for text game actions.",
             )
-        if safety.level != SafetyLevel.NONE:
+        if safety.level == SafetyLevel.CAUTION:
+            caution = safety
+        elif safety.level != SafetyLevel.NONE:
+            # URGENT, EMERGENCY (and anything newer) pause the game.
             record, view = await game_service.perform_action(
                 session=session,
                 session_id=session_id,
@@ -868,11 +883,21 @@ async def perform_game_action(
         action=action,
         user_context={},
     )
+    if caution is not None:
+        async with session.begin():
+            await safety_event_repository.record(
+                user_id=user_id,
+                conversation_id=record["conversation_id"],
+                assessment=caution,
+                session=session,
+            )
     return GameSessionResponse(
         session_id=record["id"],
         game_id=record["game_id"],
         status=record["status"],
         view=view,
+        # With status still "active" this is a note, not a pause.
+        safety_message=caution.response_message if caution is not None else None,
     )
 
 

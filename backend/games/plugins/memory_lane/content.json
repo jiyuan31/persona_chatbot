@@ -1,0 +1,22 @@
+[
+  {"id": "meal", "prompt": "What was a favourite meal when you were younger?",
+   "follow_up": "Do you remember how it was made, or where you used to have it?"},
+  {"id": "place", "prompt": "Tell me about a place you loved to visit.",
+   "follow_up": "What did you like to do there?"},
+  {"id": "hobby", "prompt": "What is a hobby or pastime you have enjoyed?",
+   "follow_up": "How did you first get started with it?"},
+  {"id": "song", "prompt": "Is there a song or piece of music you have always liked?",
+   "follow_up": "What does it remind you of?"},
+  {"id": "first-job", "prompt": "What was your first job, or the first way you earned some money?",
+   "follow_up": "What do you remember about your first day?"},
+  {"id": "festival", "prompt": "How did you celebrate a festival or holiday when you were young?",
+   "follow_up": "What was your favourite part of it?"},
+  {"id": "childhood-game", "prompt": "What games did you like to play as a child?",
+   "follow_up": "Where did you usually play them?"},
+  {"id": "story", "prompt": "Is there a book, film or radio show you remember enjoying?",
+   "follow_up": "What did you like about it?"},
+  {"id": "neighbourhood", "prompt": "What was the neighbourhood like where you grew up?",
+   "follow_up": "What could you see or hear from your home?"},
+  {"id": "proud-skill", "prompt": "What is something you learned to do that you are proud of?",
+   "follow_up": "How did you learn it?"}
+]
