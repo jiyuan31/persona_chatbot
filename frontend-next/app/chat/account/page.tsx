@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { api } from "@/lib/api";
-import { keys } from "@/lib/queryKeys";
+import { pageQueries } from "@/lib/pageQueries";
 import type { LoginPollStatus } from "@/lib/types";
 
 const POLL_MS = 2_000;
@@ -45,8 +45,8 @@ const FAILED: Partial<Record<LoginPollStatus, string>> = {
 /** Optional account sign-in. Guests can keep using the app without it. */
 export default function AccountPage() {
   const qc = useQueryClient();
-  const me = useQuery({ queryKey: keys.me, queryFn: api.me });
-  const config = useQuery({ queryKey: keys.authConfig, queryFn: api.authConfig, staleTime: Infinity });
+  const me = useQuery(pageQueries.me);
+  const config = useQuery(pageQueries.authConfig);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);

@@ -98,5 +98,11 @@ def render_user_profile(
             "- Use the city or region only to suggest local services, "
             "and do not repeat it back unprompted."
         )
+        lines.append(
+            "- The user typed the city or region, so it may be misspelled "
+            "or shared by several places. Before naming a local service, "
+            "if you are not sure which place is meant, ask the user to "
+            "confirm it instead of guessing."
+        )
 
     return "\n".join(lines)

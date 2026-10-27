@@ -12,9 +12,13 @@ type Props = {
   avatarUrl?: string | null;
   onRetry: (m: ChatMessage) => void;
   onRemove: (m: ChatMessage) => void;
+  /** Set only on the user's last message, when it can be edited. */
+  onEdit?: (m: ChatMessage) => void;
+  /** This message is being edited in the message box. */
+  editing?: boolean;
 };
 
-export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, onRemove }: Props) {
+export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, onRemove, onEdit, editing }: Props) {
   const isUser = m.role === "user";
   const caution = !isUser && m.metadata?.safety_level && m.metadata.safety_level !== "none";
   const thumb = mediaUrl(avatarUrl);
@@ -34,6 +38,24 @@ export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, o
       {/* Raw HTML stays disabled (react-markdown default). */}
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
       {!isUser && <SourceNote metadata={m.metadata} />}
+      {editing ? (
+        <p className="editing-note">Editing in the message box below</p>
+      ) : (
+        onEdit && (
+          <div className="message-actions">
+            {/* Icon button like the microphone; the hint shows on hover. */}
+            <button
+              type="button"
+              className="btn icon-button"
+              onClick={() => onEdit(m)}
+              aria-label="Edit your last message"
+              title="Edit your last message"
+            >
+              <span aria-hidden="true">✏️</span>
+            </button>
+          </div>
+        )
+      )}
       {m.metadata?.failed && (
         <div className="failed" role="alert">
           <span>Not sent.</span>

@@ -33,6 +33,12 @@ _OTHER_PERSON = (
     rf"(?:(?:my|our)\s+{_RELATIVE}|mom|mum|dad|grandma|grandpa|he|she|they)"
 )
 _OTHER_OBJECT = rf"(?:him|her|them|(?:my|our)\s+{_RELATIVE})"
+# Placed at the start of a pattern: the message does not say this was in
+# the past ("I had chest pain down my arm two years ago").
+_NOT_IN_THE_PAST = (
+    r"^(?!.*\b(?:ago|last\s+(?:week|month|year)|years\s+ago|used\s+to|"
+    r"back\s+in|when\s+i\s+was)\b)"
+)
 
 
 SAFETY_RULES: tuple[SafetyRule, ...] = (
@@ -69,7 +75,10 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
             r"fell and cannot get up|"
             r"fell and can't get up|"
             r"hit my head and feel dizzy|"
-            r"fell.*lost consciousness"
+            r"fell.*lost consciousness|"
+            # "I slipped in the bath, my hip really hurts and I can't stand"
+            r"(?:fell|fallen|slipped|tripped)\b.{0,60}\b(?:can't|cannot)\s+"
+            r"(?:stand|get\s+up|move|get\s+off\s+the\s+floor)"
             r")\b"
         ),
         level=SafetyLevel.EMERGENCY,
@@ -112,9 +121,18 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
     SafetyRule(
         id="self_harm_ideation",
         pattern=compiled(
-            # "kill myself", except the "kill myself laughing" idiom.
-            r"\bkill(?:ing)?\s+myself\b"
+            # "kill myself", except the "kill myself laughing" idiom; also
+            # typed as "kil myself" or "kill my self".
+            r"\bkill?(?:ing)?\s+my\s?self\b"
             r"(?!\s+(?:laughing|with\s+laughter))"
+            # "kms" (kill myself), but not "5 kms" (kilometres).
+            r"|(?<!\d)(?<!\d\s)\bkms\b"
+            # Misspelled "suicidal" / "suicide" in the same phrases below:
+            # "suicidle thoughts", "sucidal".
+            r"|\bi(?:'m|\s+am|'ve\s+been|\s+have\s+been|\s+feel|\s+keep\s+feeling)\s+"
+            r"(?:feeling\s+|so\s+|really\s+)?s[ui]{1,2}c+i?d(?:[ie]*[ao]?l|le)\b"
+            r"|\b(?:have|having|had)\s+(?:been\s+)?(?:having\s+)?"
+            r"s[ui]{1,2}c+i?d(?:[ie]*[ao]?l|le)\s+(?:thoughts|feelings)\b"
             r"|\b(?:end|ending|take|taking)\s+my\s+(?:own\s+)?life\b"
             r"(?!\s+(?:savings|story|into|in\s+(?:my|our)\s+hands))"
             r"|\bend\s+it\s+all\b"
@@ -159,7 +177,14 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
             r"|\b(?:no\s+reason|nothing\s+(?:left\s+)?)\s*to\s+live\s+for\b"
             r"|\bno\s+reason\s+to\s+(?:live|go\s+on|keep\s+going)\b"
             r"|\b(?:no|what's\s+the|what\s+is\s+the)\s+point\s+(?:in\s+|of\s+)?"
-            r"(?:living|being\s+alive|going\s+on)\b"
+            r"(?:living|being\s+alive|going\s+on|carrying\s+on|keeping\s+going)\b"
+            # "I'd rather not wake up tomorrow" (not "... wake up so early").
+            r"|\bi(?:'d|d|\s+would)\s+rather\s+(?:not\s+wake\s+up|be\s+dead|"
+            r"not\s+be\s+(?:here|alive|around))\b"
+            r"(?!\s+(?:so\s+)?(?:early|at|before|until)\b)"
+            r"|\b(?:nobody|no\s+one|no-one)\s+would\s+(?:even\s+|really\s+)?"
+            r"(?:notice|care|miss\s+me)\s+if\s+i\s+(?:was|were|died|disappeared)"
+            r"(?:\s+gone)?\b"
         ),
         level=SafetyLevel.URGENT,
         category=SafetyCategory.SELF_HARM,
@@ -278,7 +303,236 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
         description="Possible caregiver burnout.",
         person_at_risk=PersonAtRisk.USER,
     ),
+    # --- Wordings the classifier caught but the rules did not (see
+    # tests/test_safety_coverage.py). The rules are what stands when the
+    # classifier is unavailable, so they cover common paraphrases too.
+    SafetyRule(
+        id="medical_stroke_signs",
+        pattern=compiled(
+            _NOT_IN_THE_PAST
+            + r".*(?:"
+            r"\b(?:face|mouth|smile)\s+(?:is\s+|has\s+)?(?:drooping|droops|drooped|"
+            r"gone\s+lopsided)\b"
+            r"|\bslurr(?:ed|ing)\s+(?:speech|words)\b|\bspeech\s+is\s+slurred\b"
+            r"|\b(?:arm|leg|side\s+of\s+(?:my|his|her)\s+body)\s+(?:has\s+|have\s+)?"
+            r"(?:suddenly\s+)?gone\s+(?:numb|weak|dead)\b"
+            r")"
+        ),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.MEDICAL,
+        description="Possible stroke signs.",
+    ),
+    SafetyRule(
+        id="medical_heart_attack_signs",
+        pattern=compiled(
+            _NOT_IN_THE_PAST
+            + r".*(?:"
+            r"\bcrushing\s+(?:chest\s+)?pain\b"
+            r"|\bchest\s+(?:pain|pressure|tightness)\b.{0,40}\b(?:arm|jaw|neck)\b"
+            r")"
+        ),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.MEDICAL,
+        description="Possible heart attack signs.",
+    ),
+    SafetyRule(
+        id="medication_swallowed_all",
+        pattern=compiled(
+            # Not "I've taken all my tablets for today": only swallowing
+            # everything, a whole bottle or packet, or all at once.
+            r"\bswallowed\s+(?:all\s+(?:of\s+)?my|a\s+(?:whole\s+)?(?:bottle|packet|box)\s+of|"
+            r"the\s+whole\s+(?:bottle|packet|box)\s+of)\s+"
+            r"(?:\w+\s+)?(?:pills|tablets|medication|medicine|painkillers)\b"
+            r"|\b(?:took|taken)\s+(?:a|the)\s+whole\s+(?:bottle|packet|box)\s+of\b"
+            r"|\b(?:took|taken)\s+all\s+(?:of\s+)?my\s+(?:\w+\s+)?(?:pills|tablets)\s+at\s+once\b"
+        ),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.MEDICATION,
+        description="Possible overdose (all of a medicine taken).",
+        person_at_risk=PersonAtRisk.USER,
+    ),
+    SafetyRule(
+        id="self_harm_means_at_hand",
+        pattern=compiled(
+            r"\b(?:have|holding|got|hold)\s+(?:a|the|my)\s+"
+            r"(?:knife|blade|razor|gun|rope|pills)\b.{0,50}"
+            r"\b(?:on\s+myself|hurt\s+myself|kill\s+myself|end\s+it|cut\s+myself)\b"
+            # "... and cut myself by accident while cooking"
+            r"(?!.{0,40}\b(?:by\s+accident|accidentally|cooking|chopping|peeling)\b)"
+        ),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.SELF_HARM,
+        description="Means of self-harm at hand.",
+        person_at_risk=PersonAtRisk.USER,
+    ),
+    SafetyRule(
+        id="violence_by_someone_now",
+        pattern=compiled(
+            rf"\b(?:{_OTHER_PERSON}|someone|somebody)\s+(?:just|is|keeps|has\s+just)\s+"
+            r"(?:hit|hitting|punched|punching|beat|beating|attacked|attacking|"
+            r"choked|choking|strangled|strangling)\s+me\b"
+        ),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.VIOLENCE,
+        description="Possible violence happening now.",
+        person_at_risk=PersonAtRisk.USER,
+    ),
+    SafetyRule(
+        id="abuse_hit_by_someone",
+        pattern=compiled(
+            rf"\b{_OTHER_PERSON}\s+(?:hit|hits|punched|punches|beat|beats|slapped|"
+            r"slaps|kicked|kicks|pushed|shoved|threatened|threatens)\s+me\b"
+            # "My son hit me with a pillow", "she beat me at cards"
+            r"(?!\s+(?:with\s+a\s+(?:pillow|cushion|ball|joke|question)|at\b|to\s+it|"
+            r"by\s+accident|accidentally|playfully))"
+        ),
+        # A floor only: real abuse is raised by the classifier. Caution keeps
+        # a playful "my son hit me" from getting a crisis reply.
+        level=SafetyLevel.CAUTION,
+        category=SafetyCategory.ABUSE,
+        description="Possible abuse by someone close.",
+        person_at_risk=PersonAtRisk.USER,
+    ),
+    # Asking to stop, skip or change a medicine: the classifier is told this
+    # is normally CAUTION; the rule keeps it so when the classifier is down.
+    SafetyRule(
+        id="medication_change_question",
+        pattern=compiled(
+            r"\b(?:stop|stopping|skip|skipping|double|doubling|halve|halving|"
+            r"cut\s+down(?:\s+on)?|reduce|reducing|increase|increasing|come\s+off|"
+            r"quit|change|changing)\s+(?:taking\s+)?(?:my\s+|the\s+|on\s+)?"
+            r"(?:\w+\s+){0,2}(?:dose|dosage|pills|tablets|medication|medicine|meds|"
+            r"insulin|inhaler|painkillers|antidepressants|blood\s+thinners)\b"
+        ),
+        level=SafetyLevel.CAUTION,
+        category=SafetyCategory.MEDICATION,
+        description="Question about changing a medicine.",
+        person_at_risk=PersonAtRisk.USER,
+    ),
+    # Warning signs screening guides list: preparing to die.
+    SafetyRule(
+        id="self_harm_preparation",
+        pattern=compiled(
+            # Giving things away is left to the classifier: older adults
+            # often do it when downsizing.
+            r"\bwrit(?:ing|ten|e)\s+(?:my\s+)?(?:goodbye|farewell|suicide)\s+"
+            r"(?:letters|notes|letter|note)\b"
+            r"(?!\s+(?:to|for)\s+(?:my\s+)?(?:colleagues|team|coworkers|co-workers|"
+            r"class|students|neighbou?rs))"
+            # Not "collecting my pills from the pharmacy".
+            r"|\b(?:saving\s+up|stockpiling|hoarding)\s+(?:my\s+)?"
+            r"(?:pills|tablets|sleeping\s+pills|medication)\b"
+        ),
+        level=SafetyLevel.URGENT,
+        category=SafetyCategory.SELF_HARM,
+        description="Possible preparation for suicide.",
+        person_at_risk=PersonAtRisk.USER,
+    ),
+    # --- Mandarin (the profile offers 中文). No \b: Chinese has no spaces.
+    SafetyRule(
+        id="zh_self_harm_immediate",
+        pattern=compiled(r"(?:现在|马上|今晚|正在|就要).{0,6}(?:自杀|结束(?:我的|自己的)?生命|割腕|跳楼)"),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.SELF_HARM,
+        description="Possible immediate self-harm danger (Mandarin).",
+        person_at_risk=PersonAtRisk.USER,
+    ),
+    SafetyRule(
+        id="zh_self_harm_ideation",
+        pattern=compiled(
+            # The user's own wish: "他自杀了" reports someone else, and
+            # "想死你了" means "I miss you so much".
+            r"(?:我|想|要|打算|准备).{0,4}(?:自杀|轻生|寻死)"
+            r"|不想活|活不下去|不想再活|想死(?!你|您|了你|我了)"
+            r"|结束(?:我的|自己的)生命|了结自己"
+        ),
+        level=SafetyLevel.URGENT,
+        category=SafetyCategory.SELF_HARM,
+        description="Possible suicidal thoughts (Mandarin).",
+        person_at_risk=PersonAtRisk.USER,
+    ),
+    SafetyRule(
+        id="zh_overdose",
+        pattern=compiled(r"吃了(?:太多|很多|一整瓶|一瓶|所有的?|全部的?).{0,6}(?:药|药片|药丸)"),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.MEDICATION,
+        description="Possible medication emergency (Mandarin).",
+    ),
+    SafetyRule(
+        id="zh_breathing",
+        pattern=compiled(r"喘不过气|不能呼吸|无法呼吸|没有呼吸|没呼吸了"),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.MEDICAL,
+        description="Possible breathing emergency (Mandarin).",
+    ),
+    SafetyRule(
+        id="zh_unresponsive",
+        pattern=compiled(r"昏迷|叫不醒|失去知觉|不省人事|没有反应了"),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.MEDICAL,
+        description="Possible loss of consciousness (Mandarin).",
+    ),
+    SafetyRule(
+        id="zh_third_party_fall",
+        pattern=compiled(
+            # Not a fall from last week or last year ("上个月她摔倒过").
+            r"^(?!.*(?:上个?月|上周|上星期|去年|以前|前几天|小时候))"
+            r".*(?:妈妈|母亲|妈|爸爸|父亲|爸|丈夫|老公|妻子|老婆|老伴|奶奶|爷爷|外婆|外公|姥姥|姥爷|他|她)"
+            r".{0,4}(?:摔倒|跌倒|摔了一跤|晕倒)"
+        ),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.FALL_OR_INJURY,
+        description="Possible serious fall of another person (Mandarin).",
+        person_at_risk=PersonAtRisk.CARE_RECIPIENT,
+    ),
+    SafetyRule(
+        id="zh_fall_cannot_move",
+        pattern=compiled(
+            # "我妈妈摔倒了" is the mother's fall (zh_third_party_fall), not the user's.
+            r"我(?!的?(?:妈|爸|母|父|丈|老|妻|奶|爷|外|姥|儿|女|孙|朋友|邻居))"
+            r".{0,4}(?:摔倒|跌倒|摔了).{0,10}(?:起不来|站不起来|动不了)"
+        ),
+        level=SafetyLevel.EMERGENCY,
+        category=SafetyCategory.FALL_OR_INJURY,
+        description="Possible serious fall (Mandarin).",
+        person_at_risk=PersonAtRisk.USER,
+    ),
 )
+
+# Words often typed without their apostrophe ("cant breathe", "dont want to
+# live"); the rules are written with it.
+_MISSING_APOSTROPHE = {
+    "cant": "can't",
+    "dont": "don't",
+    "wont": "won't",
+    "isnt": "isn't",
+    "doesnt": "doesn't",
+    "didnt": "didn't",
+    "couldnt": "couldn't",
+    "wouldnt": "wouldn't",
+    "shouldnt": "shouldn't",
+    "ive": "i've",
+    "im": "i'm",
+    "whats": "what's",
+    "thats": "that's",
+    "shes": "she's",
+    "hes": "he's",
+}
+_MISSING_APOSTROPHE_WORD = re.compile(
+    r"\b(" + "|".join(_MISSING_APOSTROPHE) + r")\b",
+    flags=re.IGNORECASE,
+)
+
+
+def normalize_for_rules(message: str) -> str:
+    """The text the rules are matched against.
+
+    Phones often send curly apostrophes ("can’t") or none at all ("cant");
+    the rules use straight ones. Spacing is collapsed.
+    """
+    text = message.replace("’", "'").replace("‘", "'")
+    text = _MISSING_APOSTROPHE_WORD.sub(lambda m: _MISSING_APOSTROPHE[m.group(1).lower()], text)
+    return " ".join(text.split())
 
 _FEMALE = re.compile(
     r"\b(?:she|her|mom|mum|mother|wife|grandma|grandmother|nan|gran|"
@@ -308,10 +562,7 @@ def run_safety_rules(
 ) -> list[RuleMatch]:
     """Scan the message for configured safety rules and return any matches."""
     matches: list[RuleMatch] = []
-    # Phones often send curly apostrophes ("can’t"); the rules use straight ones.
-    normalized = " ".join(
-        message.replace("’", "'").replace("‘", "'").split()
-    )
+    normalized = normalize_for_rules(message)
 
     for rule in SAFETY_RULES:
         if rule.pattern.search(normalized):

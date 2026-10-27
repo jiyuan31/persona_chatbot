@@ -64,6 +64,17 @@ sensitivity, still need the user's confirmation, are labelled in the
 prompt, are used only while the user is a caregiver, and appear in their
 own section of the memories page.
 
+`PUT /users/me/memory-settings` takes `memory_enabled` and/or
+`mood_tracking_enabled`; a setting left out is unchanged.
+
+**Mood tracking.** Each reply in a saved conversation records the user's
+mood that turn (`affect` in the assistant message metadata), which caregiver
+mode uses to notice strain over time. *Track my mood* on the Memories page
+(`mood_tracking_enabled`, on by default) turns this off: no `affect`,
+`caregiver_strain`, `support_nudge` or `support_form` is recorded and the
+strain check is skipped. Private sessions never record mood. Saved journal sessions show
+the user that mood may be noted. Migration `20261025_14` adds the column.
+
 Every memory API operation is scoped to the authenticated user. Disabling
 memory prevents future extraction and retrieval but preserves saved entries
 for review or deletion. Chat history and conversation summaries remain
@@ -106,20 +117,14 @@ step"). The mode is a system-level instruction to the response generator
 (`backend/gmmar/session_modes.py`) and also changes the GMMAR stage choice
 (table below).
 
-Caregivers (profile: "Someone I care for" or "Both") also see **Help caring
-for someone** when starting. It creates a `talk` conversation with
-`focus: "care"` (migration `20261025_13`): the greeting asks about the
-person they care for, and the turn analysis, safety check and memory
-extraction are told to expect messages about that person unless the user
-is clearly talking about themself. Each message is still checked on its
-own. The chat header shows "Caring for someone", or, in other caregiver
-conversations, who the latest reply was about.
+Caregivers also see **Help caring for someone** when starting (see
+[Caregiver mode](#caregiver-mode)).
 
 
 | Mode | Behaviour |
 |---|---|
 | `talk` | Unchanged. |
-| `journal` | Listen, reflect, help make meaning. Never reaches Recommend unless the user explicitly asks for advice; the advice-permission Ask stage becomes Mirror. No memories read or created, no knowledge sources, no activity suggestions. |
+| `journal` | Listen, reflect, help make meaning. Never reaches Recommend unless the user explicitly asks for advice; the advice-permission Ask stage becomes Mirror. No memories read or created, no knowledge sources, no activity suggestions. Mood is still noted unless the user turns off *Track my mood* (see below). |
 | `information` | Answers directly; no advice-permission question. |
 | `plan` | At most one suggestion at a time. |
 
@@ -140,23 +145,83 @@ copy of the transcript) or *Don't save*: `POST /users/me/journal`.
 deletes one permanently. Saved entries survive the end of a private session.
 Migration `20261019_10` adds `conversations.session_type` and `journal_entries`.
 
-## Mood and caregiver strain
+## Caregiver mode
 
-Every reply records the user's mood for that turn (`affect`: positive,
-neutral, worried, sad, frustrated, tired, angry or uncertain, from the turn
-analysis) in the assistant message metadata. For caregivers, a turn where
-they sound worried, sad, frustrated, tired or angry about caregiving is
-also marked `caregiver_strain` (`backend/gmmar/caregiving.py`).
+A user is a caregiver when their profile says they care for "Someone I care
+for" or "Both". The logic lives in `backend/gmmar/caregiving.py`; everything
+below is off for other users.
 
-When a caregiver has sounded strained on 3 turns in a row, or on 6 turns
-within 7 days (across their saved conversations; private sessions are
-never counted), the reply adds one or two gentle sentences suggesting one
-kind of human support: someone they trust, a caregiver support group, or a
-short break (respite care). That turn also searches the approved caregiving
-sources so the suggestion can be cited. It happens at most once every 3
-days, never while the user is venting or has said "not now", and never in
-journaling; the reply never says the mood was tracked. Each nudge is
-recorded as `support_nudge` (`run` or `week`) for evaluation.
+**Starting a conversation.** Caregivers also see **Help caring for
+someone** when starting. It creates a `talk` conversation with
+`focus: "care"` (migration `20261025_13`): the greeting asks about the
+person they care for, and the turn analysis, safety check and memory
+extraction are told to expect messages about that person unless the user
+is clearly talking about themself. Each message is still checked on its
+own.
+
+**Who a message is about.** For caregivers the turn analysis sets
+`subject`: `self`, `care_recipient` or `both`, stored in the assistant
+message metadata. The chat header shows "Caring for someone", or, in other
+caregiver conversations, who the latest reply was about.
+
+**Replies about the person they care for** (`care_recipient` or `both`)
+get an extra instruction: be practical (care tasks, routines,
+communication, safety at home, who to ask for help), one or two concrete
+steps, respectful language about that person, no diagnosing, and no
+starting, stopping or changing medicines or doses. Medical questions are
+pointed to that person's own doctor, nurse or pharmacist. On a `both` turn
+the reply acknowledges the user's own feelings before anything practical.
+
+**GMMAR stages.** Caregiver mode follows the usual GMMAR stages with one
+exception: a worried caregiver who explicitly asks what to do about the
+person they care for ("Mum keeps getting up at night, what do I do?") goes
+to Recommend instead of Mirror, so the help they asked for is not held
+back. The reply still acknowledges the worry first. This does not apply in
+journaling, when clarification is needed, or after the user turned down
+earlier advice.
+
+**Checking on the caregiver.** After 3 turns in a row only about the person
+they care for, the reply uses its one question to ask how the user
+themself is holding up. When no question is allowed that turn, it ends with
+one warm sentence instead; when the user is venting, said "not now" or
+asked for a pause, the check-in waits. A turn about the user (`self` or
+`both`) resets the count, and journaling has no check-ins. Each check-in is
+recorded as `caregiver_check_in` (`question` or `statement`).
+
+**Mood and strain over time.** Every reply records the user's mood for that
+turn (`affect`: positive, neutral, worried, sad, frustrated, tired, angry
+or uncertain, from the turn analysis) in the assistant message metadata. For
+caregivers, a turn where they sound worried, sad, frustrated, tired or
+angry about caregiving is also marked `caregiver_strain`. This needs *Track
+my mood* to be on (see [Conversation memory](#conversation-memory)).
+
+**Suggesting support.** When a caregiver has sounded strained on 3 turns in
+a row, or on 6 turns within 7 days (across their saved conversations;
+private sessions are never counted), the reply raises human support
+(someone they trust, a caregiver support group, or a short break such as
+respite care). It follows GMMAR's rule of no suggestions before permission:
+
+- If the caregiver did not ask for advice, the reply uses its one question
+  to ask whether they would like to talk about ways to get support or a
+  break, and suggests nothing yet (`support_form: "offer"`). A "yes" next
+  turn goes to Recommend through the usual advice-permission path, and that
+  reply suggests one or two options, citing the approved caregiving sources
+  when available (`support_accepted`). A "no" ends it.
+- If they asked for advice (the stage is already Recommend), the support
+  option is included among the suggestions (`support_form: "inline"`).
+- If no question is allowed this turn, nothing is raised and it is tried
+  again on a later strained turn.
+
+Raising support takes the place of that turn's check-in. It happens at most
+once every 3 days (counted only when it was actually raised), never while
+the user is venting or has said "not now", and never in journaling; the
+reply never says the mood was tracked. Each time is recorded as
+`support_nudge` (`run` or `week`) for evaluation.
+
+**Memories about the person they care for** are described under
+[Conversation memory](#conversation-memory): practical routines and
+preferences only, confirmed by the user, and used only while the user is a
+caregiver.
 
 ## Follow-up questions (conversational initiative)
 
@@ -241,31 +306,57 @@ safety records outlive a purged conversation.
 
 ## Approved knowledge sources
 
-When a chat message mentions sleep, nutrition, physical activity,
+When a chat message is about sleep, nutrition, physical activity,
 hydration, or caregiving (caring for someone else: wandering, respite,
-adult day programs, the caregiver's own stress), `/chat` searches the approved knowledge base and, if anything
-matches, adds a `knowledge_sources` entry to the prompt telling the model to
-use only those sources (labelled `S1`, `S2`, …) for health facts. Turns with a
-safety concern skip this step. Source ids the model cites are checked against
-the retrieved sources and returned as `citations` (title, publisher, URL) in
-the `ChatResponse`; unknown ids are dropped.
+adult day programs, the caregiver's own stress), `/chat` searches the
+approved knowledge base and, if anything matches, adds a
+`knowledge_sources` entry to the prompt telling the model to use only those
+sources (labelled `S1`, `S2`, …) for health facts. Turns with a safety
+concern and journaling turns skip this step.
+
+**Which topic a turn is about** is decided by the turn analyzer, which
+already runs on every turn (`health_topics` in `TurnAnalysis`). It
+understands paraphrases ("tossing and turning all night"), follow-ups
+("what about at night?" after a sleep question) and non-health uses of
+words like "water" or "walk" ("watering the plants", "walking the dog").
+It also writes `knowledge_query`, a standalone search query that carries
+context from earlier turns. If the analysis fails or is not running, the
+keyword lists in `backend/knowledge/policy.py` (`HEALTH_TOPIC_KEYWORDS`) are
+used instead. To add a topic, add it to `HealthTopic`
+(`backend/gmmar/models.py`), to `HEALTH_TOPIC_KEYWORDS`, and to the topic
+list in the analyzer prompt (`backend/gmmar/analyzer.py`); a test checks
+that the first two match. When a caregiver under strain is offered support,
+caregiving sources are also searched so the reply can cite respite and
+support resources.
+
+Source ids the model cites are checked against the retrieved sources and
+returned as `citations` (title, publisher, URL, review date) in the
+`ChatResponse`; unknown ids are dropped.
 
 Each reply also gets a `grounding` state, decided in code
 (`backend/knowledge/grounding.py`), never by the model rating itself:
 
 | State | When | Shown under the reply |
 |---|---|---|
-| `none` | Not a health question (or journaling, a safety concern, the activity flow) | Nothing |
-| `sourced` | A health question answered with at least one valid citation | "From approved sources: CDC" (opens to title, link, review date) |
+| `none` | No health topic (or journaling, a safety concern, the activity flow); or a health topic but no question and no source used ("Thanks, that helps" after a sleep question) | Nothing |
+| `sourced` | A health topic, and the reply has at least one valid citation | "From approved sources: CDC" with a "Show sources" button (title, link, review date) |
 | `partial` | As above, but the model set `not_covered` (what the sources don't cover) | The same, plus that sentence |
-| `unsourced` | A health question with no valid citation | "Not from approved sources" and a note to check with a doctor, pharmacist or official site |
+| `unsourced` | The user asked a health question and the reply has no valid citation | "Not from approved sources" and a note to check with a doctor, pharmacist or official site |
+
+"Asked a question" comes from the analyzer's intent (an information or
+advice request, or `explicitly_requests_advice`); without an analysis, a
+question mark or a question opening ("how", "should", "is", …) counts
+(`asks_for_information` in `backend/knowledge/grounding.py`). Review dates
+are shown as a calendar month and year, without a time-zone shift.
 
 Separately, the analyzer sets `personal_health_question` when the user asks
 what to do about their own (or the care recipient's) medicines, symptoms or
-conditions; the reply then carries a "general information, ask your doctor"
-note. All of this is stored in the assistant message metadata, so it
-reappears when a conversation is reopened, and is read out by the live
-region after the reply.
+conditions; the reply then carries a "general information, not medical
+advice for a particular person" note. The note is left out when the safety
+check already put its "talk to a qualified healthcare professional" notice
+at the top of the reply. All of this is stored in the assistant message
+metadata, so it reappears when a conversation is reopened, and is read out
+by the live region after the reply.
 
 Search uses PostgreSQL full-text search (`to_tsvector`) on PostgreSQL and a
 term-matching search on SQLite. Both only return resources that are
@@ -314,28 +405,45 @@ even though its status still says `approved`. The source checker flags it as
 > **The `*-en-sg.json` samples are placeholders.** The four files in
 > `resources/{activity,local_services,nutrition,sleep}` ending in `-en-sg`
 > use a made-up publisher (“Approved health authority”) and `example.gov`
-> URLs. They are tagged `en-SG`, so with `KNOWLEDGE_LOCALE=en-US` they are
-> never used. They are still marked `approved`; set them to `retired` (or
-> delete them) before any study use.
+> URLs. They are `draft`, so search never uses them, whatever the locale.
+> Singapore users therefore get no approved sources until real `en-SG`
+> resources are added. The `local_services` file's topic, `local_resource`,
+> is also not one of the topics above, so it would not be searched even if
+> approved.
 
 ### U.S. resources (`*-en-us.json`)
 
-Eight drafts summarize U.S. sources in our own words. Each claim was checked
-against the source on 2026-10-19:
+Fourteen resources summarize U.S. sources in our own words. All are
+`"status": "approved"`, so `/chat` uses them for `en-US` users. The last
+column is the date the summary was last checked against the source page
+(`metadata.source_checked_on`):
 
-| Topic | File | Source |
-|---|---|---|
-| sleep | `sleep/cdc-sleep-basics-en-us.json` | CDC, About Sleep |
-| sleep | `sleep/nhlbi-healthy-sleep-habits-en-us.json` | NHLBI, Healthy Sleep Habits |
-| physical_activity | `activity/cdc-physical-activity-older-adults-en-us.json` | CDC, guidelines for adults 65+ |
-| nutrition | `nutrition/dga-2025-2030-older-adults-en-us.json` | Dietary Guidelines for Americans 2025–2030 |
-| hydration | `hydration/nasem-water-intake-en-us.json` | National Academies, water intake |
-| hydration | `hydration/dga-older-adults-water-en-us.json` | DGA older-adults fact sheet (thirst) |
-| hydration | `hydration/cdc-water-healthy-drinks-en-us.json` | CDC, water and healthier drinks |
-| hydration | `hydration/niddk-fluid-limits-dialysis-en-us.json` | NIDDK, fluid limits on dialysis (safety) |
+| Topic | File | Source | Checked |
+|---|---|---|---|
+| sleep | `sleep/cdc-sleep-basics-en-us.json` | CDC, About Sleep (ages 18–60, 61–64, 65+) | 2026-10-25 |
+| sleep | `sleep/nhlbi-healthy-sleep-habits-en-us.json` | NHLBI, Healthy Sleep Habits | 2026-10-19 |
+| physical_activity | `activity/cdc-physical-activity-older-adults-en-us.json` | CDC, guidelines for adults 65+ | 2026-10-19 |
+| nutrition | `nutrition/dga-2025-2030-older-adults-en-us.json` | Dietary Guidelines for Americans 2025–2030 | 2026-10-19 |
+| hydration | `hydration/nasem-water-intake-en-us.json` | National Academies, water intake | 2026-10-19 |
+| hydration | `hydration/dga-older-adults-water-en-us.json` | DGA older-adults fact sheet (thirst) | 2026-10-19 |
+| hydration | `hydration/cdc-water-healthy-drinks-en-us.json` | CDC, water and healthier drinks | 2026-10-19 |
+| hydration | `hydration/niddk-fluid-limits-dialysis-en-us.json` | NIDDK, fluid limits on dialysis (safety) | 2026-10-19 |
+| caregiving | `caregiving/nia-respite-care-en-us.json` | NIA, What Is Respite Care? | 2026-10-25 |
+| caregiving | `caregiving/nia-caregiver-self-care-en-us.json` | NIA, Taking Care of Yourself: Tips for Caregivers | 2026-10-25 |
+| caregiving | `caregiving/nia-alzheimers-wandering-en-us.json` | NIA, Wandering and Getting Lost | 2026-10-25 |
+| caregiving | `caregiving/nia-alzheimers-behavior-changes-en-us.json` | NIA, Managing Personality and Behavior Changes | 2026-10-25 |
+| caregiving | `caregiving/alzheimers-gov-everyday-care-en-us.json` | Alzheimers.gov (NIA), Tips for Caregivers and Families | 2026-10-25 |
+| caregiving | `caregiving/acl-eldercare-locator-en-us.json` | ACL, Eldercare Locator | 2026-10-25 |
 
-They are `"status": "under_review"`, so search ignores them until a person
-approves them. To approve a file:
+> **The approvals still need a person's sign-off.** Every file says
+> `"reviewed_by": "developer"` and `"reviewed_at": "2026-10-01"`, which is
+> earlier than the dates in the table, so the recorded review predates the
+> summaries as they are now. Before any study use, have a reviewer check
+> each file (steps below) and record their own name and date. Read each
+> file's `license_notes` as part of that: for example, the respite-care file
+> asks for its Medicare statements to be confirmed on medicare.gov.
+
+To approve a new file, or re-approve one after editing it:
 
 1. Open the `source_url` and check every sentence in `sections` against it.
    Read `license_notes` too: it lists anything left out on purpose (for
@@ -386,7 +494,10 @@ publisher's website with links to those pages (each link was confirmed to load
 on 2026-10-19; `null` means none was found). A person reads them once and fills
 in `checked_by`, `checked_at` and `check_due_at`. The checker then only
 reminds you when a check is missing or due. The ingestion command skips
-`publishers.json`.
+`publishers.json`. It lists the seven publishers the U.S. resources use
+(CDC, NHLBI, NIDDK, the National Academies, the Dietary Guidelines, NIA and
+ACL); none has been checked yet, so the source checker reports
+`PUBLISHER_UNCHECKED` for all of them.
 
 Some sites block or rate-limit scripts (nih.gov, hhs.gov and usda.gov returned
 403, and nationalacademies.org 429). The checker names itself honestly in its

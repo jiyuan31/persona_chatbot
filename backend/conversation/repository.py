@@ -529,6 +529,83 @@ class ConversationRepository:
             "created_at": message.created_at,
         }
 
+    async def remove_last_turn(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+        message_id: str,
+    ) -> list[dict[str, str]] | None:
+        """Delete the user's latest message and everything after it (its reply).
+
+        Used when the user edits their last message. Returns the deleted
+        messages (id, role, content), oldest first, or None when
+        ``message_id`` is not the latest user message.
+        """
+        latest = await session.execute(
+            select(Message)
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.user_id == user_id,
+                Message.role == "user",
+            )
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(1)
+        )
+        anchor = latest.scalar_one_or_none()
+        if anchor is None or str(anchor.id) != message_id:
+            return None
+        result = await session.execute(
+            select(Message).where(
+                Message.conversation_id == conversation_id,
+                Message.user_id == user_id,
+                or_(Message.id == anchor.id, Message.created_at > anchor.created_at),
+            )
+        )
+        removed = sorted(result.scalars(), key=lambda message: (message.created_at, str(message.id)))
+        deleted = [
+            {"id": str(message.id), "role": message.role, "content": message.content}
+            for message in removed
+        ]
+        for message in removed:
+            await session.delete(message)
+        await session.flush()
+        return deleted
+
+    async def has_user_messages(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+    ) -> bool:
+        result = await session.execute(
+            select(Message.id)
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.user_id == user_id,
+                Message.role == "user",
+            )
+            .limit(1)
+        )
+        return result.scalar_one_or_none() is not None
+
+    async def message_exists(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        message_id: str,
+    ) -> bool:
+        result = await session.execute(
+            select(Message.id).where(
+                Message.id == UUID(message_id),
+                Message.user_id == user_id,
+            )
+        )
+        return result.scalar_one_or_none() is not None
+
     async def get_recent(
         self,
         *,

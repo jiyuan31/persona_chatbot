@@ -1,0 +1,61 @@
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { api } from "./api";
+import { keys } from "./queryKeys";
+
+/**
+ * The queries each page loads, shared by the page and by `prefetchPage`, so
+ * data fetched while the user hovers a link is exactly what the page reads.
+ *
+ * Lists that change outside the page (memories are saved after chat turns)
+ * have a short staleTime: long enough that a prefetch just before the click
+ * is not fetched again on arrival, short enough to stay current.
+ */
+export const pageQueries = {
+  memories: queryOptions({ queryKey: keys.memories, queryFn: api.memories, staleTime: 10_000 }),
+  journal: queryOptions({ queryKey: keys.journal, queryFn: api.journal, staleTime: 10_000 }),
+  me: queryOptions({ queryKey: keys.me, queryFn: api.me, staleTime: 10_000 }),
+  authConfig: queryOptions({ queryKey: keys.authConfig, queryFn: api.authConfig, staleTime: Infinity }),
+  profile: queryOptions({ queryKey: keys.profile, queryFn: api.profile, staleTime: 5 * 60_000 }),
+  profileSchema: queryOptions({ queryKey: keys.profileSchema, queryFn: api.profileSchema, staleTime: Infinity }),
+  personaSchema: queryOptions({ queryKey: ["persona-schema"], queryFn: api.personaSchema, staleTime: Infinity }),
+  onboarding: queryOptions({ queryKey: keys.onboarding, queryFn: api.onboarding, staleTime: 5 * 60_000 }),
+  conversation: (id: string) =>
+    queryOptions({
+      queryKey: keys.detail(id),
+      queryFn: () => api.getConversation(id),
+      staleTime: 30_000,
+      // An HTTP error (a deleted conversation) is final; a network one is retried.
+      retry: (count, err) => !(err as { status?: number }).status && count < 2,
+    }),
+};
+
+/** The queries a link's page will need, by its path. */
+export function queriesFor(href: string) {
+  switch (href) {
+    case "/chat/memories":
+      return [pageQueries.memories];
+    case "/chat/journal":
+      return [pageQueries.journal];
+    case "/chat/profile":
+      return [pageQueries.profileSchema, pageQueries.profile];
+    case "/chat/settings":
+      return [pageQueries.personaSchema, pageQueries.onboarding];
+    case "/chat/account":
+      return [pageQueries.me, pageQueries.authConfig];
+  }
+  const conversation = /^\/chat\/([^/]+)$/.exec(href);
+  if (conversation && conversation[1] !== "new") return [pageQueries.conversation(conversation[1])];
+  return [];
+}
+
+/**
+ * Start loading a page's data before the user arrives (on hover or focus of
+ * its link). Fresh data is not fetched again, and a failure is left for the
+ * page to retry and report.
+ */
+export function prefetchPage(qc: QueryClient, href: string) {
+  for (const query of queriesFor(href)) {
+    // The options types differ per query; each is valid on its own.
+    void qc.prefetchQuery(query as Parameters<QueryClient["prefetchQuery"]>[0]);
+  }
+}

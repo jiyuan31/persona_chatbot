@@ -4,18 +4,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
+import { focusCountryQuestion, PlaceConfirm, placeMismatchMessage } from "@/components/PlaceConfirm";
 import { ProfileFields } from "@/components/ProfileFields";
 import { api, ApiError } from "@/lib/api";
 import { splitMemoriesBySubject, stoppedBeingCaregiver } from "@/lib/memories";
 import { checkProfileValues, initialProfileValues, profileValuesToSave } from "@/lib/profile";
+import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { ProfileFieldValue, ProfileSchema, UserProfile } from "@/lib/types";
 
 /** "About you": who the support is for, language, country and so on (/users/me/profile). */
 export default function ProfilePage() {
   const heading = useRef<HTMLHeadingElement>(null);
-  const schema = useQuery({ queryKey: keys.profileSchema, queryFn: api.profileSchema, staleTime: Infinity });
-  const profile = useQuery({ queryKey: keys.profile, queryFn: api.profile, staleTime: 5 * 60_000 });
+  const schema = useQuery(pageQueries.profileSchema);
+  const profile = useQuery(pageQueries.profile);
 
   useEffect(() => heading.current?.focus(), []);
 
@@ -65,6 +67,8 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
   const [careMemoryCount, setCareMemoryCount] = useState(0);
   const [forgetting, setForgetting] = useState(false);
   const forgetDialog = useRef<HTMLDialogElement>(null);
+  // Set when the country and city seem to disagree; the save waits for an answer.
+  const [placeQuestion, setPlaceQuestion] = useState<string | null>(null);
 
   useEffect(() => {
     if (careMemoryCount > 0) forgetDialog.current?.showModal();
@@ -104,7 +108,7 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
     setErrors(({ [key]: _, ...rest }) => rest);
   };
 
-  const save = async (e: React.FormEvent) => {
+  const save = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     const found = checkProfileValues(schema.fields, values);
@@ -113,9 +117,14 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
       setFormError("Please check the highlighted questions.");
       return;
     }
+    return saveValues();
+  };
+
+  const saveValues = async (confirmPlace = false) => {
     setSaving(true);
     try {
-      const saved = await api.saveProfile(profileValuesToSave(schema.fields, values));
+      const saved = await api.saveProfile(profileValuesToSave(schema.fields, values), { confirmPlace });
+      setPlaceQuestion(null);
       qc.setQueryData(keys.profile, saved);
       setValues(initialProfileValues(schema, saved.values));
       setAnnouncement("Your answers were saved.");
@@ -123,6 +132,12 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
       savedRole.current = saved.values.caregiver_role;
       if (switchedOff) await offerToForgetCareMemories();
     } catch (err) {
+      const mismatch = placeMismatchMessage(err);
+      if (mismatch) {
+        setPlaceQuestion(mismatch);
+        return;
+      }
+      setPlaceQuestion(null);
       const fieldErrors = ((err as ApiError).detail as { errors?: Record<string, string> } | undefined)?.errors;
       if (fieldErrors) setErrors(fieldErrors);
       setFormError(
@@ -131,6 +146,13 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
     } finally {
       setSaving(false);
     }
+  };
+
+  const fixPlace = () => {
+    setPlaceQuestion(null);
+    setFormError("Nothing was saved. Please check your country and city.");
+    // After the dialog has closed.
+    setTimeout(focusCountryQuestion, 0);
   };
 
   return (
@@ -154,6 +176,7 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
       )}
       <LiveAnnouncer message={announcement} />
 
+      <PlaceConfirm message={placeQuestion} busy={saving} onKeep={() => saveValues(true)} onFix={fixPlace} />
       <dialog ref={forgetDialog} aria-labelledby="forget-care-title" onClose={() => setCareMemoryCount(0)}>
         <h2 id="forget-care-title">Also forget what I saved about the person you care for?</h2>
         <p>

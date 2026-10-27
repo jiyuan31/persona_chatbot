@@ -4,7 +4,7 @@ from backend.avatar.catalog import get_public_avatar_catalog
 
 
 def test_every_catalog_avatar_has_a_chainlit_author_image():
-    project_root = Path(__file__).resolve().parents[2]
+    project_root = Path(__file__).resolve().parents[1]
     avatar_directory = (
         project_root / "public" / "avatars"
     )

@@ -5,6 +5,7 @@ from .definition import (
     USER_PROFILE_FIELDS_BY_KEY,
     get_profile_defaults,
 )
+from .places import country_code_for
 
 
 class UserProfileValidationError(ValueError):
@@ -65,6 +66,15 @@ def validate_user_profile(
                 option.value
                 for option in field.options
             }
+
+            if field.key == "country_other":
+                # Was free text: a saved "Malaysia" becomes "my".
+                value = country_code_for(value) or value
+
+            if value == field.default and not field.required:
+                # An optional question left unanswered.
+                validated[field.key] = value
+                continue
 
             if value not in allowed:
                 errors[field.key] = (

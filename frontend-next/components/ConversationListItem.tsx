@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { usePrefetchPage } from "@/hooks/usePrefetchPage";
 import { formatWhen } from "@/lib/dates";
 import type { ConversationSummary } from "@/lib/types";
 import { ConversationMenu } from "./ConversationMenu";
@@ -26,6 +27,7 @@ export function ConversationListItem({
   onArchive,
   onDelete,
 }: Props) {
+  const prefetch = usePrefetchPage();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +75,12 @@ export function ConversationListItem({
 
   return (
     <li className={selected ? "row selected" : "row"}>
-      <Link className="row-link" href={`/chat/${c.id}`} aria-current={selected ? "page" : undefined}>
+      <Link
+        className="row-link"
+        href={`/chat/${c.id}`}
+        aria-current={selected ? "page" : undefined}
+        {...prefetch(`/chat/${c.id}`)}
+      >
         <span className="row-title">{title}</span>
         <span className="row-preview">{c.preview ?? "No messages yet"}</span>
         <span className="row-when">{formatWhen(c.last_message_at ?? c.updated_at)}</span>

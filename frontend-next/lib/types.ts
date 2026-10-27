@@ -209,8 +209,15 @@ export type GameAction =
   | { type: "submit_text"; text: string }
   | { type: "skip" | "hint" | "pause" | "resume" | "end" };
 
+export interface MemorySettings {
+  memory_enabled: boolean;
+  mood_tracking_enabled: boolean;
+}
+
 export interface MemoryList {
   memory_enabled: boolean;
+  /** Whether the user's mood on each message is recorded ("Track my mood"). */
+  mood_tracking_enabled: boolean;
   memories: MemoryCandidate[];
 }
 
@@ -312,6 +319,8 @@ export interface ProfileField {
   options: { value: string; label: string; prompt_value: string | null }[];
   max_length: number | null;
   maximum_selections: number | null;
+  /** A single choice with many options (countries): shown as a drop-down list. */
+  long_list?: boolean;
   /** Only ask this field when `field` currently has one of `values`. */
   show_if: { field: string; values: string[] } | null;
 }

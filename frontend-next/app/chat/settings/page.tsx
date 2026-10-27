@@ -6,14 +6,15 @@ import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { checkPersonaValues, PersonaFields, personaValuesToSave } from "@/components/PersonaFields";
 import { api, ApiError } from "@/lib/api";
+import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { OnboardingStatus, PersonaFieldValue, PersonaSchema } from "@/lib/types";
 
 /** Change how the assistant talks, including how often it asks questions. */
 export default function AssistantSettingsPage() {
   const heading = useRef<HTMLHeadingElement>(null);
-  const schema = useQuery({ queryKey: ["persona-schema"], queryFn: api.personaSchema, staleTime: Infinity });
-  const onboarding = useQuery({ queryKey: keys.onboarding, queryFn: api.onboarding, staleTime: 5 * 60_000 });
+  const schema = useQuery(pageQueries.personaSchema);
+  const onboarding = useQuery(pageQueries.onboarding);
 
   useEffect(() => heading.current?.focus(), []);
 

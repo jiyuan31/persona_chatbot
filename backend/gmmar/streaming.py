@@ -14,7 +14,11 @@ only text that those checks would keep is released early:
 - without questions in the acknowledgment, which ``limit_questions`` always
   removes. In the main response a question is dropped when questions are
   not allowed; when one is allowed, release stops at it, because which
-  question survives is only known once the draft is complete.
+  question survives is only known once the draft is complete;
+- without a sentence the reply already said (``repetition.repeats_earlier``,
+  the rule ``remove_repeats_within_reply`` applies). In Recommend only the
+  acknowledgment is released: main-response sentences that restate a
+  suggestion are removed, and the suggestions come later in the JSON.
 
 The final, checked reply is always sent afterwards and replaces whatever was
 released, so these rules only make that replacement rare and never decide
@@ -24,6 +28,7 @@ what is saved. Journaling replies are not streamed (see orchestrator).
 from collections.abc import Awaitable, Callable
 
 from .identity import _GREETING_WORD, _SENTENCE_END, _clean_sentence
+from .repetition import repeats_earlier
 
 
 Emit = Callable[[str], Awaitable[None]]
@@ -168,10 +173,14 @@ class SentenceStream:
         emit: Emit,
         strip_identity: bool,
         questions_allowed: bool,
+        stream_main_response: bool = True,
     ) -> None:
         self._emit = emit
         self._strip_identity = strip_identity
         self._questions_allowed = questions_allowed
+        self._stream_main_response = stream_main_response
+        # Sentences kept so far in this pass, for repeats_earlier.
+        self._kept: list[str] = []
         self._sent = ""
         self._stopped = False
 
@@ -198,6 +207,7 @@ class SentenceStream:
 
     def _releasable(self, fields: dict[str, tuple[str | None, bool]]) -> str:
         sections: list[str] = []
+        self._kept = []
         acknowledgment = fields.get("acknowledgment")
         if acknowledgment is None:
             # The acknowledgment comes first in the reply; until it is
@@ -212,7 +222,7 @@ class SentenceStream:
         if released:
             sections.append(released)
         main_response = fields.get("main_response")
-        if complete and not stopped and main_response is not None:
+        if complete and not stopped and main_response is not None and self._stream_main_response:
             text, complete = main_response
             released, _ = self._release_field(
                 text or "",
@@ -258,7 +268,10 @@ class SentenceStream:
                     # Never kept in the acknowledgment, nor when questions
                     # are not allowed.
                     continue
+                if repeats_earlier(sentence, self._kept):
+                    continue
                 kept.append(sentence)
+                self._kept.append(sentence)
             kept_count += len(kept)
             if kept:
                 paragraphs.append(" ".join(kept))
@@ -271,6 +284,7 @@ class SentenceStream:
             and _GREETING_WORD.match(released)
         ):
             # A lone "Hello!" is dropped from the final reply; hold it until
-            # something follows it.
+            # something follows it. Until then it is not "already said".
+            self._kept.pop()
             return "", stopped
         return released, stopped

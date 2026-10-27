@@ -1,7 +1,11 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { usePrivateRetentionHours } from "@/hooks/usePrivateSession";
+import { api } from "@/lib/api";
+import { keys } from "@/lib/queryKeys";
 import type { PrivacyMode, SessionType } from "@/lib/types";
 import { SESSION_LABELS } from "./SessionStart";
 
@@ -63,6 +67,12 @@ export function PrivacyBanner({
   onEnd?: () => Promise<void>;
 }) {
   const hours = usePrivateRetentionHours();
+  // Private sessions never record mood, so only saved journals need the line.
+  const settings = useQuery({
+    queryKey: keys.memories,
+    queryFn: api.memories,
+    enabled: mode === "saved" && sessionType === "journal",
+  });
   const [confirming, setConfirming] = useState(false);
   const [ending, setEnding] = useState(false);
 
@@ -71,6 +81,13 @@ export function PrivacyBanner({
   const journalNote = sessionType === "journal" && (
     <p className="journal-note">
       A space to reflect, not therapy. I’ll listen and reflect back what you share, and only give advice if you ask.
+      {mode === "saved" && settings.data?.mood_tracking_enabled && (
+        <>
+          {" "}
+          Your mood may be noted to show trends over time. You can turn this off in{" "}
+          <Link href="/chat/memories">Memories</Link>.
+        </>
+      )}
     </p>
   );
 
@@ -103,8 +120,8 @@ export function PrivacyBanner({
           </li>
           <li>
             Nothing from this session is used to create memories or summaries, or to personalize future
-            conversations. Saved memories are not used here either. Your assistant’s name and speaking style still
-            apply.
+            conversations, and your mood is not noted. Saved memories are not used here either. Your assistant’s name
+            and speaking style still apply.
           </li>
           <li>
             Safety checks still run on every message. If a message raises a safety concern, a short safety record is

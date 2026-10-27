@@ -37,6 +37,9 @@ class MemoryStatus(str, Enum):
 
 
 _KEY_PREFIXES = ("user_", "users_", "my_")
+# "The user is 72" -> "Is 72"; "The user's favourite..." -> "Favourite...".
+_ABOUT_THE_USER = re.compile(r"^(?:the\s+)?user(?:'s|’s)?\s+(?=\S)", re.IGNORECASE)
+_CJK = re.compile(r"[㐀-鿿豈-﫿]")
 
 
 def readable_memory_value(key: str, value: str) -> str:
@@ -44,12 +47,20 @@ def readable_memory_value(key: str, value: str) -> str:
 
     The value is shown on its own, so a bare answer such as "60" (key
     "user_age") means nothing. Such values get a label made from the key:
-    "Age: 60". Values that are already a phrase are left as they are.
+    "Age: 60". Values that are already a phrase are left as they are,
+    except that a leading "The user" is dropped: the user reads it about
+    themselves.
     """
     value = " ".join(value.split())
+    stripped = _ABOUT_THE_USER.sub("", value, count=1)
+    if stripped != value:
+        value = stripped[:1].upper() + stripped[1:]
     # A phrase has at least two words with letters ("Is 60 years old");
-    # "60", "vegetarian" or "30 min" need the label.
+    # "60", "vegetarian" or "30 min" need the label. Chinese has no spaces,
+    # so there a phrase is at least four characters ("每天早上打太极").
     if sum(1 for word in value.split() if re.search(r"[^\W\d_]", word)) >= 2:
+        return value
+    if len(_CJK.findall(value)) >= 4:
         return value
     label = key.strip().lower()
     for prefix in _KEY_PREFIXES:
@@ -101,7 +112,9 @@ class MemoryUpdateRequest(BaseModel):
 
 
 class MemorySettingsRequest(BaseModel):
-    memory_enabled: bool
+    # Omitted settings are left unchanged.
+    memory_enabled: bool | None = None
+    mood_tracking_enabled: bool | None = None
 
 
 class ConversationSummaryResult(BaseModel):
@@ -117,11 +130,13 @@ class MemoryCandidateResponse(BaseModel):
 
 class MemoryListResponse(BaseModel):
     memory_enabled: bool
+    mood_tracking_enabled: bool = True
     memories: list[MemoryCandidateResponse]
 
 
 class MemorySettingsResponse(BaseModel):
     memory_enabled: bool
+    mood_tracking_enabled: bool = True
 
 
 class StoredConversationSummary(BaseModel):

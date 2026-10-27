@@ -25,6 +25,15 @@ class MemoryRepository:
         setting = await session.get(UserMemorySetting, user_id)
         return setting.memory_enabled if setting is not None else True
 
+    async def is_mood_tracking_enabled(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+    ) -> bool:
+        setting = await session.get(UserMemorySetting, user_id)
+        return setting.mood_tracking_enabled if setting is not None else True
+
     async def set_enabled(
         self,
         *,
@@ -32,19 +41,37 @@ class MemoryRepository:
         user_id: str,
         enabled: bool,
     ) -> bool:
+        setting = await self.update_settings(
+            session=session,
+            user_id=user_id,
+            memory_enabled=enabled,
+        )
+        return setting.memory_enabled
+
+    async def update_settings(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        memory_enabled: bool | None = None,
+        mood_tracking_enabled: bool | None = None,
+    ) -> UserMemorySetting:
+        """Change the given settings; None leaves a setting as it is."""
         setting = await session.get(UserMemorySetting, user_id)
         if setting is None:
             setting = UserMemorySetting(
                 user_id=user_id,
-                memory_enabled=enabled,
-                updated_at=datetime.now(UTC),
+                memory_enabled=True,
+                mood_tracking_enabled=True,
             )
             session.add(setting)
-        else:
-            setting.memory_enabled = enabled
-            setting.updated_at = datetime.now(UTC)
+        if memory_enabled is not None:
+            setting.memory_enabled = memory_enabled
+        if mood_tracking_enabled is not None:
+            setting.mood_tracking_enabled = mood_tracking_enabled
+        setting.updated_at = datetime.now(UTC)
         await session.flush()
-        return setting.memory_enabled
+        return setting
 
     async def get_active(
         self,
@@ -235,6 +262,34 @@ class MemoryRepository:
         memory.updated_at = datetime.now(UTC)
         await session.flush()
         return True
+
+    async def discard_pending_from_messages(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        message_ids: list[str],
+    ) -> None:
+        """Drop unanswered offers drawn from messages the user edited away.
+
+        Memories the user already confirmed are kept: they agreed to those.
+        """
+        if not message_ids:
+            return
+        await session.execute(
+            update(UserMemory)
+            .where(
+                UserMemory.user_id == user_id,
+                UserMemory.status == MemoryStatus.PENDING.value,
+                UserMemory.source_message_id.in_([UUID(item) for item in message_ids]),
+            )
+            .values(
+                status=MemoryStatus.DELETED.value,
+                value="[deleted]",
+                memory_metadata={},
+                updated_at=datetime.now(UTC),
+            )
+        )
 
     async def delete_all(
         self,

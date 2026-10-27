@@ -14,13 +14,47 @@ type Props = {
   /** Voice transcription language; null hides the microphone (voice input turned off). */
   voiceLanguage?: string | null;
   onSend: (text: string) => void;
+  /** The text of the message being edited, or null when not editing. */
+  editText?: string | null;
+  onCancelEdit?: () => void;
 };
 
-export function MessageComposer({ draftKey, disabled, placeholder, voiceLanguage = null, onSend }: Props) {
+export function MessageComposer({
+  draftKey,
+  disabled,
+  placeholder,
+  voiceLanguage = null,
+  onSend,
+  editText = null,
+  onCancelEdit,
+}: Props) {
   const [text, setText] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef({ key: draftKey, text: "" });
   const input = useRef<HTMLTextAreaElement>(null);
+
+  // Editing the last message puts its text in the box; whatever was typed
+  // before comes back when the edit is sent or cancelled.
+  const beforeEdit = useRef<string | null>(null);
+  const editing = editText !== null;
+  useEffect(() => {
+    if (editText !== null) {
+      if (beforeEdit.current === null) beforeEdit.current = latest.current.text;
+      setText(editText);
+      latest.current = { key: draftKey, text: editText };
+      const el = input.current;
+      if (el) {
+        el.focus();
+        requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length));
+      }
+    } else if (beforeEdit.current !== null) {
+      const restored = beforeEdit.current;
+      beforeEdit.current = null;
+      setText(restored);
+      latest.current = { key: draftKey, text: restored };
+      writeDraft(draftKey, restored);
+    }
+  }, [editText, draftKey]);
 
   // Restore this conversation's draft on mount (the panel is re-keyed per conversation).
   useEffect(() => {
@@ -42,7 +76,8 @@ export function MessageComposer({ draftKey, disabled, placeholder, voiceLanguage
     setText(value);
     latest.current = { key: draftKey, text: value };
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => writeDraft(draftKey, value), 300);
+    // An edit in progress is not saved as the conversation's draft.
+    if (!editing) timer.current = setTimeout(() => writeDraft(draftKey, value), 300);
   };
 
   // Identifying details trigger a check before anything leaves the browser.
@@ -52,7 +87,7 @@ export function MessageComposer({ draftKey, disabled, placeholder, voiceLanguage
     clearTimeout(timer.current);
     setText("");
     latest.current = { key: draftKey, text: "" };
-    writeDraft(draftKey, "");
+    if (!editing) writeDraft(draftKey, "");
     setCheck(null);
     onSend(value);
   };
@@ -109,6 +144,14 @@ export function MessageComposer({ draftKey, disabled, placeholder, voiceLanguage
         />
       )}
       {voiceLanguage && voice.panel}
+      {editing && (
+        <div className="editing-bar" role="status">
+          <span>Editing your last message. Sending it replaces the message and its reply.</span>
+          <button type="button" className="btn" onClick={() => onCancelEdit?.()}>
+            Cancel edit
+          </button>
+        </div>
+      )}
       <form
         className={voice.recording ? "composer recording" : "composer"}
         onSubmit={(e) => {
@@ -126,18 +169,20 @@ export function MessageComposer({ draftKey, disabled, placeholder, voiceLanguage
           value={text}
           disabled={disabled || Boolean(check)}
           maxLength={10_000}
-          placeholder={placeholder ?? "Type your message here"}
+          placeholder={editing ? "Edit your message" : (placeholder ?? "Type your message here")}
           onChange={(e) => change(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               submit();
+            } else if (e.key === "Escape" && editing) {
+              onCancelEdit?.();
             }
           }}
         />
         {voiceLanguage && voice.mic}
         <button type="submit" className="btn btn-primary" disabled={disabled || Boolean(check) || !text.trim()}>
-          Send
+          {editing ? "Send edit" : "Send"}
         </button>
       </form>
     </div>

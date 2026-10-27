@@ -30,8 +30,15 @@ function isWebUrl(url: string): boolean {
 
 // A review date is a calendar date ("2026-10-01", stored as midnight UTC),
 // not a moment: formatting it in local time would show 30 September in the
-// Americas. So it is always formatted in UTC.
-const reviewedFormat = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+// Americas. So it is always formatted in UTC. In English, like the rest of
+// the line ("Reviewed October 2026", not "Reviewed 2026年10月").
+const reviewedFormat = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** One entry per page: replies saved before the backend merged a document's chunks list it once per chunk. */
+function uniqueByUrl(citations: KnowledgeCitation[]): KnowledgeCitation[] {
+  const seen = new Set<string>();
+  return citations.filter((c) => !seen.has(c.url) && Boolean(seen.add(c.url)));
+}
 
 /** "October 2026", or "" when the source has no review date. */
 export function formatReviewed(iso: string | null | undefined): string {
@@ -45,7 +52,7 @@ export function describeSources(metadata: MessageMetadata | undefined): SourceNo
   if (!metadata) return null;
   const grounding = metadata.grounding;
   const status = grounding === "sourced" || grounding === "partial" || grounding === "unsourced" ? grounding : null;
-  const citations = status === "unsourced" ? [] : (metadata.citations ?? []).filter((c) => isWebUrl(c.url));
+  const citations = status === "unsourced" ? [] : uniqueByUrl((metadata.citations ?? []).filter((c) => isWebUrl(c.url)));
   const notes: string[] = [];
   let summary: string | null = null;
 

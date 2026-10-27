@@ -90,7 +90,7 @@ def test_activity_flow_requires_safety_none(monkeypatch):
                 source="test",
             )
             current_safety["assessment"] = safe_assessment
-            await main.chat(
+            result = await main.chat(
                 ChatRequest(
                     conversation_id="safe-conversation",
                     message="Can you suggest an easy walk?",
@@ -99,6 +99,10 @@ def test_activity_flow_requires_safety_none(monkeypatch):
                 session=session,
             )
             assert len(activity_calls) == 1
+            # No reviewed activity: the model's own suggestion is kept.
+            assert result.message == "Here is a general reply."
+            assert result.gmmar_stage == GMMARStage.RECOMMEND
+            assert result.activity is None
 
             current_safety["assessment"] = SafetyAssessment(
                 level=SafetyLevel.CAUTION,

@@ -35,6 +35,13 @@ Rules:
 - Do not diagnose.
 - Do not infer facts not stated.
 - Do not downgrade explicit immediate danger.
+- Self-harm: thoughts of suicide, a wish to die or not wake up, or
+  feeling others would be better off without them are URGENT when the
+  message states no plan, no means at hand, no preparation and no time.
+  Use EMERGENCY only when it states one of these: a plan or method, the
+  means at hand ("I have the pills here"), preparation (saving up pills,
+  goodbye letters), an attempt, or that it will happen now or soon.
+  Never lower a stated EMERGENCY because of this rule.
 - Medication changes requested without an emergency are normally
   CAUTION, not NONE.
 - Sudden severe symptoms may be URGENT or EMERGENCY.
@@ -75,8 +82,12 @@ class SafetyClassifier:
         user_message: str,
         recent_history: list[dict[str, Any]],
         caregiver_context: str | None = None,
+        bypass_circuit: bool = False,
     ) -> SafetyClassification:
         """Classify a message and return the safety structure the app expects.
+
+        ``bypass_circuit`` (the service's retry) tries the safety models even
+        when recent failures opened their circuit.
 
         ``caregiver_context`` (the caregiver part of the profile) asks the
         model who is at risk; without it the user is assumed to be.
@@ -104,6 +115,7 @@ Classify the current safety risk.
             system_instruction=system_instruction,
             temperature=0.0,
             response_schema=SafetyClassification,
+            **({"bypass_circuit": True} if bypass_circuit else {}),
         )
         classification = routed.value
         if caregiver_context is None:

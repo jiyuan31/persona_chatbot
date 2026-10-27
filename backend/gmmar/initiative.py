@@ -136,9 +136,36 @@ def reply_asks_question(text: str) -> bool:
     return "?" in text
 
 
+# "Would you like a few gentle ideas…?", "Shall I share some tips?"
+_OFFER_QUESTION = re.compile(
+    r"\b(would you like|do you want|would it help|shall i|should i|can i|could i|may i)\b"
+    r"[^?]*\b(ideas?|tips?|suggestions?|ways|options|advice|strategies|things (?:you|to) (?:could )?try)\b[^?]*\?",
+    re.IGNORECASE,
+)
+
+
+def offers_suggestions(text: str) -> bool:
+    """Whether a reply ends by offering suggestions, i.e. asks permission to advise."""
+    questions = [part.strip() for part in SENTENCE.findall(text) if part.strip().endswith("?")]
+    return bool(questions) and bool(_OFFER_QUESTION.search(questions[-1]))
+
+
 def recent_assistant_questions(recent_history: list[dict], window: int) -> int:
-    """How many of the last ``window`` assistant replies asked something."""
-    replies = [turn.get("text", "") for turn in recent_history if turn.get("role") in {"model", "assistant"}]
+    """How many of the last ``window`` assistant replies asked something.
+
+    The opening greeting, sent before the user says anything, is not a
+    reply: its "What's on your mind?" would otherwise stop the first real
+    answer from ever asking a follow-up.
+    """
+    first_user = next(
+        (index for index, turn in enumerate(recent_history) if turn.get("role") == "user"),
+        len(recent_history),
+    )
+    replies = [
+        turn.get("text", "")
+        for turn in recent_history[first_user:]
+        if turn.get("role") in {"model", "assistant"}
+    ]
     return sum(1 for text in replies[-window:] if reply_asks_question(text))
 
 
@@ -230,6 +257,9 @@ def initiative_instruction(
         lines.append(
             "- The user pressed \"Keep talking\" (\"Keep reflecting\" when journaling): carry the conversation forward "
             "naturally with a related thought, without changing the topic. "
+            "They did not ask for advice: do not offer tips, ideas or suggestions, "
+            "and if you ask a question, invite them to share more about the topic "
+            "(never \"Would you like some tips…?\"). "
             "Do not mention the button or describe the user's choice "
             "(never \"You chose to…\")."
         )

@@ -2,7 +2,7 @@ import json
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.models import ConversationSummary
@@ -49,6 +49,21 @@ class ConversationSummarizer:
 
 
 class ConversationSummaryRepository:
+    async def forget(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+    ) -> None:
+        """Remove the summary; the next one is written from the messages."""
+        await session.execute(
+            delete(ConversationSummary).where(
+                ConversationSummary.user_id == user_id,
+                ConversationSummary.conversation_id == conversation_id,
+            )
+        )
+
     async def get(
         self,
         *,
