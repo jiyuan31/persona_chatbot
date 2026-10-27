@@ -89,9 +89,13 @@ class ModelRouter:
         temperature: float = 0.3,
         required_capabilities: set[str] | None = None,
         on_text: TextCallback | None = None,
+        bypass_circuit: bool = False,
     ) -> RoutedResult[T]:
         """``on_text`` streams the reply. A route that fails part-way is
-        retried from the start, so the text passed to it can start over."""
+        retried from the start, so the text passed to it can start over.
+
+        ``bypass_circuit`` tries every route even if its circuit is open: for
+        a request that must not be skipped (a safety check's retry)."""
         async def call(provider: LLMProvider, route: ModelRoute) -> T:
             return await self._call_route(
                 route=route,
@@ -112,6 +116,7 @@ class ModelRouter:
                 or {"text", "structured_output"}
             ),
             call=call,
+            bypass_circuit=bypass_circuit,
         )
 
     async def generate_text(
@@ -146,6 +151,7 @@ class ModelRouter:
         task: LLMTask,
         required_capabilities: set[str],
         call: RouteCall[R],
+        bypass_circuit: bool = False,
     ) -> RoutedResult[R]:
         task_routes = [
             route
@@ -166,7 +172,7 @@ class ModelRouter:
         try:
             async with asyncio.timeout(self.total_timeout_seconds):
                 for route in task_routes:
-                    if not await self.circuit_breaker.is_available(
+                    if not bypass_circuit and not await self.circuit_breaker.is_available(
                         provider=route.provider,
                         model=route.model,
                         task=task.value,

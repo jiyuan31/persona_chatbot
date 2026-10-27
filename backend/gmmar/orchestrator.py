@@ -15,11 +15,14 @@ from .session_modes import (
 from .analyzer import TurnAnalyzer
 from .caregiving import (
     CheckIn,
+    SupportForm,
     adjust_stage_for_caregiving,
     caregiving_instruction,
     check_in_done,
     plan_caregiving,
+    support_done,
     update_care_turn_count,
+    update_support_offer,
 )
 from .initiative import (
     FollowUpFrequency,
@@ -27,6 +30,7 @@ from .initiative import (
     decide_question_policy,
     initiative_instruction,
     limit_questions,
+    offers_suggestions,
     remove_questions,
     stage_without_question,
 )
@@ -40,8 +44,10 @@ from .identity import (
 from .models import GMMARResult, GMMARStage, ResponseDraft, TurnAnalysis, UserIntent
 from .policy import select_gmmar_stage, update_conversation_state
 from .repetition import (
+    REPEATED_WITHIN_REPLY,
     UNRESOLVED,
     find_repetition,
+    remove_repeats_within_reply,
     repetition_instruction,
     retry_instruction,
 )
@@ -101,8 +107,11 @@ class GMMAROrchestrator:
         questions_allowed: bool = True,
         disclosure: Disclosure = Disclosure.NONE,
         recent_history: list[dict[str, Any]] | None = None,
-    ) -> tuple[ResponseDraft, str]:
+    ) -> tuple[ResponseDraft, str, bool]:
+        """Check a draft and compose the message; the flag says whether the
+        draft repeated itself (see repetition.remove_repeats_within_reply)."""
         history = recent_history or []
+        repeated_itself = False
         try:
             if disclosure == Disclosure.NONE:
                 # No repeat introductions or "As an AI, I don't ..." caveats.
@@ -113,6 +122,7 @@ class GMMAROrchestrator:
                 maximum_suggestions=maximum_suggestions,
             )
             normalized = limit_questions(normalized, allowed=questions_allowed)
+            normalized, repeated_itself = remove_repeats_within_reply(normalized, stage=stage)
             message = compose_message(
                 stage=stage,
                 draft=normalized,
@@ -127,7 +137,7 @@ class GMMAROrchestrator:
                 # e.g. the Greeting fallback with its question removed.
                 normalized = create_fallback_draft(GMMARStage.MIRROR, history)
                 message = compose_message(stage=GMMARStage.MIRROR, draft=normalized)
-        return normalized, message
+        return normalized, message, repeated_itself
 
     async def analyze_turn(
         self,
@@ -167,6 +177,7 @@ class GMMAROrchestrator:
         caregiver_context: str | None = None,
         on_text: Callable[[str], Awaitable[None]] | None = None,
         support_nudge: bool = False,
+        ask_before_advice: bool = True,
     ) -> GMMARResult:
         """Handle one user turn end-to-end: analyze, draft, validate, and persist conversational state.
 
@@ -229,6 +240,7 @@ class GMMAROrchestrator:
             select_gmmar_stage(
                 analysis=analysis,
                 state=state,
+                ask_before_advice=ask_before_advice,
             ),
             session_type=session_type,
             analysis=analysis,
@@ -246,6 +258,16 @@ class GMMAROrchestrator:
             # Pressing "Give me suggestions" is an explicit request for them.
             analysis = analysis.model_copy(update={"explicitly_requests_advice": True})
             stage = GMMARStage.RECOMMEND
+        if (
+            interaction == Interaction.KEEP_TALKING
+            and stage == GMMARStage.ASK
+            and not analysis.needs_clarification
+        ):
+            # The label "Keep talking" reads as no clear intent, which the
+            # policy answers with Ask ("Would you like some tips?"). The user
+            # asked to carry on, not for advice: continue instead (Mirror or
+            # Match; one follow-up question is still allowed).
+            stage = stage_without_question(stage, analysis)
 
         question_policy = decide_question_policy(
             frequency=follow_up_frequency,
@@ -262,6 +284,7 @@ class GMMAROrchestrator:
             state=state,
             question_policy=question_policy,
             session_type=session_type,
+            stage=stage,
             support_nudge=support_nudge,
         )
         disclosure = decide_disclosure(
@@ -291,6 +314,7 @@ class GMMAROrchestrator:
                 emit=on_text,
                 strip_identity=disclosure == Disclosure.NONE,
                 questions_allowed=questions_allowed,
+                stream_main_response=stage != GMMARStage.RECOMMEND,
             )
             if on_text is not None and session_type != SessionType.JOURNAL
             else None
@@ -307,7 +331,7 @@ class GMMAROrchestrator:
             mode_instruction=mode_instruction,
             **({"on_text": stream.feed} if stream is not None else {}),
         )
-        normalized, message = self._compose(
+        normalized, message, repeated_itself = self._compose(
             stage=stage,
             draft=draft,
             maximum_suggestions=maximum_suggestions,
@@ -335,7 +359,7 @@ class GMMAROrchestrator:
                     mode_instruction=mode_instruction
                     + JOURNAL_RETRY_INSTRUCTION.format(problems=", ".join(adjustments)),
                 )
-                normalized, message = self._compose(
+                normalized, message, repeated_itself = self._compose(
                     stage=stage,
                     draft=retry,
                     maximum_suggestions=maximum_suggestions,
@@ -367,7 +391,7 @@ class GMMAROrchestrator:
                 maximum_suggestions=maximum_suggestions,
                 mode_instruction=mode_instruction + retry_instruction(repetition),
             )
-            retry_normalized, retry_message = self._compose(
+            retry_normalized, retry_message, retry_repeated_itself = self._compose(
                 stage=stage,
                 draft=retry,
                 maximum_suggestions=maximum_suggestions,
@@ -384,9 +408,13 @@ class GMMAROrchestrator:
                 journal_reply_problems(retry_message, advice_requested=analysis.explicitly_requests_advice)
             )
             if not breaks_journal and len(retry_repetition.repeated) < len(repetition.repeated):
-                normalized, message = retry_normalized, retry_message
+                normalized, message, repeated_itself = retry_normalized, retry_message, retry_repeated_itself
             if retry_repetition or breaks_journal:
                 repetition_adjustments.append(UNRESOLVED)
+
+        if repeated_itself:
+            # For evaluating how often replies repeated themselves.
+            repetition_adjustments.append(REPEATED_WITHIN_REPLY)
 
         # Last guard on the final text: suggestion explanations and the
         # journaling trim can still carry a question mark.
@@ -397,15 +425,24 @@ class GMMAROrchestrator:
             message = compose_message(stage=GMMARStage.MIRROR, draft=normalized)
 
         checked_in = check_in_done(caregiving, message)
-        new_state = update_care_turn_count(
-            update_conversation_state(
-                previous=state,
-                selected_stage=stage,
+        support_raised = support_done(caregiving, message)
+        new_state = update_support_offer(
+            update_care_turn_count(
+                update_conversation_state(
+                    previous=state,
+                    selected_stage=stage,
+                    analysis=analysis,
+                ),
                 analysis=analysis,
+                checked_in=checked_in,
             ),
-            analysis=analysis,
-            checked_in=checked_in,
+            plan=caregiving,
+            message=message,
         )
+        if stage != GMMARStage.RECOMMEND and offers_suggestions(message):
+            # Any stage may end by offering ideas ("Would you like a few
+            # tips?"); remember it, so a "yes" next turn is Recommend.
+            new_state.awaiting_advice_permission = True
 
         await self.state_repository.save(
             user_id=user_id,
@@ -430,5 +467,11 @@ class GMMAROrchestrator:
                 else None
             ),
             affect=analysis.affect.value,
+            support_form=(
+                caregiving.support.value
+                if support_raised and caregiving.support != SupportForm.NONE
+                else None
+            ),
+            support_accepted=caregiving.support_accepted,
             analysis_unavailable=analysis_unavailable,
         )

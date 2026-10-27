@@ -1,6 +1,8 @@
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
+from .places import COUNTRIES, plain_text
+
 
 FieldType = Literal[
     "text",
@@ -36,6 +38,9 @@ class ProfileField:
     options: tuple[ProfileOption, ...] = ()
     max_length: int | None = None
     maximum_selections: int | None = None
+    # A single choice with many options, shown as a drop-down list rather
+    # than radio buttons (the frontend lets the user type to jump).
+    long_list: bool = False
 
     # Only ask this field when another field has one of these values,
     # e.g. ("caregiver_role", ("caregiver", "both")).
@@ -274,13 +279,19 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
     ),
     ProfileField(
         key="country_other",
-        field_type="text",
+        field_type="single_choice",
         default="",
         question="Which country?",
-        instruction="Type the name of your country.",
+        instruction="Choose your country from the list. You can type its first letters to jump to it.",
         prompt_label="Country",
         show_if=("country", ("other",)),
-        max_length=60,
+        # A list, not free text: a typed name could be misspelled.
+        options=tuple(
+            ProfileOption(code, name)
+            for code, name, _aliases in sorted(COUNTRIES, key=lambda country: plain_text(country[1]))
+            if code not in {"us", "sg"}
+        ),
+        long_list=True,
     ),
     ProfileField(
         key="location",

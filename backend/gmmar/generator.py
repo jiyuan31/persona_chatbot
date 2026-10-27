@@ -46,6 +46,15 @@ STYLE
 - Avoid technical jargon unless requested.
 - Use short paragraphs.
 - Address only the current topic.
+
+REPLY PARTS
+The user sees the parts joined in this order: acknowledgment, then
+main_response, then each suggestion as its own card (title and
+explanation), then the question.
+- Each part must add something new. Never repeat a greeting, a sentence,
+  or an idea that another part already says.
+- Greet at most once, in the acknowledgment.
+- acknowledgment: one short sentence. main_response: the substance.
 """
 
 
@@ -95,7 +104,12 @@ PRIMARY STAGE: ASK
     GMMARStage.RECOMMEND: """
 PRIMARY STAGE: RECOMMEND
 
+- If the turn analysis shows a feeling (tired, worried, sad, frustrated),
+  meet it briefly in the acknowledgment before the suggestions.
 - Provide practical, optional suggestions.
+- Put the suggestions only in the suggestions field: they are shown as
+  cards. main_response is then short (an introduction, or a precaution
+  from an approved resource) and must not list or describe them.
 - Use language such as "you could", "if you would like", or
   "one option is".
 - Never issue a command.

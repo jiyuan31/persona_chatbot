@@ -19,12 +19,28 @@ EMOTIONAL_AFFECTS = {
 }
 
 
+# Feelings strong enough to meet before offering any help: these turns are
+# mirrored first even when suggestions could help.
+DISTRESSED_AFFECTS = {
+    Affect.WORRIED,
+    Affect.SAD,
+    Affect.FRUSTRATED,
+    Affect.ANGRY,
+}
+
+
 def select_gmmar_stage(
     *,
     analysis: TurnAnalysis,
     state: ConversationState,
+    ask_before_advice: bool = True,
 ) -> GMMARStage:
-    """Select the best GMMAR stage for the current conversation turn."""
+    """Select the best GMMAR stage for the current conversation turn.
+
+    ``ask_before_advice`` is the persona setting "Ask permission before
+    ordinary advice": with it, a difficulty the user mentions without asking
+    for help gets Ask ("Would you like a few ideas?"); without it, Recommend.
+    """
 
     if analysis.possible_safety_concern:
         return GMMARStage.ASK
@@ -38,13 +54,9 @@ def select_gmmar_stage(
     ):
         return GMMARStage.MIRROR
 
-    if (
-        analysis.intent
-        == UserIntent.EMOTIONAL_DISCLOSURE
-        or analysis.affect in EMOTIONAL_AFFECTS
-    ):
-        return GMMARStage.MIRROR
-
+    # Asked for help, or said yes to an offer of it: give it, whatever the
+    # tone. "I'm exhausted, what can I do to sleep better?" used to be only
+    # mirrored; the Recommend acknowledgment meets the feeling first.
     if (
         state.awaiting_advice_permission
         and (
@@ -62,21 +74,32 @@ def select_gmmar_stage(
         return GMMARStage.RECOMMEND
 
     if (
+        analysis.could_use_suggestions
+        and not analysis.explicitly_requests_advice
+        and not analysis.needs_clarification
+        and analysis.affect not in DISTRESSED_AFFECTS
+        and not state.awaiting_advice_permission
+    ):
+        if state.advice_permission_granted or not ask_before_advice:
+            return GMMARStage.RECOMMEND
+        return GMMARStage.ASK
+
+    if (
+        analysis.intent
+        == UserIntent.EMOTIONAL_DISCLOSURE
+        or analysis.affect in EMOTIONAL_AFFECTS
+    ):
+        return GMMARStage.MIRROR
+
+    if (
         analysis.needs_clarification
         or not analysis.has_enough_information
     ):
         return GMMARStage.ASK
 
-    if analysis.intent in {
-        UserIntent.INFORMATION_REQUEST,
-        UserIntent.ANSWER_TO_QUESTION,
-        UserIntent.FEEDBACK,
-    }:
-        return GMMARStage.MATCH
-
-    if not state.advice_permission_granted:
-        return GMMARStage.ASK
-
+    # Everything else (small talk, news, answers) is matched. Asking whether
+    # the user wants advice is only for difficulties advice could help with
+    # (above): "I planted tomatoes" does not need "Would you like some tips?".
     return GMMARStage.MATCH
 
 

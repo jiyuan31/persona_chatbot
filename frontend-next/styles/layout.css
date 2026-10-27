@@ -377,6 +377,29 @@ textarea {
   margin-top: 8px;
   color: var(--danger);
 }
+/* Editing the last message (MessageBubble, MessageComposer). */
+.message-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.editing-note {
+  margin: 8px 0 0;
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+.editing-bar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border: var(--border-width) solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--selected-bg);
+}
 .jump {
   position: sticky;
   bottom: 0;
@@ -505,6 +528,11 @@ dialog .actions {
 }
 .text-input[aria-invalid="true"] {
   border-color: var(--danger);
+}
+/* Selects do not inherit the page font by default (the country list). */
+select.text-input {
+  font: inherit;
+  color: inherit;
 }
 .choice-list {
   display: grid;
@@ -929,7 +957,8 @@ dialog .actions {
   flex-wrap: wrap;
   gap: 8px;
 }
-.mic-button {
+.mic-button,
+.icon-button {
   min-width: var(--control-height);
   padding: 0 14px;
   font-size: 1.1em;

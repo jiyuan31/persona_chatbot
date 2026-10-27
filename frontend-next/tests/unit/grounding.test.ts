@@ -9,7 +9,13 @@ const cdc: KnowledgeCitation = {
   url: "https://www.cdc.gov/sleep/",
   reviewed_at: "2026-10-19T00:00:00",
 };
-const nhlbi: KnowledgeCitation = { ...cdc, source_id: "S2", title: "Healthy Sleep Habits", publisher: "NHLBI" };
+const nhlbi: KnowledgeCitation = {
+  ...cdc,
+  source_id: "S2",
+  title: "Healthy Sleep Habits",
+  publisher: "NHLBI",
+  url: "https://www.nhlbi.nih.gov/health/sleep",
+};
 
 describe("source note", () => {
   it("shows nothing for ordinary chat", () => {
@@ -21,7 +27,8 @@ describe("source note", () => {
   it("names each publisher once for a sourced reply", () => {
     const note = describeSources({ grounding: "sourced", citations: [cdc, { ...cdc, source_id: "S3" }, nhlbi] });
     expect(note?.summary).toBe("From approved sources: CDC, NHLBI");
-    expect(note?.citations).toHaveLength(3);
+    // Two chunks of the CDC page (saved before the backend merged them) are one entry.
+    expect(note?.citations.map((c) => c.source_id)).toEqual(["S1", "S2"]);
     expect(note?.notes).toEqual([]);
     expect(note?.announcement).toBe("From approved sources: CDC, NHLBI.");
   });
@@ -58,11 +65,9 @@ describe("source note", () => {
 
 describe("review date", () => {
   it("keeps the calendar month of a date stored as midnight UTC", () => {
-    const october = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" }).format(
-      Date.UTC(2026, 9, 1),
-    );
-    expect(formatReviewed("2026-10-01T00:00:00")).toBe(october);
-    expect(formatReviewed("2026-10-01T00:00:00Z")).toBe(october);
+    // In English whatever the browser's language, like the rest of the line.
+    expect(formatReviewed("2026-10-01T00:00:00")).toBe("October 2026");
+    expect(formatReviewed("2026-10-01T00:00:00Z")).toBe("October 2026");
     expect(formatReviewed(null)).toBe("");
   });
 });

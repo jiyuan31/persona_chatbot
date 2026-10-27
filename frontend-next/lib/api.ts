@@ -14,6 +14,7 @@ import type {
   GameDefinition,
   GameSession,
   MemoryList,
+  MemorySettings,
   MemorySubject,
   MessagesPage,
   OnboardingStatus,
@@ -202,9 +203,14 @@ export const api = {
     }),
   memories: () => request<MemoryList>("/users/me/memories"),
   setMemoryEnabled: (enabled: boolean) =>
-    request<{ memory_enabled: boolean }>("/users/me/memory-settings", {
+    request<MemorySettings>("/users/me/memory-settings", {
       method: "PUT",
       body: JSON.stringify({ memory_enabled: enabled }),
+    }),
+  setMoodTracking: (enabled: boolean) =>
+    request<MemorySettings>("/users/me/memory-settings", {
+      method: "PUT",
+      body: JSON.stringify({ mood_tracking_enabled: enabled }),
     }),
   decideMemory: (id: string, decision: "confirm" | "reject") =>
     request<unknown>(`/users/me/memories/${enc(id)}/decision`, {
@@ -242,7 +248,18 @@ export const api = {
     message: string,
     interaction: ChatInteraction | undefined,
     onText: (text: string) => void,
-  ) => streamChat({ conversation_id: conversationId, message, ...(interaction ? { interaction } : {}) }, onText),
+    /** Editing the last message: the saved message (and its reply) this one replaces. */
+    replacesMessageId?: string,
+  ) =>
+    streamChat(
+      {
+        conversation_id: conversationId,
+        message,
+        ...(interaction ? { interaction } : {}),
+        ...(replacesMessageId ? { replaces_message_id: replacesMessageId } : {}),
+      },
+      onText,
+    ),
   savePersona: (values: Record<string, PersonaFieldValue>) =>
     request<{ values: Record<string, PersonaFieldValue> }>("/users/me/persona", {
       method: "PUT",
@@ -251,9 +268,13 @@ export const api = {
   profileSchema: () => request<ProfileSchema>("/user-profile/schema"),
   /** null until the user first saves their profile. */
   profile: () => request<UserProfile | null>("/users/me/profile"),
-  saveProfile: (values: Record<string, ProfileFieldValue>) =>
+  /**
+   * A country and city that seem to disagree are answered 409 PLACE_MISMATCH;
+   * `confirmPlace` saves them anyway once the user has confirmed.
+   */
+  saveProfile: (values: Record<string, ProfileFieldValue>, { confirmPlace = false } = {}) =>
     request<UserProfile>("/users/me/profile", {
       method: "PUT",
-      body: JSON.stringify({ values }),
+      body: JSON.stringify({ values, ...(confirmPlace ? { confirm_place: true } : {}) }),
     }),
 };

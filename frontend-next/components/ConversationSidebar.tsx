@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useConversations } from "@/hooks/useConversations";
+import { usePrefetchPage } from "@/hooks/usePrefetchPage";
 import { api } from "@/lib/api";
 import { getLastOpened, setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
@@ -18,6 +19,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
   const qc = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
+  const prefetch = usePrefetchPage();
   const [showArchived, setShowArchived] = useState(false);
   const status = showArchived ? "archived" : "active";
   const list = useConversations(status);
@@ -170,6 +172,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           <Link
             className="btn-link"
             href="/chat/memories"
+            {...prefetch("/chat/memories")}
             aria-current={pathname === "/chat/memories" ? "page" : undefined}
           >
             Memories
@@ -177,6 +180,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           <Link
             className="btn-link"
             href="/chat/journal"
+            {...prefetch("/chat/journal")}
             aria-current={pathname === "/chat/journal" ? "page" : undefined}
           >
             Journal
@@ -184,6 +188,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           <Link
             className="btn-link"
             href="/chat/profile"
+            {...prefetch("/chat/profile")}
             aria-current={pathname === "/chat/profile" ? "page" : undefined}
           >
             About you
@@ -191,6 +196,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           <Link
             className="btn-link"
             href="/chat/settings"
+            {...prefetch("/chat/settings")}
             aria-current={pathname === "/chat/settings" ? "page" : undefined}
           >
             Assistant settings
@@ -198,6 +204,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           <Link
             className="btn-link"
             href="/chat/account"
+            {...prefetch("/chat/account")}
             aria-current={pathname === "/chat/account" ? "page" : undefined}
           >
             Account

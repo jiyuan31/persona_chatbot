@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/dates";
+import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { JournalEntry } from "@/lib/types";
 
 /** Reflections the user chose to keep. Nothing appears here automatically. */
 export default function JournalPage() {
   const qc = useQueryClient();
-  const journal = useQuery({ queryKey: keys.journal, queryFn: api.journal });
+  const journal = useQuery(pageQueries.journal);
   const [announcement, setAnnouncement] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);

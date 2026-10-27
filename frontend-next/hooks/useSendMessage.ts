@@ -2,11 +2,22 @@
 
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { withoutEditedTurn } from "@/lib/editing";
 import { keys } from "@/lib/queryKeys";
 import type { ChatInteraction, ConversationDetail, MemoryCandidate } from "@/lib/types";
 
-/** `interaction` is set when a reply control was pressed; `text` is its label. */
-export type SendVars = { conversationId: string; text: string; tempId: string; interaction?: ChatInteraction };
+/**
+ * `interaction` is set when a reply control was pressed; `text` is its label.
+ * `replaces` is the id of the last user message when the user edited it: that
+ * message and its reply are replaced by this one.
+ */
+export type SendVars = {
+  conversationId: string;
+  text: string;
+  tempId: string;
+  interaction?: ChatInteraction;
+  replaces?: string;
+};
 
 /** Id of the reply shown while it is being written, until the saved one replaces it. */
 export const streamingReplyId = (tempId: string) => `${tempId}-reply`;
@@ -41,32 +52,38 @@ export function useSendMessage() {
 
   return useMutation({
     mutationKey: ["send"],
-    mutationFn: ({ conversationId, text, interaction, tempId }: SendVars) => {
+    mutationFn: ({ conversationId, text, interaction, tempId, replaces }: SendVars) => {
       let written = "";
-      return api.streamMessage(conversationId, text, interaction, (piece) => {
-        written += piece;
-        showStreamed(conversationId, tempId, written);
-      });
-    },
-    onMutate: async ({ conversationId, text, tempId, interaction }) => {
-      await qc.cancelQueries({ queryKey: keys.detail(conversationId) });
-      qc.setQueryData<ConversationDetail>(
-        keys.detail(conversationId),
-        (d) =>
-          d && {
-            ...d,
-            messages: [
-              ...d.messages,
-              {
-                id: tempId,
-                role: "user",
-                content: text,
-                created_at: new Date().toISOString(),
-                metadata: { pending: true, interaction },
-              },
-            ],
-          },
+      return api.streamMessage(
+        conversationId,
+        text,
+        interaction,
+        (piece) => {
+          written += piece;
+          showStreamed(conversationId, tempId, written);
+        },
+        replaces,
       );
+    },
+    onMutate: async ({ conversationId, text, tempId, interaction, replaces }) => {
+      await qc.cancelQueries({ queryKey: keys.detail(conversationId) });
+      qc.setQueryData<ConversationDetail>(keys.detail(conversationId), (d) => {
+        if (!d) return d;
+        return {
+          ...d,
+          messages: [
+            // An edit replaces the old message and everything after it (its reply).
+            ...withoutEditedTurn(d.messages, replaces),
+            {
+              id: tempId,
+              role: "user",
+              content: text,
+              created_at: new Date().toISOString(),
+              metadata: { pending: true, interaction },
+            },
+          ],
+        };
+      });
     },
     onSuccess: (res, { conversationId, tempId }) => {
       qc.setQueryData<ConversationDetail>(
@@ -92,7 +109,18 @@ export function useSendMessage() {
       }
       qc.invalidateQueries({ queryKey: keys.lists });
     },
-    onError: (_err, { conversationId, tempId }) => {
+    onError: (_err, { conversationId, tempId, replaces }) => {
+      if (replaces) {
+        // The server applies an edit all at once or not at all, so show what
+        // it has now. The caller puts the edited text back in the message box.
+        qc.setQueryData<ConversationDetail>(
+          keys.detail(conversationId),
+          (d) =>
+            d && { ...d, messages: d.messages.filter((m) => m.id !== tempId && m.id !== streamingReplyId(tempId)) },
+        );
+        qc.invalidateQueries({ queryKey: keys.detail(conversationId) });
+        return;
+      }
       qc.setQueryData<ConversationDetail>(
         keys.detail(conversationId),
         (d) =>

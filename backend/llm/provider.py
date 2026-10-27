@@ -1,3 +1,4 @@
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, TypeVar
 
@@ -258,6 +259,17 @@ def _parse_structured(text: str | None, response_schema: type[T]) -> T:
     try:
         return response_schema.model_validate_json(text)
     except ValidationError as exc:
+        # Some models (Gemma) wrap the JSON in a Markdown code fence, or
+        # leave a stray closing fence after it, even in JSON mode.
+        unfenced = _CODE_FENCE.sub("", text).strip()
+        if unfenced != text.strip():
+            try:
+                return response_schema.model_validate_json(unfenced)
+            except ValidationError:
+                pass
         raise InvalidModelOutputError(
             "The model returned invalid structured content."
         ) from exc
+
+
+_CODE_FENCE = re.compile(r"^\s*```[a-zA-Z]*\s*|\s*```\s*$")

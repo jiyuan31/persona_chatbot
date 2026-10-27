@@ -1,5 +1,13 @@
+import re
+
 from .models import PersonAtRisk, SafetyCategory, SafetyLevel
 from .resources import SafetyResources
+from .responses_zh import elsewhere_line_zh, safety_message_zh
+
+
+# Values of the profile's "language" field.
+ENGLISH = "english"
+MANDARIN = "mandarin"
 
 
 # Object pronoun -> (subject, object, possessive, reflexive).
@@ -37,7 +45,78 @@ def crisis_line(resources: SafetyResources) -> str:
     return "Contact **a crisis support line** in your area."
 
 
+_CJK = re.compile(r"[㐀-鿿豈-﫿]")
+_LATIN = re.compile(r"[A-Za-z]")
+
+
+def safety_language(profile_language: str | None, message: str) -> str:
+    """The language of the safety message: "english" or "mandarin".
+
+    The message's own script decides when it uses one (someone who writes
+    in English can read the reply in English, whatever the profile says);
+    a mixed or script-less message follows the profile's language.
+    """
+    cjk = len(_CJK.findall(message))
+    latin = len(_LATIN.findall(message))
+    if cjk and cjk >= latin:
+        return MANDARIN
+    if latin and not cjk:
+        return ENGLISH
+    return MANDARIN if profile_language == MANDARIN else ENGLISH
+
+
 def build_safety_response(
+    *,
+    level: SafetyLevel,
+    category: SafetyCategory,
+    resources: SafetyResources,
+    subject: PersonAtRisk = PersonAtRisk.USER,
+    pronoun: str = "them",
+    user_can_act: bool | None = None,
+    language: str = ENGLISH,
+) -> str:
+    """Compose a safety message; see ``_safety_message``.
+
+    ``language`` "mandarin" gives the wording in responses_zh.py.
+
+    A message that gives a country's numbers ends with what to do elsewhere:
+    the country comes from the user's profile, which may be wrong or out of
+    date (moved, travelling, a mis-click).
+    """
+    compose = safety_message_zh if language == MANDARIN else _safety_message
+    message = compose(
+        level=level,
+        category=category,
+        resources=resources,
+        subject=subject,
+        pronoun=pronoun,
+        user_can_act=user_can_act,
+    )
+    return message + elsewhere_line(resources, message, language)
+
+
+def elsewhere_line(
+    resources: SafetyResources,
+    message: str,
+    language: str = ENGLISH,
+) -> str:
+    """The fallback for someone not in the region whose numbers the message gives."""
+    numbers = {
+        resources.emergency_medical_number,
+        resources.police_number,
+        resources.crisis_support_number or "",
+    } - {""}
+    if resources.region_code == "default" or not any(number in message for number in numbers):
+        return ""
+    if language == MANDARIN:
+        return elsewhere_line_zh(resources)
+    return (
+        f"\n\nIf you are not in {resources.region_name}, call your local "
+        "emergency number instead."
+    )
+
+
+def _safety_message(
     *,
     level: SafetyLevel,
     category: SafetyCategory,
@@ -305,7 +384,7 @@ def _other_person_response(
     if category == SafetyCategory.CAREGIVER_STRAIN:
         if level == SafetyLevel.URGENT:
             return _fear_of_harming_response(resources, pronoun)
-        return build_safety_response(
+        return _safety_message(
             level=level,
             category=category,
             resources=resources,

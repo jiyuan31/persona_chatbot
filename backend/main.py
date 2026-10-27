@@ -129,6 +129,8 @@ from .gmmar.models import GMMARStage, TurnAnalysis
 from .gmmar.analyzer import caregiver_profile_context
 # The profile's country picks health sources and emergency numbers.
 from .user_profile.country import knowledge_locale_for, safety_region_for
+# Country and city that disagree are confirmed before saving.
+from .user_profile.places import place_mismatch
 # Persona defaults and public onboarding schema.
 from .persona.definition import (
     get_persona_defaults,
@@ -465,6 +467,12 @@ async def _offer_memory_after_reply(
             ):
                 continue
             async with sessions() as session, session.begin():
+                if not await conversation_repository.message_exists(
+                    session=session,
+                    user_id=user_id,
+                    message_id=source_message_id,
+                ):
+                    return  # The user edited this message away meanwhile.
                 current = await memory_repository.find_current_by_key(
                     session=session,
                     user_id=user_id,
@@ -1047,6 +1055,24 @@ async def save_my_profile(
             },
         ) from exc
 
+    # The country decides the emergency numbers safety replies give, so a
+    # city that names another country is confirmed before saving.
+    mismatch = place_mismatch(validated)
+    if mismatch is not None and not request.confirm_place:
+        chosen, typed, named = mismatch
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "PLACE_MISMATCH",
+                "message": (
+                    f"You chose {chosen}, but “{typed}” sounds like it is in "
+                    f"{named}. Your country decides which emergency numbers "
+                    "and health information you are given."
+                ),
+                "field": "location",
+            },
+        )
+
     saved = await user_profile_repository.save_for_user(
         user_id=user_id,
         values=validated,
@@ -1460,6 +1486,58 @@ async def _chat_turn(
         session_type = SessionType(conversation.session_type)
         # "care": started with "Help caring for someone" (caregiver mode).
         care_focus = conversation.focus == "care"
+        if request.replaces_message_id is not None:
+            # Editing the last message: remove it and its reply, then answer
+            # the edited text as a normal turn (safety checks included).
+            removed = await conversation_repository.remove_last_turn(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                message_id=request.replaces_message_id,
+            )
+            if removed is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "code": "EDIT_NOT_LATEST",
+                        "message": "Only your most recent message can be edited.",
+                    },
+                )
+            await memory_repository.discard_pending_from_messages(
+                session=session,
+                user_id=user_id,
+                message_ids=[message["id"] for message in removed],
+            )
+            # The title was made from this (first) message: follow the edit.
+            # A title the user renamed is kept.
+            if conversation.title == make_title(removed[0]["content"]) and not (
+                await conversation_repository.has_user_messages(
+                    session=session,
+                    user_id=user_id,
+                    conversation_id=request.conversation_id,
+                )
+            ):
+                conversation.title = make_title(request.message)
+                conversation_title = conversation.title
+            # A summary that already covered the removed messages would keep
+            # the old text and miscount; the next summary starts over.
+            existing_summary = await conversation_summary_repository.get(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+            )
+            if existing_summary is not None and existing_summary[
+                "covered_message_count"
+            ] > await conversation_repository.count_messages(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+            ):
+                await conversation_summary_repository.forget(
+                    session=session,
+                    user_id=user_id,
+                    conversation_id=request.conversation_id,
+                )
         stored_history = await conversation_repository.get_recent(
             session=session,
             user_id=user_id,
@@ -1476,6 +1554,12 @@ async def _chat_turn(
             )
         )
         memory_enabled = conversation.allow_memory_extraction and await memory_repository.is_enabled(
+            session=session,
+            user_id=user_id,
+        )
+        # Mood is recorded in saved conversations (journaling included)
+        # unless the user turned it off; private sessions never keep it.
+        mood_tracking = not is_private and await memory_repository.is_mood_tracking_enabled(
             session=session,
             user_id=user_id,
         )
@@ -1549,6 +1633,11 @@ async def _chat_turn(
                 # Lets the safety check tell "Mom fell" from "I fell".
                 caregiver_context=caregiver_context,
                 resources=safety_resources,
+                profile_language=(
+                    profile["values"].get("language")
+                    if profile is not None
+                    else None
+                ),
             )
         except BaseException:
             _discard_task(early_analysis)
@@ -1739,7 +1828,8 @@ async def _chat_turn(
                 and knowledge_analysis.explicitly_requests_advice
             ),
         )
-        if knowledge_analysis is not None and caregiver_context is not None:
+        # Strain is judged from recorded moods, so it needs mood tracking.
+        if knowledge_analysis is not None and caregiver_context is not None and mood_tracking:
             caregiver_strain = is_strained_care_turn(
                 knowledge_analysis,
                 caregiver=True,
@@ -1754,7 +1844,26 @@ async def _chat_turn(
                     )
                 except Exception:
                     logger.warning("Caregiver strain check failed.", exc_info=True)
-        if support_nudge is not None and "caregiving" not in knowledge_plan.topics:
+        # Support is only suggested in Recommend: when the caregiver asked
+        # for advice, or said yes to last turn's offer. A plain offer (Ask)
+        # suggests nothing yet, so it needs no sources.
+        support_offer_pending = False
+        if caregiver_context is not None:
+            try:
+                support_offer_pending = (
+                    await gmmar_state_repository.get(
+                        user_id=user_id,
+                        conversation_id=request.conversation_id,
+                    )
+                ).support_offer_pending
+            except Exception:
+                logger.warning("Reading the support offer failed.", exc_info=True)
+        support_suggested = support_offer_pending or (
+            support_nudge is not None
+            and knowledge_analysis is not None
+            and knowledge_analysis.explicitly_requests_advice
+        )
+        if support_suggested and "caregiving" not in knowledge_plan.topics:
             # Let the reply cite approved caregiver-support and respite
             # sources. health_question is already decided, so a turn that
             # was not a health question is not marked "unsourced".
@@ -1848,7 +1957,9 @@ async def _chat_turn(
             **({"on_text": stream_text} if stream_text is not None else {}),
         )
         result.caregiver_strain = caregiver_strain
-        if support_nudge is not None:
+        # Recorded only when the reply raised it (an offer that could not be
+        # asked this turn is tried again later and starts no cooldown).
+        if support_nudge is not None and result.support_form is not None:
             result.support_nudge = support_nudge.value
     except AllModelsUnavailableError as exc:
         logger.warning(
@@ -1888,6 +1999,14 @@ async def _chat_turn(
 
         if was_pending or activity_requested:
             activity_handled = True
+            # Kept so the model's own reply can be restored when no
+            # reviewed activity is available.
+            model_reply = (
+                result.message,
+                result.suggestions,
+                result.citations,
+                result.gmmar_stage,
+            )
             result.suggestions = []
             # The activity flow may replace the message, so drop citations.
             result.citations = []
@@ -2002,13 +2121,15 @@ async def _chat_turn(
                     activity_state.pending_activity_request = False
                     activity_state.pending_activity_missing_field = None
                     activity_state.activity_readiness.clear()
-                    result.message = (
-                        "I don’t currently have an eligible activity "
-                        "with reviewed demonstration media to show. "
-                        "I won’t invent an exercise, but I can still help "
-                        "with general wellness information."
-                    )
-                    result.gmmar_stage = GMMARStage.ASK
+                    # No reviewed activity to show: keep the model's
+                    # general, low-risk suggestion instead.
+                    (
+                        result.message,
+                        result.suggestions,
+                        result.citations,
+                        result.gmmar_stage,
+                    ) = model_reply
+                    activity_handled = False
                     await gmmar_state_repository.save(
                         user_id=user_id,
                         conversation_id=request.conversation_id,
@@ -2053,6 +2174,14 @@ async def _chat_turn(
     if not health_question:
         result.not_covered = None
 
+    if not mood_tracking:
+        # Nothing about the user's mood is kept (see the "Track my mood" setting).
+        result.affect = None
+        result.caregiver_strain = False
+        result.support_nudge = None
+        result.support_form = None
+        result.support_accepted = False
+
     assistant_metadata = {
         "safety_level": (
             safety.level.value if safety is not None else "none"
@@ -2086,6 +2215,11 @@ async def _chat_turn(
         assistant_metadata["affect"] = result.affect
     if result.caregiver_strain:
         assistant_metadata["caregiver_strain"] = True
+    if result.support_form:
+        # "offer": asked first (GMMAR Ask); "inline": suggested in Recommend.
+        assistant_metadata["support_form"] = result.support_form
+    if result.support_accepted:
+        assistant_metadata["support_accepted"] = True
     if result.support_nudge:
         # Why the reply suggested human support or a break ("run", "week").
         assistant_metadata["support_nudge"] = result.support_nudge
@@ -2322,6 +2456,10 @@ async def list_my_memories(
             session=session,
             user_id=user_id,
         )
+        mood_tracking = await memory_repository.is_mood_tracking_enabled(
+            session=session,
+            user_id=user_id,
+        )
         memories = await memory_repository.get_active(
             session=session,
             user_id=user_id,
@@ -2329,6 +2467,7 @@ async def list_my_memories(
         )
     return MemoryListResponse(
         memory_enabled=enabled,
+        mood_tracking_enabled=mood_tracking,
         memories=[
             MemoryCandidateResponse(
                 id=item["id"],
@@ -2358,7 +2497,14 @@ async def get_memory_settings(
             session=session,
             user_id=user_id,
         )
-    return MemorySettingsResponse(memory_enabled=enabled)
+        mood_tracking = await memory_repository.is_mood_tracking_enabled(
+            session=session,
+            user_id=user_id,
+        )
+    return MemorySettingsResponse(
+        memory_enabled=enabled,
+        mood_tracking_enabled=mood_tracking,
+    )
 
 
 @app.put(
@@ -2375,12 +2521,16 @@ async def update_memory_settings(
             session=session,
             user_id=user_id,
         )
-        enabled = await memory_repository.set_enabled(
+        setting = await memory_repository.update_settings(
             session=session,
             user_id=user_id,
-            enabled=request.memory_enabled,
+            memory_enabled=request.memory_enabled,
+            mood_tracking_enabled=request.mood_tracking_enabled,
         )
-    return MemorySettingsResponse(memory_enabled=enabled)
+    return MemorySettingsResponse(
+        memory_enabled=setting.memory_enabled,
+        mood_tracking_enabled=setting.mood_tracking_enabled,
+    )
 
 
 @app.post("/users/me/memories/{memory_id}/decision")

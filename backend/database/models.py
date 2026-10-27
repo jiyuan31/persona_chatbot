@@ -618,6 +618,14 @@ class UserMemorySetting(Base):
         nullable=False,
         default=True,
     )
+    # Whether the user's mood on each turn is recorded (message metadata
+    # "affect"); separate from memory, which the user confirms item by item.
+    mood_tracking_enabled: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default="true",
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

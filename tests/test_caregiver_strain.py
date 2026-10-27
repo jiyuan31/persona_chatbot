@@ -12,12 +12,15 @@ from backend.gmmar.caregiving import (
     STRAIN_WINDOW_COUNT,
     CheckIn,
     MoodRecord,
+    SupportForm,
     SupportNudge,
     caregiving_instruction,
     check_in_done,
     decide_support_nudge,
     is_strained_care_turn,
     plan_caregiving,
+    support_done,
+    update_support_offer,
 )
 from backend.gmmar.initiative import QuestionPolicy
 from backend.gmmar.models import (
@@ -39,7 +42,7 @@ NOW = datetime(2026, 10, 25, 12, tzinfo=UTC)
 
 def analysis(subject=Subject.CARE_RECIPIENT, affect=Affect.TIRED, **fields):
     return TurnAnalysis(
-        intent=UserIntent.EMOTIONAL_DISCLOSURE,
+        intent=fields.pop("intent", UserIntent.EMOTIONAL_DISCLOSURE),
         subject=subject,
         affect=affect,
         concise_reason="test",
@@ -125,20 +128,71 @@ def test_no_nudge_while_venting_or_journaling():
 
 # --- what the reply is told -------------------------------------------------------------
 
-def test_nudge_replaces_the_check_in_and_counts_as_one():
-    plan = plan_caregiving(
-        analysis=analysis(),
-        state=ConversationState(care_turns_since_check_in=5),
-        question_policy=QuestionPolicy(True, "allowed"),
+ALLOWED = QuestionPolicy(True, "allowed")
+HELD_BACK = QuestionPolicy(False, "blocked:recent_question")
+
+
+def support_plan(stage, *, policy=ALLOWED, state=None, result=None, nudge=True):
+    return plan_caregiving(
+        analysis=result or analysis(),
+        state=state or ConversationState(care_turns_since_check_in=5),
+        question_policy=policy,
         session_type=SessionType.TALK,
-        support_nudge=True,
+        stage=stage,
+        support_nudge=nudge,
     )
-    assert plan.support_nudge and plan.check_in == CheckIn.NONE
-    instruction = caregiving_instruction(plan, analysis=analysis())
-    assert "CAREGIVER SUPPORT" in instruction
-    assert "CAREGIVER CHECK-IN" not in instruction
-    assert "do not say that you noticed or tracked" in instruction
-    assert check_in_done(plan, "No question here.")
+
+
+def test_without_an_advice_request_support_is_offered_as_a_question():
+    # GMMAR: no suggestion before permission. Mirror/Match turns ask first.
+    for stage in (GMMARStage.MIRROR, GMMARStage.MATCH, GMMARStage.ASK):
+        plan = support_plan(stage)
+        assert plan.support == SupportForm.OFFER and plan.check_in == CheckIn.NONE
+        instruction = caregiving_instruction(plan, analysis=analysis())
+        assert "use this turn's one question" in instruction
+        assert "Do not give any suggestions about it yet" in instruction
+        assert "CAREGIVER CHECK-IN" not in instruction
+
+
+def test_an_advice_request_gets_the_suggestion_in_recommend():
+    plan = support_plan(GMMARStage.RECOMMEND)
+    assert plan.support == SupportForm.INLINE
+    assert "include one\nkind of human support" in caregiving_instruction(plan, analysis=analysis())
+
+
+def test_no_question_allowed_means_the_offer_waits():
+    plan = support_plan(GMMARStage.MIRROR, policy=HELD_BACK)
+    assert plan.support == SupportForm.NONE
+    assert "CAREGIVER SUPPORT" not in caregiving_instruction(plan, analysis=analysis())
+
+
+def test_an_offer_counts_only_if_the_reply_asks_it():
+    plan = support_plan(GMMARStage.MIRROR)
+    asked = "That is a lot. Would it help to talk about ways to get a break?"
+    assert support_done(plan, asked) and check_in_done(plan, asked)
+    assert not support_done(plan, "That is a lot.")
+
+    state = update_support_offer(ConversationState(), plan=plan, message=asked)
+    assert state.support_offer_pending and state.awaiting_advice_permission
+    skipped = update_support_offer(ConversationState(), plan=plan, message="That is a lot.")
+    assert not skipped.support_offer_pending
+
+
+def test_yes_to_an_offer_leads_to_the_suggestion():
+    pending = ConversationState(support_offer_pending=True, awaiting_advice_permission=True)
+    yes = analysis(intent=UserIntent.ACCEPTANCE, affect=Affect.NEUTRAL)
+    plan = support_plan(GMMARStage.RECOMMEND, state=pending, result=yes, nudge=False)
+    assert plan.support == SupportForm.INLINE and plan.support_accepted
+    assert "said yes to talking about ways to get some support" in caregiving_instruction(plan, analysis=yes)
+    # The offer lasts one turn.
+    assert not update_support_offer(pending, plan=plan, message="Here are two ideas.").support_offer_pending
+
+
+def test_no_to_an_offer_suggests_nothing():
+    pending = ConversationState(support_offer_pending=True, awaiting_advice_permission=True)
+    no = analysis(intent=UserIntent.REFUSAL, affect=Affect.NEUTRAL)
+    plan = support_plan(GMMARStage.MIRROR, state=pending, result=no, nudge=False)
+    assert plan.support == SupportForm.NONE and not plan.support_accepted
 
 
 def test_nudge_on_a_turn_about_the_user():
@@ -193,6 +247,8 @@ def test_chat_records_mood_and_nudges_once(monkeypatch):
                 gmmar_stage=GMMARStage.MIRROR,
                 subject=result.subject.value,
                 affect=result.affect.value,
+                # As the orchestrator reports a support offer it asked.
+                support_form="offer" if kwargs.get("support_nudge") else None,
             )
 
         async def search(*, session, plan, **_):
@@ -255,6 +311,86 @@ def test_chat_records_mood_and_nudges_once(monkeypatch):
     # The third strained turn in a row suggests support; the next is in the cooldown.
     assert seen["nudges"] == [False, False, True, False]
     assert [item.get("support_nudge") for item in metadata] == [None, None, "run", None]
-    # The nudge turn also searches the approved caregiving sources.
-    assert "caregiving" in seen["plans"][STRAIN_RUN - 1].topics
-    assert "caregiving" not in seen["plans"][0].topics
+    assert [item.get("support_form") for item in metadata] == [None, None, "offer", None]
+    # An offer (Ask) suggests nothing yet, so it adds no caregiving sources;
+    # they are searched on an advice request or after a "yes".
+    assert all("caregiving" not in plan.topics for plan in seen["plans"])
+
+
+# --- orchestrator: offer, then "yes" ------------------------------------------------------
+
+def test_offer_then_yes_goes_through_gmmar_ask_then_recommend():
+    from backend.gmmar.models import ResponseDraft
+    from backend.gmmar.orchestrator import GMMAROrchestrator
+
+    class Analyzer:
+        def __init__(self):
+            self.next = None
+
+        async def analyze(self, **_):
+            return self.next
+
+    class States:
+        def __init__(self):
+            self.state = ConversationState(greeted=True)
+
+        async def get(self, **_):
+            return self.state
+
+        async def save(self, *, state, **_):
+            self.state = state
+
+    class Generator:
+        def __init__(self):
+            self.drafts = []
+            self.instructions = []
+
+        async def generate(self, **kwargs):
+            self.instructions.append(kwargs["mode_instruction"])
+            return self.drafts.pop(0)
+
+    analyzer, states, generator = Analyzer(), States(), Generator()
+    orchestrator = GMMAROrchestrator(analyzer=analyzer, generator=generator, state_repository=states)
+
+    def turn(result, draft, *, nudge=False, message="..."):
+        analyzer.next = result
+        generator.drafts.append(draft)
+        return asyncio.run(
+            orchestrator.respond(
+                user_id="u",
+                conversation_id="c",
+                user_message=message,
+                persona_instruction="",
+                recent_history=[],
+                support_nudge=nudge,
+            )
+        )
+
+    # Turn 1: worn out, no advice asked for: Mirror, plus an offer (no suggestion).
+    first = turn(
+        analysis(),
+        ResponseDraft(
+            acknowledgment="That sounds exhausting.",
+            question="Would it help to talk about ways to get a break?",
+        ),
+        nudge=True,
+        message="Mum was up all night again.",
+    )
+    assert first.gmmar_stage == GMMARStage.MIRROR
+    assert first.support_form == "offer" and not first.suggestions
+    assert "use this turn's one question" in generator.instructions[-1]
+    assert states.state.support_offer_pending and states.state.awaiting_advice_permission
+
+    # Turn 2: "yes please": the usual permission path reaches Recommend.
+    second = turn(
+        analysis(intent=UserIntent.ACCEPTANCE, affect=Affect.NEUTRAL),
+        ResponseDraft(
+            main_response="Here are two ideas.",
+            suggestions=[{"title": "Respite care", "explanation": "A short break while someone else helps."}],
+        ),
+        message="Yes please.",
+    )
+    assert second.gmmar_stage == GMMARStage.RECOMMEND
+    assert second.support_accepted and second.support_form == "inline"
+    assert "said yes to talking about ways to get some support" in generator.instructions[-1]
+    assert not states.state.support_offer_pending

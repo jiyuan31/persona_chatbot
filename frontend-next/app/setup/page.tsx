@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { checkPersonaValues, PersonaFields, personaValuesToSave } from "@/components/PersonaFields";
+import { focusCountryQuestion, PlaceConfirm, placeMismatchMessage } from "@/components/PlaceConfirm";
 import { ProfileFields } from "@/components/ProfileFields";
 import { api, ApiError } from "@/lib/api";
 import { mediaUrl } from "@/lib/media";
@@ -107,6 +108,8 @@ function SetupForm({ data, onDone }: { data: SetupData; onDone: (s: OnboardingSt
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Set when the country and city seem to disagree; the save waits for an answer.
+  const [placeQuestion, setPlaceQuestion] = useState<string | null>(null);
 
   const chooseAvatar = (id: string) => {
     setAvatarId(id);
@@ -142,17 +145,31 @@ function SetupForm({ data, onDone }: { data: SetupData; onDone: (s: OnboardingSt
       return;
     }
 
+    return saveAll();
+  };
+
+  const saveAll = async (confirmPlace = false) => {
     const persona = personaValuesToSave(schema.fields, values);
 
     setSaving(true);
     try {
       // The profile first: its 422 field errors can still be shown here.
       // (Persona and profile keys do not overlap, so one errors map serves both.)
-      const profile = await api.saveProfile(profileValuesToSave(profileSchema.fields, profileValues));
+      const profile = await api.saveProfile(profileValuesToSave(profileSchema.fields, profileValues), {
+        confirmPlace,
+      });
+      setPlaceQuestion(null);
       qc.setQueryData(keys.profile, profile);
       const saved = await api.completeOnboarding(persona, avatarId === NO_PICTURE ? null : avatarId!);
       onDone(saved);
     } catch (err) {
+      const mismatch = placeMismatchMessage(err);
+      if (mismatch) {
+        setPlaceQuestion(mismatch);
+        setSaving(false);
+        return;
+      }
+      setPlaceQuestion(null);
       const e = err as ApiError;
       const fieldErrors = (e.detail as { errors?: Record<string, string> } | undefined)?.errors;
       if (fieldErrors) setErrors(fieldErrors);
@@ -163,6 +180,12 @@ function SetupForm({ data, onDone }: { data: SetupData; onDone: (s: OnboardingSt
       );
       setSaving(false);
     }
+  };
+
+  const fixPlace = () => {
+    setPlaceQuestion(null);
+    setFormError("Nothing was saved. Please check your country and city.");
+    setTimeout(focusCountryQuestion, 0);
   };
 
   return (
@@ -236,6 +259,7 @@ function SetupForm({ data, onDone }: { data: SetupData; onDone: (s: OnboardingSt
           {saving ? "Saving…" : "Save and start chatting"}
         </button>
       </form>
+      <PlaceConfirm message={placeQuestion} busy={saving} onKeep={() => saveAll(true)} onFix={fixPlace} />
     </main>
   );
 }

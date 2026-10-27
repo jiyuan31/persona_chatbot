@@ -60,6 +60,23 @@ BLOCKED_VALUE_PATTERNS = (
 )
 
 
+# A proposed memory longer than this is a summary of the message rather than
+# a fact to keep, and is not offered. The extractor is asked for at most 10
+# words; this leaves some room. Chinese is counted in characters.
+MAX_MEMORY_WORDS = 15
+MAX_MEMORY_CHARS = 100
+MAX_MEMORY_CJK_CHARS = 30
+_CJK = re.compile(r"[㐀-鿿豈-﫿]")
+
+
+def memory_value_is_short_enough(value: str) -> bool:
+    return (
+        len(value) <= MAX_MEMORY_CHARS
+        and len(value.split()) <= MAX_MEMORY_WORDS
+        and len(_CJK.findall(value)) <= MAX_MEMORY_CJK_CHARS
+    )
+
+
 def memory_value_is_allowed(key: str, value: str) -> bool:
     normalized_key = re.sub(r"[^a-z0-9_]", "", key.lower())
     if not normalized_key or not re.fullmatch(
@@ -126,6 +143,9 @@ def candidate_is_allowed(
     caregivers, and only for practical, care-relevant facts.
     """
     if not memory_value_is_allowed(candidate.key, candidate.value):
+        return False
+    # Only what the extractor proposes: a value the user edits is theirs.
+    if not memory_value_is_short_enough(candidate.value):
         return False
 
     if candidate.subject == MemorySubject.CARE_RECIPIENT:

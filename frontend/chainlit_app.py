@@ -818,6 +818,71 @@ async def confirm_persona(
     )
 
 
+async def ask_country_name(
+    field: dict[str, Any],
+    *,
+    step: int,
+    total_steps: int,
+) -> str:
+    """Ask for a country by name and return its code ("Malaysia" -> "my").
+
+    The Next.js app shows a list; here the name is typed and checked against
+    the same list, so a misspelling is asked again rather than saved.
+    """
+    names = {option["value"]: option["label"] for option in field.get("options", [])}
+    while True:
+        typed = await ask_text_field(
+            {
+                **field,
+                "instruction": "Type the name of your country.",
+                "default": "",
+                "max_length": 60,
+            },
+            step=step,
+            total_steps=total_steps,
+        )
+        if not typed:
+            return ""
+        code = country_code_for(typed) or next(
+            (value for value, label in names.items() if label.casefold() == typed.casefold()),
+            None,
+        )
+        if code in names:
+            return code
+        await cl.Message(
+            content=(
+                f"I could not find a country called **{typed}**. "
+                "Please check the spelling, or type **skip**."
+            )
+        ).send()
+
+
+async def save_profile_values(profile_values: dict[str, Any]) -> Any:
+    """Save the profile, asking first when the country and city disagree."""
+    try:
+        return await backend_put("/users/me/profile", {"values": profile_values})
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code != 409:
+            raise
+        detail = exc.response.json().get("detail", {})
+        if detail.get("code") != "PLACE_MISMATCH":
+            raise
+    response = await cl.AskActionMessage(
+        content=f"**Is your country right?**\n\n{detail.get('message', '')}",
+        actions=[
+            cl.Action(name="keep_place", label="Keep my answers", payload={"decision": "keep"}),
+            cl.Action(name="fix_place", label="Change my answers", payload={"decision": "fix"}),
+        ],
+        timeout=600,
+    ).send()
+    if response and response.get("payload", {}).get("decision") == "keep":
+        return await backend_put(
+            "/users/me/profile",
+            {"values": profile_values, "confirm_place": True},
+        )
+    return None
+
+
 async def ask_schema_field(
     field: dict,
     *,
@@ -826,6 +891,10 @@ async def ask_schema_field(
 ):
     """Ask a single profile or persona field using the matching choice or text flow."""
     field_type = field["field_type"]
+
+    if field.get("long_list"):
+        # Too many options for buttons (the country list): type the name.
+        return await ask_country_name(field, step=step, total_steps=total_steps)
 
     if field_type == "text":
         return await ask_text_field(
@@ -1736,7 +1805,7 @@ async def on_chat_start():
             ).send()
 
     # If the user has not completed profile setup, run the profile wizard first.
-    if profile is None:
+    while profile is None:
         profile_values = await run_schema_wizard(
             profile_schema
         )
@@ -1751,10 +1820,9 @@ async def on_chat_start():
             return
 
         try:
-            profile = await backend_put(
-                "/users/me/profile",
-                {"values": profile_values},
-            )
+            # None when the user chose to change a country and city that
+            # disagree: the questions are asked again.
+            profile = await save_profile_values(profile_values)
         except httpx.HTTPError as exc:
             print("Profile save failed:", repr(exc))
 
@@ -2545,6 +2613,12 @@ async def on_message(message: cl.Message):
 
 
 MAX_VOICE_BUFFER_BYTES = 10 * 1024 * 1024
+try:  # The country list lives in the backend (backend/user_profile/places.py).
+    from backend.user_profile.places import country_code_for
+except ModuleNotFoundError:  # pragma: no cover - backend not on sys.path
+    def country_code_for(text: Any) -> str | None:
+        return None
+
 try:  # The rule now lives in the backend (backend/speech/policy.py).
     from backend.speech.policy import (
         TRANSCRIPT_CONFIRMATION_TERMS,

@@ -81,6 +81,36 @@ export function ProfileFields({ fields, values, errors, onChange }: Props) {
           );
         }
 
+        if (f.long_list) {
+          // Too many options for radio buttons; a native select lets the user
+          // type the first letters to jump, with keyboard and screen readers.
+          return (
+            <div key={f.key} className="setup-step">
+              <label htmlFor={`profile-${f.key}`} className="question">
+                {f.question}
+              </label>
+              {hint}
+              <select
+                id={`profile-${f.key}`}
+                className="text-input"
+                value={String(values[f.key] ?? "")}
+                required={f.required}
+                aria-invalid={Boolean(errors[f.key])}
+                aria-describedby={describedBy}
+                onChange={(e) => onChange(f.key, e.target.value)}
+              >
+                <option value="">Choose…</option>
+                {f.options.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              {error}
+            </div>
+          );
+        }
+
         return (
           <fieldset key={f.key} className="setup-step" aria-describedby={describedBy}>
             <legend className="question">{f.question}</legend>

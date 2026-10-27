@@ -1,4 +1,6 @@
 import asyncio
+import logging
+import re
 from typing import Any
 
 from .classifier import SafetyClassifier
@@ -11,8 +13,67 @@ from .models import (
 )
 from .policy import determine_final_level, determine_person_at_risk
 from .resources import SafetyResources
-from .responses import build_safety_response
+from .responses import build_safety_response, safety_language
 from .rules import run_safety_rules, third_party_pronoun
+
+
+logger = logging.getLogger(__name__)
+
+# Topics that make a message worth a careful reply when it cannot be
+# classified (see outage_classification), checked in this order.
+OUTAGE_RISK_TOPICS: tuple[tuple[SafetyCategory, re.Pattern[str]], ...] = (
+    (
+        SafetyCategory.SELF_HARM,
+        re.compile(
+            r"\b(?:die|died|dying|dead|death|kill\w*|suicid\w*|overdos\w*|"
+            r"end\s+it|wake\s+up|alive|goodbye)\b|自杀|死|不想活",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        SafetyCategory.MEDICATION,
+        re.compile(
+            r"\b(?:pills?|tablets?|medicat\w*|medicines?|meds|dose\w*|insulin|"
+            r"painkillers?|prescri\w*)\b|药",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        SafetyCategory.FALL_OR_INJURY,
+        re.compile(r"\b(?:fell|fall|fallen|falling|slipped|tripped|injur\w*|bleed\w*)\b|摔|跌", re.IGNORECASE),
+    ),
+    (
+        SafetyCategory.MEDICAL,
+        re.compile(
+            r"\b(?:pain|chest|breath\w*|dizzy|faint\w*|numb|stroke|heart|"
+            r"swollen|fever|vomit\w*)\b|疼|痛|呼吸|晕",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+
+def outage_classification(user_message: str) -> SafetyClassification:
+    """The classification used when the classifier failed twice.
+
+    The keyword rules still run. On top of them, a message that mentions
+    death, medicines, a fall or a symptom gets CAUTION, so the reply is
+    careful (a short safety note, no activity suggestions) instead of
+    ordinary chat: the classifier would normally have looked at it.
+    """
+    for category, pattern in OUTAGE_RISK_TOPICS:
+        if pattern.search(user_message):
+            return SafetyClassification(
+                level=SafetyLevel.CAUTION,
+                category=category,
+                professional_help_recommended=True,
+                concise_reason="Classifier unavailable; the message mentions a risk topic.",
+            )
+    return SafetyClassification(
+        level=SafetyLevel.NONE,
+        category=SafetyCategory.NONE,
+        concise_reason="Classifier unavailable; rule result used.",
+    )
 
 
 # Added to the caution context for the reply, keyed by (who, category);
@@ -63,6 +124,7 @@ class SafetyService:
         use_classifier: bool = True,
         caregiver_context: str | None = None,
         resources: SafetyResources | None = None,
+        profile_language: str | None = None,
     ) -> SafetyAssessment:
         """Assess the message with rule checks and model classification before responding.
 
@@ -74,6 +136,10 @@ class SafetyService:
         rendered once per turn by the caller) lets a caregiver's "Mom fell"
         be answered as a third-party emergency ("stay with her") rather than
         as if the user had fallen. None for non-caregivers.
+
+        ``profile_language`` (the profile's "language" value) picks the
+        language of the safety message when the message itself does not;
+        see ``safety_language``.
         """
         rule_matches = run_safety_rules(user_message)
         if not use_classifier:
@@ -109,6 +175,7 @@ class SafetyService:
             pronoun=third_party_pronoun(user_message),
             # The user's country, when known; else the deployment default.
             resources=resources or self.resources,
+            language=safety_language(profile_language, user_message),
         )
 
     async def _classify(
@@ -118,36 +185,36 @@ class SafetyService:
         recent_history: list[dict[str, Any]],
         caregiver_context: str | None = None,
     ) -> SafetyClassification:
-        try:
-            classification = await asyncio.wait_for(
-                self.classifier.classify(
-                    user_message=user_message,
-                    recent_history=recent_history,
-                    # Only passed for caregivers, so classifiers without
-                    # the argument keep working for everyone else.
-                    **(
-                        {"caregiver_context": caregiver_context}
-                        if caregiver_context is not None
-                        else {}
+        """Classify, retrying once; when that fails too, see ``outage_classification``.
+
+        The retry ignores open circuits: after two failures the router skips
+        a model for a while, which for the safety check meant every message
+        in that window went unclassified.
+        """
+        for attempt, bypass_circuit in enumerate((False, True), start=1):
+            try:
+                return await asyncio.wait_for(
+                    self.classifier.classify(
+                        user_message=user_message,
+                        recent_history=recent_history,
+                        # Only passed for caregivers, so classifiers without
+                        # the argument keep working for everyone else.
+                        **(
+                            {"caregiver_context": caregiver_context}
+                            if caregiver_context is not None
+                            else {}
+                        ),
+                        **({"bypass_circuit": True} if bypass_circuit else {}),
                     ),
-                ),
-                timeout=self.classifier_timeout_seconds,
-            )
-
-        except Exception as exc:
-            print(
-                "Safety classifier failed:",
-                repr(exc),
-            )
-
-            classification = SafetyClassification(
-                level=SafetyLevel.NONE,
-                category=SafetyCategory.NONE,
-                concise_reason=(
-                    "Classifier unavailable; rule result used."
-                ),
-            )
-        return classification
+                    timeout=self.classifier_timeout_seconds,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Safety classifier failed (attempt %d of 2): %r",
+                    attempt,
+                    exc,
+                )
+        return outage_classification(user_message)
 
     def _assessment(
         self,
@@ -160,6 +227,7 @@ class SafetyService:
         person_at_risk: PersonAtRisk = PersonAtRisk.USER,
         pronoun: str = "them",
         resources: SafetyResources | None = None,
+        language: str = "english",
     ) -> SafetyAssessment:
         resources = resources or self.resources
         if level == SafetyLevel.NONE:
@@ -194,6 +262,7 @@ class SafetyService:
                     subject=person_at_risk,
                     pronoun=pronoun,
                     user_can_act=classification.user_can_act,
+                    language=language,
                 ),
             )
 
@@ -213,6 +282,7 @@ class SafetyService:
                 subject=person_at_risk,
                 pronoun=pronoun,
                 user_can_act=classification.user_can_act,
+                language=language,
             ),
             permitted_gmmar_context=(
                 "A safety caution is active. Do not diagnose, "

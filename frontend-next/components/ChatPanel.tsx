@@ -12,6 +12,7 @@ import { isVoiceSupported } from "@/hooks/useVoiceRecorder";
 import { getActiveGame } from "@/lib/activeGame";
 import { api, ApiError } from "@/lib/api";
 import { writeDraft } from "@/lib/drafts";
+import { editableMessageId } from "@/lib/editing";
 import { setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
 import { conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
@@ -124,6 +125,19 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
       : null;
   const sending = conversationId !== null && sendingIds.includes(conversationId);
   const thinkingSeconds = useThinkingSeconds(sending);
+
+  // Editing: only the user's last typed message, once it is saved and its
+  // reply has arrived. Reply-control presses ("Pause here") are not editable.
+  const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const lastUserMessage = data ? [...data.messages].reverse().find((m) => m.role === "user") : undefined;
+  const editableId =
+    conversationId !== null && data
+      ? editableMessageId(data.messages, { busy: sending || data.status === "archived" })
+      : null;
+  // Another message was sent meanwhile (e.g. a reply control): stop editing.
+  useEffect(() => {
+    if (editing && !sending && lastUserMessage?.id !== editing.id) setEditing(null);
+  }, [editing, sending, lastUserMessage?.id]);
 
   const heading = useRef<HTMLHeadingElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -299,12 +313,34 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
 
   const submit = async (text: string) => {
     setNotice(null);
-    // Typed shortcuts from the Chainlit app.
-    const command = normalizeCommand(text);
+    // Typed shortcuts from the Chainlit app (not while editing a message).
+    const command = editing ? "" : normalizeCommand(text);
     if (GAME_COMMANDS.has(command)) return openGames();
     if (RESUME_COMMANDS.has(command)) {
       if (pausedGame) return openGames(pausedGame);
       setNotice("There isn’t a paused game to resume.");
+      return;
+    }
+
+    if (editing && conversationId) {
+      const target = editing;
+      setEditing(null);
+      send.mutate(
+        { conversationId, text, tempId: `temp-${crypto.randomUUID()}`, replaces: target.id },
+        {
+          onError: (err) => {
+            if ((err as ApiError)?.code === "EDIT_NOT_LATEST") {
+              // Already replaced (e.g. in another tab): keep the text as a new draft.
+              writeDraft(conversationId, text);
+              setComposerKey((k) => k + 1);
+              setNotice("That message can no longer be edited. Your text is in the message box.");
+              return;
+            }
+            setEditing({ ...target, content: text }); // the edited text goes back in the box
+            handleSendError(err);
+          },
+        },
+      );
       return;
     }
 
@@ -546,6 +582,8 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
                 avatarUrl={avatarUrl}
                 onRetry={retry}
                 onRemove={dropMessage}
+                onEdit={m.id === editableId && !game ? setEditing : undefined}
+                editing={editing?.id === m.id}
               />
             ))}
 
@@ -596,6 +634,8 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
             disabled={sending || (conversationId !== null && !data)}
             voiceLanguage={voiceLanguage}
             onSend={submit}
+            editText={editing?.content ?? null}
+            onCancelEdit={() => setEditing(null)}
           />
         )
       )}

@@ -67,6 +67,10 @@ class TurnAnalysis(BaseModel):
     has_enough_information: bool = True
 
     explicitly_requests_advice: bool = False
+    # The user describes a practical difficulty (stiff knees, poor sleep,
+    # boredom) that optional suggestions could help with, without asking for
+    # advice. Decides whether to ask permission first (gmmar/policy.py).
+    could_use_suggestions: bool = False
     accepts_previous_advice: bool = False
     rejects_previous_advice: bool = False
 
@@ -128,6 +132,10 @@ class ConversationState(BaseModel):
     # Caregiver mode: turns only about the care recipient since the user's
     # own wellbeing last came up (see gmmar/caregiving.py).
     care_turns_since_check_in: int = 0
+    # The last reply asked a strained caregiver whether they would like to
+    # talk about support or a break (gmmar/caregiving.py); a "yes" next turn
+    # leads to Recommend with those suggestions.
+    support_offer_pending: bool = False
 
 
 class Suggestion(BaseModel):
@@ -197,5 +205,11 @@ class GMMARResult(BaseModel):
     caregiver_check_in: str | None = None
     # The user's mood this turn, from the analysis (stored for phase 6).
     affect: str | None = None
+    # How support was raised with a strained caregiver this turn: "offer"
+    # (asked whether they want to talk about it) or "inline" (suggested,
+    # because they had asked for advice); None when it was not raised.
+    support_form: str | None = None
+    # The user said yes to an earlier support offer, so this reply suggests it.
+    support_accepted: bool = False
     # The turn analysis failed and a neutral default was used.
     analysis_unavailable: bool = False

@@ -20,6 +20,9 @@ class ChatHistoryMessage(BaseModel):
 class ProfileUpdateRequest(BaseModel):
     """Payload used to update user profile values for the current user."""
     values: dict[str, Any]
+    # The user confirmed a country and city that seem to disagree
+    # (see user_profile/places.py); without it such a save is answered 409.
+    confirm_place: bool = False
 
 
 class ProfileResponse(BaseModel):
@@ -54,6 +57,9 @@ class ChatRequest(BaseModel):
     # Set when the user pressed a reply control instead of typing
     # (see backend/gmmar/initiative.py). The message holds its label.
     interaction: Literal["keep_talking", "suggestions", "pause"] | None = None
+    # Set when the user edited their last message: that message and its
+    # reply are replaced by this one (only the latest user message).
+    replaces_message_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class ConversationStartRequest(BaseModel):
@@ -186,6 +192,10 @@ class ChatResponse(BaseModel):
     affect: str | None = None
     caregiver_strain: bool = False
     support_nudge: str | None = None
+    # How support was raised ("offer" asks first, "inline" suggests), and
+    # whether the user said yes to an earlier offer (gmmar/caregiving.py).
+    support_form: str | None = None
+    support_accepted: bool = False
     # The turn analysis failed and a neutral default was used (see
     # GMMAROrchestrator.respond). Stored in the message metadata.
     analysis_unavailable: bool = False

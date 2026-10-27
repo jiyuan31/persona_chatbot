@@ -9,6 +9,10 @@ Three layers, all cheap (no model call of their own):
 3. ``pick_unused`` rotates fixed texts (fallback drafts, the pause reply)
    so the same canned sentence is not sent twice in a row.
 
+Within one reply, ``remove_repeats_within_reply`` drops what the reply's
+own parts already say (a second greeting, a near-copied sentence, prose
+restating the suggestion cards).
+
 Comparison is word overlap, not embeddings: it catches the same opening,
 near-identical sentences, and repeated suggestions in well under a
 millisecond. Safety replies never pass through here (they return before
@@ -18,6 +22,8 @@ drafting), so required safety wording is never "varied" away.
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+
+from .models import GMMARStage, ResponseDraft, Suggestion
 
 # How many earlier assistant replies a new reply is compared with.
 RECENT_REPLY_WINDOW = 5
@@ -131,6 +137,110 @@ def find_repetition(
             repeated.append(title)
 
     return RepetitionReport(problems=problems, repeated=repeated)
+
+
+# Recorded when a reply repeated itself and the repeat was removed.
+REPEATED_WITHIN_REPLY = "repeated_within_reply"
+# A sentence restates a suggestion card when it names the card's title (all
+# of its content words, at least two), or when at least this share of its
+# content words, and at least two of them, come from the card.
+SUGGESTION_OVERLAP_SHARE = 0.3
+SUGGESTION_OVERLAP_WORDS = 2
+# Precautions are kept even when they name a suggestion ("Stop the leg
+# extensions if your knee hurts").
+_PRECAUTION = re.compile(
+    r"\b(stop|pain|painful|hurts?|dizz\w*|doctor|pharmacist|professional|consult|careful|"
+    r"avoid|unless|worse|safe|safely|emergency|medication|medicine)\b",
+    re.I,
+)
+
+# Same sentence boundaries as identity.py and streaming.py.
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
+_GREETING_ONLY = re.compile(r"^(?i:hello|hi|hey|good\s+(?:morning|afternoon|evening))\b[^.!?]*[.!?,]\s*$")
+_FUNCTION_WORDS = frozenset(
+    "a an and are as at be but by can could for from have help helps if in into is it its "
+    "may might more of on one option or some that the their them then this to try up "
+    "very would you your yourself with".split()
+)
+
+
+def _stem(word: str) -> str:
+    for ending in ("ing", "ed", "es", "s"):
+        if word.endswith(ending) and len(word) - len(ending) >= 4:
+            return word[: -len(ending)]
+    return word
+
+
+def _content_words(text: str) -> set[str]:
+    return {_stem(word) for word in _words(text) if word not in _FUNCTION_WORDS}
+
+
+def repeats_earlier(sentence: str, earlier: Sequence[str]) -> bool:
+    """Whether a reply already said this: a second greeting, or a near-copy."""
+    if _GREETING_ONLY.match(sentence) and any(_GREETING_ONLY.match(item) for item in earlier):
+        return True
+    if len(_words(sentence)) < MINIMUM_SENTENCE_WORDS:
+        return False
+    return any(
+        _similarity(sentence, item) >= SENTENCE_SIMILARITY_THRESHOLD
+        for item in earlier
+        if len(_words(item)) >= MINIMUM_SENTENCE_WORDS
+    )
+
+
+def restates_suggestion(sentence: str, suggestions: Sequence[Suggestion]) -> bool:
+    """Whether a sentence describes one of the suggestion cards again."""
+    words = _content_words(sentence)
+    if not words or _PRECAUTION.search(sentence):
+        return False
+    for suggestion in suggestions:
+        title = _content_words(suggestion.title)
+        if len(title) >= SUGGESTION_OVERLAP_WORDS and title <= words:
+            return True
+        shared = words & _content_words(f"{suggestion.title} {suggestion.explanation}")
+        if len(shared) >= SUGGESTION_OVERLAP_WORDS and len(shared) / len(words) >= SUGGESTION_OVERLAP_SHARE:
+            return True
+    return False
+
+
+def remove_repeats_within_reply(draft: ResponseDraft, *, stage: GMMARStage) -> tuple[ResponseDraft, bool]:
+    """Drop what the reply's own parts already say; True if anything was dropped.
+
+    The parts are joined into one message (validator.compose_message), and
+    the model often says the same thing in two of them: "Good morning." then
+    "Hello, and good morning.", or Recommend prose listing the suggestions
+    that follow as cards.
+    """
+    kept: list[str] = []
+    check_cards = stage == GMMARStage.RECOMMEND and bool(draft.suggestions)
+
+    def clean(text: str | None, *, against_cards: bool) -> tuple[str | None, bool]:
+        if not text:
+            return text, False
+        removed = False
+        paragraphs: list[str] = []
+        for paragraph in text.split("\n"):
+            if not paragraph.strip():
+                paragraphs.append("")
+                continue
+            sentences = []
+            for sentence in _SENTENCE_BREAK.split(paragraph.strip()):
+                if repeats_earlier(sentence, kept) or (
+                    against_cards and restates_suggestion(sentence, draft.suggestions)
+                ):
+                    removed = True
+                    continue
+                sentences.append(sentence)
+                kept.append(sentence)
+            if sentences:
+                paragraphs.append(" ".join(sentences))
+        return "\n".join(paragraphs).strip() or None, removed
+
+    acknowledgment, removed_first = clean(draft.acknowledgment, against_cards=False)
+    main_response, removed_second = clean(draft.main_response, against_cards=check_cards)
+    if not (removed_first or removed_second):
+        return draft, False
+    return draft.model_copy(update={"acknowledgment": acknowledgment, "main_response": main_response}), True
 
 
 def repetition_instruction(recent_history: Sequence[dict]) -> str:

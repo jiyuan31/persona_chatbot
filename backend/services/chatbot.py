@@ -195,6 +195,7 @@ class ChatbotService:
                 follow_up_frequency=normalize_frequency(
                     agent_persona_values.get("follow_up_frequency")
                 ),
+                ask_before_advice=agent_persona_values.get("ask_before_advice", True) is not False,
                 interaction=interaction,
                 caregiver_context=caregiver_context,
                 support_nudge=support_nudge,
@@ -216,6 +217,8 @@ class ChatbotService:
                 subject=result.analysis.subject.value,
                 caregiver_check_in=result.caregiver_check_in,
                 affect=result.affect,
+                support_form=result.support_form,
+                support_accepted=result.support_accepted,
                 analysis_unavailable=result.analysis_unavailable,
                 suggestions=[
                     suggestion.model_dump(mode="json")

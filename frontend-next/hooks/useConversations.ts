@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 
 const PAGE_SIZE = 20;
@@ -17,11 +18,8 @@ export function useConversations(status: "active" | "archived" = "active") {
 
 export function useConversation(id: string | undefined) {
   return useQuery({
-    queryKey: keys.detail(id ?? ""),
-    queryFn: () => api.getConversation(id as string),
+    ...pageQueries.conversation(id ?? ""),
     enabled: Boolean(id),
-    staleTime: 30_000,
     refetchOnWindowFocus: false,
-    retry: (count, err) => !(err as { status?: number }).status && count < 2,
   });
 }

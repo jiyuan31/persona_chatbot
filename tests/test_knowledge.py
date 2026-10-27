@@ -114,6 +114,36 @@ def test_split_section_keeps_short_sections_single_chunk():
     assert "same time each day" in chunks[0].content
 
 
+def test_two_chunks_of_one_document_are_one_citation():
+    def chunk(chunk_id, resource_id, title):
+        return RetrievedKnowledgeChunk(
+            chunk_id=chunk_id,
+            resource_id=resource_id,
+            external_id=title,
+            title=title,
+            publisher="CDC",
+            source_url=f"https://example.org/{resource_id}",
+            topic="physical_activity",
+            locale="en-US",
+            content="Aim for 150 minutes a week.",
+            score=0.5,
+        )
+
+    chunks = [
+        chunk("1", "guidelines", "Physical Activity Guidelines"),
+        chunk("2", "guidelines", "Physical Activity Guidelines"),
+        chunk("3", "basics", "Activity Basics"),
+    ]
+    citations = validate_and_resolve_citations(
+        requested_source_ids=["S1", "S2", "S3", "S2"],
+        chunks=chunks,
+    )
+    assert [(c.source_id, c.title) for c in citations] == [
+        ("S1", "Physical Activity Guidelines"),
+        ("S3", "Activity Basics"),
+    ]
+
+
 def test_validate_and_resolve_citations_rejects_unknown_sources():
     chunks = [
         RetrievedKnowledgeChunk(

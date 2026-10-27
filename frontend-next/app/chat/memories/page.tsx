@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { api, ApiError } from "@/lib/api";
 import { splitMemoriesBySubject } from "@/lib/memories";
+import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate, MemoryList } from "@/lib/types";
 
-/** View, change and forget saved memories; turn memory on or off. */
+/** View, change and forget saved memories; turn memory and mood tracking on or off. */
 export default function MemoriesPage() {
   const qc = useQueryClient();
-  const memories = useQuery({ queryKey: keys.memories, queryFn: api.memories });
+  const memories = useQuery(pageQueries.memories);
   const [notice, setNotice] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [switching, setSwitching] = useState(false);
@@ -39,6 +40,20 @@ export default function MemoriesPage() {
       setAnnouncement(res.memory_enabled ? "Memory is turned on." : "Memory is turned off.");
     } catch {
       setNotice("We could not change the memory setting. Please try again.");
+    } finally {
+      setSwitching(false);
+    }
+  };
+
+  const setMoodTracking = async (enabled: boolean) => {
+    setSwitching(true);
+    setNotice(null);
+    try {
+      const res = await api.setMoodTracking(enabled);
+      update((d) => ({ ...d, mood_tracking_enabled: res.mood_tracking_enabled }));
+      setAnnouncement(res.mood_tracking_enabled ? "Mood tracking is turned on." : "Mood tracking is turned off.");
+    } catch {
+      setNotice("We could not change the mood tracking setting. Please try again.");
     } finally {
       setSwitching(false);
     }
@@ -127,6 +142,22 @@ export default function MemoriesPage() {
                 onClick={() => setEnabled(!data.memory_enabled)}
               >
                 {data.memory_enabled ? "Turn memory off" : "Turn memory on"}
+              </button>
+            </section>
+
+            <section className="memory-setting" aria-labelledby="mood-setting-title">
+              <h3 id="mood-setting-title">Track my mood: {data.mood_tracking_enabled ? "on" : "off"}</h3>
+              <p>
+                {data.mood_tracking_enabled
+                  ? "I note how you seem to be feeling in each saved conversation, including when you reflect on your day, so I can notice how things go over time. Private sessions are never tracked."
+                  : "I will not note how you seem to be feeling. Moods noted before you turned this off are not used."}
+              </p>
+              <button
+                className={data.mood_tracking_enabled ? "btn" : "btn btn-primary"}
+                disabled={switching}
+                onClick={() => setMoodTracking(!data.mood_tracking_enabled)}
+              >
+                {data.mood_tracking_enabled ? "Turn mood tracking off" : "Turn mood tracking on"}
               </button>
             </section>
 

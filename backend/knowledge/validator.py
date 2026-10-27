@@ -14,9 +14,12 @@ def validate_and_resolve_citations(
     requested_source_ids: list[str],
     chunks: list[RetrievedKnowledgeChunk],
 ) -> list[KnowledgeCitation]:
+    """One citation per document: a document is retrieved as several chunks
+    (S1, S2, ...), and citing two of them is still one source to the user."""
     source_map = build_source_map(chunks)
     citations: list[KnowledgeCitation] = []
     seen: set[str] = set()
+    seen_resources: set[str] = set()
 
     for source_id in requested_source_ids:
         if source_id in seen:
@@ -25,6 +28,10 @@ def validate_and_resolve_citations(
         chunk = source_map.get(source_id)
         if chunk is None:
             raise InvalidCitationError(f"Unknown citation: {source_id}")
+        seen.add(source_id)
+        if chunk.resource_id in seen_resources:
+            continue
+        seen_resources.add(chunk.resource_id)
 
         citations.append(
             KnowledgeCitation(
@@ -35,7 +42,6 @@ def validate_and_resolve_citations(
                 reviewed_at=chunk.reviewed_at,
             )
         )
-        seen.add(source_id)
 
     return citations
 
