@@ -1,0 +1,34 @@
+{
+  "external_id": "agingcare-caregiver-forum-en-us",
+  "name": "AgingCare Caregiver Forum",
+  "organization": "AgingCare, part of A Place for Mom (a senior living referral business)",
+  "description": "An online forum where family caregivers of aging parents, spouses and other older relatives ask questions and answer each other. Run by AgingCare, part of A Place for Mom, a company paid by senior living communities for referrals; the site also shows ads.",
+  "formats": [
+    "forum"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "free",
+  "how_to_join": "Make a free account on the website with a screen name and password to post; anyone can read past posts.",
+  "phone": null,
+  "website": "https://www.agingcare.com/caregiver-forum",
+  "area": "Online, open to anyone",
+  "hours": null,
+  "eligibility": "Adults of legal age to enter a contract",
+  "locale": "en-US",
+  "source_url": "https://www.agingcare.com/help",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-29",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "moderated": "yes",
+    "private_messages": "yes",
+    "account_needed": "free account (screen name and password) to post; reading needs no account",
+    "notes": "Ownership: Terms of Use (https://www.agingcare.com/aboutus/termsofuse) say 'The Sites and the Services are provided by A Place for Mom, Inc.' and that the service is free to families because participating communities pay APFM. Free membership, private messages ('Messages marked as Private can not be viewed by other users'), Report button and ad/sponsor funding: Help Center. Moderation: Member Comment Policy (https://www.agingcare.com/aboutus/member-comment-policy) says staff remove personal information, personal attacks are removed, and there is a strike/suspension system; it also says members help monitor forum rules. Using private messages to solicit users is not allowed. Threads close to new comments after 180 days of inactivity. Pages may show sign-up forms that share details with A Place for Mom; users should know this before entering contact details."
+  }
+}

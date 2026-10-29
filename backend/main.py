@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 # Project paths for configuration and media assets.
 from pathlib import Path
 # Type annotations for request parameters.
-from typing import Annotated
+from typing import Annotated, Any
 from collections.abc import AsyncIterator, Awaitable, Callable
 # UUID parsing for API path parameters.
 from uuid import UUID, uuid4
@@ -93,6 +93,10 @@ from .conversation.repository import (
     ConversationNotFoundError,
     ConversationRepository,
 )
+from .community.offer import LONELY_OFFER_COOLDOWN, GroupOffer, decide_group_offer
+from .community.repository import CommunityGroupRepository
+from .community.routes import groups_locale
+from .community.routes import router as community_router
 from .conversation.routes import owned_entry
 from .conversation.routes import router as conversation_router
 
@@ -318,6 +322,7 @@ async def _save_avatar(*, user_id: str, **avatar):
             return await avatar_repository.save(user_id=user_id, session=session, **avatar)
 gmmar_state_repository = conversation_state_repository
 conversation_repository = ConversationRepository()
+community_group_repository = CommunityGroupRepository()
 memory_repository = MemoryRepository()
 conversation_summary_repository = ConversationSummaryRepository()
 memory_extractor = chatbot_service.memory_extractor
@@ -372,6 +377,40 @@ def _discard_task(task: asyncio.Task | None) -> None:
         task.cancel()
     # Mark any exception as retrieved ("Task exception was never retrieved").
     task.add_done_callback(lambda t: t.cancelled() or t.exception())
+
+
+async def _group_offer_for(
+    *,
+    session: AsyncSession,
+    user_id: str,
+    analysis: TurnAnalysis | None,
+    safety_level: SafetyLevel | None,
+    session_type: SessionType,
+    mood_tracking: bool,
+    profile_values: dict[str, Any] | None,
+) -> GroupOffer | None:
+    """Whether this reply offers "Find a group" (backend/community/offer.py)."""
+    if analysis is None or not (analysis.asks_about_groups or analysis.feels_lonely):
+        return None
+    now = datetime.now(UTC)
+    async with session.begin():
+        has_groups = await community_group_repository.any_shown(
+            session=session, locale=groups_locale(profile_values), now=now
+        )
+        last_lonely_offer_at = await conversation_repository.last_group_offer_at(
+            session=session, user_id=user_id, since=now - LONELY_OFFER_COOLDOWN
+        )
+    if last_lonely_offer_at is not None and last_lonely_offer_at.tzinfo is None:
+        last_lonely_offer_at = last_lonely_offer_at.replace(tzinfo=UTC)  # SQLite: naive UTC
+    return decide_group_offer(
+        analysis=analysis,
+        safety_level=safety_level,
+        session_type=session_type,
+        mood_tracking=mood_tracking,
+        has_groups=has_groups,
+        last_lonely_offer_at=last_lonely_offer_at,
+        now=now,
+    )
 
 
 async def _support_nudge_for(
@@ -745,6 +784,7 @@ app.state.greeting_context = _greeting_context
 app.include_router(auth_router)
 app.include_router(conversation_router)
 app.include_router(journal_router)
+app.include_router(community_router)
 app.state.journal_summarizer = JournalSummarizer(router=chatbot_service.router)
 
 
@@ -2497,6 +2537,23 @@ async def _chat_turn(
         result.support_form = None
         result.support_accepted = False
 
+    group_offer = None
+    if not (model_unavailable or activity_handled) and interaction is None:
+        try:
+            group_offer = await _group_offer_for(
+                session=session,
+                user_id=user_id,
+                analysis=await _finished_analysis(early_analysis),
+                safety_level=safety.level if safety is not None else None,
+                session_type=session_type,
+                mood_tracking=mood_tracking,
+                profile_values=profile["values"] if profile is not None else None,
+            )
+        except Exception:
+            logger.warning("Group offer check failed.", exc_info=True)
+    if group_offer is not None:
+        result.group_offer = group_offer.value
+
     assistant_metadata = {
         "safety_level": (
             safety.level.value if safety is not None else "none"
@@ -2545,6 +2602,10 @@ async def _chat_turn(
     if result.caregiver_check_in:
         # How often caregivers are asked about themselves (gmmar/caregiving.py).
         assistant_metadata["caregiver_check_in"] = result.caregiver_check_in
+    if group_offer is not None:
+        # "Find a group" card under the reply, also when reopened; "lonely"
+        # offers start a cooldown (backend/community/offer.py).
+        assistant_metadata["group_offer"] = group_offer.value
     if result.analysis_unavailable:
         # For evaluating how often replies ran without a turn analysis.
         assistant_metadata["analysis_unavailable"] = True

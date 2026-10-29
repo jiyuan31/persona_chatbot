@@ -13,6 +13,7 @@ import { keys } from "./queryKeys";
 export const pageQueries = {
   memories: queryOptions({ queryKey: keys.memories, queryFn: api.memories, staleTime: 10_000 }),
   journal: queryOptions({ queryKey: keys.journal, queryFn: api.journal, staleTime: 10_000 }),
+  groups: queryOptions({ queryKey: keys.groups, queryFn: api.communityGroups, staleTime: 5 * 60_000 }),
   me: queryOptions({ queryKey: keys.me, queryFn: api.me, staleTime: 10_000 }),
   authConfig: queryOptions({ queryKey: keys.authConfig, queryFn: api.authConfig, staleTime: Infinity }),
   profile: queryOptions({ queryKey: keys.profile, queryFn: api.profile, staleTime: 5 * 60_000 }),
@@ -36,6 +37,8 @@ export function queriesFor(href: string) {
       return [pageQueries.memories];
     case "/chat/summaries":
       return [pageQueries.journal];
+    case "/chat/groups":
+      return [pageQueries.groups];
     case "/chat/profile":
       return [pageQueries.profileSchema, pageQueries.profile];
     case "/chat/settings":

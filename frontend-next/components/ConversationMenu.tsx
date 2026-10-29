@@ -17,12 +17,11 @@ function visibleArea(el: HTMLElement): { top: number; bottom: number } {
 type Props = {
   title: string;
   onRename: () => void;
-  onArchive: () => void;
   onDelete: () => void;
 };
 
-/** "Options for {title}" button with Rename / Archive / Delete. Escape closes it. */
-export function ConversationMenu({ title, onRename, onArchive, onDelete }: Props) {
+/** "Options for {title}" button with Rename / Delete. Escape closes it. */
+export function ConversationMenu({ title, onRename, onDelete }: Props) {
   const [open, setOpen] = useState(false);
   // Near the bottom of the list the menu opens upward, so all of it shows
   // without scrolling.
@@ -82,9 +81,6 @@ export function ConversationMenu({ title, onRename, onArchive, onDelete }: Props
         <div ref={menu} className={upward ? "menu menu-up" : "menu"} role="menu">
           <button role="menuitem" onClick={choose(onRename)} autoFocus>
             Rename
-          </button>
-          <button role="menuitem" onClick={choose(onArchive)}>
-            Archive
           </button>
           <button role="menuitem" onClick={choose(onDelete)}>
             Delete

@@ -218,6 +218,9 @@ class ChatResponse(BaseModel):
     # whether the user said yes to an earlier offer (gmmar/caregiving.py).
     support_form: str | None = None
     support_accepted: bool = False
+    # "asked" or "lonely" when a "Find a group" card is shown under the
+    # reply (backend/community/offer.py). Stored in the message metadata.
+    group_offer: str | None = None
     # The turn analysis failed and a neutral default was used (see
     # GMMAROrchestrator.respond). Stored in the message metadata.
     analysis_unavailable: bool = False

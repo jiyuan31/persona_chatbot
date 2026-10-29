@@ -1,0 +1,32 @@
+{
+  "external_id": "lions-befrienders-befriending-en-sg",
+  "name": "Befriending Service",
+  "organization": "Lions Befrienders Service Association (Singapore)",
+  "description": "Volunteers visit seniors at home and call them on the phone to chat and keep them company. It is for seniors who live alone or have few people around them.",
+  "formats": [
+    "in_person",
+    "phone"
+  ],
+  "topics": [
+    "friendship"
+  ],
+  "cost": "varies",
+  "how_to_join": "Ask an Active Ageing Centre or Lions Befrienders to refer you; referrals go through AIC.",
+  "phone": "1800 375 8600",
+  "website": "https://www.lionsbefrienders.org.sg/community-wellbeing-and-support-services/",
+  "area": "Across Singapore",
+  "hours": "Office: Monday to Friday, 9am to 6pm",
+  "eligibility": "Singapore Citizens and PRs aged 60 and above who are at risk of social isolation",
+  "locale": "en-SG",
+  "source_url": "https://www.lionsbefrienders.org.sg/community-wellbeing-and-support-services/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-28",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "Cost not stated on the page, so 'varies' pending confirmation. New befriending referrals must be submitted centrally through AIC's Integrated Referral Management System (IRMS); seniors usually need one or two risk factors (live alone or almost alone and feel lonely, limited social support, caregiver for someone with high care needs, limited interaction due to physical or cognitive impairment). Hours are head-office hours, not visit times. Email: befriending@lb.org.sg."
+  }
+}

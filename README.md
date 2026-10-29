@@ -442,8 +442,14 @@ confirmed are kept (the dialog says so), no longer linked to the deleted
 messages; memory offers they never answered are deleted. Journal entries the
 user saved and safety records (which hold no message text) are kept, detached
 from the conversation. Private sessions are deleted the same way, and lose
-their memories too (they never create any). Archiving, not deleting, is the
-way to hide a conversation and keep it.
+their memories too (they never create any).
+
+The interface no longer offers archiving: for older users and caregivers a
+conversation that left the list looked lost, and "Archive" beside "Delete"
+was one more choice to understand. The conversation menu has Rename and
+Delete. Migration `20261029_19` makes conversations archived before active
+again; the API still accepts `status: "archived"`, so it can come back
+without a schema change.
 
 Deletion used to only mark a saved conversation as `deleted`. Migration
 `20261027_16` removes the conversations that were marked that way, using the
@@ -669,6 +675,65 @@ Some sites block or rate-limit scripts (nih.gov, hhs.gov and usda.gov returned
 403, and nationalacademies.org 429). The checker names itself honestly in its
 `User-Agent`, waits one second between requests (`--delay`), and reports a
 block as "check by hand".
+
+## Find a group
+
+*Find a group* (sidebar, `/chat/groups`) lists real groups and friendly
+phone lines run by other organizations, where people can meet or talk with
+others in person, by phone or online. Users never talk to each other inside
+the app, and nothing about the user is sent to these groups: the list is
+the same for everyone in a country.
+
+Groups are reviewed the same way as approved health sources. Each group is
+one JSON file under `resources/groups/` (`CommunityGroupInput` in
+`backend/community/models.py`: name, organization, plain description,
+`formats` in_person/phone/online/forum, `cost` free/low_cost/varies, how to
+join, phone, website, area, hours, who can join, `locale`, and the
+official page the details were checked on). `GET /community/groups` returns
+only `approved` groups in the user's locale (picked from the profile country
+the same way as health sources) that are not past `review_due_at`. An
+`approved` file must have `reviewed_by`, `reviewed_at` and
+`review_due_at`, or loading fails. Load the files with:
+
+```bash
+python -m backend.community.ingestion resources/groups
+```
+
+Run it after `alembic upgrade head` (migration `20261028_18` adds
+`community_groups`). Re-running it updates groups by `external_id`. The
+files in the repo are `under_review`: their details were checked against
+each organization's website on 2026-10-28 (see each file's
+`metadata.notes`), but a person must confirm them and set them to
+`approved` before they are shown. Until then the page says no groups have
+been checked for the user's country.
+
+**Message boards** (online forums, `formats: ["forum"]`, files checked on
+2026-10-29) are communities where members post and may message each other.
+The page calls them *Message boards* and `online` groups *Online meetings*
+(at set times, by video), so the two are not confused. It lists them in
+their own *Message boards* section, with one note above them (posts come from other members, who may
+message the user); the advice on money and moving to another app is in
+*Staying safe* at the bottom of the page. Their files also record in `metadata` whether the forum is
+moderated, allows private messages and needs an account. Prefer moderated
+forums run by charities. Each card is tagged with its formats and, for the
+`caregivers` topic, *For caregivers*; the *Show* list filters by these tags.
+
+**The offer under a reply.** The turn analyzer sets `feels_lonely` ("nobody
+calls me anymore") and `asks_about_groups` ("are there any groups I could
+join?"). A reply then gets a *Find a group* card (*Show groups* / *Not
+now*), never part of the reply text (`backend/community/offer.py`):
+
+| Why | When |
+|---|---|
+| `asked` | The user asked about groups or meeting people. |
+| `lonely` | The user said they feel lonely or cut off. At most once every 7 days across saved conversations, and only with *Track my mood* on (so never in private sessions). |
+
+There is no offer on a safety-flagged turn, in *Reflect on my day*
+sessions, after a fixed control phrase, when the reply is a fallback or an
+activity card, or when no approved group exists for the user's locale. The
+reason is stored as `group_offer` in the assistant message metadata, so the
+card comes back when the conversation is reopened. *Not now* is remembered
+per reply in the browser only. Tests: `tests/test_community_groups.py`.
 
 ## Model routing
 

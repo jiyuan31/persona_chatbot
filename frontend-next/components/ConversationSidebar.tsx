@@ -11,24 +11,17 @@ import { api } from "@/lib/api";
 import { getLastOpened, setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
 import type { ConversationList, ConversationSummary } from "@/lib/types";
-import { displayTitle } from "@/lib/titles";
 import { ConversationListItem } from "./ConversationListItem";
-
-type Toast = { id: string; title: string } | null;
 
 export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
   const qc = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
   const prefetch = usePrefetchPage();
-  const [showArchived, setShowArchived] = useState(false);
-  const status = showArchived ? "archived" : "active";
-  const list = useConversations(status);
-  const [toast, setToast] = useState<Toast>(null);
+  const list = useConversations();
   const [pendingDelete, setPendingDelete] = useState<ConversationSummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const rows = list.data?.pages.flatMap((p) => p.conversations) ?? [];
 
@@ -59,31 +52,6 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
     if (getLastOpened() === id) setLastOpened(null);
   };
 
-  const archive = async (c: ConversationSummary) => {
-    removeFromActive(c.id);
-    forget(c.id);
-    if (c.id === selectedId) router.push("/chat");
-    try {
-      await api.updateConversation(c.id, { status: "archived" });
-      qc.removeQueries({ queryKey: keys.detail(c.id) });
-      setToast({ id: c.id, title: displayTitle(c) });
-      clearTimeout(toastTimer.current);
-      toastTimer.current = setTimeout(() => setToast(null), 10_000);
-    } catch {
-      /* the invalidation below puts the row back */
-    }
-    qc.invalidateQueries({ queryKey: keys.lists });
-  };
-
-  const undoArchive = async () => {
-    if (!toast) return;
-    const { id } = toast;
-    setToast(null);
-    await api.updateConversation(id, { status: "active" }).catch(() => undefined);
-    qc.invalidateQueries({ queryKey: keys.lists });
-    qc.invalidateQueries({ queryKey: keys.detail(id) });
-  };
-
   const confirmDelete = async () => {
     const c = pendingDelete;
     if (!c) return;
@@ -106,16 +74,10 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
   return (
     <nav className="sidebar" aria-label="Conversations">
       <div className="sidebar-header">
-        <h1>{showArchived ? "Archived conversations" : "Conversations"}</h1>
-        {showArchived ? (
-          <button className="btn" onClick={() => setShowArchived(false)}>
-            ← Back to conversations
-          </button>
-        ) : (
-          <Link className="btn btn-primary" href="/chat/new" style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
-            New conversation
-          </Link>
-        )}
+        <h1>Conversations</h1>
+        <Link className="btn btn-primary" href="/chat/new" style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
+          New conversation
+        </Link>
       </div>
 
       {actionError && (
@@ -134,9 +96,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
         </p>
       )}
       {list.isSuccess && rows.length === 0 && (
-        <p className="notice">
-          {showArchived ? "You have no archived conversations." : "No conversations yet. Start a new one!"}
-        </p>
+        <p className="notice">No conversations yet. Start a new one!</p>
       )}
 
       <ul className="conversation-list">
@@ -145,9 +105,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
             key={c.id}
             conversation={c}
             selected={c.id === selectedId}
-            showMenu={!showArchived}
             onRename={rename}
-            onArchive={archive}
             onDelete={setPendingDelete}
           />
         ))}
@@ -165,11 +123,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
         )}
       </ul>
 
-      {!showArchived && (
-        <div className="sidebar-footer">
-          <button className="btn-link" onClick={() => setShowArchived(true)}>
-            Archived conversations
-          </button>
+      <div className="sidebar-footer">
           <Link
             className="btn-link"
             href="/chat/memories"
@@ -177,6 +131,14 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
             aria-current={pathname === "/chat/memories" ? "page" : undefined}
           >
             Memories
+          </Link>
+          <Link
+            className="btn-link"
+            href="/chat/groups"
+            {...prefetch("/chat/groups")}
+            aria-current={pathname === "/chat/groups" ? "page" : undefined}
+          >
+            Find a group
           </Link>
           <Link
             className="btn-link"
@@ -210,16 +172,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           >
             Account
           </Link>
-          {toast && (
-            <div className="toast" role="status">
-              <span>Archived “{toast.title}”.</span>
-              <button className="btn-link" onClick={undoArchive}>
-                Undo
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      </div>
 
       <dialog ref={dialog} aria-labelledby="delete-title" onClose={() => setPendingDelete(null)}>
         <h2 id="delete-title">Delete this conversation?</h2>

@@ -1,6 +1,7 @@
 import type {
   AccessibilityValues,
   AuthConfig,
+  CommunityGroupList,
   AvatarCatalog,
   ChatInteraction,
   ChatResponse,
@@ -167,6 +168,7 @@ export const api = {
   journalSummary: (conversationId: string) =>
     request<JournalSummary>(`/conversations/${enc(conversationId)}/journal-summary`, { method: "POST" }),
   journal: () => request<{ entries: JournalEntry[] }>("/users/me/journal"),
+  communityGroups: () => request<CommunityGroupList>("/community/groups"),
   saveJournalEntry: (entry: {
     conversation_id: string;
     kind: "summary" | "entry";

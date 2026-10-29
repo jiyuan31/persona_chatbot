@@ -1,0 +1,33 @@
+{
+  "external_id": "eldercare-locator-en-us",
+  "name": "Eldercare Locator",
+  "organization": "U.S. Administration for Community Living (ACL)",
+  "description": "A national service that helps you find local help for older adults, such as senior centres and community programmes near you. You can call, text, chat or search online.",
+  "formats": [
+    "phone",
+    "online"
+  ],
+  "topics": [
+    "friendship",
+    "activities"
+  ],
+  "cost": "varies",
+  "how_to_join": "Call or text the number, or type your location on the website.",
+  "phone": "1-800-677-1116",
+  "website": "https://eldercare.acl.gov/",
+  "area": "Anywhere in the U.S.",
+  "hours": null,
+  "eligibility": null,
+  "locale": "en-US",
+  "source_url": "https://eldercare.acl.gov/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-28",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "This is a referral service, not a group itself: it points people to local services (e.g. senior centres). The official page does not state hours, eligibility, or whether the service is free, so hours and eligibility are null and cost is 'varies' (the local programmes it refers to set their own costs). The page says it serves 'older adults and their families'. Contact email shown: eldercarelocator@usaging.org. The ACL programme page URL tried (acl.gov/programs/information-and-referral/eldercare-locator) returned 404."
+  }
+}

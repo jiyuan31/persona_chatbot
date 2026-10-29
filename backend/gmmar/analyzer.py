@@ -79,6 +79,19 @@ Health topics (used to look up approved health sources):
   test results or a diagnosed condition, e.g. "should I take less of my
   blood pressure pill?" or "is this rash serious?". General questions such
   as "how much water should older adults drink?" are false.
+
+Connection with other people:
+- Set feels_lonely to true when the user says they themself feel lonely,
+  isolated, left out or that they have no one to talk to, e.g. "the house
+  is so quiet since my wife died", "nobody calls me anymore", "I don't see
+  anyone all week". It is false for being alone by choice ("I enjoyed a
+  quiet day to myself"), for missing one particular person on an occasion
+  ("I miss my son, he's away this week"), and for someone else's
+  loneliness.
+- Set asks_about_groups to true when the user asks about groups, clubs,
+  classes, senior centres, befriending or ways to meet or talk with other
+  people, e.g. "are there any groups I could join?", "how do people my age
+  make friends?". It is false for asking about one particular person.
 """
 
 CAREGIVER_SUBJECT_INSTRUCTION = """

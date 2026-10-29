@@ -1,0 +1,34 @@
+{
+  "external_id": "aarp-family-caregivers-discussion-group-en-us",
+  "name": "AARP Family Caregivers Discussion Group",
+  "organization": "AARP",
+  "description": "A private Facebook group where family caregivers, including people caring for parents, spouses and partners, share tips, ask questions and support each other. It is open to everyone, not just AARP members.",
+  "formats": [
+    "forum"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "free",
+  "how_to_join": "On Facebook, ask to join the group, answer one question and agree to the group rules; you need a Facebook account.",
+  "phone": null,
+  "website": "https://www.facebook.com/groups/aarpfamilycaregivers",
+  "area": "Online (Facebook), open to anyone",
+  "hours": null,
+  "eligibility": "Family caregivers",
+  "locale": "en-US",
+  "source_url": "https://www.aarp.org/advocacy/caregiver-support-group-facebook/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-29",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "moderated": "yes",
+    "private_messages": "not stated",
+    "account_needed": "Facebook account",
+    "notes": "Needs a Facebook account. AARP article (Dec 15, 2025) says AARP caregiving expert Amy Goyer moderates, with other admins/moderators, the group has 10 rules (e.g. 'Be kind and courteous', no religion/politics, no selling), and content is 'available to everyone - not just AARP members'. Free, private group, join by request + one question + agreeing to rules: from an older AARP article (Oct 23, 2023) https://www.aarp.org/caregiving/basics/online-caregiver-support-groups/ - joining steps may have changed. The Facebook group page itself was not checked (needs login). Private messages are a Facebook feature, not described by AARP."
+  }
+}

@@ -1124,3 +1124,59 @@ class GameSessionRecord(Base, TimestampMixin):
             "updated_at",
         ),
     )
+
+
+class CommunityGroup(Base, TimestampMixin):
+    """A real group run by another organization, listed on "Find a group".
+
+    Reviewed like knowledge resources: only ``approved`` groups that are not
+    past ``review_due_at`` are shown (backend/community).
+    """
+    __tablename__ = "community_groups"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    external_id: Mapped[str] = mapped_column(
+        String(150), unique=True, index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(300), nullable=False)
+    organization: Mapped[str] = mapped_column(String(300), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    # "in_person", "phone", "online", "forum" (backend/community/models.py)
+    formats: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    topics: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    cost: Mapped[str] = mapped_column(String(20), nullable=False)
+    how_to_join: Mapped[str] = mapped_column(Text, nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    website: Mapped[str] = mapped_column(Text, nullable=False)
+    area: Mapped[str] = mapped_column(String(300), nullable=False)
+    hours: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    eligibility: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    locale: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
+    source_url: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(30), index=True, nullable=False, default="draft"
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    review_due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reviewed_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    group_metadata: Mapped[dict[str, Any]] = mapped_column(
+        "metadata", JSONB, nullable=False, default=dict
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft', 'under_review', 'approved', 'retired')",
+            name="valid_community_group_status",
+        ),
+        CheckConstraint(
+            "cost IN ('free', 'low_cost', 'varies')",
+            name="valid_community_group_cost",
+        ),
+    )

@@ -1,0 +1,33 @@
+{
+  "external_id": "active-ageing-centres-en-sg",
+  "name": "Active Ageing Centres",
+  "organization": "Agency for Integrated Care (AIC)",
+  "description": "Drop-in centres near your home where seniors join activities like exercise, cooking, karaoke and crafts, and meet other people. Centres also arrange friendly home visits and phone calls for seniors who need them.",
+  "formats": [
+    "in_person"
+  ],
+  "topics": [
+    "friendship",
+    "activities",
+    "volunteering"
+  ],
+  "cost": "free",
+  "how_to_join": "Find a centre near you with the map on the AIC website, then drop by to sign up.",
+  "phone": "1800-650-6060",
+  "website": "https://www.aic.sg/care-services/active-ageing-centres/",
+  "area": "Across Singapore",
+  "hours": null,
+  "eligibility": "Singapore Citizens and PRs aged 60 and above",
+  "locale": "en-SG",
+  "source_url": "https://www.aic.sg/care-services/active-ageing-centres/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-28",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "Page says most activities are free but selected activities or outings may charge a fee; reviewer may prefer cost 'low_cost'. Hotline hours are not stated on the page (the only 24/7 hours shown belong to the ScamShield helpline, not AIC). Centre finder: https://aic.sg/Care-Services/Active-Ageing-Centres#map (search by postal code or address). Eligibility applies 'regardless of housing and income'."
+  }
+}

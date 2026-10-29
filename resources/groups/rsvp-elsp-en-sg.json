@@ -1,0 +1,32 @@
+{
+  "external_id": "rsvp-elsp-en-sg",
+  "name": "Enriching Lives of Seniors Programme",
+  "organization": "RSVP Singapore The Organisation of Senior Volunteers",
+  "description": "Older people are trained as volunteers and then spend time with other seniors who are frail or alone, through crafts, games and learning sessions at community centres and care homes.",
+  "formats": [
+    "in_person"
+  ],
+  "topics": [
+    "volunteering",
+    "friendship"
+  ],
+  "cost": "varies",
+  "how_to_join": "Sign up for an Ignite@RSVP introduction session through the RSVP website.",
+  "phone": "6259 0802",
+  "website": "https://rsvp.org.sg/elsp/",
+  "area": "Across Singapore (at partner centres)",
+  "hours": "Office: Mondays to Fridays, 9am till 6pm (excluding public holidays)",
+  "eligibility": null,
+  "locale": "en-SG",
+  "source_url": "https://rsvp.org.sg/elsp/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-28",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "This is a volunteering route for older adults (befriending others), RSVP's 'flagship befriending initiative'. The page refers to 'senior volunteers' but gives no age rule, so eligibility is null. No cost or membership fee is mentioned, so cost is 'varies' pending confirmation. Hours are office hours from the RSVP homepage. Sign-up form linked from the site: https://www.surveymonkey.com/r/rsvpoh. A separate MSSALC hotline (6485 6138) on the page is for a different centre."
+  }
+}

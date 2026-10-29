@@ -354,6 +354,31 @@ class ConversationRepository:
             .limit(1)
         )
 
+    async def last_group_offer_at(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        since: datetime,
+    ) -> datetime | None:
+        """When a reply in a saved conversation last offered "Find a group"
+        because the user felt lonely, if since ``since``. (Private sessions
+        never make that offer: it needs mood tracking.)"""
+        return await session.scalar(
+            select(Message.created_at)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(
+                Message.user_id == user_id,
+                Message.role == "assistant",
+                Message.created_at >= since,
+                Message.message_metadata["group_offer"].as_string() == "lonely",
+                Conversation.privacy_mode == ConversationPrivacyMode.SAVED.value,
+                Conversation.status != "deleted",
+            )
+            .order_by(Message.created_at.desc())
+            .limit(1)
+        )
+
     async def list_for_user(
         self,
         *,
