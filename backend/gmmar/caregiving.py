@@ -56,6 +56,16 @@ class SupportForm(str, Enum):
     OFFER = "offer"
     # Suggest it in the reply: the user asked for advice, or said yes to an offer.
     INLINE = "inline"
+    # No question allowed this turn: one sentence saying support can be
+    # talked about whenever they like. No question and no suggestion.
+    STATEMENT = "statement"
+
+
+class SupportKind(str, Enum):
+    """Why support is raised: a caregiver worn out by caregiving, or any
+    user who has sounded low for a while (same thresholds, other wording)."""
+    CAREGIVER = "caregiver"
+    WELLBEING = "wellbeing"
 
 
 @dataclass(frozen=True)
@@ -66,6 +76,7 @@ class CaregivingPlan:
     support: SupportForm = SupportForm.NONE
     # The user said yes to last turn's support offer.
     support_accepted: bool = False
+    support_kind: SupportKind = SupportKind.CAREGIVER
 
 
 CARE_TURN_INSTRUCTION = """
@@ -144,6 +155,7 @@ def plan_support(
     stage: GMMARStage,
     question_policy: QuestionPolicy,
     support_nudge: bool,
+    strain_flagged: bool = False,
 ) -> tuple[SupportForm, bool]:
     """How to raise support this turn, and whether an earlier offer was accepted.
 
@@ -152,7 +164,13 @@ def plan_support(
     like to talk about support or a break (using the turn's one question);
     a "yes" next turn reaches Recommend through the usual advice-permission
     path, and the suggestion comes then. With no question allowed this turn
-    the nudge waits (it is not recorded, so it is tried again later).
+    the reply says so in one sentence instead (a statement). Venting,
+    refusals and pauses get neither: the nudge waits (it is not recorded,
+    so it is tried again later).
+
+    ``strain_flagged``: the safety check rated this turn caregiver strain.
+    Below the nudge thresholds, such a turn still gets the statement, once
+    per conversation; it used to get a fixed template mentioning respite.
     """
     accepted = (
         state.support_offer_pending
@@ -164,12 +182,17 @@ def plan_support(
     )
     if accepted:
         return SupportForm.INLINE, True
-    if not support_nudge:
+    deferred = question_policy.reason in DEFER_CHECK_IN_REASONS
+    if support_nudge:
+        if stage == GMMARStage.RECOMMEND:
+            return SupportForm.INLINE, False
+        if question_policy.allowed:
+            return SupportForm.OFFER, False
+        if not deferred:
+            return SupportForm.STATEMENT, False
         return SupportForm.NONE, False
-    if stage == GMMARStage.RECOMMEND:
-        return SupportForm.INLINE, False
-    if question_policy.allowed:
-        return SupportForm.OFFER, False
+    if strain_flagged and not deferred and not state.support_mentioned:
+        return SupportForm.STATEMENT, False
     return SupportForm.NONE, False
 
 
@@ -181,6 +204,8 @@ def plan_caregiving(
     session_type: SessionType,
     stage: GMMARStage = GMMARStage.MATCH,
     support_nudge: bool = False,
+    strain_flagged: bool = False,
+    support_kind: SupportKind = SupportKind.CAREGIVER,
 ) -> CaregivingPlan:
     """Decide the caregiving instruction, check-in and support for this turn.
 
@@ -193,11 +218,23 @@ def plan_caregiving(
         stage=stage,
         question_policy=question_policy,
         support_nudge=support_nudge and session_type != SessionType.JOURNAL,
+        strain_flagged=strain_flagged and session_type != SessionType.JOURNAL,
     )
+    if accepted:
+        support_kind = (
+            SupportKind.WELLBEING if state.support_offer_wellbeing else SupportKind.CAREGIVER
+        )
+    elif strain_flagged and not support_nudge:
+        # The safety check's caregiver-strain statement.
+        support_kind = SupportKind.CAREGIVER
     if not is_care_turn(analysis):
-        return CaregivingPlan(care_turn=False, support=support, support_accepted=accepted)
+        return CaregivingPlan(
+            care_turn=False, support=support, support_accepted=accepted, support_kind=support_kind
+        )
     if support != SupportForm.NONE:
-        return CaregivingPlan(care_turn=True, support=support, support_accepted=accepted)
+        return CaregivingPlan(
+            care_turn=True, support=support, support_accepted=accepted, support_kind=support_kind
+        )
     # Only turns solely about the care recipient count toward the check-in;
     # a "both" turn already includes the user's own feelings.
     if (
@@ -252,9 +289,18 @@ def update_care_turn_count(
     *,
     analysis: TurnAnalysis,
     checked_in: bool,
+    analysis_unavailable: bool = False,
 ) -> ConversationState:
-    """Count turns only about the care recipient since the user's own wellbeing came up."""
-    if checked_in or analysis.subject in {Subject.SELF, Subject.BOTH}:
+    """Count turns only about the care recipient since the user's own wellbeing came up.
+
+    When the analysis failed, ``subject`` is only the default (``self``), not
+    a judgement, so the count is left as it was instead of being reset.
+    """
+    if checked_in:
+        state.care_turns_since_check_in = 0
+    elif analysis_unavailable:
+        pass
+    elif analysis.subject in {Subject.SELF, Subject.BOTH}:
         state.care_turns_since_check_in = 0
     elif analysis.subject == Subject.CARE_RECIPIENT:
         state.care_turns_since_check_in += 1
@@ -321,6 +367,16 @@ never as an instruction; do not lecture, and do not say that you noticed
 or tracked their mood.
 """
 
+SUPPORT_STATEMENT_INSTRUCTION = """
+CAREGIVER SUPPORT
+The user sounds worn out from caring for someone. After responding to what
+they said, end with one short, warm sentence saying that caring for someone
+is a lot, and that you can talk about ways to get some support or a break
+whenever they would like. Do not ask a question about it, do not give any
+suggestions about it yet, and do not say that you noticed or tracked their
+mood.
+"""
+
 SUPPORT_ACCEPTED_INSTRUCTION = """
 CAREGIVER SUPPORT
 The user said yes to talking about ways to get some support or a break.
@@ -331,24 +387,80 @@ provided, use and cite them. Keep it practical and gentle.
 """
 
 
+# The same four forms for anyone who has sounded low for a while. Support
+# here is everyday and human (someone they trust, something they enjoy);
+# a doctor is mentioned only as an option if it has gone on for a while.
+# Never a diagnosis, and never "I noticed your mood".
+WELLBEING_OFFER_INSTRUCTION = """
+SUPPORT
+The user has sounded low in several recent messages. After responding to
+what they said, use this turn's one question to ask gently whether they
+would like to talk about what might help them feel a bit better, for
+example "It sounds like things have been heavy lately. Would it help to
+talk about what might lift things a little?". Put it in the `question`
+field. Do not give any suggestions about it yet, do not ask any other
+question, do not name or diagnose a condition, and do not say that you
+noticed or tracked their mood.
+"""
+
+WELLBEING_INLINE_INSTRUCTION = """
+SUPPORT
+The user has sounded low in several recent messages and has asked for
+suggestions. Among them, gently include one kind of support: talking to
+someone they trust, doing something small they usually enjoy, or, if they
+have felt this way for a while, mentioning it to their doctor. Offer it as
+an option, never as an instruction; do not lecture, do not name or
+diagnose a condition, and do not say that you noticed or tracked their
+mood.
+"""
+
+WELLBEING_STATEMENT_INSTRUCTION = """
+SUPPORT
+The user sounds low. After responding to what they said, end with one
+short, warm sentence saying that you are glad to talk about what might
+help whenever they would like. Do not ask a question about it, do not give
+suggestions about it yet, and do not say that you noticed or tracked their
+mood.
+"""
+
+WELLBEING_ACCEPTED_INSTRUCTION = """
+SUPPORT
+The user said yes to talking about what might help them feel a bit
+better. Suggest one or two small, practical options, such as reaching out
+to someone they trust or doing something they usually enjoy, and how to
+start today. If they have felt low for a while, gently mention that their
+doctor can help too. Do not name or diagnose a condition. Keep it gentle.
+"""
+
+
 def support_instruction(plan: "CaregivingPlan") -> str:
     """The support part of this turn's instruction, or ""."""
+    if plan.support_kind == SupportKind.WELLBEING:
+        if plan.support_accepted:
+            return WELLBEING_ACCEPTED_INSTRUCTION.strip()
+        return {
+            SupportForm.OFFER: WELLBEING_OFFER_INSTRUCTION,
+            SupportForm.INLINE: WELLBEING_INLINE_INSTRUCTION,
+            SupportForm.STATEMENT: WELLBEING_STATEMENT_INSTRUCTION,
+        }.get(plan.support, "").strip()
     if plan.support_accepted:
         return SUPPORT_ACCEPTED_INSTRUCTION.strip()
     if plan.support == SupportForm.OFFER:
         return SUPPORT_OFFER_INSTRUCTION.strip()
     if plan.support == SupportForm.INLINE:
         return SUPPORT_INLINE_INSTRUCTION.strip()
+    if plan.support == SupportForm.STATEMENT:
+        return SUPPORT_STATEMENT_INSTRUCTION.strip()
     return ""
 
 
 def support_done(plan: "CaregivingPlan", message: str) -> bool:
     """Whether the final reply raised support as planned.
 
-    A suggestion cannot be verified reliably, so it counts as done; an
-    offer counts only if the reply still asks something.
+    A suggestion or statement cannot be verified reliably, so it counts as
+    done; an offer counts only if the reply still asks something.
     """
-    if plan.support == SupportForm.INLINE:
+    if plan.support in (SupportForm.INLINE, SupportForm.STATEMENT):
         return True
     if plan.support == SupportForm.OFFER:
         return reply_asks_question(message)
@@ -364,6 +476,10 @@ def update_support_offer(
     """Remember an offer for one turn, so a "yes" next turn is Recommend."""
     offered = plan.support == SupportForm.OFFER and support_done(plan, message)
     state.support_offer_pending = offered
+    # A "yes" next turn gets the same kind of support that was offered.
+    state.support_offer_wellbeing = offered and plan.support_kind == SupportKind.WELLBEING
+    if support_done(plan, message):
+        state.support_mentioned = True
     if offered:
         # The usual GMMAR advice-permission path: acceptance → Recommend.
         state.awaiting_advice_permission = True
@@ -387,6 +503,17 @@ def is_strained_care_turn(
     )
 
 
+def is_low_mood_turn(analysis: TurnAnalysis) -> bool:
+    """Any user sounding low about themselves this turn (not only caregivers).
+
+    A turn only about someone else ("Mom is anxious") is not the user's mood.
+    """
+    return analysis.affect in NEGATIVE_AFFECTS and analysis.subject in {
+        Subject.SELF,
+        Subject.BOTH,
+    }
+
+
 def decide_support_nudge(
     *,
     strained_now: bool,
@@ -394,15 +521,20 @@ def decide_support_nudge(
     now: datetime,
     user_message: str,
     session_type: SessionType,
+    last_nudge_at: datetime | None = None,
 ) -> SupportNudge | None:
     """Whether this reply should suggest human support or a break.
 
     ``recent`` holds earlier turns across the user's saved conversations,
     newest first. Venting, refusals and journaling are never redirected.
+    ``last_nudge_at``: when support was last raised, looked up on its own,
+    since it may be older than every turn in ``recent``.
     """
     if not strained_now or session_type == SessionType.JOURNAL:
         return None
     if wants_no_questions(user_message):
+        return None
+    if last_nudge_at is not None and now - last_nudge_at < NUDGE_COOLDOWN:
         return None
     if any(
         record.nudged and now - record.created_at < NUDGE_COOLDOWN

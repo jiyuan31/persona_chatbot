@@ -433,6 +433,11 @@ class Conversation(Base, TimestampMixin):
         default="self",
         server_default="self",
     )
+    # A saved Journal summary the user chose to start this conversation
+    # from; its summary is given to the model as context. No database
+    # foreign key (journal_entries already points here, and SQLite does not
+    # enforce them): deleting the entry clears this in code.
+    context_entry_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
     @property
     def allow_memory_extraction(self) -> bool:

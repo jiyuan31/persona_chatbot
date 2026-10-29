@@ -20,21 +20,13 @@ from ..database.models import (
 )
 from .privacy import ConversationPrivacyMode, private_expiry
 from ..gmmar.session_modes import SessionType
+from ..memory.models import MemoryStatus
 
 VISIBLE_STATUSES = ("active", "completed")
-TITLE_MAX = 60
 
 
 class ConversationNotFoundError(LookupError):
     """Raised when a conversation is missing, deleted, or owned by someone else."""
-
-
-def make_title(first_message: str) -> str:
-    text = " ".join(first_message.split())
-    if len(text) <= TITLE_MAX:
-        return text
-    cut = text[: TITLE_MAX - 1].rsplit(" ", 1)[0] or text[: TITLE_MAX - 1]
-    return cut.rstrip(" ,.;:") + "…"
 
 
 def _not_expired(now: datetime):
@@ -123,6 +115,7 @@ class ConversationRepository:
         privacy_mode: ConversationPrivacyMode = ConversationPrivacyMode.SAVED,
         session_type: SessionType = SessionType.TALK,
         focus: str = "self",
+        context_entry_id: str | None = None,
     ) -> Conversation:
         await self.ensure_user(session=session, user_id=user_id)
         if conversation_id is not None:
@@ -144,6 +137,7 @@ class ConversationRepository:
             privacy_mode=privacy_mode.value,
             session_type=session_type.value,
             focus=focus,
+            context_entry_id=context_entry_id,
             expires_at=(
                 private_expiry(now)
                 if privacy_mode == ConversationPrivacyMode.EPHEMERAL
@@ -162,6 +156,7 @@ class ConversationRepository:
         conversation_id: str,
         title: str | None = None,
         status: Literal["active", "archived"] | None = None,
+        clear_context: bool = False,
     ) -> Conversation | None:
         conversation = await self.get_owned(
             session=session,
@@ -174,18 +169,26 @@ class ConversationRepository:
             conversation.title = " ".join(title.split())[:200]
         if status is not None:
             conversation.status = status
+        if clear_context:
+            conversation.context_entry_id = None
         # last_message_at is untouched, so list order does not jump.
         conversation.updated_at = datetime.now(UTC)
         await session.flush()
         return conversation
 
-    async def soft_delete(
+    async def delete_saved(
         self,
         *,
         session: AsyncSession,
         user_id: str,
         conversation_id: str,
     ) -> bool:
+        """Permanently delete one of the user's saved conversations.
+
+        The interface says this cannot be undone, so nothing is kept to
+        restore it. Memories the user confirmed are kept, as the delete
+        dialog promises. Returns False if it is not one of the user's.
+        """
         conversation = await self.get_owned(
             session=session,
             user_id=user_id,
@@ -193,9 +196,11 @@ class ConversationRepository:
         )
         if conversation is None:
             return False
-        conversation.status = "deleted"
-        conversation.updated_at = datetime.now(UTC)
-        await session.flush()
+        await self.purge(
+            session=session,
+            conversation_id=conversation_id,
+            keep_confirmed_memories=True,
+        )
         return True
 
     async def purge(
@@ -203,12 +208,17 @@ class ConversationRepository:
         *,
         session: AsyncSession,
         conversation_id: str,
+        keep_confirmed_memories: bool = False,
     ) -> None:
         """Permanently delete a conversation and everything stored with it.
 
         Child rows are deleted explicitly because SQLite does not enforce
         ON DELETE rules unless foreign keys are switched on. Safety events
         hold no message text and are kept, detached from the conversation.
+
+        ``keep_confirmed_memories`` (a saved conversation the user deleted):
+        memories they already answered are kept, detached from the deleted
+        messages; offers they never answered are removed with the messages.
         """
         for model, column in (
             (Message, Message.conversation_id),
@@ -218,12 +228,25 @@ class ConversationRepository:
             (ActivityInteraction, ActivityInteraction.conversation_id),
         ):
             await session.execute(delete(model).where(column == conversation_id))
-        # Private sessions never create memories; this is a safety net.
-        await session.execute(
-            delete(UserMemory).where(
-                UserMemory.source_conversation_id == conversation_id
+        if keep_confirmed_memories:
+            await session.execute(
+                delete(UserMemory).where(
+                    UserMemory.source_conversation_id == conversation_id,
+                    UserMemory.status == MemoryStatus.PENDING.value,
+                )
             )
-        )
+            await session.execute(
+                update(UserMemory)
+                .where(UserMemory.source_conversation_id == conversation_id)
+                .values(source_conversation_id=None, source_message_id=None)
+            )
+        else:
+            # Private sessions never create memories; this is a safety net.
+            await session.execute(
+                delete(UserMemory).where(
+                    UserMemory.source_conversation_id == conversation_id
+                )
+            )
         # Journal entries the user chose to keep outlive the conversation.
         await session.execute(
             update(JournalEntry)
@@ -304,6 +327,33 @@ class ConversationRepository:
         )
         return [(metadata or {}, created_at) for metadata, created_at in result.all()]
 
+    async def last_support_nudge_at(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        since: datetime,
+    ) -> datetime | None:
+        """When a reply in a saved conversation last raised support, if since ``since``.
+
+        Looked up directly: the cooldown must hold however many replies came
+        after it (``recent_assistant_metadata`` only returns the latest few).
+        """
+        return await session.scalar(
+            select(Message.created_at)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(
+                Message.user_id == user_id,
+                Message.role == "assistant",
+                Message.created_at >= since,
+                Message.message_metadata["support_nudge"].as_string().is_not(None),
+                Conversation.privacy_mode == ConversationPrivacyMode.SAVED.value,
+                Conversation.status != "deleted",
+            )
+            .order_by(Message.created_at.desc())
+            .limit(1)
+        )
+
     async def list_for_user(
         self,
         *,
@@ -322,24 +372,13 @@ class ConversationRepository:
             .correlate(Conversation)
             .scalar_subquery()
         )
-        preview = (
-            select(Message.content)
-            .where(
-                Message.conversation_id == Conversation.id,
-                Message.user_id == user_id,
-            )
-            .order_by(Message.created_at.desc(), Message.id.desc())
-            .limit(1)
-            .correlate(Conversation)
-            .scalar_subquery()
-        )
         status_filter = (
             Conversation.status == "archived"
             if status == "archived"
             else Conversation.status.in_(VISIBLE_STATUSES)
         )
         statement = (
-            select(Conversation, message_count, preview)
+            select(Conversation, message_count)
             # Private sessions never appear in history.
             .where(
                 Conversation.user_id == user_id,
@@ -358,7 +397,8 @@ class ConversationRepository:
             {
                 "id": conversation.id,
                 "title": conversation.title,
-                "preview": latest_message,
+                # Message text is never sent for the list: see ConversationSummary.
+                "preview": None,
                 "updated_at": conversation.updated_at,
                 "message_count": int(count),
                 "status": conversation.status,
@@ -369,7 +409,7 @@ class ConversationRepository:
                 "session_type": conversation.session_type,
                 "focus": conversation.focus or "self",
             }
-            for conversation, count, latest_message in result
+            for conversation, count in result
         ]
 
     async def get_transcript(
@@ -572,24 +612,6 @@ class ConversationRepository:
             await session.delete(message)
         await session.flush()
         return deleted
-
-    async def has_user_messages(
-        self,
-        *,
-        session: AsyncSession,
-        user_id: str,
-        conversation_id: str,
-    ) -> bool:
-        result = await session.execute(
-            select(Message.id)
-            .where(
-                Message.conversation_id == conversation_id,
-                Message.user_id == user_id,
-                Message.role == "user",
-            )
-            .limit(1)
-        )
-        return result.scalar_one_or_none() is not None
 
     async def message_exists(
         self,

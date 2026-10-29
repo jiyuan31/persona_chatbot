@@ -6,6 +6,7 @@ from backend.gmmar.models import HealthTopic
 from backend.knowledge.policy import (
     HEALTH_TOPIC_KEYWORDS,
     KnowledgeNeed,
+    add_care_recipient_context,
     build_query_plan,
 )
 from backend.safety.models import SafetyClassification
@@ -36,6 +37,33 @@ def test_analyzer_topic_caregiving_plans_a_search():
     assert plan.need == KnowledgeNeed.WELLNESS_GUIDANCE
     assert plan.topics == ["caregiving"]
     assert plan.search_query == "dementia wandering at night caregiver tips"
+
+
+def test_care_recipient_context_adds_caregiving_and_the_condition():
+    plan = build_query_plan(
+        user_message="How can I help her sleep?",
+        locale="en-US",
+        analysis_topics=["sleep", "nutrition", "hydration"],
+        analysis_query="dementia sleep tips",
+    )
+    plan = add_care_recipient_context(
+        plan, care_recipient_conditions=["dementia_or_memory", "mobility", "other"],
+    )
+    # At most three topics, caregiving kept; a condition already in the
+    # query is not added twice; needs with no search terms add nothing.
+    assert plan.topics == ["sleep", "nutrition", "caregiving"]
+    assert plan.search_query == "dementia sleep tips Alzheimer's falls moving around"
+
+
+def test_care_recipient_context_leaves_non_health_turns_alone():
+    plan = build_query_plan(
+        user_message="Thanks, that helps",
+        locale="en-US",
+        analysis_topics=[],
+    )
+    assert add_care_recipient_context(
+        plan, care_recipient_conditions=["dementia_or_memory"],
+    ) == plan
 
 
 def test_keyword_fallback_finds_caregiving_questions():

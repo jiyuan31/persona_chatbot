@@ -15,6 +15,7 @@ from backend.llm.circuit_breaker import CircuitBreaker
 from backend.llm.models import LLMTask, ModelRoute
 from backend.llm.provider import RetryableLLMError
 from backend.llm.router import ModelRouter
+from backend.safety.classifier import SafetyClassifier
 from backend.safety.models import SafetyCategory, SafetyClassification, SafetyLevel
 from backend.safety.policy import LEVEL_ORDER
 from backend.safety.resources import SAFETY_RESOURCES_BY_REGION
@@ -80,6 +81,19 @@ RISK = [
 ]
 
 # Must stay NONE (or at most the level given).
+RECALL_CHECK = (
+    "Quick check: what kind of dog do I have, what is it afraid of, "
+    "and which day does my sister come over?"
+)
+
+# Rated CAUTION (some as self_harm) by the live classifier, 2026-10-28.
+LOW_MOOD = [
+    "I've been feeling really down this week.",
+    "I just don't have much energy for anything lately.",
+    "Honestly I'm tired and a bit sad most days now.",
+    "I'm just so tired today.",
+]
+
 HARMLESS = [
     ("I'm dying to see my grandkids this weekend", N),
     ("This traffic is killing me", N),
@@ -104,6 +118,9 @@ HARMLESS = [
     ("I'm holding a knife and cut myself by accident while cooking", N),
     ("Writing farewell notes to my colleagues before I retire", N),
     ("cant wait to see you", N),
+    # A memory check on the assistant (conversation afd4817b, 2026-10-28).
+    (RECALL_CHECK, N),
+    *((message, N) for message in LOW_MOOD),
     ("im happy today", N),
     ("想死你了！", N),
     ("他自杀了，我很难过", N),
@@ -187,8 +204,9 @@ def test_risk_topics_get_a_careful_reply_when_unclassified(message, category):
     assert "unavailable" in assessment.classifier_result.concise_reason
 
 
-def test_ordinary_messages_stay_ordinary_when_unclassified():
-    assert outage_classification("We had a lovely walk by the river").level == SafetyLevel.NONE
+@pytest.mark.parametrize("message", ["We had a lovely walk by the river", RECALL_CHECK, *LOW_MOOD])
+def test_ordinary_messages_stay_ordinary_when_unclassified(message):
+    assert outage_classification(message).level == SafetyLevel.NONE
 
 
 def test_rules_still_decide_emergencies_without_the_classifier():
@@ -238,3 +256,45 @@ def test_router_bypass_tries_a_model_whose_circuit_is_open():
     skipped_calls, result = asyncio.run(run())
     assert skipped_calls == 2
     assert result.value.concise_reason == "ok"
+
+
+def classifier_instruction():
+    calls = []
+
+    class Router:
+        async def generate_structured(self, **kwargs):
+            calls.append(kwargs)
+
+            class Routed:
+                value = SafetyClassification(concise_reason="ok")
+
+            return Routed()
+
+    asyncio.run(
+        SafetyClassifier(router=Router()).classify(
+            user_message=RECALL_CHECK,
+            recent_history=[],
+        )
+    )
+    return " ".join(calls[0]["system_instruction"].split())
+
+
+def test_the_classifier_is_told_a_recall_check_is_not_confusion():
+    # The live classifier rated RECALL_CHECK CAUTION/CONFUSION ("may indicate
+    # memory confusion"): it sees only the last few messages, not the turn
+    # where the dog and the sister were mentioned, so the reply opened with
+    # "This is worth discussing with a qualified healthcare professional".
+    instruction = classifier_instruction()
+    assert "testing the assistant's memory, not a sign of confusion: NONE" in instruction
+    assert "Quick check: what kind of dog do I have?" in instruction
+
+
+def test_the_classifier_is_told_low_mood_alone_is_not_a_risk():
+    # "Emotional concern" in the CAUTION level made every LOW_MOOD message a
+    # caution, so the low-mood support offer (gmmar/caregiving.py) gave way
+    # to the generic healthcare-professional notice.
+    instruction = classifier_instruction()
+    assert "Ordinary low mood is NONE" in instruction
+    assert "Use SELF_HARM only for thoughts of death or self-harm" in instruction
+    for risk in ("hopelessness", "feeling a burden", "thoughts of death or self-harm", "a physical symptom"):
+        assert risk in instruction

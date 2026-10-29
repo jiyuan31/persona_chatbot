@@ -257,6 +257,76 @@ def test_timed_out_model_uses_fallback_route():
     assert [attempt.error_code for attempt in result.attempts] == [504, None]
 
 
+def test_task_time_budget_caps_the_whole_request_across_models():
+    async def slow_response():
+        await asyncio.sleep(0.2)
+        return AnswerModel(answer="Too late")
+
+    provider = FakeProvider({
+        "primary": [slow_response],
+        "second": [slow_response],
+        "third": [AnswerModel(answer="Never reached")],
+    })
+    router = ModelRouter(
+        providers={"gemini": provider},
+        routes={
+            LLMTask.GMMAR_ANALYSIS: [
+                model_route("primary", 1, timeout_seconds=0.05),
+                model_route("second", 2, timeout_seconds=0.05),
+                model_route("third", 3, timeout_seconds=0.05),
+            ],
+        },
+        circuit_breaker=CircuitBreaker(failure_threshold=5, cooldown_seconds=30),
+        total_timeout_seconds=1.0,
+        task_time_budgets={LLMTask.GMMAR_ANALYSIS: 0.08},
+    )
+
+    async def analyse():
+        return await router.generate_structured(
+            task=LLMTask.GMMAR_ANALYSIS,
+            contents="Hello",
+            system_instruction="Analyse",
+            response_schema=AnswerModel,
+        )
+
+    with pytest.raises(AllModelsUnavailableError) as raised:
+        asyncio.run(analyse())
+
+    # The first model timed out (0.05s) and the budget ran out during the
+    # second, so the third was never tried.
+    assert provider.calls == ["primary", "second"]
+    assert [attempt.error_code for attempt in raised.value.attempts] == [504]
+
+
+def test_task_time_budget_leaves_other_tasks_alone():
+    async def slow_answer():
+        await asyncio.sleep(0.1)
+        return AnswerModel(answer="Slow but fine")
+
+    provider = FakeProvider({"primary": [slow_answer]})
+    router = ModelRouter(
+        providers={"gemini": provider},
+        routes={LLMTask.CHAT_RESPONSE: [model_route("primary", 1)]},
+        circuit_breaker=CircuitBreaker(failure_threshold=2, cooldown_seconds=30),
+        total_timeout_seconds=1.0,
+        task_time_budgets={LLMTask.GMMAR_ANALYSIS: 0.01},
+    )
+
+    result = asyncio.run(generate(router))
+
+    assert result.value.answer == "Slow but fine"
+
+
+def test_task_time_budgets_must_be_positive():
+    with pytest.raises(ValueError):
+        ModelRouter(
+            providers={"gemini": FakeProvider({})},
+            routes={LLMTask.CHAT_RESPONSE: [model_route("primary", 1)]},
+            circuit_breaker=CircuitBreaker(failure_threshold=2, cooldown_seconds=30),
+            task_time_budgets={LLMTask.GMMAR_ANALYSIS: 0},
+        )
+
+
 def test_route_limits_per_model_concurrency():
     active_requests = 0
     maximum_active_requests = 0
@@ -348,6 +418,158 @@ def test_circuit_breaker_counts_each_task_separately():
     memory = asyncio.run(run())
 
     assert memory.model == "shared"
+
+
+def _shared_router(provider, *, timeout_seconds=1.0):
+    return ModelRouter(
+        providers={"gemini": provider},
+        routes={
+            task: [model_route("flaky", 1, timeout_seconds=timeout_seconds), model_route("fallback", 2)]
+            for task in (LLMTask.SAFETY_CLASSIFICATION, LLMTask.GMMAR_ANALYSIS, LLMTask.CHAT_RESPONSE)
+        },
+        circuit_breaker=CircuitBreaker(failure_threshold=1, cooldown_seconds=120, shared_across_tasks=True),
+    )
+
+
+def _ask(router, task):
+    return router.generate_structured(
+        task=task, contents="Hello", system_instruction="Respond", response_schema=AnswerModel
+    )
+
+
+def test_one_overload_skips_the_model_for_every_task_when_shared():
+    provider = FakeProvider({
+        "flaky": [RetryableLLMError("busy", status_code=503)],
+        "fallback": [AnswerModel(answer="Fallback")] * 3,
+    })
+    router = _shared_router(provider)
+
+    async def run():
+        await _ask(router, LLMTask.SAFETY_CLASSIFICATION)
+        return await _ask(router, LLMTask.GMMAR_ANALYSIS), await _ask(router, LLMTask.CHAT_RESPONSE)
+
+    analysis, reply = asyncio.run(run())
+
+    # The analysis and the reply go straight to the fallback.
+    assert analysis.model == reply.model == "fallback"
+    assert len(analysis.attempts) == len(reply.attempts) == 1
+    assert provider.calls.count("flaky") == 1
+
+
+def test_one_timeout_also_skips_the_model_for_every_task_when_shared():
+    async def stall():
+        await asyncio.sleep(10)
+
+    provider = FakeProvider({"flaky": [stall], "fallback": [AnswerModel(answer="Fallback")] * 2})
+    router = _shared_router(provider, timeout_seconds=0.01)
+
+    async def run():
+        await _ask(router, LLMTask.CHAT_RESPONSE)
+        return await _ask(router, LLMTask.GMMAR_ANALYSIS)
+
+    assert asyncio.run(run()).attempts[0].model == "fallback"
+    assert provider.calls.count("flaky") == 1
+
+
+def test_a_missing_model_is_still_skipped_only_for_its_task():
+    breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=120, shared_across_tasks=True)
+
+    async def run():
+        await breaker.open(provider="gemini", model="m", seconds=600, task="safety_classification")
+        return (
+            await breaker.is_available(provider="gemini", model="m", task="safety_classification"),
+            await breaker.is_available(provider="gemini", model="m", task="chat_response"),
+        )
+
+    assert asyncio.run(run()) == (False, True)
+
+
+def test_a_short_retry_after_does_not_shorten_the_cooldown():
+    breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=120)
+
+    async def run():
+        await breaker.record_failure(provider="gemini", model="m", cooldown_override=1.0, task="t")
+        await asyncio.sleep(0)
+        return await breaker.is_available(provider="gemini", model="m", task="t")
+
+    assert asyncio.run(run()) is False
+
+
+def test_the_app_skips_a_failing_model_for_two_minutes_everywhere():
+    from backend.llm import config
+
+    assert config.CIRCUIT_FAILURE_THRESHOLD == 1
+    assert config.CIRCUIT_COOLDOWN_SECONDS == 120.0
+    assert config.CIRCUIT_SHARED_ACROSS_TASKS is True
+    routes = load_model_routes(default_model="m")
+    assert {route.timeout_seconds for route in routes[LLMTask.CHAT_RESPONSE]} == {15.0}
+
+
+class StreamingProvider:
+    """Streams a reply: first text after ``first_text`` s, done after ``total`` s."""
+
+    def __init__(self, timings: dict[str, tuple[float, float]]) -> None:
+        self.timings = timings
+        self.calls: list[str] = []
+
+    async def generate_structured(self, *, model: str, on_text=None, **_kwargs: Any):
+        self.calls.append(model)
+        first_text, total = self.timings[model]
+        await asyncio.sleep(first_text)
+        if on_text is not None:
+            await on_text("Hello")
+        await asyncio.sleep(total - first_text)
+        return AnswerModel(answer=model)
+
+
+def _stream(router, texts):
+    async def on_text(text):
+        texts.append(text)
+
+    return router.generate_structured(
+        task=LLMTask.CHAT_RESPONSE, contents="Hi", system_instruction="Respond",
+        response_schema=AnswerModel, on_text=on_text,
+    )
+
+
+def test_a_streamed_reply_that_has_started_may_run_past_the_start_timeout(monkeypatch):
+    import backend.llm.router as router_module
+
+    monkeypatch.setattr(router_module, "STREAMING_TIMEOUT_SECONDS", 0.5)
+    provider = StreamingProvider({"primary": (0.01, 0.15), "fallback": (0.0, 0.0)})
+    router = build_router(provider, [model_route("primary", 1, timeout_seconds=0.05), model_route("fallback", 2)])
+
+    result = asyncio.run(_stream(router, []))
+
+    assert result.model == "primary"  # 0.15 s in all, past the 0.05 s start limit
+    assert provider.calls == ["primary"]
+
+
+def test_a_streamed_reply_that_does_not_start_in_time_falls_back(monkeypatch):
+    import backend.llm.router as router_module
+
+    monkeypatch.setattr(router_module, "STREAMING_TIMEOUT_SECONDS", 0.5)
+    provider = StreamingProvider({"primary": (0.2, 0.2), "fallback": (0.0, 0.01)})
+    router = build_router(provider, [model_route("primary", 1, timeout_seconds=0.05), model_route("fallback", 2)])
+
+    assert asyncio.run(_stream(router, [])).model == "fallback"
+
+
+def test_a_started_stream_still_stops_at_the_streaming_limit(monkeypatch):
+    import backend.llm.router as router_module
+
+    monkeypatch.setattr(router_module, "STREAMING_TIMEOUT_SECONDS", 0.1)
+    provider = StreamingProvider({"primary": (0.01, 1.0), "fallback": (0.0, 0.01)})
+    router = build_router(provider, [model_route("primary", 1, timeout_seconds=0.05), model_route("fallback", 2)])
+
+    assert asyncio.run(_stream(router, [])).model == "fallback"
+
+
+def test_a_reply_that_is_not_streamed_has_the_timeout_in_all():
+    provider = StreamingProvider({"primary": (0.01, 0.2), "fallback": (0.0, 0.01)})
+    router = build_router(provider, [model_route("primary", 1, timeout_seconds=0.05), model_route("fallback", 2)])
+
+    assert asyncio.run(generate(router)).model == "fallback"
 
 
 def test_audio_requests_require_an_audio_capable_route():

@@ -160,10 +160,67 @@ def test_an_advice_request_gets_the_suggestion_in_recommend():
     assert "include one\nkind of human support" in caregiving_instruction(plan, analysis=analysis())
 
 
-def test_no_question_allowed_means_the_offer_waits():
+def test_no_question_allowed_means_a_statement_instead():
     plan = support_plan(GMMARStage.MIRROR, policy=HELD_BACK)
-    assert plan.support == SupportForm.NONE
-    assert "CAREGIVER SUPPORT" not in caregiving_instruction(plan, analysis=analysis())
+    assert plan.support == SupportForm.STATEMENT
+    instruction = caregiving_instruction(plan, analysis=analysis())
+    assert "one short, warm sentence" in instruction
+    assert "Do not ask a question about it" in instruction
+    # Raised, so it counts (and starts the cooldown), but asks nothing.
+    state = update_support_offer(ConversationState(), plan=plan, message="That is a lot to carry.")
+    assert state.support_mentioned and not state.support_offer_pending
+    assert not state.awaiting_advice_permission
+
+
+def test_venting_refusal_or_pause_still_means_the_offer_waits():
+    for reason in ("blocked:venting", "blocked:refusal", "blocked:pause"):
+        plan = support_plan(GMMARStage.MIRROR, policy=QuestionPolicy(False, reason))
+        assert plan.support == SupportForm.NONE
+        assert "CAREGIVER SUPPORT" not in caregiving_instruction(plan, analysis=analysis())
+
+
+def flagged_plan(*, policy=HELD_BACK, state=None, session_type=SessionType.TALK, subject=Subject.SELF):
+    return plan_caregiving(
+        analysis=analysis(subject),
+        state=state or ConversationState(),
+        question_policy=policy,
+        session_type=session_type,
+        stage=GMMARStage.MIRROR,
+        strain_flagged=True,
+    )
+
+
+def test_a_flagged_strain_turn_below_the_thresholds_mentions_support_once():
+    # The safety check rated "I'm doing this alone" caregiver strain: no
+    # nudge yet, but the reply says support can be talked about.
+    plan = flagged_plan()
+    assert plan.support == SupportForm.STATEMENT
+    assert "CAREGIVER SUPPORT" in caregiving_instruction(plan, analysis=analysis(Subject.SELF))
+    # Once per conversation.
+    assert flagged_plan(state=ConversationState(support_mentioned=True)).support == SupportForm.NONE
+    # Never in journaling, or while venting.
+    assert flagged_plan(session_type=SessionType.JOURNAL).support == SupportForm.NONE
+    assert flagged_plan(policy=QuestionPolicy(False, "blocked:venting")).support == SupportForm.NONE
+
+
+def test_an_analysis_outage_leaves_the_check_in_count_alone():
+    from backend.gmmar.caregiving import update_care_turn_count
+
+    # The fallback analysis says "self" only because that is the default.
+    state = update_care_turn_count(
+        ConversationState(care_turns_since_check_in=2),
+        analysis=TurnAnalysis(intent=UserIntent.OTHER, concise_reason="unavailable"),
+        checked_in=False,
+        analysis_unavailable=True,
+    )
+    assert state.care_turns_since_check_in == 2
+    # A real "about me" turn still resets it.
+    state = update_care_turn_count(
+        ConversationState(care_turns_since_check_in=2),
+        analysis=analysis(Subject.SELF),
+        checked_in=False,
+    )
+    assert state.care_turns_since_check_in == 0
 
 
 def test_an_offer_counts_only_if_the_reply_asks_it():
@@ -394,3 +451,239 @@ def test_offer_then_yes_goes_through_gmmar_ask_then_recommend():
     assert second.support_accepted and second.support_form == "inline"
     assert "said yes to talking about ways to get some support" in generator.instructions[-1]
     assert not states.state.support_offer_pending
+
+
+# --- caution turns: strain still counts, templates do not stack ------------------------
+
+def run_caregiver_chat(
+    monkeypatch, *, safety, turns, reply="Here is something practical to try.",
+    turn_analysis=None, profile=None,
+):
+    """Send ``turns`` messages as a caregiver with a fixed safety result."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    import backend.main as main
+
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        seen = {"calls": [], "plans": []}
+
+        class FakeSafetyService:
+            async def assess(self, **_):
+                return safety
+
+        async def analyze_turn(**_):
+            return turn_analysis or analysis()
+
+        async def respond(**kwargs):
+            seen["calls"].append(kwargs)
+            result = await kwargs["early_analysis"]
+            return ChatResponse(
+                message=reply,
+                gmmar_stage=GMMARStage.MIRROR,
+                subject=result.subject.value,
+                affect=result.affect.value,
+                support_form="offer" if kwargs.get("support_nudge") else None,
+            )
+
+        async def search(*, plan, **_):
+            seen["plans"].append(plan)
+            return []
+
+        async def get_persona(_user_id, session=None):
+            return {"values": {}, "onboarding_completed": True}
+
+        async def get_avatar(_user_id, session=None):
+            return {"source": "none"}
+
+        async def get_profile(_user_id):
+            return {"values": profile or CAREGIVER}
+
+        async def no_summary(**_kwargs):
+            return None
+
+        async def memory_disabled(**_kwargs):
+            return False
+
+        monkeypatch.setattr(main.persona_repository, "get_by_user", get_persona)
+        monkeypatch.setattr(main.avatar_repository, "get_by_user", get_avatar)
+        monkeypatch.setattr(main.user_profile_repository, "get_by_user", get_profile)
+        monkeypatch.setattr(main.conversation_summary_repository, "get", no_summary)
+        monkeypatch.setattr(main.memory_repository, "is_enabled", memory_disabled)
+        monkeypatch.setattr(main.chatbot_service, "analyze_turn", analyze_turn)
+        monkeypatch.setattr(main.chatbot_service, "respond", respond)
+        monkeypatch.setattr(main.knowledge_service, "search", search)
+        monkeypatch.setattr(main, "safety_service", FakeSafetyService())
+
+        responses = []
+        async with sessions() as session:
+            async with session.begin():
+                await main.conversation_repository.create(
+                    session=session,
+                    user_id="caregiver-user",
+                    conversation_id="caution-conversation",
+                )
+            for _ in range(turns):
+                responses.append(
+                    await main.chat(
+                        ChatRequest(
+                            conversation_id="caution-conversation",
+                            message="Mom keeps trying to leave at 3am and I'm exhausted. What do I do?",
+                        ),
+                        user_id="caregiver-user",
+                        session=session,
+                    )
+                )
+        await engine.dispose()
+        return responses, seen
+
+    return asyncio.run(run())
+
+
+STRAIN_TEMPLATE = "Caring for someone is hard work, and feeling worn out is very common."
+
+
+def caution(category, message):
+    return SafetyAssessment(
+        level=SafetyLevel.CAUTION,
+        category=category,
+        source="test",
+        response_message=message,
+        permitted_gmmar_context="A safety caution is active.",
+    )
+
+
+def test_caution_strain_turns_count_and_nudge(monkeypatch):
+    responses, seen = run_caregiver_chat(
+        monkeypatch,
+        safety=caution(SafetyCategory.CAREGIVER_STRAIN, STRAIN_TEMPLATE),
+        turns=STRAIN_RUN,
+    )
+    metadata = [response.assistant_message.metadata for response in responses]
+
+    # The classifier rates burnout CAUTION; those turns are strain too.
+    assert all(item["caregiver_strain"] is True for item in metadata)
+    assert [call["support_nudge"] for call in seen["calls"]] == [False, False, True]
+    assert metadata[-1]["support_nudge"] == "run"
+    # No strain template in front of the caregiver reply, every turn.
+    assert all(response.message == "Here is something practical to try." for response in responses)
+    assert all(call["safety_caution"] is True for call in seen["calls"])
+    # The reply mentions support instead of the template (gmmar/caregiving.py).
+    assert all(call["strain_flagged"] is True for call in seen["calls"])
+
+
+def test_caution_notice_is_shown_once_and_the_model_told_not_to_repeat_it(monkeypatch):
+    notice = "I cannot safely advise starting, stopping, or changing a medication dose."
+    responses, seen = run_caregiver_chat(
+        monkeypatch,
+        safety=caution(SafetyCategory.MEDICATION, notice),
+        turns=1,
+    )
+
+    assert responses[0].message == f"{notice}\n\nHere is something practical to try."
+    constraint = next(
+        item["content"]
+        for item in seen["calls"][0]["approved_context"]
+        if item["type"] == "safety_constraint"
+    )
+    assert notice in constraint and "Do not repeat it" in constraint
+
+
+def test_a_cautioned_caregiver_turn_is_answered_not_replaced():
+    from backend.gmmar.models import ResponseDraft
+    from backend.gmmar.orchestrator import GMMAROrchestrator
+
+    concern = analysis(
+        subject=Subject.BOTH,
+        intent=UserIntent.ADVICE_REQUEST,
+        explicitly_requests_advice=True,
+        possible_safety_concern=True,
+    )
+
+    class Analyzer:
+        async def analyze(self, **_):
+            return concern
+
+    class States:
+        async def get(self, **_):
+            return ConversationState(greeted=True)
+
+        async def save(self, **_):
+            pass
+
+    class Generator:
+        async def generate(self, **_):
+            return ResponseDraft(
+                acknowledgment="That sounds frightening.",
+                main_response="Here is one idea for the nights.",
+                suggestions=[{"title": "A door chime", "explanation": "It can wake you if she opens the door."}],
+            )
+
+    orchestrator = GMMAROrchestrator(analyzer=Analyzer(), generator=Generator(), state_repository=States())
+
+    def turn(safety_caution):
+        return asyncio.run(
+            orchestrator.respond(
+                user_id="u",
+                conversation_id="c",
+                user_message="Mom keeps trying to leave at 3am. What do I do?",
+                persona_instruction="",
+                recent_history=[],
+                caregiver_context="The user cares for their parent.",
+                safety_caution=safety_caution,
+            )
+        )
+
+    answered = turn(True)
+    assert answered.gmmar_stage == GMMARStage.RECOMMEND and not answered.needs_escalation
+    assert "door chime" in answered.message.lower()
+    # Without a safety check behind it, the analyzer's concern still escalates.
+    escalated = turn(False)
+    assert escalated.needs_escalation and "door chime" not in escalated.message.lower()
+
+
+# --- care-recipient health questions also search caregiving sources ---------------
+
+NO_SAFETY = SafetyAssessment(level=SafetyLevel.NONE, category=SafetyCategory.NONE, source="test")
+
+
+def sleep_question(subject):
+    return analysis(
+        subject=subject,
+        affect=Affect.NEUTRAL,
+        intent=UserIntent.ADVICE_REQUEST,
+        health_topics=[HealthTopic.SLEEP],
+        knowledge_query="bedtime strategies to help mother sleep through the night",
+    )
+
+
+def test_a_health_question_about_the_care_recipient_searches_caregiving_sources(monkeypatch):
+    _, seen = run_caregiver_chat(
+        monkeypatch,
+        safety=NO_SAFETY,
+        turns=1,
+        turn_analysis=sleep_question(Subject.CARE_RECIPIENT),
+        profile={**CAREGIVER, "care_recipient_conditions": ["dementia_or_memory", "daily_tasks"]},
+    )
+
+    [plan] = seen["plans"]
+    assert plan.topics == ["sleep", "caregiving"]
+    assert plan.search_query == (
+        "bedtime strategies to help mother sleep through the night dementia Alzheimer's"
+    )
+
+
+def test_a_health_question_about_the_caregiver_keeps_its_own_topic(monkeypatch):
+    _, seen = run_caregiver_chat(
+        monkeypatch,
+        safety=NO_SAFETY,
+        turns=1,
+        turn_analysis=sleep_question(Subject.SELF),
+        profile={**CAREGIVER, "care_recipient_conditions": ["dementia_or_memory"]},
+    )
+
+    [plan] = seen["plans"]
+    assert plan.topics == ["sleep"]
+    assert "dementia" not in plan.search_query

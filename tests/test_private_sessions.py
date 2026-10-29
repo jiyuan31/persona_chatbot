@@ -83,9 +83,9 @@ def test_private_session_is_hidden_and_purged_on_end(monkeypatch):
             assert await _count(sessions, SafetyEvent, SafetyEvent.conversation_id.is_(None)) == 1
             assert (await client.get(f"/conversations/{body['id']}")).status_code == 404
 
-            # Saved conversations keep the existing soft delete.
+            # Saved conversations are deleted permanently too.
             assert (await client.delete(f"/conversations/{saved['id']}")).status_code == 204
-            assert await _count(sessions, Conversation, Conversation.id == saved["id"]) == 1
+            assert await _count(sessions, Conversation, Conversation.id == saved["id"]) == 0
         finally:
             await _teardown(main, engine, client)
 

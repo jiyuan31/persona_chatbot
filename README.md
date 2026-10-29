@@ -45,11 +45,50 @@ long-term memory per turn; a proposal is pending and is not used until the
 user confirms it. Expired, rejected, superseded, or deleted memories are
 never retrieved.
 
+An offer is shown only in the conversation it came from. Reply buttons
+(*Keep talking*, *Give me suggestions*, *Pause here*) say nothing new about
+the user, so they are not sent to memory extraction. A candidate whose value
+matches a memory already kept or offered, under any key, is not offered again.
+
+**What is worth remembering.** The extractor proposes a fact only if it would
+change a reply in a future, different conversation (a preference, routine,
+interest, goal, need or boundary). Something that only matters today ("I'm
+sitting in the garden", "I watched a documentary last night") is left to the
+conversation's own history; a short-lived fact that still matters for days
+("Visiting my daughter until Sunday") is temporary context with an expiry.
+The model marks this with `suitable_for_long_term_memory`, which the policy
+requires. On 16 test messages with the live model, the old prompt matched
+the expected result 12 times and the new one 16 times (three runs).
+
+**Asking to be remembered.** A message that asks for something to be
+remembered ("Can you remember that I prefer short answers?", "Please keep in
+mind...", "记住...", but not "I remember when..." or "Do you remember...?";
+`asks_to_remember` in `backend/memory/policy.py`) is handled before the
+reply instead of as an offer afterwards. Extraction starts alongside the turn
+analysis with a request hint, the reply waits for it (at most 8 s), and what
+the user asked for is saved as active at once (`source_type`
+`user_requested`), because the request is the consent. The request settles
+whether a fact was stated and is worth keeping, but the same things are
+never stored (health details, medicines, ID numbers, other people's private
+details, the stricter care-recipient rules). The reply is told what
+happened (`memory_request` in the approved context: saved, partly saved,
+already remembered, refused, unclear, unavailable, memory off, or a
+journaling session) so it never says "I'll remember" when nothing was kept.
+The chat shows "Saved to your memories" with *Undo*
+(`ChatResponse.saved_memories`); no "Remember this?" offer follows.
+
+**Adding a memory by hand.** The Memories page has an *Add a memory* form
+(`POST /users/me/memories` with `value`, `memory_type` and, for caregivers,
+`subject`). The text is kept as typed, under a key of its own so it never
+replaces another memory (`source_type` `user_added`). The same never-stored
+rules apply (422 `MEMORY_NOT_ALLOWED`); with memory off it returns 409
+`MEMORY_OFF`, and the form is hidden.
+
 In Chainlit, users can ask **“What do you remember about me?”**, say
 **“Forget [saved detail]”**, say **“Change memory [saved detail] to [new
 detail]”**, or turn memory on/off. Memory can also be managed through:
 
-- `GET /users/me/memories`
+- `GET /users/me/memories`, and `POST` to add one
 - `GET` and `PUT /users/me/memory-settings`
 - `POST /users/me/memories/{memory_id}/decision`
 - `PATCH` and `DELETE /users/me/memories/{memory_id}`
@@ -68,11 +107,20 @@ own section of the memories page.
 `mood_tracking_enabled`; a setting left out is unchanged.
 
 **Mood tracking.** Each reply in a saved conversation records the user's
-mood that turn (`affect` in the assistant message metadata), which caregiver
-mode uses to notice strain over time. *Track my mood* on the Memories page
-(`mood_tracking_enabled`, on by default) turns this off: no `affect`,
-`caregiver_strain`, `support_nudge` or `support_form` is recorded and the
-strain check is skipped. Private sessions never record mood. Saved journal sessions show
+mood that turn (`affect` in the assistant message metadata), and `low_mood`
+when any user (caregiver or not) sounds worried, sad, frustrated, tired or
+angry about themselves (`is_low_mood_turn` in `backend/gmmar/caregiving.py`;
+a turn only about someone else does not count). A run of low turns across
+saved conversations gets the same gentle support offer as caregiver strain,
+with the same thresholds and a shared cooldown, but general wording:
+someone they trust, something they usually enjoy, and their doctor only if
+it has gone on for a while; never a diagnosis, and never "I noticed your
+mood" (`SupportKind.WELLBEING`; `support_kind` in the metadata). Caregiver
+strain comes first and keeps its caregiver wording and sources; journaling
+and safety-flagged turns are never redirected. *Track my mood* on the
+Memories page (`mood_tracking_enabled`, on by default) turns this off: no
+`affect`, `low_mood`, `caregiver_strain`, `support_nudge` or `support_form`
+is recorded and both checks are skipped. Private sessions never record mood. Saved journal sessions show
 the user that mood may be noted. Migration `20261025_14` adds the column.
 
 Every memory API operation is scoped to the authenticated user. Disabling
@@ -140,9 +188,36 @@ not CBT, DBT or therapy, and is not presented as such.
 **Private summary and Journal.** `POST /conversations/{id}/journal-summary`
 returns a summary for the user to read; it is not stored. The user can edit
 it, then choose *Save summary*, *Save whole entry* (summary plus a server-side
-copy of the transcript) or *Don't save*: `POST /users/me/journal`.
+copy of the transcript) or *Don't save*: `POST /users/me/journal`. The
+transcript copy is offered only in private sessions ("Save summary and
+conversation" outside journaling); a saved conversation is already in the
+history, and a copy would outlive deleting it.
 `GET /users/me/journal` lists entries and `DELETE /users/me/journal/{id}`
 deletes one permanently. Saved entries survive the end of a private session.
+
+The same card is offered in every conversation, not only journaling. Outside
+journaling the summary uses a different prompt that keeps what was asked, the
+main suggestions, any cited source and the user's next steps (journal
+summaries still drop advice). A saved summary is a Journal entry, so it stays
+after the conversation is deleted; this is how a user keeps the gist without
+keeping the whole conversation. Because the page now holds more than
+reflections, the interface calls it **Saved summaries** at
+`/chat/summaries` (`/chat/journal` redirects there); the code, the API
+(`/users/me/journal`) and the table keep the name "journal".
+
+**Continuing from a saved summary.** *Continue from this summary* on Saved
+summaries opens `/chat/new?from=<entry id>`, and the new conversation is
+created with `context_entry_id`. Only the user's own entries that have a
+summary can be used (otherwise 404 `JOURNAL_ENTRY_NOT_FOUND`); a saved
+transcript is never sent. On every turn the summary is added to the model's
+reference context as `earlier_summary_chosen_by_user`, marked as background,
+and a banner in the chat says so. *Don't use it* (before the first message) or
+*Stop using it* (`PATCH /conversations/{id}` with `clear_context: true`) turns
+it off; deleting the entry does too. This is the only way a past
+conversation's content reaches a new one other than confirmed memories, and it
+happens only when the user asks. Migration `20261028_17` adds
+`conversations.context_entry_id`.
+
 Migration `20261019_10` adds `conversations.session_type` and `journal_entries`.
 
 ## Caregiver mode
@@ -185,15 +260,29 @@ they care for, the reply uses its one question to ask how the user
 themself is holding up. When no question is allowed that turn, it ends with
 one warm sentence instead; when the user is venting, said "not now" or
 asked for a pause, the check-in waits. A turn about the user (`self` or
-`both`) resets the count, and journaling has no check-ins. Each check-in is
+`both`) resets the count, and journaling has no check-ins. A turn whose
+turn analysis failed (the models were unavailable) leaves the count unchanged:
+its `self` is only the default, not a judgement. Each check-in is
 recorded as `caregiver_check_in` (`question` or `statement`).
 
 **Mood and strain over time.** Every reply records the user's mood for that
 turn (`affect`: positive, neutral, worried, sad, frustrated, tired, angry
 or uncertain, from the turn analysis) in the assistant message metadata. For
 caregivers, a turn where they sound worried, sad, frustrated, tired or
-angry about caregiving is also marked `caregiver_strain`. This needs *Track
+angry about caregiving is also marked `caregiver_strain`, as is any turn the
+safety check rates `caution / caregiver_strain` (burnout is rated CAUTION, so
+those turns count too). This needs *Track
 my mood* to be on (see [Conversation memory](#conversation-memory)).
+
+**Safety cautions in caregiver mode.** A CAUTION turn still gets the normal
+caregiver reply: the turn analysis's `possible_safety_concern` does not
+replace it with the fixed escalation text, because the safety check has
+already rated the turn. The caution notice is shown once above the reply and
+the reply is told not to repeat it; a `caregiver_strain` caution shows no
+notice. Instead, if support has not come up yet in that conversation, the
+reply ends with the same one-sentence statement (`support_form:
+"statement"`), even below the nudge thresholds; this is not a nudge and
+starts no cooldown. URGENT and EMERGENCY turns are unchanged.
 
 **Suggesting support.** When a caregiver has sounded strained on 3 turns in
 a row, or on 6 turns within 7 days (across their saved conversations;
@@ -209,11 +298,16 @@ respite care). It follows GMMAR's rule of no suggestions before permission:
   when available (`support_accepted`). A "no" ends it.
 - If they asked for advice (the stage is already Recommend), the support
   option is included among the suggestions (`support_form: "inline"`).
-- If no question is allowed this turn, nothing is raised and it is tried
-  again on a later strained turn.
+- If no question is allowed this turn, the reply ends with one sentence
+  saying support or a break can be talked about whenever they like, with no
+  question and no suggestion (`support_form: "statement"`). When the user
+  is venting, said "not now" or asked for a pause, nothing is raised and it
+  is tried again on a later strained turn.
 
 Raising support takes the place of that turn's check-in. It happens at most
-once every 3 days (counted only when it was actually raised), never while
+once every 3 days (counted only when it was actually raised; the last time
+is looked up on its own, `last_support_nudge_at`, so the wait holds however
+many replies came after it), never while
 the user is venting or has said "not now", and never in journaling; the
 reply never says the mood was tracked. Each time is recorded as
 `support_nudge` (`run` or `week`) for evaluation.
@@ -248,6 +342,41 @@ question-free reply with no model call (typing “pause here” works too).
 Each assistant message records `question_policy` (for example
 `allowed`, `blocked:venting`, `blocked:recent_question`) and any
 `interaction` in its metadata, for evaluation.
+
+**Offering help to an upset user.** An upset user gets Mirror, with no
+unasked-for advice, so "I can't set up my email on my new phone, it's
+driving me mad" often got sympathy only, with no way forward. A calm user
+hits the same wall when Ask ("Would you like some ideas?") is turned into
+Match because no question is allowed (usually `blocked:recent_question`).
+If the user is stuck on a practical problem (`has_practical_problem`, a
+turn analysis field for any concrete problem, or `could_use_suggestions`),
+the reply now offers help without giving it yet: as its one question when
+a question is allowed ("Would you like some help with it?"; a "yes" then
+leads to Recommend), otherwise as one closing sentence ("I'm glad to help
+with it whenever you'd like"). See `plan_help_offer` and
+`HELP_OFFER_INSTRUCTIONS` in `backend/gmmar/initiative.py`. Not when the
+user is venting, said "not now", paused or pressed *Keep talking*, in
+journaling, when they asked for advice, or when the reply already ends with
+a caregiver check-in or support.
+
+**Offers and a "yes".** A reply at any stage that ends by offering ideas,
+tips, routines, stretches, recipes and the like (`offers_suggestions`)
+makes the next "yes" a Recommend turn. When the turn analysis is
+unavailable, a message that is only a yes ("Yes please", "Why not?") still
+counts as accepting a pending offer (`is_plain_yes`).
+
+**Advice outside Recommend (measured, not enforced yet).**
+`backend/gmmar/advice.py` finds advice sentences: instructions, "… can help",
+"it's a good idea to", and so on, never support or safety lines.
+`tests/data/advice_labels.json` holds 75 replies outside Recommend
+labelled sentence by sentence (41 stored ones with names replaced, 34
+written). `python -m scripts.measure_advice` scores the detector against
+them. The detector was tuned on that set, where it catches all 22
+unrequested advice sentences. On `tests/data/advice_labels_heldout.json`
+(27 live replies labelled before the detector saw them) it caught 1 of 4 and
+was right 1 time in 3: the bot's advice phrasing varies too much, and "X
+helps…" is used both for advice and for praising what the user already
+does. It is not good enough to remove sentences.
 
 ## Repetition controls
 
@@ -304,6 +433,37 @@ What is still retained, and what the interface tells the user:
 states the real figure. Migration `20261019_09` adds the columns and lets
 safety records outlive a purged conversation.
 
+## Deleting conversations
+
+`DELETE /conversations/{id}` removes a saved conversation permanently, as the
+app's delete dialog says ("This cannot be undone"): its messages, summary,
+saved state, game sessions and activity records are deleted. Memories the user
+confirmed are kept (the dialog says so), no longer linked to the deleted
+messages; memory offers they never answered are deleted. Journal entries the
+user saved and safety records (which hold no message text) are kept, detached
+from the conversation. Private sessions are deleted the same way, and lose
+their memories too (they never create any). Archiving, not deleting, is the
+way to hide a conversation and keep it.
+
+Deletion used to only mark a saved conversation as `deleted`. Migration
+`20261027_16` removes the conversations that were marked that way, using the
+same rules.
+
+## Conversation titles
+
+Message text never appears in the conversation list, since anyone near the
+screen can read it. A conversation has no title until the user renames it
+(`PATCH /conversations/{id} {"title": …}`); the Next.js app labels an
+untitled conversation with what the user chose to do and the day it started,
+for example "Help caring for someone · 27 October" or "Reflect on my day ·
+20 October" (`displayTitle` in `frontend-next/lib/titles.ts`). The sidebar
+shows only that title and the time of the last message. `preview` in
+`ConversationSummary` is kept for older clients but is always `null`.
+
+Titles used to be the first message, cut to 60 characters. Migration
+`20261027_15` clears those automatic titles (a title that still matches the
+conversation's first message) and keeps titles the user typed.
+
 ## Approved knowledge sources
 
 When a chat message is about sleep, nutrition, physical activity,
@@ -327,7 +487,13 @@ used instead. To add a topic, add it to `HealthTopic`
 list in the analyzer prompt (`backend/gmmar/analyzer.py`); a test checks
 that the first two match. When a caregiver under strain is offered support,
 caregiving sources are also searched so the reply can cite respite and
-support resources.
+support resources. A health question about the person a caregiver cares for
+("how can I help Mom sleep?", subject `care_recipient` or `both`) also
+searches the caregiving sources, and the needs chosen in the profile are
+added to the search query (dementia or memory problems → "dementia
+Alzheimer's", moving around or falls → "falls moving around";
+`add_care_recipient_context` in `backend/knowledge/policy.py`). This needs a
+successful turn analysis, which decides who the message is about.
 
 Source ids the model cites are checked against the retrieved sources and
 returned as `citations` (title, publisher, URL, review date) in the
@@ -529,6 +695,26 @@ capabilities must include both `text` and `audio`. Retryable capacity/network
 errors use the next enabled compatible route; invalid requests, authorization
 errors, and invalid structured output do not trigger model cycling. Routing
 configuration is read once when the backend starts.
+
+Each model has its own `timeout_seconds`, and a request also has an overall
+time limit across all its models: 55 seconds by default. The turn analysis
+(`gmmar_analysis`) has a shorter overall limit of 8 seconds
+(`TASK_TIME_BUDGETS` in `backend/llm/config.py`). When the limit is reached,
+the reply goes ahead without the analysis, as it does when every model fails,
+instead of waiting for each model in turn during an outage. A model that fails
+quickly (such as a 503) still leaves time to try the next one.
+
+**Skipping a failing model.** One 503, 429 or timeout skips that model for
+two minutes (longer if the provider sends Retry-After), for every task: an
+overload seen by the safety check also sends the turn analysis and the reply
+straight to the next model (`CIRCUIT_*` in `backend/llm/config.py`). A model
+that answers 404 is still skipped only for the task that hit it. A reply
+model has 15 seconds to start (streamed) or to finish (not streamed); once a
+streamed reply has started it may run to 35 seconds
+(`STREAMING_TIMEOUT_SECONDS`). Every skip moves work to the next model in the
+list, so with gemini-3.6-flash as a fallback, an outage of the lite models
+spends more of its quota. `python -m scripts.benchmark_failover` replays
+measured model behaviour through the router to compare settings.
 
 Example JSON route (including the capability required for transcription):
 

@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.models import UserMemory, UserMemorySetting
@@ -107,8 +107,13 @@ class MemoryRepository:
         user_id: str,
         limit: int = 1,
         include_care_recipient: bool = False,
+        conversation_id: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Pending offers; care-recipient ones only while the user is a caregiver."""
+        """Pending offers; care-recipient ones only while the user is a caregiver.
+
+        With ``conversation_id``, only offers made in that conversation: an
+        offer shown in another conversation would seem to come from nowhere.
+        """
         now = datetime.now(UTC)
         conditions = [
             UserMemory.user_id == user_id,
@@ -118,6 +123,8 @@ class MemoryRepository:
                 UserMemory.expires_at > now,
             ),
         ]
+        if conversation_id is not None:
+            conditions.append(UserMemory.source_conversation_id == conversation_id)
         if not include_care_recipient:
             conditions.append(UserMemory.subject == MemorySubject.SELF.value)
         result = await session.execute(
@@ -127,6 +134,33 @@ class MemoryRepository:
             .limit(limit)
         )
         return [self._to_dict(row) for row in result.scalars()]
+
+    async def has_value(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        value: str,
+        subject: MemorySubject = MemorySubject.SELF,
+        include_pending: bool = True,
+    ) -> bool:
+        """Whether a kept or offered memory already says this, under any key
+        ("daily_walking_goal" and "walking_goal" both "Wants to walk every day").
+        ``include_pending=False``: only a kept one."""
+        statuses = [MemoryStatus.ACTIVE.value]
+        if include_pending:
+            statuses.append(MemoryStatus.PENDING.value)
+        result = await session.execute(
+            select(UserMemory.id)
+            .where(
+                UserMemory.user_id == user_id,
+                UserMemory.subject == subject.value,
+                UserMemory.status.in_(statuses),
+                func.lower(func.trim(UserMemory.value)) == value.strip().lower(),
+            )
+            .limit(1)
+        )
+        return result.first() is not None
 
     async def find_current_by_key(
         self,
@@ -162,9 +196,10 @@ class MemoryRepository:
         *,
         session: AsyncSession,
         user_id: str,
-        conversation_id: str,
-        source_message_id: str,
+        conversation_id: str | None,
+        source_message_id: str | None,
         candidate: MemoryCandidate,
+        source_type: str = "model_extracted",
     ) -> dict[str, Any]:
         expires_at = (
             datetime.now(UTC) + timedelta(days=candidate.expires_in_days)
@@ -188,8 +223,8 @@ class MemoryRepository:
             sensitivity=sensitivity.value,
             subject=candidate.subject.value,
             source_conversation_id=conversation_id,
-            source_message_id=UUID(source_message_id),
-            source_type="model_extracted",
+            source_message_id=UUID(source_message_id) if source_message_id else None,
+            source_type=source_type,
             expires_at=expires_at,
             memory_metadata={
                 "reason": candidate.concise_reason,
@@ -199,6 +234,35 @@ class MemoryRepository:
         session.add(memory)
         await session.flush()
         return self._to_dict(memory)
+
+    async def save_confirmed(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        candidate: MemoryCandidate,
+        source_type: str,
+        conversation_id: str | None = None,
+        source_message_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Save a memory the user asked for: no offer, it is active at once
+        (and replaces an active memory with the same key, as confirming does)."""
+        memory = await self.create_candidate(
+            session=session,
+            user_id=user_id,
+            conversation_id=conversation_id,
+            source_message_id=source_message_id,
+            candidate=candidate,
+            source_type=source_type,
+        )
+        confirmed = await self.decide(
+            session=session,
+            user_id=user_id,
+            memory_id=UUID(memory["id"]),
+            confirm=True,
+        )
+        assert confirmed is not None
+        return confirmed
 
     async def decide(
         self,
@@ -378,6 +442,7 @@ class MemoryRepository:
             "confidence": memory.confidence,
             "sensitivity": memory.sensitivity,
             "subject": memory.subject or MemorySubject.SELF.value,
+            "source_type": memory.source_type,
             "expires_at": (
                 memory.expires_at.isoformat()
                 if memory.expires_at is not None

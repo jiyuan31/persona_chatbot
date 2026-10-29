@@ -5,6 +5,25 @@ from typing import Any
 from .models import LLMTask, ModelRoute
 
 
+# Overall time limit per request for a task, across all of its models (each
+# model still has its own timeout_seconds). The turn analysis has a fallback,
+# so a reply should not wait on it trying model after model in an outage.
+TASK_TIME_BUDGETS: dict[LLMTask, float] = {
+    LLMTask.GMMAR_ANALYSIS: 8.0,
+}
+
+# Model health changes by the minute (an overloaded model answers 503 or
+# stalls). One overload or timeout skips that model for two minutes, for
+# every task, so the next turns go straight to a model that answers.
+CIRCUIT_FAILURE_THRESHOLD = 1
+CIRCUIT_COOLDOWN_SECONDS = 120.0
+CIRCUIT_SHARED_ACROSS_TASKS = True
+
+# A streamed reply has its route's timeout to start; once text is flowing it
+# is not stuck, and may run this long in all.
+STREAMING_TIMEOUT_SECONDS = 35.0
+
+
 def load_model_routes(
     *,
     default_model: str,
@@ -14,7 +33,9 @@ def load_model_routes(
     task_timeouts = {
         LLMTask.SAFETY_CLASSIFICATION: 6.0,
         LLMTask.GMMAR_ANALYSIS: 10.0,
-        LLMTask.CHAT_RESPONSE: 35.0,
+        # To start a streamed reply (see STREAMING_TIMEOUT_SECONDS), or to
+        # finish one that is not streamed.
+        LLMTask.CHAT_RESPONSE: 15.0,
         LLMTask.MEMORY_EXTRACTION: 10.0,
         LLMTask.SUMMARIZATION: 40.0,
         LLMTask.ACTIVITY_SELECTION: 10.0,

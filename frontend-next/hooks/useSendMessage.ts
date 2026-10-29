@@ -101,6 +101,13 @@ export function useSendMessage() {
             ],
           },
       );
+      if (res.saved_memories?.length) {
+        qc.setQueryData<MemoryCandidate[]>(keys.savedMemories(conversationId), (saved = []) => [
+          ...saved,
+          ...res.saved_memories!.filter((c) => !saved.some((s) => s.id === c.id)),
+        ]);
+        qc.invalidateQueries({ queryKey: keys.memories });
+      }
       if (res.memory_candidates?.length) {
         qc.setQueryData<MemoryCandidate[]>(keys.memoryOffers(conversationId), (offers = []) => [
           ...offers,

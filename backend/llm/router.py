@@ -7,6 +7,7 @@ from typing import TypeVar
 from pydantic import BaseModel
 
 from .circuit_breaker import CircuitBreaker
+from .config import STREAMING_TIMEOUT_SECONDS
 from .models import (
     FailureType,
     LLMTask,
@@ -53,9 +54,12 @@ class ModelRouter:
         routes: dict[LLMTask, list[ModelRoute]],
         circuit_breaker: CircuitBreaker,
         total_timeout_seconds: float = 55.0,
+        task_time_budgets: dict[LLMTask, float] | None = None,
     ) -> None:
         if total_timeout_seconds <= 0:
             raise ValueError("total_timeout_seconds must be positive.")
+        if any(budget <= 0 for budget in (task_time_budgets or {}).values()):
+            raise ValueError("Task time budgets must be positive.")
         self.providers = providers
         self.routes = {
             task: sorted(task_routes, key=lambda route: route.priority)
@@ -63,6 +67,7 @@ class ModelRouter:
         }
         self.circuit_breaker = circuit_breaker
         self.total_timeout_seconds = total_timeout_seconds
+        self.task_time_budgets = dict(task_time_budgets or {})
 
         concurrency: dict[tuple[str, str], int] = {}
         for task_routes in self.routes.values():
@@ -97,17 +102,24 @@ class ModelRouter:
         ``bypass_circuit`` tries every route even if its circuit is open: for
         a request that must not be skipped (a safety check's retry)."""
         async def call(provider: LLMProvider, route: ModelRoute) -> T:
-            return await self._call_route(
-                route=route,
-                call=lambda: provider.generate_structured(
+            async def request(text_started: Callable[[], None]) -> T:
+                streaming: dict[str, TextCallback] = {}
+                if on_text is not None:
+                    async def forward(text: str) -> None:
+                        text_started()
+                        await on_text(text)
+
+                    streaming["on_text"] = forward
+                return await provider.generate_structured(
                     model=route.model,
                     contents=contents,
                     system_instruction=system_instruction,
                     response_schema=response_schema,
                     temperature=temperature,
-                    **({"on_text": on_text} if on_text is not None else {}),
-                ),
-            )
+                    **streaming,
+                )
+
+            return await self._call_route(route=route, call=request)
 
         return await self._route_request(
             task=task,
@@ -130,7 +142,7 @@ class ModelRouter:
         async def call(provider: LLMProvider, route: ModelRoute) -> str:
             return await self._call_route(
                 route=route,
-                call=lambda: provider.generate_text(
+                call=lambda _text_started: provider.generate_text(
                     model=route.model,
                     contents=contents,
                     temperature=temperature,
@@ -169,8 +181,12 @@ class ModelRouter:
             )
 
         attempts: list[RoutingAttempt] = []
+        time_limit = min(
+            self.total_timeout_seconds,
+            self.task_time_budgets.get(task, self.total_timeout_seconds),
+        )
         try:
-            async with asyncio.timeout(self.total_timeout_seconds):
+            async with asyncio.timeout(time_limit):
                 for route in task_routes:
                     if not bypass_circuit and not await self.circuit_breaker.is_available(
                         provider=route.provider,
@@ -321,6 +337,12 @@ class ModelRouter:
                                 attempts=attempts,
                             )
         except TimeoutError as exc:
+            logger.warning(
+                "Model routing time limit reached: task=%s limit_seconds=%.1f latencies_ms=%s",
+                task.value,
+                time_limit,
+                [attempt.latency_ms for attempt in attempts],
+            )
             raise AllModelsUnavailableError(
                 "The total model routing timeout was exceeded.",
                 task=task,
@@ -337,12 +359,21 @@ class ModelRouter:
         self,
         *,
         route: ModelRoute,
-        call: Callable[[], Awaitable[R]],
+        call: Callable[[Callable[[], None]], Awaitable[R]],
     ) -> R:
+        """``call`` gets a function to call when streamed text arrives: a
+        model has ``route.timeout_seconds`` to start, and once text is
+        flowing it may run to STREAMING_TIMEOUT_SECONDS in all."""
         try:
             async with self._semaphores[(route.provider, route.model)]:
-                async with asyncio.timeout(route.timeout_seconds):
-                    return await call()
+                started_at = asyncio.get_running_loop().time()
+                async with asyncio.timeout(route.timeout_seconds) as limit:
+                    def text_started() -> None:
+                        limit.reschedule(
+                            started_at + max(route.timeout_seconds, STREAMING_TIMEOUT_SECONDS)
+                        )
+
+                    return await call(text_started)
         except TimeoutError as exc:
             raise RetryableLLMError(
                 "The model request timed out.",

@@ -16,6 +16,7 @@ from .analyzer import TurnAnalyzer
 from .caregiving import (
     CheckIn,
     SupportForm,
+    SupportKind,
     adjust_stage_for_caregiving,
     caregiving_instruction,
     check_in_done,
@@ -28,9 +29,13 @@ from .initiative import (
     FollowUpFrequency,
     Interaction,
     decide_question_policy,
+    HELP_OFFER_INSTRUCTIONS,
+    HelpOffer,
     initiative_instruction,
+    is_plain_yes,
     limit_questions,
     offers_suggestions,
+    plan_help_offer,
     remove_questions,
     stage_without_question,
 )
@@ -178,6 +183,9 @@ class GMMAROrchestrator:
         on_text: Callable[[str], Awaitable[None]] | None = None,
         support_nudge: bool = False,
         ask_before_advice: bool = True,
+        safety_caution: bool = False,
+        strain_flagged: bool = False,
+        support_kind: SupportKind = SupportKind.CAREGIVER,
     ) -> GMMARResult:
         """Handle one user turn end-to-end: analyze, draft, validate, and persist conversational state.
 
@@ -220,7 +228,17 @@ class GMMAROrchestrator:
             logger.warning("Turn analysis unavailable (%s); using a neutral default.", type(exc).__name__)
             analysis = unavailable_analysis()
             analysis_unavailable = True
+            if state.awaiting_advice_permission and is_plain_yes(user_message):
+                # The last reply offered ideas and the user only said yes:
+                # that needs no model, and the user should get the ideas.
+                analysis = analysis.model_copy(update={"intent": UserIntent.ACCEPTANCE})
 
+        if analysis.possible_safety_concern and safety_caution:
+            # ``safety_caution``: a caregiver's turn the safety check already
+            # rated CAUTION, with its notice and constraint in place. Replacing
+            # the reply as well left "Mum keeps trying to leave at night, what
+            # do I do?" with no practical help, so answer it normally.
+            analysis = analysis.model_copy(update={"possible_safety_concern": False})
         if analysis.possible_safety_concern:
             return GMMARResult(
                 message=(
@@ -277,6 +295,7 @@ class GMMAROrchestrator:
             recent_history=recent_history,
             interaction=interaction,
         )
+        wanted_to_ask = stage == GMMARStage.ASK and not question_policy.allowed
         if not question_policy.allowed:
             stage = stage_without_question(stage, analysis)
         caregiving = plan_caregiving(
@@ -286,11 +305,27 @@ class GMMAROrchestrator:
             session_type=session_type,
             stage=stage,
             support_nudge=support_nudge,
+            strain_flagged=strain_flagged,
+            support_kind=support_kind,
         )
         disclosure = decide_disclosure(
             state=state,
             user_message=user_message,
             recent_history=recent_history,
+        )
+        # Not when the reply already ends by turning to the user (a
+        # caregiver check-in or support): one closing sentence is enough.
+        help_offer = (
+            plan_help_offer(
+                analysis=analysis,
+                stage=stage,
+                policy=question_policy,
+                journaling=session_type == SessionType.JOURNAL,
+                wanted_to_ask=wanted_to_ask,
+                interaction=interaction,
+            )
+            if caregiving.support == SupportForm.NONE and caregiving.check_in == CheckIn.NONE
+            else HelpOffer.NONE
         )
         mode_instruction = "\n\n".join(
             part
@@ -303,6 +338,7 @@ class GMMAROrchestrator:
                 ),
                 disclosure_instruction(disclosure),
                 caregiving_instruction(caregiving, analysis=analysis),
+                HELP_OFFER_INSTRUCTIONS[help_offer].strip() if help_offer != HelpOffer.NONE else "",
                 repetition_instruction(recent_history),
             ]
             if part
@@ -435,6 +471,7 @@ class GMMAROrchestrator:
                 ),
                 analysis=analysis,
                 checked_in=checked_in,
+                analysis_unavailable=analysis_unavailable,
             ),
             plan=caregiving,
             message=message,

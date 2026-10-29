@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePrefetchPage } from "@/hooks/usePrefetchPage";
 import { formatWhen } from "@/lib/dates";
+import { displayTitle } from "@/lib/titles";
 import type { ConversationSummary } from "@/lib/types";
 import { ConversationMenu } from "./ConversationMenu";
 
@@ -17,8 +18,6 @@ type Props = {
   onDelete: (c: ConversationSummary) => void;
 };
 
-export const displayTitle = (title: string | null) => title?.trim() || "New conversation";
-
 export function ConversationListItem({
   conversation: c,
   selected,
@@ -31,7 +30,7 @@ export function ConversationListItem({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const title = displayTitle(c.title);
+  const title = displayTitle(c);
 
   if (editing) {
     const save = async (e: React.FormEvent) => {
@@ -82,7 +81,7 @@ export function ConversationListItem({
         {...prefetch(`/chat/${c.id}`)}
       >
         <span className="row-title">{title}</span>
-        <span className="row-preview">{c.preview ?? "No messages yet"}</span>
+        {/* No message text here: anyone near the screen can read the sidebar. */}
         <span className="row-when">{formatWhen(c.last_message_at ?? c.updated_at)}</span>
       </Link>
       {showMenu && (

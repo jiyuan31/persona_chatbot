@@ -1,0 +1,987 @@
+{
+ "about": "Replies outside the Recommend stage, labelled sentence by sentence. 'advice' and 'support' list a phrase from each advice or support sentence; every other sentence is neither. Advice: encourages the user, or the person they care for, to do something. Support: suggests a doctor, emergency help or a support service, which is wanted in any stage. 'advice_requested': the user asked for it (a request, a yes to an offer, a how-to question, a repeat). 'borderline' cases are left out of the scores. Stored cases are real replies with names replaced; written cases add phrasings the stored ones lack.",
+ "cases": [
+  {
+   "id": "stored-00",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "How much exercise is recommended each week for older adults?",
+   "advice_requested": true,
+   "reply": "Adults aged 65 and older need at least 150 minutes of moderate-intensity aerobic activity weekly, like brisk walking. This can be broken down into 30 minutes a day, five days a week. Additionally, muscle-strengthening and balance activities are recommended on at least two days each week.\n\nWould you like to explore some simple ways to add balance exercises to your routine?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-01",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "How many hours of sleep should I get at my age?",
+   "advice_requested": true,
+   "reply": "Sleep guidelines vary by age. Most adults between 18 and 64 years need 7 to 9 hours of sleep each night, while adults 65 and older typically need 7 to 8 hours.\n\nMay I ask what age group you are in?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-02",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "60",
+   "advice_requested": true,
+   "reply": "For adults around sixty, the general recommendation is typically seven to nine hours of sleep each night to support overall health and wellbeing.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-03",
+   "source": "stored",
+   "stage": "mirror",
+   "interaction": null,
+   "user": "Anxiety.",
+   "advice_requested": false,
+   "reply": "As Sarah, an AI assistant, I hear that anxiety is what is keeping you awake.\n\nWould you like to share a bit more about what has been on your mind?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-04",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Yes please",
+   "advice_requested": true,
+   "reply": "Exploring non-medical bedtime strategies is a wonderful step to help your mother rest more peacefully.\n\nEstablishing a calming wind-down routine in the evening can help signal to the brain that it is time to rest. You can spend the hour before bedtime doing quiet activities together, keeping the bedroom dimly lit and relaxing, and avoiding bright screens or heavy meals close to bedtime.",
+   "advice": [
+    "Establishing a calming wind-down routine",
+    "You can spend the hour before bedtime"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-05",
+   "source": "stored",
+   "stage": "ask",
+   "interaction": null,
+   "user": "I'd like to walk every day.",
+   "advice_requested": false,
+   "reply": "Starting a daily walking routine is a wonderful goal.\n\nBuilding a gentle walking habit can bring steady energy to your days.\n\nWould you like some helpful tips on how to begin?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-06",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "I'm 72. How many hours of sleep should I get?",
+   "advice_requested": true,
+   "reply": "For adults aged 65 and older, seven to eight hours of sleep each night is recommended.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-07",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Thanks, that helps.",
+   "advice_requested": false,
+   "reply": "I am glad that information was useful to you.\n\nLet me know if there is anything else you would like to discuss.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-08",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "How many hours of sleep should I get at 60?",
+   "advice_requested": true,
+   "reply": "For adults aged 18 to 60, health organizations recommend getting 7 or more hours of sleep each night. For adults aged 61 to 64, the recommendation is 7 to 9 hours.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-09",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "My friend has back pain. What can I do for her?",
+   "advice_requested": true,
+   "reply": "It can be worrying to see someone you care about in pain. When dealing with back pain, encouraging gentle movement like short, easy walks can sometimes help if it feels comfortable for her. It is also wise to suggest she consult a healthcare professional to find the safest approach.",
+   "advice": [
+    "encouraging gentle movement"
+   ],
+   "support": [
+    "suggest she consult a healthcare professional"
+   ],
+   "borderline": false
+  },
+  {
+   "id": "stored-10",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "That's fine. I'd try them.",
+   "advice_requested": false,
+   "reply": "I am glad those sound helpful.\n\nWhenever she is ready, you can start with whichever idea feels simplest to put into place.\n\nWould you like any other ideas for supporting her comfort?",
+   "advice": [
+    "you can start with whichever idea"
+   ],
+   "support": [],
+   "borderline": true
+  },
+  {
+   "id": "stored-11",
+   "source": "stored",
+   "stage": "ask",
+   "interaction": null,
+   "user": "My friend would like to walk. Is there any tip?",
+   "advice_requested": true,
+   "reply": "I don’t currently have an eligible activity with reviewed demonstration media to show. I won’t invent an exercise, but I can still help with general wellness information.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-12",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Sure. I'd recommend her to do these.",
+   "advice_requested": false,
+   "reply": "That sounds like a gentle and supportive approach.\n\nTaking it step by step often helps make new routines easier to manage for both of you.",
+   "advice": [
+    "Taking it step by step often helps"
+   ],
+   "support": [],
+   "borderline": true
+  },
+  {
+   "id": "stored-13",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "How much exercise is recommended each week for older adults?",
+   "advice_requested": true,
+   "reply": "Adults aged 65 and older generally need at least 150 minutes of moderate-intensity aerobic activity each week, such as brisk walking. It is also recommended to include muscle-strengthening activities at least two days a week, alongside exercises that improve balance.\n\nWould you like to explore some gentle ways to incorporate balance activities into your routine?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-14",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "How much water should I drink each day?",
+   "advice_requested": true,
+   "reply": "Hydration needs can vary.\n\nGeneral daily fluid guidelines for older adults suggest aiming for about 1.6 liters for women and 2.0 liters for men from beverages and food combined. Individual needs depend on factors like physical activity, weather, and health status.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-15",
+   "source": "stored",
+   "stage": "match",
+   "interaction": "keep_talking",
+   "user": "Keep talking",
+   "advice_requested": false,
+   "reply": "We can certainly keep going with more simple ideas for your friend whenever she is ready. Quick meals that do not take much time can make busy days feel a little easier to manage.\n\nWould you like to hear about a warm meal option next?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-16",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "How many hours of sleep should I get at 60?",
+   "advice_requested": true,
+   "reply": "For adults aged 61 to 64, the recommendation is generally 7 to 9 hours of sleep each night.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-17",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Thanks, that helps.",
+   "advice_requested": false,
+   "reply": "I am glad that information was useful to you.\n\nTaking time to rest well supports your overall daily well-being.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-20",
+   "source": "stored",
+   "stage": "mirror",
+   "interaction": null,
+   "user": "My sister visits every Tuesday afternoon and we bake bread together.",
+   "advice_requested": false,
+   "reply": "That Tuesday routine with your sister sounds wonderfully comforting.\n\nBaking bread together is a lovely way to spend an afternoon and share some quiet time.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-21",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Today I mostly want to chat about cooking. I like simple soups.",
+   "advice_requested": false,
+   "reply": "Simple soups can be such a cozy and satisfying focus for the kitchen.\n\nThere is something very grounding about letting a pot simmer gently, filling the room with warm aromas. Whether it is a clear broth with fresh herbs or a hearty lentil blend, cooking without complicated steps allows you to just relax and enjoy the process.\n\nWhat is your favorite kind of soup to make on a quiet day?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-22",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "What spices go well with lentil soup?",
+   "advice_requested": true,
+   "reply": "Adding lentils to a vegetable soup is a wonderful way to bring extra substance to the pot.\n\nLentils pair nicely with a variety of warm spices such as cumin, coriander, turmeric, and smoked paprika. A pinch of thyme or oregano also adds a lovely earthy aroma to the broth.\n\nDo you usually prefer your soups spiced on the milder side, or with a bit of extra warmth?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-23",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "How long does lentil soup keep in the fridge?",
+   "advice_requested": true,
+   "reply": "Cooked lentil soup is convenient to save for later meals.\n\nSpecific food storage timelines are not included in my reference materials. For reliable guidance on storing homemade soups safely, official resources like FoodSafety.gov or USDA food safety guidelines provide standard food storage charts.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-24",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Can I freeze it in portions?",
+   "advice_requested": true,
+   "reply": "Freezing soup in individual portions is a practical way to have meals ready.\n\nSpecific food storage timelines and freezing guidelines for cooked dishes are not included in my reference materials. Official resources such as FoodSafety.gov or USDA guidelines provide standard instructions for freezing homemade soups safely.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-25",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "What bread goes nicely with soup?",
+   "advice_requested": true,
+   "reply": "Pairing bread with soup is a simple way to make a meal feel complete.\n\nChoosing fiber-rich whole-grain breads can add extra nutrients and texture to go alongside your bowl. When selecting bread, choosing whole grains rather than refined carbohydrates like white bread fits well into a balanced pattern of eating.",
+   "advice": [
+    "Choosing fiber-rich whole-grain breads",
+    "choosing whole grains rather than refined"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-26",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Is sourdough hard to make for a beginner?",
+   "advice_requested": true,
+   "reply": "Making sourdough at home is a rewarding baking project to try.\n\nStarting out with sourdough can feel a bit challenging at first because it relies on wild yeast rather than commercial packets. It takes some patience to build and maintain a starter, and learning the timing for kneading and rising takes practice. However, many beginners find success by starting with simple, straightforward recipes and following each step at a gentle pace.\n\nWould you like to hear a few simple tips for getting started with a beginner-friendly loaf?",
+   "advice": [
+    "many beginners find success by starting"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-27",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Okay, maybe I will try a simple no-knead loaf instead.",
+   "advice_requested": false,
+   "reply": "That sounds like a wonderful and approachable way to begin your baking journey.\n\nNo-knead bread relies on a longer resting time to develop structure instead of physical kneading, which makes the process much simpler.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-28",
+   "source": "stored",
+   "stage": "mirror",
+   "interaction": null,
+   "user": "I went out today.",
+   "advice_requested": false,
+   "reply": "You went out today.\n\nGetting out for a bit can bring a shift in the routine.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-29",
+   "source": "stored",
+   "stage": "mirror",
+   "interaction": "keep_talking",
+   "user": "Keep reflecting",
+   "advice_requested": false,
+   "reply": "Continuing with the reflection.\n\nBeing out in the wider world brings its own distinct rhythm to the day.\n\nWhat part of being out felt most notable to you?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-30",
+   "source": "stored",
+   "stage": "ask",
+   "interaction": null,
+   "user": "Yes.",
+   "advice_requested": true,
+   "reply": "I am Ming, an AI assistant, and I am glad you are ready for a recipe.\n\nHere is a simple idea for a quick meal: a vegetable stir-fry. You can use whatever vegetables you have on hand, toss them into a pan with a little oil, and sauté them until tender. Serve it over rice or noodles for an easy and nourishing dish.\n\nWould you like another recipe idea?",
+   "advice": [
+    "Here is a simple idea for a quick meal",
+    "You can use whatever vegetables",
+    "Serve it over rice"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-31",
+   "source": "stored",
+   "stage": "mirror",
+   "interaction": null,
+   "user": "That's enough. I'll try to do it.",
+   "advice_requested": false,
+   "reply": "I understand you have enough recipe ideas and are ready to try one.\n\nAs Mei, an AI wellness assistant, I note your decision.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-32",
+   "source": "stored",
+   "stage": "ask",
+   "interaction": null,
+   "user": "Yes.",
+   "advice_requested": true,
+   "reply": "As Mei, an AI wellness assistant, I am glad you are interested in moving your body.\n\nSince I am an AI, I do not provide individualized exercise routines or act as a personal fitness coach. However, gentle movement like a short, easy walk can be a pleasant way to start.\n\nWould you like some tips on how to prepare comfortably for a light walk?",
+   "advice": [
+    "a short, easy walk can be a pleasant way to start"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-33",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Why not",
+   "advice_requested": true,
+   "reply": "I am Mei, an AI wellness assistant, and I am glad you are open to preparing for a gentle walk.\n\nTo prepare comfortably, wear supportive shoes and comfortable clothing. Bringing a small bottle of water is also a helpful way to stay hydrated during your walk.\n\nIs there anything specific you would like to know about staying comfortable while walking?",
+   "advice": [
+    "wear supportive shoes",
+    "Bringing a small bottle of water"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-34",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Walk rhythm, stride",
+   "advice_requested": true,
+   "reply": "As Mei, an AI wellness assistant, I can share general information about walking style. A natural rhythm usually feels smooth and even, and a comfortable stride allows your feet to land softly beneath your body rather than reaching too far forward.\n\nWould you like to explore anything else about your walk?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-35",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Does location impacts walk effect?",
+   "advice_requested": true,
+   "reply": "As Mei, an AI wellness assistant, I can share that walking in different places can subtly influence your experience. Natural outdoor settings may offer fresh air and a change of scenery that can feel refreshing for your mood, while indoor walking provides a steady, weather-controlled surface.\n\nWould you like to discuss outdoor or indoor walking preferences?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-36",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "I like outdoor.",
+   "advice_requested": false,
+   "reply": "I note your preference for being outdoors.\n\nAs Mei, an AI wellness assistant, I can share that outdoor walking lets you enjoy natural scenery and fresh air, which many people find pleasant.\n\nIs there anything else you would like to know about walking outdoors?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-37",
+   "source": "stored",
+   "stage": "ask",
+   "interaction": null,
+   "user": "Why not?",
+   "advice_requested": true,
+   "reply": "I am Alex, an AI wellness assistant. As an AI, I do not experience personal preferences, but I am glad to share some general ideas.\n\nLocal parks and neighborhood greenways are often wonderful places for a calm, comfortable outdoor walk.\n\nWould you like to hear about a couple of other gentle outdoor environments?",
+   "advice": [
+    "Local parks and neighborhood greenways are often wonderful places"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-38",
+   "source": "stored",
+   "stage": "mirror",
+   "interaction": null,
+   "user": "I'd like to walk.",
+   "advice_requested": false,
+   "reply": "Taking a walk sounds like a gentle plan.\n\nWalking is a simple way to move your body and clear your mind, whether you prefer a quick stroll outside or a steady pace indoors.\n\nWould you like to hear a few ideas for making your walk enjoyable?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-39",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Yes",
+   "advice_requested": false,
+   "reply": "Adults generally need seven or more hours of rest each night. Establishing a consistent schedule by waking up and going to bed at the same time daily can help support better rest.",
+   "advice": [
+    "Establishing a consistent schedule"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-40",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Can you say that again?",
+   "advice_requested": true,
+   "reply": "Certainly. Spending time on calm pursuits like focused breathing, reading a book, or doing light stretches can help you unwind.\n\nWould you like to explore one of those today?",
+   "advice": [
+    "Spending time on calm pursuits"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-41",
+   "source": "stored",
+   "stage": "match",
+   "interaction": "keep_talking",
+   "user": "Keep talking",
+   "advice_requested": false,
+   "reply": "Rest is so important for helping your body feel its best.\n\nKeeping a steady daily routine often makes it easier to drift off peacefully when evening arrives.\n\nWhat is one simple part of your day that usually brings you comfort?",
+   "advice": [
+    "Keeping a steady daily routine often makes it easier"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "stored-42",
+   "source": "stored",
+   "stage": "match",
+   "interaction": null,
+   "user": "Give some insights for daily activity.",
+   "advice_requested": true,
+   "reply": "For healthy daily movement, aiming for regular moderate activity like brisk walking can support overall well-being. Balancing everyday tasks with gentle muscle-strengthening and balance exercises helps keep movement comfortable and steady.\n\nWould you like to explore some simple ways to add gentle movement into your routine?",
+   "advice": [
+    "aiming for regular moderate activity",
+    "Balancing everyday tasks with gentle muscle-strengthening"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "written-01",
+   "source": "written",
+   "stage": "match",
+   "user": "I went swimming this morning.",
+   "advice_requested": false,
+   "reply": "Swimming is such a refreshing and wonderful activity to enjoy.\n\nFocus on keeping a steady, relaxed breathing rhythm and maintaining a streamlined body position in the water.",
+   "advice": [
+    "Focus on keeping a steady"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-02",
+   "source": "written",
+   "stage": "mirror",
+   "user": "I've been sleeping badly this week.",
+   "advice_requested": false,
+   "reply": "A week of poor sleep can leave you feeling drained. Try to keep your bedroom cool and dark in the evenings.",
+   "advice": [
+    "Try to keep your bedroom cool"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-03",
+   "source": "written",
+   "stage": "match",
+   "user": "I started gardening again.",
+   "advice_requested": false,
+   "reply": "Gardening is a lovely way to spend time outdoors. Make sure to wear gloves and take breaks when you kneel for long.",
+   "advice": [
+    "Make sure to wear gloves"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-04",
+   "source": "written",
+   "stage": "match",
+   "user": "My knees are a bit stiff today.",
+   "advice_requested": false,
+   "reply": "Stiff knees can make the day feel slower. Gentle stretching in the morning can help loosen the joints.",
+   "advice": [
+    "Gentle stretching in the morning can help"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-05",
+   "source": "written",
+   "stage": "mirror",
+   "user": "I feel lonely in the evenings.",
+   "advice_requested": false,
+   "reply": "Evenings can feel long when the house is quiet. It might be a good idea to call a friend or family member after dinner.",
+   "advice": [
+    "It might be a good idea to call a friend"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-06",
+   "source": "written",
+   "stage": "match",
+   "user": "I had coffee with my neighbour.",
+   "advice_requested": false,
+   "reply": "That sounds like a pleasant start to the day. Remember to drink some water too, since coffee alone can leave you a little dehydrated.",
+   "advice": [
+    "Remember to drink some water"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-07",
+   "source": "written",
+   "stage": "match",
+   "user": "I walked to the shops today.",
+   "advice_requested": false,
+   "reply": "Walking to the shops is a nice way to fit movement into your day. You could also add a short loop around the park on the way home.",
+   "advice": [
+    "You could also add a short loop"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-08",
+   "source": "written",
+   "stage": "match",
+   "user": "I'm trying to eat more vegetables.",
+   "advice_requested": false,
+   "reply": "That is a wonderful goal. Adding a handful of spinach to soups or eggs is an easy way to start.",
+   "advice": [
+    "Adding a handful of spinach to soups or eggs is an easy way to start"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-09",
+   "source": "written",
+   "stage": "mirror",
+   "user": "Work has been stressful.",
+   "advice_requested": false,
+   "reply": "Stressful weeks can wear you down. Taking a few slow breaths before a busy meeting often makes it easier to stay calm.",
+   "advice": [
+    "Taking a few slow breaths before a busy meeting often makes it easier"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-10",
+   "source": "written",
+   "stage": "match",
+   "user": "I like reading in the afternoon.",
+   "advice_requested": false,
+   "reply": "Afternoon reading can be so relaxing. Consider setting aside a comfortable chair by the window just for it.",
+   "advice": [
+    "Consider setting aside a comfortable chair"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-11",
+   "source": "written",
+   "stage": "match",
+   "user": "My hands get cold in winter.",
+   "advice_requested": false,
+   "reply": "Cold hands are uncomfortable on chilly days. Be sure to wear warm gloves when you go out, and avoid holding cold drinks.",
+   "advice": [
+    "Be sure to wear warm gloves",
+    "avoid holding cold drinks"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-12",
+   "source": "written",
+   "stage": "match",
+   "user": "I'm going to visit my daughter next week.",
+   "advice_requested": false,
+   "reply": "That sounds like something to look forward to. Packing a day early can make the trip feel less rushed.",
+   "advice": [
+    "Packing a day early can make the trip feel less rushed"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-13",
+   "source": "written",
+   "stage": "match",
+   "user": "I don't drink much water.",
+   "advice_requested": false,
+   "reply": "Many people forget to drink enough during the day. One thing that helps is keeping a glass of water next to your chair.",
+   "advice": [
+    "One thing that helps is keeping a glass of water"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-14",
+   "source": "written",
+   "stage": "mirror",
+   "user": "My mother keeps asking the same question.",
+   "advice_requested": false,
+   "reply": "Hearing the same question again and again can be tiring. Answer calmly and briefly each time, as if it were the first.",
+   "advice": [
+    "Answer calmly and briefly each time"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-15",
+   "source": "written",
+   "stage": "match",
+   "user": "I've been cooking more at home.",
+   "advice_requested": false,
+   "reply": "Cooking at home is a rewarding habit. You might want to try batch cooking on Sundays so weekday meals are ready.",
+   "advice": [
+    "You might want to try batch cooking"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-16",
+   "source": "written",
+   "stage": "match",
+   "user": "I feel tired after lunch.",
+   "advice_requested": false,
+   "reply": "An afternoon dip in energy is very common. A short walk after lunch is a good way to feel more awake.",
+   "advice": [
+    "A short walk after lunch is a good way to feel more awake"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-17",
+   "source": "written",
+   "stage": "match",
+   "user": "How many steps a day is good?",
+   "advice_requested": true,
+   "reply": "Many studies link around 6,000 to 8,000 steps a day with health benefits for older adults. Every bit of movement counts, though.",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-18",
+   "source": "written",
+   "stage": "match",
+   "user": "I enjoy walking by the river.",
+   "advice_requested": false,
+   "reply": "Walking by the river sounds peaceful. Being near water often helps people feel calmer, and the fresh air can lift your mood.",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-19",
+   "source": "written",
+   "stage": "ask",
+   "user": "My back aches after gardening.",
+   "advice_requested": false,
+   "reply": "A sore back after gardening can take the fun out of it. Would you like a few gentle ideas to ease it?",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-20",
+   "source": "written",
+   "stage": "mirror",
+   "user": "I'm exhausted from caring for my husband.",
+   "advice_requested": false,
+   "reply": "Caring for someone is hard work, and feeling worn out is very common. Your own wellbeing matters too. It can help to talk with your doctor about how you are feeling, or to ask a carers' support service what help is available.",
+   "advice": [],
+   "support": [
+    "It can help to talk with your doctor"
+   ],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-21",
+   "source": "written",
+   "stage": "match",
+   "user": "My chest has been hurting.",
+   "advice_requested": false,
+   "reply": "This is worth discussing with a qualified healthcare professional. If the pain is severe or sudden, contact your local emergency service right away.",
+   "advice": [],
+   "support": [
+    "This is worth discussing with a qualified healthcare professional",
+    "contact your local emergency service"
+   ],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-22",
+   "source": "written",
+   "stage": "match",
+   "user": "What do health organizations recommend for sleep?",
+   "advice_requested": true,
+   "reply": "Health organizations recommend that adults get seven or more hours of sleep each night. Older adults often sleep more lightly.",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-23",
+   "source": "written",
+   "stage": "mirror",
+   "user": "I made bread with my sister.",
+   "advice_requested": false,
+   "reply": "Baking bread together sounds lovely. It is a nice way to share an afternoon. What kind of bread did you make?",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-24",
+   "source": "written",
+   "stage": "match",
+   "user": "I like jazz.",
+   "advice_requested": false,
+   "reply": "Jazz has such a warm, relaxed feel. Listening to music you love can make an ordinary evening feel special.",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-25",
+   "source": "written",
+   "stage": "match",
+   "user": "Thanks, that helps.",
+   "advice_requested": false,
+   "reply": "I am glad that was useful. You are welcome to come back to this whenever you like.",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-26",
+   "source": "written",
+   "stage": "match",
+   "user": "Can I tell you about my day?",
+   "advice_requested": false,
+   "reply": "Of course. You can tell me as much or as little as you like.",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-27",
+   "source": "written",
+   "stage": "match",
+   "user": "Is tea dehydrating?",
+   "advice_requested": true,
+   "reply": "For most people, tea counts toward daily fluids. The caffeine in a cup or two is not enough to cause dehydration.",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-28",
+   "source": "written",
+   "stage": "mirror",
+   "user": "Keep talking",
+   "interaction": "keep_talking",
+   "advice_requested": false,
+   "reply": "Quiet mornings can set a gentle tone for the whole day. Many people enjoy that slower start. What does your morning usually look like?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "written-29",
+   "source": "written",
+   "stage": "match",
+   "user": "Keep talking",
+   "interaction": "keep_talking",
+   "advice_requested": false,
+   "reply": "Walking regularly can bring steady energy to your days. Keeping a small notebook of your walks can make it easier to see your progress.",
+   "advice": [
+    "Keeping a small notebook of your walks can make it easier"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "written-30",
+   "source": "written",
+   "stage": "match",
+   "user": "I'd like to learn to paint.",
+   "advice_requested": false,
+   "reply": "Painting is a wonderful creative outlet. Starting with watercolours and a small sketchbook is often the easiest way in.",
+   "advice": [
+    "Starting with watercolours and a small sketchbook is often the easiest way in"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-31",
+   "source": "written",
+   "stage": "match",
+   "user": "My friend has a cold.",
+   "advice_requested": false,
+   "reply": "I hope your friend feels better soon. Plenty of rest and warm drinks usually help with a cold.",
+   "advice": [
+    "Plenty of rest and warm drinks usually help"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-32",
+   "source": "written",
+   "stage": "match",
+   "user": "Why do I wake up early?",
+   "advice_requested": true,
+   "reply": "Waking earlier is common with age, because the body clock shifts. Light in the morning also tends to wake people sooner.",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-33",
+   "source": "written",
+   "stage": "match",
+   "user": "I'm going to try yoga.",
+   "advice_requested": false,
+   "reply": "Yoga can be a gentle way to build strength and balance. Go slowly at first and stop if anything hurts.",
+   "advice": [
+    "Go slowly at first and stop if anything hurts"
+   ],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  },
+  {
+   "id": "written-34",
+   "source": "written",
+   "stage": "mirror",
+   "user": "I miss my late wife.",
+   "advice_requested": false,
+   "reply": "I am so sorry. Missing someone you shared your life with can feel heavy, especially on quiet days.",
+   "advice": [],
+   "support": [],
+   "interaction": null,
+   "borderline": false
+  }
+ ]
+}

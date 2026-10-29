@@ -111,6 +111,37 @@ class MemoryUpdateRequest(BaseModel):
     value: str = Field(min_length=1, max_length=500)
 
 
+# What a user can add by hand. Temporary context needs an expiry and a
+# rejected suggestion comes from a conversation, so neither is offered.
+ADDABLE_MEMORY_TYPES = (
+    MemoryType.STABLE_PREFERENCE,
+    MemoryType.ROUTINE,
+    MemoryType.INTEREST,
+    MemoryType.GOAL,
+    MemoryType.ACCESSIBILITY_NEED,
+    MemoryType.AVOIDED_TOPIC,
+)
+
+
+class MemoryAddRequest(BaseModel):
+    value: str = Field(min_length=1, max_length=200)
+    memory_type: MemoryType = MemoryType.STABLE_PREFERENCE
+    subject: MemorySubject = MemorySubject.SELF
+
+    @model_validator(mode="after")
+    def _addable(self) -> "MemoryAddRequest":
+        if not self.value.strip():
+            raise ValueError("Please write what to remember.")
+        if self.memory_type not in ADDABLE_MEMORY_TYPES:
+            raise ValueError("This kind of memory cannot be added by hand.")
+        if (
+            self.subject == MemorySubject.CARE_RECIPIENT
+            and self.memory_type in (MemoryType.GOAL,)
+        ):
+            raise ValueError("A goal is yours, not the person you care for.")
+        return self
+
+
 class MemorySettingsRequest(BaseModel):
     # Omitted settings are left unchanged.
     memory_enabled: bool | None = None

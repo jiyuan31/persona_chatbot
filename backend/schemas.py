@@ -69,8 +69,12 @@ class ConversationStartRequest(BaseModel):
 
 class ConversationSummary(BaseModel):
     id: str
+    # None until the user renames the conversation; the interface shows a
+    # neutral label instead. Titles are never made from message text.
     title: str | None
-    preview: str | None
+    # Always None: message text is not shown in conversation lists, which
+    # anyone near the screen can see. Kept so older clients still parse.
+    preview: str | None = None
     updated_at: datetime
     message_count: int
     # Additive fields (the Chainlit client ignores them).
@@ -83,6 +87,13 @@ class ConversationSummary(BaseModel):
     session_type: Literal["talk", "journal", "information", "plan"] = "talk"
     # "care": started with "Help caring for someone" (caregiver mode).
     focus: Literal["self", "care"] = "self"
+    # The saved Journal summary the user chose to use as context, if any.
+    context_entry: "ContextEntry | None" = None
+
+
+class ContextEntry(BaseModel):
+    id: str
+    title: str | None
 
 
 class ConversationHistoryResponse(BaseModel):
@@ -125,6 +136,8 @@ class ConversationCreateRequest(BaseModel):
     focus: Literal["self", "care"] = "self"
     # When set, the assistant's greeting is saved as the first message.
     greeting: GreetingOptions | None = None
+    # A saved Journal summary to use as context (the user's choice).
+    context_entry_id: str | None = Field(default=None, min_length=1, max_length=36)
 
 
 class GreetingPreview(BaseModel):
@@ -139,11 +152,13 @@ class ConversationCreatedResponse(ConversationSummary):
 class ConversationUpdateRequest(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     status: Literal["active", "archived"] | None = None
+    # Stop using the saved Journal summary as context.
+    clear_context: bool = False
 
     @model_validator(mode="after")
     def require_change(self):
-        if self.title is None and self.status is None:
-            raise ValueError("Provide a title or a status.")
+        if self.title is None and self.status is None and not self.clear_context:
+            raise ValueError("Provide a title, a status or clear_context.")
         if self.title is not None and not self.title.strip():
             raise ValueError("Please enter a title.")
         return self
@@ -159,6 +174,11 @@ class ChatResponse(BaseModel):
     suggestions: list[dict[str, Any]] = Field(default_factory=list)
     activity: ActivityCard | None = None
     memory_candidates: list[MemoryCandidateResponse] = Field(
+        default_factory=list
+    )
+    # Saved this turn because the user asked ("Can you remember that...?");
+    # shown with an Undo, not as an offer.
+    saved_memories: list[MemoryCandidateResponse] = Field(
         default_factory=list
     )
     # Approved sources the reply relied on, resolved server-side from the
@@ -192,6 +212,8 @@ class ChatResponse(BaseModel):
     affect: str | None = None
     caregiver_strain: bool = False
     support_nudge: str | None = None
+    # "caregiver" or "wellbeing" (low mood, any user) when support was raised.
+    support_kind: str | None = None
     # How support was raised ("offer" asks first, "inline" suggests), and
     # whether the user said yes to an earlier offer (gmmar/caregiving.py).
     support_form: str | None = None

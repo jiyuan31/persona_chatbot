@@ -1,6 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+/** The visible area the menu must fit in: the nearest scrolling ancestor, or the window. */
+function visibleArea(el: HTMLElement): { top: number; bottom: number } {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden") {
+      const r = node.getBoundingClientRect();
+      return { top: Math.max(r.top, 0), bottom: Math.min(r.bottom, window.innerHeight) };
+    }
+  }
+  return { top: 0, bottom: window.innerHeight };
+}
 
 type Props = {
   title: string;
@@ -12,8 +24,22 @@ type Props = {
 /** "Options for {title}" button with Rename / Archive / Delete. Escape closes it. */
 export function ConversationMenu({ title, onRename, onArchive, onDelete }: Props) {
   const [open, setOpen] = useState(false);
+  // Near the bottom of the list the menu opens upward, so all of it shows
+  // without scrolling.
+  const [upward, setUpward] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !menu.current || !button.current) return;
+    const area = visibleArea(wrap.current ?? button.current);
+    const b = button.current.getBoundingClientRect();
+    const height = menu.current.offsetHeight;
+    const roomBelow = area.bottom - b.bottom;
+    const roomAbove = b.top - area.top;
+    setUpward(roomBelow < height + 8 && roomAbove > roomBelow);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -53,7 +79,7 @@ export function ConversationMenu({ title, onRename, onArchive, onDelete }: Props
         <span aria-hidden="true">⋯</span>
       </button>
       {open && (
-        <div className="menu" role="menu">
+        <div ref={menu} className={upward ? "menu menu-up" : "menu"} role="menu">
           <button role="menuitem" onClick={choose(onRename)} autoFocus>
             Rename
           </button>

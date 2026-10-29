@@ -136,10 +136,21 @@ def reply_asks_question(text: str) -> bool:
     return "?" in text
 
 
-# "Would you like a few gentle ideas…?", "Shall I share some tips?"
+# "Would you like a few gentle ideas…?", "Shall I share some tips?", and
+# offers of something concrete ("Would you like to hear about a couple of
+# gentle stretches?"). "Would you like to talk about…?" offers no advice.
 _OFFER_QUESTION = re.compile(
     r"\b(would you like|do you want|would it help|shall i|should i|can i|could i|may i)\b"
-    r"[^?]*\b(ideas?|tips?|suggestions?|ways|options|advice|strategies|things (?:you|to) (?:could )?try)\b[^?]*\?",
+    r"[^?]*\b(ideas?|tips?|suggestions?|ways|options?|advice|strategies|things (?:you|to) (?:could )?try|"
+    r"routines?|stretch(?:es)?|exercises?|activit(?:y|ies)|recipes?|movements?|steps|"
+    r"techniques?|practices|habits|help|walk you through)\b[^?]*\?",
+    re.IGNORECASE,
+)
+
+# A whole message that only says yes ("Yes please", "Why not?", "Sure!").
+_PLAIN_YES = re.compile(
+    r"^\s*(?:yes|yeah|yep|sure|ok(?:ay)?|why not|please do|go ahead|i would|i'd like that|"
+    r"that would be (?:nice|great|helpful))(?:[\s,]+(?:please|thanks|thank you))*\s*[.!?]*\s*$",
     re.IGNORECASE,
 )
 
@@ -148,6 +159,11 @@ def offers_suggestions(text: str) -> bool:
     """Whether a reply ends by offering suggestions, i.e. asks permission to advise."""
     questions = [part.strip() for part in SENTENCE.findall(text) if part.strip().endswith("?")]
     return bool(questions) and bool(_OFFER_QUESTION.search(questions[-1]))
+
+
+def is_plain_yes(message: str) -> bool:
+    """Whether the message is nothing but a yes."""
+    return bool(_PLAIN_YES.match(message.replace("’", "'")))
 
 
 def recent_assistant_questions(recent_history: list[dict], window: int) -> int:
@@ -216,6 +232,71 @@ def stage_without_question(stage: GMMARStage, analysis: TurnAnalysis) -> GMMARSt
     if analysis.intent == UserIntent.EMOTIONAL_DISCLOSURE or analysis.affect in EMOTIONAL_AFFECTS:
         return GMMARStage.MIRROR
     return GMMARStage.MATCH
+
+
+# "I can't set up my email, it's driving me mad": an upset user gets
+# Mirror, with no unasked-for advice, and the reply often ended with
+# sympathy only, leaving no way forward for a problem they want solved.
+# The same happens to a calm user whose Ask ("Would you like some ideas?")
+# is turned into Match because no question is allowed. Such a reply now
+# offers help without giving it yet: as its one question when a question is
+# allowed (a "yes" then leads to Recommend), otherwise as one sentence.
+class HelpOffer(str, Enum):
+    NONE = "none"
+    QUESTION = "question"
+    STATEMENT = "statement"
+
+
+HELP_OFFER_INSTRUCTIONS = {
+    HelpOffer.QUESTION: """
+OFFER TO HELP
+The user is stuck on a practical problem. After responding to what they
+said (and how they feel), use this turn's one question to ask gently, in
+your own words, whether they would like some help with it, for example
+"Would you like some help with it?". Put it in the `question` field. Do
+not give the steps or any suggestions yet.
+""",
+    HelpOffer.STATEMENT: """
+OFFER TO HELP
+The user is stuck on a practical problem. After responding to what they
+said (and how they feel), end with one short, warm sentence, in your own
+words and fitting the problem, saying you are glad to help with it
+whenever they would like. It is a statement, not a question. Do not give
+the steps or any suggestions yet.
+""",
+}
+
+# The user asked not to be steered (venting, "not now", "Pause here").
+_NO_STEERING_REASONS = {"blocked:venting", "blocked:refusal", "blocked:pause"}
+
+
+def plan_help_offer(
+    *,
+    analysis: TurnAnalysis,
+    stage: GMMARStage,
+    policy: QuestionPolicy,
+    journaling: bool = False,
+    wanted_to_ask: bool = False,
+    interaction: "Interaction | None" = None,
+) -> HelpOffer:
+    """How this reply should offer help, if at all (see HELP_OFFER_INSTRUCTIONS).
+
+    ``wanted_to_ask``: the stage was Ask, turned into Match or Mirror only
+    because no question is allowed.
+    """
+    if (
+        journaling
+        or interaction == Interaction.KEEP_TALKING  # "carry on", not "help me"
+        or policy.reason in _NO_STEERING_REASONS
+        or analysis.explicitly_requests_advice
+        or not (analysis.has_practical_problem or analysis.could_use_suggestions)
+    ):
+        return HelpOffer.NONE
+    if stage == GMMARStage.MIRROR and policy.allowed:
+        return HelpOffer.QUESTION
+    if (stage == GMMARStage.MIRROR or wanted_to_ask) and not policy.allowed:
+        return HelpOffer.STATEMENT
+    return HelpOffer.NONE
 
 
 def initiative_instruction(

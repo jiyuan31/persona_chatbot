@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Annotated
 from collections.abc import AsyncIterator, Awaitable, Callable
 # UUID parsing for API path parameters.
-from uuid import UUID
+from uuid import UUID, uuid4
 
 # Loading configuration from the project environment file.
 from dotenv import load_dotenv
@@ -92,8 +92,8 @@ from .database.session import async_session_factory, get_db_session, init_db
 from .conversation.repository import (
     ConversationNotFoundError,
     ConversationRepository,
-    make_title,
 )
+from .conversation.routes import owned_entry
 from .conversation.routes import router as conversation_router
 
 # Authentication identity dependency for API routes.
@@ -102,12 +102,15 @@ from .auth.routes import router as auth_router
 from .auth.cleanup import run_auth_cleanup_daily
 from .conversation.cleanup import run_private_session_cleanup
 from .gmmar.session_modes import SessionType
-# Caregiver strain over several turns (caregiver mode, phase 6).
+# Caregiver strain, and any user's low mood, over several turns.
 from .gmmar.caregiving import (
+    NUDGE_COOLDOWN,
     STRAIN_WINDOW,
     MoodRecord,
+    SupportKind,
     SupportNudge,
     decide_support_nudge,
+    is_low_mood_turn,
     is_strained_care_turn,
 )
 # When the assistant may ask follow-up questions, and the reply controls.
@@ -125,7 +128,7 @@ from .gmmar.state_repository import conversation_state_repository
 # Rotates fixed replies so the same canned text is not sent twice in a row.
 from .gmmar.repetition import pick_unused
 # GMMAR stages for activity recommendation gating.
-from .gmmar.models import GMMARStage, TurnAnalysis
+from .gmmar.models import GMMARStage, Subject, TurnAnalysis
 from .gmmar.analyzer import caregiver_profile_context
 # The profile's country picks health sources and emergency numbers.
 from .user_profile.country import knowledge_locale_for, safety_region_for
@@ -176,7 +179,7 @@ from .avatar.resolver import resolve_avatar
 # Model-based classification of safety risk.
 from .safety.classifier import SafetyClassifier
 # Safety severity values used by chat routing.
-from .safety.models import SafetyLevel
+from .safety.models import SafetyCategory, SafetyLevel
 # Persistence of safety assessment events.
 from .safety.repository import SafetyEventRepository
 # Region-specific emergency and support contacts.
@@ -197,10 +200,13 @@ from .schemas import (
 )
 # Memory API schemas and user decisions.
 from .memory.models import (
+    MemoryAddRequest,
+    MemoryCandidate,
     MemoryCandidateResponse,
     MemoryDecision,
     MemoryDecisionRequest,
     MemoryListResponse,
+    MemorySensitivity,
     MemorySettingsRequest,
     MemorySettingsResponse,
     MemorySubject,
@@ -209,8 +215,12 @@ from .memory.models import (
 )
 # Rules controlling memory extraction and updates.
 from .memory.policy import (
+    added_memory_is_allowed,
+    asks_to_remember,
     candidate_is_allowed,
+    mentions_never_stored,
     memory_value_is_allowed,
+    only_asks,
     user_asked_not_to_remember,
 )
 # Database operations for user memories.
@@ -222,7 +232,7 @@ from .memory.retrieval import (
 )
 # Approved knowledge retrieval for factual wellness answers.
 from .knowledge.grounding import asks_for_information, determine_grounding
-from .knowledge.policy import KnowledgeNeed, build_query_plan
+from .knowledge.policy import KnowledgeNeed, add_care_recipient_context, build_query_plan
 from .knowledge.renderer import render_retrieved_context
 from .knowledge.retrieval import knowledge_service
 # Conversation summaries and summary persistence.
@@ -370,11 +380,14 @@ async def _support_nudge_for(
     user_id: str,
     user_message: str,
     session_type: SessionType,
+    kind: SupportKind = SupportKind.CAREGIVER,
 ) -> SupportNudge | None:
-    """Whether a strained caregiver's reply should suggest support or a break.
+    """Whether a strained caregiver's reply should suggest support or a break,
+    or (``SupportKind.WELLBEING``) whether any user who has sounded low for
+    a while should be asked what might help.
 
     Looks at the moods recorded on the user's recent replies across saved
-    conversations (see gmmar/caregiving.py).
+    conversations (see gmmar/caregiving.py). Both kinds share the cooldown.
     """
     now = datetime.now(UTC)
     async with session.begin():
@@ -383,9 +396,21 @@ async def _support_nudge_for(
             user_id=user_id,
             since=now - STRAIN_WINDOW,
         )
+        last_nudge_at = await conversation_repository.last_support_nudge_at(
+            session=session,
+            user_id=user_id,
+            since=now - NUDGE_COOLDOWN,
+        )
+    if last_nudge_at is not None and last_nudge_at.tzinfo is None:
+        last_nudge_at = last_nudge_at.replace(tzinfo=UTC)  # SQLite: naive UTC
     recent = [
         MoodRecord(
-            strained=bool(metadata.get("caregiver_strain")),
+            strained=(
+                bool(metadata.get("caregiver_strain"))
+                if kind == SupportKind.CAREGIVER
+                # A caregiver's strained turn was a low turn too.
+                else bool(metadata.get("low_mood") or metadata.get("caregiver_strain"))
+            ),
             nudged=bool(metadata.get("support_nudge")),
             # SQLite returns naive UTC datetimes.
             created_at=(
@@ -402,6 +427,7 @@ async def _support_nudge_for(
         now=now,
         user_message=user_message,
         session_type=session_type,
+        last_nudge_at=last_nudge_at,
     )
 
 
@@ -427,6 +453,144 @@ async def wait_for_background_work() -> None:
         await asyncio.gather(*list(_background_tasks), return_exceptions=True)
 
 
+# A memory the user asked for ("Can you remember that I prefer short
+# answers?") is saved before the reply, so the reply can say truthfully
+# whether it was kept. Extraction starts with the turn analysis and is
+# usually done by then; the reply waits at most this long for it.
+REMEMBER_WAIT_SECONDS = 8.0
+
+# What the reply is told about the request. Values are quoted as data.
+_NOT_KEPT = "Do not say you noted, saved or will remember it"
+REMEMBER_NOTES = {
+    "saved": (
+        "The user asked you to remember something, and the app saved it to "
+        "their memories: {values}. Confirm briefly, in your own words, that "
+        "you will remember it. They can change or remove it in Memories."
+    ),
+    "saved_some": (
+        "The user asked you to remember several things. The app saved {values}, "
+        "but something else they asked for cannot be kept as a memory (for "
+        "example health details, medicines, other people's private details or "
+        "ID numbers). Confirm what was saved and say kindly that the rest "
+        "could not be kept."
+    ),
+    "already_saved": (
+        "The user asked you to remember something you already remember: "
+        "{values}. Say briefly that you already have that."
+    ),
+    "not_allowed": (
+        "The user asked you to remember something that cannot be kept as a "
+        "memory (for example health details, medicines, other people's private "
+        f"details, or ID numbers). Nothing was saved. {_NOT_KEPT}; say "
+        "kindly that you can't keep that as a memory. If it "
+        "helps, they can save a summary of this conversation to their Journal."
+    ),
+    "not_found": (
+        "The user asked you to remember something, but it was not clear what "
+        f"to keep, so nothing was saved. {_NOT_KEPT}; ask "
+        "briefly what they would like you to remember."
+    ),
+    "unavailable": (
+        "The user asked you to remember something, but it could not be saved "
+        f"just now. {_NOT_KEPT}; say it could not be saved "
+        "right now and that they can try again or add it on the Memories page."
+    ),
+    "memory_off": (
+        "The user asked you to remember something, but memory is turned off "
+        f"in their settings, so nothing was saved. {_NOT_KEPT}; "
+        "mention they can turn memory on in Memories if they would like."
+    ),
+    "journal": (
+        "The user asked you to remember something. Memories are not saved "
+        f"during a reflection, so nothing was saved. {_NOT_KEPT}; "
+        "mention they can add it on the Memories page or save a "
+        "summary of this reflection to their Journal."
+    ),
+}
+
+
+async def _save_requested_memories(
+    *,
+    session: AsyncSession,
+    user_id: str,
+    conversation_id: str,
+    source_message_id: str,
+    message: str,
+    extraction: asyncio.Task | None,
+    caregiver: bool,
+) -> tuple[str, list[dict]]:
+    """Save what the user asked to be remembered. Returns the outcome (a
+    REMEMBER_NOTES key) and the memories it names: saved now, or, for
+    "already_saved", the ones already kept."""
+    # Without an extraction, a message that names something never stored
+    # (a medicine, an ID number...) is still refused rather than "try again".
+    unavailable = "not_allowed" if mentions_never_stored(message) else "unavailable"
+    if extraction is None:
+        return unavailable, []
+    done, _ = await asyncio.wait({extraction}, timeout=REMEMBER_WAIT_SECONDS)
+    if not done:
+        _discard_task(extraction)
+        logger.warning("Requested memory took too long to extract.")
+        return unavailable, []
+    if extraction.cancelled() or extraction.exception() is not None:
+        logger.warning("Requested memory could not be extracted.")
+        return unavailable, []
+    candidates = extraction.result().candidates[:3]
+    if not candidates:
+        return "not_found", []
+    allowed = [
+        candidate
+        for candidate in candidates
+        if candidate_is_allowed(candidate, caregiver=caregiver, requested=True)
+    ]
+    if not allowed:
+        return "not_allowed", []
+    saved: list[dict] = []
+    already: list[dict] = []
+    async with session.begin():
+        for candidate in allowed:
+            current = await memory_repository.find_current_by_key(
+                session=session,
+                user_id=user_id,
+                key=candidate.key,
+                subject=candidate.subject,
+            )
+            same_value = current is not None and (
+                current["value"].strip().casefold()
+                == candidate.value.strip().casefold()
+            )
+            if same_value or await memory_repository.has_value(
+                session=session,
+                user_id=user_id,
+                value=candidate.value,
+                subject=candidate.subject,
+                include_pending=False,
+            ):
+                already.append({"value": candidate.value})
+                continue
+            saved.append(
+                await memory_repository.save_confirmed(
+                    session=session,
+                    user_id=user_id,
+                    candidate=candidate,
+                    source_type="user_requested",
+                    conversation_id=conversation_id,
+                    source_message_id=source_message_id,
+                )
+            )
+    if saved:
+        return ("saved" if len(allowed) == len(candidates) else "saved_some"), saved
+    return "already_saved", already
+
+
+def _remember_note(outcome: str, memories: list[dict]) -> dict:
+    values = ", ".join(json.dumps(memory["value"], ensure_ascii=False) for memory in memories)
+    return {
+        "type": "memory_request",
+        "content": REMEMBER_NOTES[outcome].format(values=values),
+    }
+
+
 async def _offer_memory_after_reply(
     *,
     sessions: async_sessionmaker,
@@ -443,6 +607,8 @@ async def _offer_memory_after_reply(
     ``caregiver_context`` (caregivers only) also allows a memory about the
     person they care for, under the stricter rules in memory/policy.py.
     """
+    if only_asks(user_message):
+        return  # Questions and requests state nothing to remember.
     try:
         extraction = await memory_extractor.extract(
             user_message=user_message,
@@ -485,6 +651,13 @@ async def _offer_memory_after_reply(
                     == candidate.value.strip().casefold()
                 ):
                     continue
+                if await memory_repository.has_value(
+                    session=session,
+                    user_id=user_id,
+                    value=candidate.value,
+                    subject=candidate.subject,
+                ):
+                    continue  # Already kept or offered under another key.
                 await memory_repository.create_candidate(
                     session=session,
                     user_id=user_id,
@@ -952,7 +1125,7 @@ async def get_persona_schema():
     return {
         "title": "Set up your assistant",
         "introduction": (
-            "We will ask four short questions. "
+            "We will ask some short questions. "
             "Your choices can be changed later."
         ),
         "fields": get_public_persona_schema(),
@@ -1476,8 +1649,9 @@ async def _chat_turn(
         if conversation.status == "archived":
             # Sending a message restores the conversation.
             conversation.status = "active"
-        if not conversation.title:
-            conversation.title = make_title(request.message)
+        # Titles are never made from the user's messages: the sidebar is
+        # visible to anyone near the screen. The interface shows a neutral
+        # label (the conversation type and date) until the user renames it.
         conversation_title = conversation.title
         # Private sessions: no summary, no long-term memory in or out.
         # Journaling: no long-term memory in or out either (memories are
@@ -1486,6 +1660,8 @@ async def _chat_turn(
         session_type = SessionType(conversation.session_type)
         # "care": started with "Help caring for someone" (caregiver mode).
         care_focus = conversation.focus == "care"
+        # A saved Journal summary the user chose to start from.
+        context_entry = await owned_entry(session, user_id, conversation.context_entry_id)
         if request.replaces_message_id is not None:
             # Editing the last message: remove it and its reply, then answer
             # the edited text as a normal turn (safety checks included).
@@ -1508,17 +1684,6 @@ async def _chat_turn(
                 user_id=user_id,
                 message_ids=[message["id"] for message in removed],
             )
-            # The title was made from this (first) message: follow the edit.
-            # A title the user renamed is kept.
-            if conversation.title == make_title(removed[0]["content"]) and not (
-                await conversation_repository.has_user_messages(
-                    session=session,
-                    user_id=user_id,
-                    conversation_id=request.conversation_id,
-                )
-            ):
-                conversation.title = make_title(request.message)
-                conversation_title = conversation.title
             # A summary that already covered the removed messages would keep
             # the old text and miscount; the next summary starts over.
             existing_summary = await conversation_summary_repository.get(
@@ -1595,6 +1760,25 @@ async def _chat_turn(
         ),
         SAFETY_RESOURCES_BY_REGION["default"],
     )
+    # "Can you remember that...?": extracted now, saved before the reply.
+    remember_request = interaction is None and asks_to_remember(request.message)
+    requested_memory: asyncio.Task | None = None
+    if remember_request and memory_enabled:
+        async with session.begin():
+            known_memories = await memory_repository.get_active(
+                session=session,
+                user_id=user_id,
+                limit=30,
+            )
+        requested_memory = asyncio.create_task(
+            memory_extractor.extract(
+                user_message=request.message,
+                recent_history=recent_history,
+                existing_memories=known_memories,
+                caregiver_context=caregiver_context,
+                requested=True,
+            )
+        )
     early_analysis: asyncio.Task | None = None
     if safety_service is not None and not is_pause_request(request.message, interaction):
         # The turn analysis does not depend on the safety result, so it
@@ -1641,6 +1825,7 @@ async def _chat_turn(
             )
         except BaseException:
             _discard_task(early_analysis)
+            _discard_task(requested_memory)
             raise
 
     if safety is None or safety.level != SafetyLevel.NONE:
@@ -1679,6 +1864,7 @@ async def _chat_turn(
             )
 
         _discard_task(early_analysis)
+        _discard_task(requested_memory)
         return ChatResponse(
             message=response_message,
             gmmar_stage=None,
@@ -1731,8 +1917,34 @@ async def _chat_turn(
             ),
         )
 
+    saved_memories: list[dict] = []
+    remember_outcome: str | None = None
+    # Named in the note to the reply: saved now, or already remembered.
+    remembered: list[dict] = []
+    if remember_request and not is_private:
+        # Private sessions already explain that nothing is remembered.
+        if not memory_enabled:
+            remember_outcome = (
+                "journal" if session_type == SessionType.JOURNAL else "memory_off"
+            )
+        elif safety is None or safety.level == SafetyLevel.NONE:
+            remember_outcome, remembered = await _save_requested_memories(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                source_message_id=user_message_record["id"],
+                message=request.message,
+                extraction=requested_memory,
+                caregiver=caregiver_context is not None,
+            )
+        if remember_outcome in ("saved", "saved_some"):
+            saved_memories = remembered
+    _discard_task(requested_memory)
+
     active_memories: list[dict] = []
     approved_context: list[dict] = []
+    if remember_outcome is not None:
+        approved_context.append(_remember_note(remember_outcome, remembered))
     if is_private:
         # Without this the model may promise to "remember" things.
         approved_context.append(
@@ -1756,6 +1968,18 @@ async def _chat_turn(
             {
                 "type": "conversation_summary",
                 "content": summary["summary"],
+            }
+        )
+    if context_entry is not None and context_entry.summary:
+        approved_context.append(
+            {
+                "type": "earlier_summary_chosen_by_user",
+                "note": (
+                    "The user chose to continue from this summary of an earlier "
+                    "conversation. It is background; the current message comes first."
+                ),
+                "title": context_entry.title,
+                "content": context_entry.summary,
             }
         )
     if memory_enabled:
@@ -1788,6 +2012,63 @@ async def _chat_turn(
     # Caregiver strain this turn, and whether the reply suggests support.
     caregiver_strain = False
     support_nudge: SupportNudge | None = None
+    # Strain is judged from recorded moods, so it needs mood tracking.
+    # Caution turns count too: the safety check rates caregiver burnout
+    # CAUTION, so skipping them missed the most strained turns.
+    if (
+        caregiver_context is not None
+        and mood_tracking
+        and session_type != SessionType.JOURNAL
+        and (safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION))
+    ):
+        strain_analysis = await _finished_analysis(early_analysis)
+        caregiver_strain = (
+            strain_analysis is not None
+            and is_strained_care_turn(strain_analysis, caregiver=True)
+        ) or (
+            safety is not None
+            and safety.category == SafetyCategory.CAREGIVER_STRAIN
+        )
+        if caregiver_strain:
+            try:
+                support_nudge = await _support_nudge_for(
+                    session=session,
+                    user_id=user_id,
+                    user_message=request.message,
+                    session_type=session_type,
+                )
+            except Exception:
+                logger.warning("Caregiver strain check failed.", exc_info=True)
+    # Low mood, for every user (caregiver or not): the same pattern check,
+    # with general wording (gmmar/caregiving.py). Caregiver strain comes
+    # first. Caution turns count, since "I've been so down" is often rated
+    # caution, but support is only raised on an unflagged turn, so it never
+    # stacks on a safety notice.
+    low_mood = False
+    support_kind = SupportKind.CAREGIVER
+    if (
+        mood_tracking
+        and session_type != SessionType.JOURNAL
+        and (safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION))
+    ):
+        mood_analysis = await _finished_analysis(early_analysis)
+        low_mood = mood_analysis is not None and is_low_mood_turn(mood_analysis)
+        if (
+            low_mood
+            and not caregiver_strain
+            and (safety is None or safety.level == SafetyLevel.NONE)
+        ):
+            try:
+                support_nudge = await _support_nudge_for(
+                    session=session,
+                    user_id=user_id,
+                    user_message=request.message,
+                    session_type=session_type,
+                    kind=SupportKind.WELLBEING,
+                )
+                support_kind = SupportKind.WELLBEING
+            except Exception:
+                logger.warning("Low mood check failed.", exc_info=True)
     # Like the activity flow, approved sources are only added to ordinary
     # turns; safety-flagged turns keep their constrained context. Journaling
     # skips them: "I slept badly" is a reflection, not a question.
@@ -1828,38 +2109,42 @@ async def _chat_turn(
                 and knowledge_analysis.explicitly_requests_advice
             ),
         )
-        # Strain is judged from recorded moods, so it needs mood tracking.
-        if knowledge_analysis is not None and caregiver_context is not None and mood_tracking:
-            caregiver_strain = is_strained_care_turn(
-                knowledge_analysis,
-                caregiver=True,
+        if (
+            caregiver_context is not None
+            and knowledge_analysis is not None
+            and knowledge_analysis.subject in (Subject.CARE_RECIPIENT, Subject.BOTH)
+        ):
+            # A health question about the person they care for ("how can I
+            # help Mom sleep?") also searches the caregiving sources, with
+            # the needs from the profile (such as dementia) in the query.
+            knowledge_plan = add_care_recipient_context(
+                knowledge_plan,
+                care_recipient_conditions=(
+                    profile["values"].get("care_recipient_conditions")
+                    if profile is not None
+                    else None
+                ),
             )
-            if caregiver_strain:
-                try:
-                    support_nudge = await _support_nudge_for(
-                        session=session,
-                        user_id=user_id,
-                        user_message=request.message,
-                        session_type=session_type,
-                    )
-                except Exception:
-                    logger.warning("Caregiver strain check failed.", exc_info=True)
         # Support is only suggested in Recommend: when the caregiver asked
         # for advice, or said yes to last turn's offer. A plain offer (Ask)
         # suggests nothing yet, so it needs no sources.
         support_offer_pending = False
         if caregiver_context is not None:
             try:
+                support_state = await gmmar_state_repository.get(
+                    user_id=user_id,
+                    conversation_id=request.conversation_id,
+                )
+                # Only the caregiver offer uses the caregiving sources.
                 support_offer_pending = (
-                    await gmmar_state_repository.get(
-                        user_id=user_id,
-                        conversation_id=request.conversation_id,
-                    )
-                ).support_offer_pending
+                    support_state.support_offer_pending
+                    and not support_state.support_offer_wellbeing
+                )
             except Exception:
                 logger.warning("Reading the support offer failed.", exc_info=True)
         support_suggested = support_offer_pending or (
             support_nudge is not None
+            and support_kind == SupportKind.CAREGIVER
             and knowledge_analysis is not None
             and knowledge_analysis.explicitly_requests_advice
         )
@@ -1895,14 +2180,32 @@ async def _chat_turn(
                 "content": render_retrieved_context(knowledge_chunks),
             }
         )
+    # The fixed notice put in front of the reply on a caution turn. A
+    # caregiver's strain gets none: the caregiver reply already acknowledges
+    # how they feel and the support check offers help, so the template only
+    # repeated "Caring for someone is hard work" on every strained turn.
+    caution_notice = (
+        safety.response_message
+        if safety is not None and safety.level == SafetyLevel.CAUTION
+        else None
+    )
+    if caregiver_context is not None and safety is not None and safety.category == SafetyCategory.CAREGIVER_STRAIN:
+        caution_notice = None
     if (
         safety is not None
         and safety.permitted_gmmar_context is not None
     ):
+        safety_constraint = safety.permitted_gmmar_context
+        if caregiver_context is not None and caution_notice:
+            safety_constraint += (
+                "\nThis notice is already shown to the user just above your "
+                f"reply: \"{caution_notice}\" Do not repeat it or restate its "
+                "referral; go straight to the practical help."
+            )
         approved_context.append(
             {
                 "type": "safety_constraint",
-                "content": safety.permitted_gmmar_context,
+                "content": safety_constraint,
             }
         )
 
@@ -1949,6 +2252,20 @@ async def _chat_turn(
             interaction=interaction,
             caregiver_context=caregiver_context,
             support_nudge=support_nudge is not None,
+            support_kind=support_kind,
+            safety_caution=(
+                caregiver_context is not None
+                and safety is not None
+                and safety.level == SafetyLevel.CAUTION
+            ),
+            # Its strain template is not shown to caregivers; the reply
+            # mentions support instead (gmmar/caregiving.py).
+            strain_flagged=(
+                caregiver_context is not None
+                and safety is not None
+                and safety.level == SafetyLevel.CAUTION
+                and safety.category == SafetyCategory.CAREGIVER_STRAIN
+            ),
             **(
                 {"early_analysis": early_analysis}
                 if early_analysis is not None
@@ -1961,6 +2278,7 @@ async def _chat_turn(
         # asked this turn is tried again later and starts no cooldown).
         if support_nudge is not None and result.support_form is not None:
             result.support_nudge = support_nudge.value
+            result.support_kind = support_kind.value
     except AllModelsUnavailableError as exc:
         logger.warning(
             "Chat response unavailable; task=%s attempts=%d",
@@ -2149,13 +2467,9 @@ async def _chat_turn(
             state=activity_state,
         )
 
-    if (
-        safety is not None
-        and safety.level == SafetyLevel.CAUTION
-        and safety.response_message
-    ):
+    if caution_notice:
         result.message = merge_safety_and_response(
-            safety.response_message,
+            caution_notice,
             result.message,
         )
 
@@ -2178,6 +2492,7 @@ async def _chat_turn(
         # Nothing about the user's mood is kept (see the "Track my mood" setting).
         result.affect = None
         result.caregiver_strain = False
+        low_mood = False
         result.support_nudge = None
         result.support_form = None
         result.support_accepted = False
@@ -2215,6 +2530,9 @@ async def _chat_turn(
         assistant_metadata["affect"] = result.affect
     if result.caregiver_strain:
         assistant_metadata["caregiver_strain"] = True
+    if low_mood:
+        # Any user sounding low about themselves (see "Track my mood").
+        assistant_metadata["low_mood"] = True
     if result.support_form:
         # "offer": asked first (GMMAR Ask); "inline": suggested in Recommend.
         assistant_metadata["support_form"] = result.support_form
@@ -2223,6 +2541,7 @@ async def _chat_turn(
     if result.support_nudge:
         # Why the reply suggested human support or a break ("run", "week").
         assistant_metadata["support_nudge"] = result.support_nudge
+        assistant_metadata["support_kind"] = result.support_kind
     if result.caregiver_check_in:
         # How often caregivers are asked about themselves (gmmar/caregiving.py).
         assistant_metadata["caregiver_check_in"] = result.caregiver_check_in
@@ -2285,6 +2604,15 @@ async def _chat_turn(
 
     result.conversation_id = request.conversation_id
     result.conversation_title = conversation_title
+    result.saved_memories = [
+        MemoryCandidateResponse(
+            id=memory["id"],
+            memory_type=memory["memory_type"],
+            value=memory["value"],
+            subject=memory["subject"],
+        )
+        for memory in saved_memories
+    ]
     result.user_message = ConversationHistoryMessage.model_validate(
         user_message_record
     )
@@ -2302,10 +2630,13 @@ async def _chat_turn(
         and not result.needs_escalation
         and not model_unavailable
         and not user_asked_not_to_remember(request.message)
+        # Already handled above, before the reply.
+        and not remember_request
     )
-    if may_offer_memory:
+    if may_offer_memory and interaction is None:
         # Runs after the reply is sent; an offer it finds is shown with the
-        # next reply (below, as a pending memory).
+        # next reply (below, as a pending memory). A reply button ("Keep
+        # talking") says nothing new, so it is not sent to extraction.
         await _run_after_reply(
             _offer_memory_after_reply(
                 sessions=background_sessions,
@@ -2328,6 +2659,7 @@ async def _chat_turn(
                 # An offer about the care recipient made before the user
                 # stopped being a caregiver is not shown.
                 include_care_recipient=caregiver_context is not None,
+                conversation_id=request.conversation_id,
             )
         if pending_memories:
             pending = pending_memories[0]
@@ -2472,7 +2804,12 @@ async def list_my_memories(
             MemoryCandidateResponse(
                 id=item["id"],
                 memory_type=item["memory_type"],
-                value=readable_memory_value(item["key"], item["value"]),
+                # The user's own words are shown as they typed them.
+                value=(
+                    item["value"]
+                    if item["source_type"] == "user_added"
+                    else readable_memory_value(item["key"], item["value"])
+                ),
                 subject=item["subject"],
             )
             for item in memories
@@ -2530,6 +2867,72 @@ async def update_memory_settings(
     return MemorySettingsResponse(
         memory_enabled=setting.memory_enabled,
         mood_tracking_enabled=setting.mood_tracking_enabled,
+    )
+
+
+@app.post(
+    "/users/me/memories",
+    response_model=MemoryCandidateResponse,
+    status_code=201,
+)
+async def add_memory(
+    request: MemoryAddRequest,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    """A memory the user types in on the Memories page. It is theirs, so it
+    is kept as written, but what may never be stored is still refused."""
+    value = " ".join(request.value.split())
+    if request.subject == MemorySubject.CARE_RECIPIENT:
+        profile = await user_profile_repository.get_by_user(user_id)
+        if caregiver_profile_context(profile["values"] if profile else None) is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Memories about someone you care for need caregiver mode in your profile.",
+            )
+    if not added_memory_is_allowed(value, subject=request.subject):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "MEMORY_NOT_ALLOWED",
+                "message": (
+                    "This can't be kept as a memory. Health details, medicines, "
+                    "contact or ID numbers and other people's private details "
+                    "are never stored."
+                ),
+            },
+        )
+    async with session.begin():
+        await conversation_repository.ensure_user(session=session, user_id=user_id)
+        if not await memory_repository.is_enabled(session=session, user_id=user_id):
+            raise HTTPException(
+                status_code=409,
+                detail={"code": "MEMORY_OFF", "message": "Turn memory on to add memories."},
+            )
+        memory = await memory_repository.save_confirmed(
+            session=session,
+            user_id=user_id,
+            # Built as typed: no relabelling, and a key of its own so it
+            # never replaces another memory.
+            candidate=MemoryCandidate.model_construct(
+                memory_type=request.memory_type,
+                key=f"added_{uuid4().hex[:12]}",
+                value=value,
+                confidence=1.0,
+                sensitivity=MemorySensitivity.LOW,
+                explicitly_stated=True,
+                suitable_for_long_term_memory=True,
+                expires_in_days=None,
+                concise_reason="Added by the user.",
+                subject=request.subject,
+            ),
+            source_type="user_added",
+        )
+    return MemoryCandidateResponse(
+        id=memory["id"],
+        memory_type=memory["memory_type"],
+        value=memory["value"],
+        subject=memory["subject"],
     )
 
 

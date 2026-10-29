@@ -10,8 +10,25 @@ MEMORY_EXTRACTION_INSTRUCTION = """
 Identify at most five possible long-term memories from the current user
 message. Do not answer the user.
 
-Only propose useful information the user explicitly stated. Use the
-allowed categories in the response schema. Mark sensitive information
+Only propose useful information the user explicitly stated. Useful
+means it would change how you reply in a future, different conversation:
+how to talk with the user, what to suggest or avoid, what matters to them
+(a preference, routine, interest, goal, need or boundary). Something that
+only matters to today's conversation (how their day went, what they are
+doing right now, something that happened once, today or in the past) is
+not a memory: propose nothing for it,
+because this conversation's history already has it. "I'm sitting in the
+garden" and "I watched a documentary about whales last night" are not
+memories, and a one-off activity is not an interest unless the user says
+they enjoy it in general ("I love documentaries"). Set
+suitable_for_long_term_memory to true only when the fact passes this test.
+A short-lived fact that will still matter in the coming days or weeks
+("Visiting my daughter until Sunday") passes too: it is temporary context
+with an expiry, and suitable_for_long_term_memory is true. A topic the user
+does not want to talk about is a boundary to respect, not sensitive
+information: mark it low sensitivity ("Prefers not to talk about late
+husband").
+Use the allowed categories in the response schema. Mark sensitive information
 as high sensitivity so backend policy can reject it. Mark a statement
 explicit only when it is directly expressed, not inferred from behavior
 or emotion. Temporary context must include an expiry from 1 to 365 days.
@@ -45,7 +62,10 @@ old", not "60"; "Prefers tea in the morning", not "tea".
 Remember facts about the person, not what they asked for in this
 conversation. A question or a request for tips, a recipe, information or
 an explanation ("Can you give me tips for staying organised?") is not a
-memory: do not turn it into "Interested in ...". Propose an interest or
+memory: do not turn it into "Interested in ...". A detail inside a
+question is part of the question, not a fact about the user: "What should
+I eat at 70?" does not say the user is 70; "I'm 70, what should I eat?"
+does. Propose an interest or
 goal only when the user states it as their own ("I love gardening", "I
 want to learn to paint this year").
 
@@ -71,6 +91,20 @@ inferred rather than stated. When in doubt, propose nothing.
 """
 
 
+REQUESTED_MEMORY_INSTRUCTION = """
+The user explicitly asked you to remember something in
+current_user_message ("Can you remember that I prefer short answers?",
+"Please keep in mind that Mom likes the radio on at bedtime"). This
+overrides the rule that a request is not a memory and the
+future-conversation test: propose what they asked you to remember, one
+memory per fact, at most three. Their request makes it explicitly stated
+and suitable for long-term memory. If they asked you
+to remember something that may never be stored (see above), still propose
+it, with sensitivity "high", so the app can tell them it cannot be kept.
+If it is unclear what they want remembered, propose nothing.
+"""
+
+
 class MemoryExtractor:
     def __init__(self, *, router: ModelRouter) -> None:
         self.router = router
@@ -82,9 +116,11 @@ class MemoryExtractor:
         recent_history: list[dict[str, Any]],
         existing_memories: list[dict[str, Any]],
         caregiver_context: str | None = None,
+        requested: bool = False,
     ) -> MemoryExtractionResult:
         """Propose memories; ``caregiver_context`` (caregivers only) allows
-        care-recipient memories. Without it every candidate is about the user."""
+        care-recipient memories. Without it every candidate is about the user.
+        ``requested``: the user asked for something to be remembered."""
         data: dict[str, Any] = {
             "recent_conversation": recent_history[-4:],
             "existing_confirmed_memories": [
@@ -101,6 +137,8 @@ class MemoryExtractor:
         if caregiver_context is not None:
             data["caregiver_profile"] = caregiver_context
             instruction += CAREGIVER_MEMORY_INSTRUCTION
+        if requested:
+            instruction += REQUESTED_MEMORY_INSTRUCTION
         prompt = json.dumps(data, ensure_ascii=False)
         routed = await self.router.generate_structured(
             task=LLMTask.MEMORY_EXTRACTION,

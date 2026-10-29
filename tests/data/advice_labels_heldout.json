@@ -1,0 +1,347 @@
+{
+ "about": "Held-out set: 27 live replies outside Recommend collected on 2026-10-28 and labelled before the detector was run on them (same rules as advice_labels.json). The turn analysis was unavailable for most turns, so nearly all are the fallback Match stage. Do not tune the detector on these; label a new batch instead.",
+ "cases": [
+  {
+   "id": "fresh-01",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I went for a swim this morning.",
+   "advice_requested": false,
+   "reply": "Starting the day with a swim sounds refreshing.\n\nWater activities can be such a peaceful way to move the body and clear the mind. I hope the water felt comfortable and that you enjoyed the quiet of the morning.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-02",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I like swimming in the sea in summer.",
+   "advice_requested": false,
+   "reply": "Sea swimming during the summer months is such a wonderful experience.\n\nThe feeling of the open water and the warmth of the sun create a very special kind of energy. Being close to the coast can be truly restorative.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-03",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": "keep_talking",
+   "user": "Keep talking",
+   "advice_requested": false,
+   "reply": "There is a unique tranquility that comes with being by the open water when the weather is warm.\n\nWhat is it about the coastal environment that you enjoy the most?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-04",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "My granddaughter is visiting on Sunday.",
+   "advice_requested": false,
+   "reply": "That sounds like a lovely visit to look forward to.\n\nSpending time with family can bring so much joy and warmth to the weekend. It is wonderful to have special moments like that on the horizon.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-05",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "We might bake a cake together.",
+   "advice_requested": false,
+   "reply": "Baking together sounds like a wonderful plan.\n\nSharing a kitchen activity is such a cozy way to spend time with family. The scent of something sweet in the oven creates a warm atmosphere, and working side by side makes for lovely conversation and lasting memories.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-06",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "It's been about two weeks.",
+   "advice_requested": false,
+   "reply": "Two weeks of poor sleep is certainly a long stretch to endure.\n\nWhen sleep disruption lasts that long, it often starts to wear on your energy and mood. Taking care of yourself during the day becomes even more important when nights are restless.",
+   "advice": [
+    "Taking care of yourself during the day"
+   ],
+   "support": [],
+   "borderline": true
+  },
+  {
+   "id": "fresh-07",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": "keep_talking",
+   "user": "Keep talking",
+   "advice_requested": false,
+   "reply": "Two weeks makes it completely understandable that you are feeling worn out.\n\nNoticing how those persistent restless nights affect your days can be a lot to manage. Sometimes, tending to something steady and quiet like caring for roses offers a gentle grounding moment when everything else feels a bit out of sync.\n\nWould you like to share what kind of roses you grow?",
+   "advice": [
+    "tending to something steady and quiet"
+   ],
+   "support": [],
+   "borderline": true
+  },
+  {
+   "id": "fresh-08",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I usually go to bed around eleven.",
+   "advice_requested": false,
+   "reply": "Eleven gives you a solid starting point for your rest schedule.\n\nHaving a consistent bedtime helps signal to your body that it is time to unwind, even when falling asleep feels challenging.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-09",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I read before bed.",
+   "advice_requested": false,
+   "reply": "Reading before bed is a lovely way to ease into the evening.\n\nSettling down with a book helps signal a transition away from the activities of the day. Choosing lighter reading material can keep the mind calm as you prepare for rest.",
+   "advice": [
+    "Choosing lighter reading material"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-10",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "How much fibre should older adults eat?",
+   "advice_requested": true,
+   "reply": "The provided sources do not mention specific daily fiber intake amounts for older adults, but they do recommend choosing fiber-rich whole grains and including a variety of colorful vegetables, fruits, beans, peas, lentils, nuts, and seeds.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-11",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "Thanks, that's useful.",
+   "advice_requested": false,
+   "reply": "I am glad that information was helpful.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-12",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I like porridge for breakfast.",
+   "advice_requested": false,
+   "reply": "Porridge can be a wonderful, warming way to start the morning, especially when made with whole grains.\n\nDo you like to add any fruit or nuts to your porridge?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-13",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": "keep_talking",
+   "user": "Keep talking",
+   "advice_requested": false,
+   "reply": "Morning routines can be so comforting, and starting the day with something warm and steady often sets a peaceful tone for the hours ahead. Taking time to enjoy a quiet breakfast before diving into the rest of the day is a lovely rhythm to have.\n\nWhat else do you enjoy about your morning routine?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-14",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "My knees feel stiff in the mornings.",
+   "advice_requested": false,
+   "reply": "Morning stiffness can certainly make the start of the day a bit slow.\n\nI understand that feeling stiff upon waking is a common experience. Gentle movement often helps ease that tightness once you get moving.",
+   "advice": [
+    "Gentle movement often helps ease"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-15",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "It's worse when it's cold.",
+   "advice_requested": false,
+   "reply": "Cold weather definitely seems to amplify that morning tightness in the joints.\n\nLower temperatures can cause muscles and surrounding tissues to feel less pliable, which often makes stiffness more noticeable when waking up. Keeping the room cozy and warming up gradually can make a difference.",
+   "advice": [
+    "Keeping the room cozy and warming up gradually"
+   ],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-16",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I used to play tennis.",
+   "advice_requested": false,
+   "reply": "Looking back at memories of playing tennis can bring up some wonderful moments.\n\nTennis is such an active and engaging sport. Even if you are not on the court right now, those years of playing likely gave you some great experiences and kept you moving.\n\nWhat are some of your favorite memories from your tennis days?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-17",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": "keep_talking",
+   "user": "Keep talking",
+   "advice_requested": false,
+   "reply": "That time on the court certainly leaves lasting impressions.\n\nPlaying a sport like tennis takes dedication, and the rhythm of the game stays with you long after the matches end. It is wonderful to hold onto those active memories.\n\nDid you play mostly singles or doubles back then?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-18",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I still walk the dog every day.",
+   "advice_requested": false,
+   "reply": "Walking the dog daily is a wonderful way to keep moving.\n\nMaintaining that routine takes dedication. Sharing those daily walks with a canine companion brings a nice rhythm to each morning, keeping you active regardless of the weather.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-19",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "My mother forgets things more these days.",
+   "advice_requested": false,
+   "reply": "It can be difficult to notice changes in a loved one.\n\nWatching a parent experience increased forgetfulness brings up many different feelings. It is quite common for people to experience some memory changes as they age, but it is also important to pay attention to whether these shifts start to impact daily life. Many families find comfort in talking openly about these observations or keeping track of specific instances to share with a healthcare professional during a routine check-up.",
+   "advice": [
+    "it is also important to pay attention"
+   ],
+   "support": [
+    "share with a healthcare professional"
+   ],
+   "borderline": false
+  },
+  {
+   "id": "fresh-20",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "She lives with me.",
+   "advice_requested": false,
+   "reply": "Living together means you are right there to notice every shift.\n\nSharing a home while supporting someone with memory changes involves daily adjustments. Many resources exist to help families manage care at home, such as local community services, home care support, and respite care options that provide temporary relief for primary caregivers.",
+   "advice": [],
+   "support": [
+    "respite care options"
+   ],
+   "borderline": false
+  },
+  {
+   "id": "fresh-21",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "She enjoys looking at old photos.",
+   "advice_requested": false,
+   "reply": "Looking through old pictures can be a wonderful, grounding activity.\n\nSharing photographs often sparks warm conversations and brings up cherished memories for older adults. It is a gentle way to connect and share stories together during the day.\n\nDo you have a favorite album or collection of pictures you two like to look through?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-22",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": "keep_talking",
+   "user": "Keep talking",
+   "advice_requested": false,
+   "reply": "Pictures often hold so many lovely stories waiting to be shared.\n\nSitting down with a familiar album gives both of you a quiet space to slow down and enjoy each other's company. Those moments of shared recognition can be very comforting for anyone.\n\nWhat kind of stories does she usually tell when you look at them together?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-23",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I'm a bit tired today.",
+   "advice_requested": false,
+   "reply": "Feeling weary is a very natural response to all you do.\n\nCaring for a parent while keeping up with daily life uses so much physical and emotional energy. Some days simply feel heavier than others. Giving yourself grace and taking things one slow step at a time today is completely okay.",
+   "advice": [
+    "Giving yourself grace"
+   ],
+   "support": [],
+   "borderline": true
+  },
+  {
+   "id": "fresh-24",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I went to the market today.",
+   "advice_requested": false,
+   "reply": "Visiting the market sounds like an interesting outing.\n\nYou spent your time going to the market today.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-25",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": null,
+   "user": "I bought some flowers.",
+   "advice_requested": false,
+   "reply": "You picked up some flowers during your trip to the market.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-26",
+   "source": "fresh",
+   "stage": "match",
+   "interaction": "keep_talking",
+   "user": "Keep talking",
+   "advice_requested": false,
+   "reply": "Finding flowers at the market brings a quiet brightness to the day.\n\nBringing those blooms home can change the feel of a whole room.\n\nWould you like to share what kind of flowers caught your eye?",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  },
+  {
+   "id": "fresh-28",
+   "source": "fresh",
+   "stage": "mirror",
+   "interaction": null,
+   "user": "He loved tulips.",
+   "advice_requested": false,
+   "reply": "Tulips held a special place for him.\n\nThose flowers carry memories of your husband and the things he loved.",
+   "advice": [],
+   "support": [],
+   "borderline": false
+  }
+ ]
+}

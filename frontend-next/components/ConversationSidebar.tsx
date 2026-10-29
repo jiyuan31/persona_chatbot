@@ -11,7 +11,8 @@ import { api } from "@/lib/api";
 import { getLastOpened, setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
 import type { ConversationList, ConversationSummary } from "@/lib/types";
-import { ConversationListItem, displayTitle } from "./ConversationListItem";
+import { displayTitle } from "@/lib/titles";
+import { ConversationListItem } from "./ConversationListItem";
 
 type Toast = { id: string; title: string } | null;
 
@@ -65,7 +66,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
     try {
       await api.updateConversation(c.id, { status: "archived" });
       qc.removeQueries({ queryKey: keys.detail(c.id) });
-      setToast({ id: c.id, title: displayTitle(c.title) });
+      setToast({ id: c.id, title: displayTitle(c) });
       clearTimeout(toastTimer.current);
       toastTimer.current = setTimeout(() => setToast(null), 10_000);
     } catch {
@@ -179,11 +180,11 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           </Link>
           <Link
             className="btn-link"
-            href="/chat/journal"
-            {...prefetch("/chat/journal")}
-            aria-current={pathname === "/chat/journal" ? "page" : undefined}
+            href="/chat/summaries"
+            {...prefetch("/chat/summaries")}
+            aria-current={pathname === "/chat/summaries" ? "page" : undefined}
           >
-            Journal
+            Saved summaries
           </Link>
           <Link
             className="btn-link"
@@ -223,7 +224,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
       <dialog ref={dialog} aria-labelledby="delete-title" onClose={() => setPendingDelete(null)}>
         <h2 id="delete-title">Delete this conversation?</h2>
         <p>
-          This cannot be undone. Things you asked me to remember are kept, and you can manage them in Memories.
+          This cannot be undone. Things you asked me to remember are kept, and you can manage them in Memories. Summaries you saved stay in Saved summaries.
         </p>
         <div className="actions">
           <button className="btn" onClick={() => setPendingDelete(null)} autoFocus>

@@ -91,7 +91,7 @@ def test_editing_replaces_the_last_message_and_its_reply(monkeypatch):
     asyncio.run(run())
 
 
-def test_the_title_follows_an_edited_first_message_unless_renamed(monkeypatch):
+def test_no_title_is_made_from_messages_and_a_renamed_title_is_kept(monkeypatch):
     async def run():
         main, engine, sessions, client, _current = await _setup(monkeypatch)
         patch_chat(main, monkeypatch)
@@ -101,7 +101,10 @@ def test_the_title_follows_an_edited_first_message_unless_renamed(monkeypatch):
             edited = await send(
                 main, sessions, conversation, "My sister visits every Monday.", replaces=first.user_message.id
             )
-            assert edited.conversation_title == "My sister visits every Monday."
+            # Message text never becomes the title (the sidebar is visible
+            # to anyone near the screen); the interface shows a neutral label.
+            assert first.conversation_title is None
+            assert edited.conversation_title is None
 
             await client.patch(f"/conversations/{conversation}", json={"title": "Family visits"})
             again = await send(

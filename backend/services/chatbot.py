@@ -9,6 +9,7 @@ from google.genai import types
 
 from ..gmmar.session_modes import MAXIMUM_SUGGESTIONS, SessionType
 from ..gmmar.analyzer import TurnAnalyzer
+from ..gmmar.caregiving import SupportKind
 from ..gmmar.initiative import Interaction, normalize_frequency
 from ..gmmar.models import TurnAnalysis
 from ..gmmar.generator import ResponseGenerator
@@ -17,7 +18,13 @@ from ..gmmar.state_repository import conversation_state_repository
 from ..knowledge.models import RetrievedKnowledgeChunk
 from ..knowledge.validator import resolve_known_citations
 from ..llm.circuit_breaker import CircuitBreaker
-from ..llm.config import load_model_routes
+from ..llm.config import (
+    CIRCUIT_COOLDOWN_SECONDS,
+    CIRCUIT_FAILURE_THRESHOLD,
+    CIRCUIT_SHARED_ACROSS_TASKS,
+    TASK_TIME_BUDGETS,
+    load_model_routes,
+)
 from ..llm.models import LLMTask
 from ..llm.provider import GeminiProvider
 from ..llm.router import ModelRouter
@@ -110,9 +117,11 @@ class ChatbotService:
             },
             routes=load_model_routes(default_model=default_model),
             circuit_breaker=CircuitBreaker(
-                failure_threshold=2,
-                cooldown_seconds=30,
+                failure_threshold=CIRCUIT_FAILURE_THRESHOLD,
+                cooldown_seconds=CIRCUIT_COOLDOWN_SECONDS,
+                shared_across_tasks=CIRCUIT_SHARED_ACROSS_TASKS,
             ),
+            task_time_budgets=TASK_TIME_BUDGETS,
         )
         self.memory_extractor = MemoryExtractor(
             router=self.router,
@@ -162,6 +171,9 @@ class ChatbotService:
         caregiver_context: str | None = None,
         on_text: Callable[[str], Awaitable[None]] | None = None,
         support_nudge: bool = False,
+        safety_caution: bool = False,
+        strain_flagged: bool = False,
+        support_kind: SupportKind = SupportKind.CAREGIVER,
     ) -> ChatResponse:
         """Generate the next assistant response using the persona, profile, and conversation history.
 
@@ -199,6 +211,9 @@ class ChatbotService:
                 interaction=interaction,
                 caregiver_context=caregiver_context,
                 support_nudge=support_nudge,
+                safety_caution=safety_caution,
+                strain_flagged=strain_flagged,
+                support_kind=support_kind,
                 **(
                     {"early_analysis": early_analysis}
                     if early_analysis is not None

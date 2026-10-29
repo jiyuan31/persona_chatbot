@@ -13,6 +13,7 @@ import type {
   GameAction,
   GameDefinition,
   GameSession,
+  MemoryCandidate,
   MemoryList,
   MemorySettings,
   MemorySubject,
@@ -144,10 +145,18 @@ export const api = {
     sessionType: SessionType = "talk",
     greeting: GreetingOptions | null = null,
     focus: ConversationFocus = "self",
+    /** A saved Journal summary to use as background (the user's choice). */
+    contextEntryId: string | null = null,
   ) =>
     request<CreatedConversation>("/conversations", {
       method: "POST",
-      body: JSON.stringify({ privacy_mode: privacyMode, session_type: sessionType, greeting, focus }),
+      body: JSON.stringify({
+        privacy_mode: privacyMode,
+        session_type: sessionType,
+        greeting,
+        focus,
+        ...(contextEntryId ? { context_entry_id: contextEntryId } : {}),
+      }),
     }),
   /** The greeting for the empty new-conversation screen; the same options save it on create. */
   greetingPreview: (sessionType: SessionType, greeting: GreetingOptions, focus: ConversationFocus = "self") =>
@@ -182,7 +191,10 @@ export const api = {
   getConversation: (id: string) => request<ConversationDetail>(`/conversations/${enc(id)}`),
   olderMessages: (id: string, before: string) =>
     request<MessagesPage>(`/conversations/${enc(id)}/messages?before=${enc(before)}`),
-  updateConversation: (id: string, patch: { title?: string; status?: "active" | "archived" }) =>
+  updateConversation: (
+    id: string,
+    patch: { title?: string; status?: "active" | "archived"; clear_context?: boolean },
+  ) =>
     request<ConversationSummary>(`/conversations/${enc(id)}`, {
       method: "PATCH",
       body: JSON.stringify(patch),
@@ -212,6 +224,8 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ mood_tracking_enabled: enabled }),
     }),
+  addMemory: (memory: { value: string; memory_type: string; subject: MemorySubject }) =>
+    request<MemoryCandidate>("/users/me/memories", { method: "POST", body: JSON.stringify(memory) }),
   decideMemory: (id: string, decision: "confirm" | "reject") =>
     request<unknown>(`/users/me/memories/${enc(id)}/decision`, {
       method: "POST",

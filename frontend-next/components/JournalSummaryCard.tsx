@@ -17,15 +17,19 @@ type State =
 /**
  * "Offer a private summary, then the user chooses whether to save anything."
  * The summary is only shown; nothing is stored unless a save button is pressed.
+ * Offered in every conversation; a saved summary outlives the conversation.
  */
 export function JournalSummaryCard({
   conversationId,
   isPrivate,
+  reflection = false,
   canSummarize,
   afterPause = false,
 }: {
   conversationId: string;
   isPrivate: boolean;
+  /** A journaling session: the summary is of what the user shared. */
+  reflection?: boolean;
   /** True once there is something to summarize and no reply is in flight. */
   canSummarize: boolean;
   /** The user just pressed "Pause here": a natural moment to keep a record. */
@@ -54,7 +58,7 @@ export function JournalSummaryCard({
       setState({
         step: "done",
         saved: true,
-        message: kind === "summary" ? "The summary was saved to your Journal." : "The summary and the conversation were saved to your Journal.",
+        message: kind === "summary" ? "The summary was saved." : "The summary and the conversation were saved.",
       });
     } catch {
       setState({ step: "ready", title, summary, error: "We could not save it. Please try again." });
@@ -90,7 +94,7 @@ export function JournalSummaryCard({
   if (state.step === "done") {
     return (
       <p className="journal-summary-offer" role="status">
-        {state.message} {state.saved && <Link href="/chat/journal">Open your Journal</Link>}
+        {state.message} {state.saved && <Link href="/chat/summaries">Open Saved summaries</Link>}
       </p>
     );
   }
@@ -101,7 +105,9 @@ export function JournalSummaryCard({
       <h3 id="journal-summary-title">Your private summary</h3>
       <p className="hint">
         Only you can see this, and it is not saved unless you choose to. You can change the words first.
-        {isPrivate && " Saving keeps a copy in your Journal even after this private session ends."}
+        {isPrivate
+          ? " Saving keeps a copy in Saved summaries even after this private session ends."
+          : " A saved summary stays in Saved summaries even if you delete this conversation."}
       </p>
       <label htmlFor="journal-summary-text" className="sr-only">
         Summary
@@ -123,9 +129,12 @@ export function JournalSummaryCard({
         <button className="btn btn-primary" disabled={busy || !state.summary.trim()} onClick={() => save("summary")}>
           Save summary
         </button>
-        <button className="btn" disabled={busy} onClick={() => save("entry")}>
-          Save whole entry
-        </button>
+        {/* Only a private session needs a copy: a saved one is already in the history. */}
+        {isPrivate && (
+          <button className="btn" disabled={busy} onClick={() => save("entry")}>
+            {reflection ? "Save whole entry" : "Save summary and conversation"}
+          </button>
+        )}
         <button
           className="btn"
           disabled={busy}

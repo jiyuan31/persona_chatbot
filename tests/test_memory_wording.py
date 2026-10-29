@@ -9,7 +9,7 @@ from backend.memory.models import (
     MemoryType,
     readable_memory_value,
 )
-from backend.memory.policy import candidate_is_allowed
+from backend.memory.policy import candidate_is_allowed, only_asks
 
 
 def make_candidate(**overrides):
@@ -45,6 +45,32 @@ def test_a_chinese_phrase_needs_no_label():
     assert readable_memory_value("morning_activity", "每天早上都去公园打太极拳") == "每天早上都去公园打太极拳"
     # A bare word still gets one.
     assert readable_memory_value("favourite_food", "饺子") == "Favourite food: 饺子"
+
+
+@pytest.mark.parametrize(
+    ("message", "asks"),
+    [
+        ("What foods should I eat more of to stay healthy at 70?", True),
+        ("Is it ok to nap every afternoon at my age?", True),
+        ("Give me some tips for staying organised", True),
+        ("Hi! How much water should I drink each day?", True),
+        ("Thanks. Any ideas for a rainy afternoon?", True),
+        ("七十岁应该多吃什么？", True),
+        ("这个运动适合老人吗", True),
+        # Something told, even alongside a question.
+        ("I'm 70, what should I eat to stay healthy?", False),
+        ("Can you give me tips? I keep losing my keys.", False),
+        ("I walk my dog every morning.", False),
+        ("I'm 72, you know?", False),
+        ("我七十岁了，应该吃什么？", False),
+        ("我每天早上都去公园打太极拳。", False),
+        # Nothing either way: leave it to the extractor (it finds nothing).
+        ("Thank you!", False),
+        ("", False),
+    ],
+)
+def test_only_asks(message, asks):
+    assert only_asks(message) is asks
 
 
 @pytest.mark.parametrize(
