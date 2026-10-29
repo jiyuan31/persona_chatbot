@@ -8,6 +8,7 @@ export const keys = {
   greeting: (sessionType: string, localHour: number, variant: number, focus = "self") =>
     ["greeting", sessionType, localHour, variant, focus] as const,
   journal: ["journal"] as const,
+  groups: ["community-groups"] as const,
   authConfig: ["auth-config"] as const,
   me: ["me"] as const,
   profile: ["profile"] as const,

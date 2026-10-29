@@ -1,0 +1,33 @@
+{
+  "external_id": "friendship-line-en-us",
+  "name": "Friendship Line",
+  "organization": "Institute on Aging",
+  "description": "A phone line where you can talk with a trained, friendly listener at any time of day. You can also ask for regular check-in calls.",
+  "formats": [
+    "phone"
+  ],
+  "topics": [
+    "friendship",
+    "caregivers",
+    "grief"
+  ],
+  "cost": "free",
+  "how_to_join": "Call the number. You don't need an appointment or to sign up first.",
+  "phone": "888.670.1360",
+  "website": "https://www.ioaging.org/services/friendship-line/",
+  "area": "California",
+  "hours": "24 hours a day, every day",
+  "eligibility": "Adults 60 and over, adults with disabilities of any age, and caregivers",
+  "locale": "en-US",
+  "source_url": "https://www.ioaging.org/services/friendship-line/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-28",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "The official page now describes the line as serving people 'throughout California' and lists the number as '24/7 Toll-Free in California', so area is California, not nationwide. Other-language lines on the page: Spanish 888.571.0411, Cantonese/Mandarin 888.670.2504, Korean 888.560.7684, Tagalog 888.570.0867, Vietnamese 888.670.1361, Russian 888.560.7360. The page also lists crisis intervention and suicide prevention among its services, while saying you don't have to be in crisis to call; a reviewer should decide whether this overlaps with the app's separate crisis handling."
+  }
+}

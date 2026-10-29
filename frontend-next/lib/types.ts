@@ -128,6 +128,8 @@ export interface MessageMetadata {
   streaming?: boolean;
   /** Caregiver mode: who the turn was about. */
   subject?: "self" | "care_recipient" | "both" | "unclear";
+  /** A "Find a group" card under the reply (backend/community/offer.py). */
+  group_offer?: GroupOfferKind;
 }
 
 export interface ConversationDetail extends ConversationSummary {
@@ -234,6 +236,7 @@ export interface ChatResponse {
   grounding?: Grounding;
   not_covered?: string | null;
   personal_health_question?: boolean;
+  group_offer?: GroupOfferKind | null;
   memory_candidates: MemoryCandidate[];
   /** Saved this turn because the user asked ("Can you remember that...?"). */
   saved_memories?: MemoryCandidate[];
@@ -343,4 +346,30 @@ export interface UserProfile {
   version: number;
   values: Record<string, ProfileFieldValue>;
   onboarding_completed: boolean;
+}
+
+/** "Find a group": a reviewed group run by another organization (backend/community/models.py). */
+export type GroupFormat = "in_person" | "phone" | "online" | "forum";
+export type GroupOfferKind = "asked" | "lonely";
+
+export interface CommunityGroup {
+  id: string;
+  name: string;
+  organization: string;
+  description: string;
+  formats: GroupFormat[];
+  topics: string[];
+  cost: "free" | "low_cost" | "varies";
+  how_to_join: string;
+  phone?: string | null;
+  website: string;
+  area: string;
+  hours?: string | null;
+  eligibility?: string | null;
+  reviewed_at?: string | null;
+}
+
+export interface CommunityGroupList {
+  locale: string;
+  groups: CommunityGroup[];
 }

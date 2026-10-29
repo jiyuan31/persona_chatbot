@@ -1,0 +1,35 @@
+{
+  "external_id": "stitch-en-us",
+  "name": "Stitch",
+  "organization": "Stitch (commercial company)",
+  "description": "A paid membership community for people 50 and over to find friends, join groups and online discussions, and meet at activities; it also includes romance and dating. A free basic account is limited, and full access costs money.",
+  "formats": [
+    "forum"
+  ],
+  "topics": [
+    "friendship",
+    "activities"
+  ],
+  "cost": "varies",
+  "how_to_join": "Sign up on the website or app, make a profile and wait for Stitch to verify it before you can message members.",
+  "phone": null,
+  "website": "https://www.stitch.net/",
+  "area": "Online and in person, open worldwide",
+  "hours": null,
+  "eligibility": "Adults 50 and over",
+  "locale": "en-US",
+  "source_url": "https://www.stitch.net/faq/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-29",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "moderated": "not stated",
+    "private_messages": "yes",
+    "account_needed": "free account with profile verification; paid membership for full access",
+    "notes": "Commercial service with paid tiers. Pricing page (https://www.stitch.net/pricing/) shows Limited (free) and Full 'from $7 per month' (currency not labelled); the FAQ lists Community Basic $60/year, Community Standard $120/year and Community Manager $180/year - the two pages do not match, so a person should confirm current prices. Free Limited members can join public groups and events and reply to messages; full members get member-only events, groups, chat and messages. Romance: FAQ says Stitch is not called a 'dating site' but companionship 'might be a romantic partner'; About page mentions finding 'friendship, romance, or anything in between', and the homepage lists 'Intimacy'. Members must verify their accounts before communicating; the type of verification and any moderation process are not described. Homepage mentions an assistance program for people for whom cost is a barrier (not found on the pricing page). Main focus is activities and companionship rather than a discussion forum; 'forum' covers its online discussions and groups."
+  }
+}

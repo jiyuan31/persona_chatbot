@@ -13,6 +13,7 @@ const ALLOWED = [
   /^games(\/.*)?$/,
   /^game-sessions\/.+$/,
   /^speech\/transcribe$/,
+  /^community\/groups$/,
   /^auth\/(me|config|logout|login\/start)$/,
 ];
 

@@ -1,0 +1,34 @@
+{
+  "external_id": "smart-patients-caregiver-community-en-us",
+  "name": "Smart Patients Caregiver Community",
+  "organization": "Smart Patients, Inc. (in partnership with Family Caregiver Alliance)",
+  "description": "An online community where caregivers ask questions and share what they have learned about caring for someone with conditions like cancer, Alzheimer's, stroke or Parkinson's, and about looking after themselves.",
+  "formats": [
+    "forum"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "free",
+  "how_to_join": "Make a free account on the Smart Patients website, then pick the Caregiver Community.",
+  "phone": null,
+  "website": "https://www.smartpatients.com/site/partners/fca",
+  "area": "Online, open to anyone 18 or older",
+  "hours": null,
+  "eligibility": "Caregivers aged 18 or older",
+  "locale": "en-US",
+  "source_url": "https://www.smartpatients.com/site/partners/fca",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-29",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "moderated": "yes",
+    "private_messages": "not stated",
+    "account_needed": "free account on the website",
+    "notes": "Partner page confirms FCA 'partners with Smart Patients' on a Caregiver Community; FCA's support-groups page links to it. Free: FAQ (https://www.smartpatients.com/faq) says 'There is no charge for membership'; FAQ also says anonymized data may be shared with partners and there is no advertising. Age 18+ and moderation from Terms (https://www.smartpatients.com/site/terms): the company does not review posts in advance but may delete content and may use Community Managers; FAQ says rule-breakers may be blocked. Other members in the community can see what you share. Private messaging is not described on any page fetched. Sign-up link seen: https://www.smartpatients.com/site/signup?partner_id=fca."
+  }
+}

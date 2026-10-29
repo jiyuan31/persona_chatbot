@@ -1,0 +1,35 @@
+{
+  "external_id": "alzconnected-en-us",
+  "name": "ALZConnected",
+  "organization": "Alzheimer's Association",
+  "description": "An online message board where people living with dementia, their caregivers and family ask questions and support each other. There are boards for spouses, adult children, long-distance carers and people who have lost someone.",
+  "formats": [
+    "forum"
+  ],
+  "topics": [
+    "caregivers",
+    "grief"
+  ],
+  "cost": "free",
+  "how_to_join": "Make a free account on the website with an email address and a screen name, then confirm your email.",
+  "phone": null,
+  "website": "https://www.alzconnected.org/",
+  "area": "Online, open to anyone",
+  "hours": null,
+  "eligibility": "People affected by Alzheimer's or other dementia, including caregivers, family and friends",
+  "locale": "en-US",
+  "source_url": "https://www.alz.org/sandiego/support/resources/alzconnected",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-29",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "moderated": "yes",
+    "private_messages": "not stated",
+    "account_needed": "free account with email (must be confirmed by email)",
+    "notes": "Free: stated on the Alzheimer's Association San Diego chapter page ('a free online community'). alz.org/help-support/community/online_community_message_boards_-1 redirects to alzconnected.org. Board list confirmed at https://www.alzconnected.org/categories (includes Spanish-language boards). Moderation: Terms of Service (https://alzconnected.org/home/termsofservice) say the community 'is moderated by Administrators'. Registration steps from https://alzconnected.org/discussion/64414/instructions-register-and-create-an-account. Private messaging is not described on any official page fetched (only an old member post mentions an inbox), so marked not stated. Members can also create public and private topic groups (San Diego chapter page). Posts on the boards are visible to anyone using them (per terms)."
+  }
+}

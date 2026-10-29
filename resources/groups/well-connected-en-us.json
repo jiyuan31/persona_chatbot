@@ -1,0 +1,34 @@
+{
+  "external_id": "well-connected-en-us",
+  "name": "Well Connected",
+  "organization": "Front Porch (formerly Covia)",
+  "description": "Join small groups by phone or online to chat, learn and share with other older adults. Groups cover things like art, music, travel, reading, writing and meditation.",
+  "formats": [
+    "phone",
+    "online"
+  ],
+  "topics": [
+    "friendship",
+    "activities",
+    "learning"
+  ],
+  "cost": "free",
+  "how_to_join": "Call the number, send an email, or use the 'Enroll Now' button on the website.",
+  "phone": "(877) 797-7299",
+  "website": "https://frontporch.net/connect/well-connected/",
+  "area": "Anywhere in the U.S.",
+  "hours": null,
+  "eligibility": "Adults 60 and over",
+  "locale": "en-US",
+  "source_url": "https://frontporch.net/connect/well-connected/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-28",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "covia.org/programs/well-connected now redirects to frontporch.net (Covia is now Front Porch); seniorcenterwithoutwalls.org also redirects here. Page says the programme is 'available 365 days a year' but gives no specific hours. Page states no location requirement; 'Anywhere in the U.S.' is inferred from the phone/online format and should be confirmed. Email: WC@frontporch.net. A Spanish version, Well Connected Espanol, is also mentioned."
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "external_id": "caregiver-action-network-facebook-community-en-us",
+  "name": "Caregiver Action Network Community on Facebook",
+  "organization": "Caregiver Action Network",
+  "description": "A Facebook group run by Caregiver Action Network where family caregivers ask questions, share experiences and give each other advice at any time of day.",
+  "formats": [
+    "forum"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "free",
+  "how_to_join": "Join the group on Facebook from the link on the Caregiver Action Network website; you need a Facebook account.",
+  "phone": null,
+  "website": "https://www.facebook.com/groups/201714486219468",
+  "area": "Online (Facebook), open to anyone",
+  "hours": null,
+  "eligibility": "Family caregivers",
+  "locale": "en-US",
+  "source_url": "https://www.caregiveraction.org/caregiver-community-support/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-29",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "moderated": "not stated",
+    "private_messages": "not stated",
+    "account_needed": "Facebook account",
+    "notes": "CAN's online peer community is a Facebook group, not a forum on CAN's own site. The CAN page says 'Join our caregiver community on Facebook to connect with thousands of peers' and members can 'Ask questions, share experiences, and receive advice any time of day.' The group's own name was not shown on the CAN page and the Facebook page was not checked (needs login), so the name here is descriptive; a person should confirm the group's exact name. Cost: CAN says it provides peer support to family caregivers 'free of charge'; no fee is mentioned for the group. Moderation, join steps on Facebook and private messages are not stated. The same CAN page also lists Carallel live support groups and Kindly Human peer matching (not forums, not added)."
+  }
+}

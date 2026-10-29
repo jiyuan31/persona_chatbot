@@ -75,7 +75,9 @@ a.btn {
   opacity: 0.55;
   cursor: not-allowed;
 }
-.btn-primary {
+/* a.btn-primary: as specific as "a.btn" above, so a link button keeps its light text. */
+.btn-primary,
+a.btn-primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
@@ -1262,4 +1264,103 @@ select.text-input {
   margin: 2px 0 0;
   color: var(--text-muted);
   font-size: 0.9em;
+}
+
+/* ---------- Find a group (app/chat/groups, components/GroupOffer.tsx) ---------- */
+.group-offer {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+.group-offer p {
+  margin: 0 0 10px;
+}
+.group-offer-actions,
+.group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.group-offer-actions .btn,
+.group-actions .btn {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+/* "Show": one list instead of a row of filter buttons. */
+.group-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.group-filter label {
+  font-weight: 600;
+}
+.group-filter select {
+  width: auto;
+  min-width: 14rem;
+  max-width: 100%;
+}
+.group-section {
+  margin-top: 20px;
+}
+.group-section > p {
+  margin: 0 0 10px;
+}
+.group-section > .group-forum-note {
+  padding: 8px 12px;
+  border-left: 4px solid var(--accent);
+  background: var(--surface-alt);
+}
+.group-card h4 {
+  margin: 0;
+  font-size: var(--font-sidebar-title);
+}
+.group-card p {
+  margin: 6px 0;
+}
+.group-org,
+.group-checked {
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.group-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.group-tags li {
+  padding: 2px 10px;
+  border: var(--border-width) solid var(--border);
+  border-radius: 999px;
+  font-size: var(--font-small);
+}
+.group-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 8px 0 12px;
+}
+.group-facts dt {
+  font-weight: 600;
+}
+.group-facts dd {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .group-facts {
+    grid-template-columns: 1fr;
+  }
+  .group-facts dd {
+    margin-bottom: 6px;
+  }
+}
+.group-safety {
+  margin-top: 16px;
 }

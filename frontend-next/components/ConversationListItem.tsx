@@ -11,21 +11,11 @@ import { ConversationMenu } from "./ConversationMenu";
 type Props = {
   conversation: ConversationSummary;
   selected: boolean;
-  /** Archived rows have no menu; they open read-only and can be restored. */
-  showMenu: boolean;
   onRename: (id: string, title: string) => Promise<void>;
-  onArchive: (c: ConversationSummary) => void;
   onDelete: (c: ConversationSummary) => void;
 };
 
-export function ConversationListItem({
-  conversation: c,
-  selected,
-  showMenu,
-  onRename,
-  onArchive,
-  onDelete,
-}: Props) {
+export function ConversationListItem({ conversation: c, selected, onRename, onDelete }: Props) {
   const prefetch = usePrefetchPage();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -84,18 +74,15 @@ export function ConversationListItem({
         {/* No message text here: anyone near the screen can read the sidebar. */}
         <span className="row-when">{formatWhen(c.last_message_at ?? c.updated_at)}</span>
       </Link>
-      {showMenu && (
-        <ConversationMenu
-          title={title}
-          onRename={() => {
-            setDraft(c.title ?? "");
-            setError(null);
-            setEditing(true);
-          }}
-          onArchive={() => onArchive(c)}
-          onDelete={() => onDelete(c)}
-        />
-      )}
+      <ConversationMenu
+        title={title}
+        onRename={() => {
+          setDraft(c.title ?? "");
+          setError(null);
+          setEditing(true);
+        }}
+        onDelete={() => onDelete(c)}
+      />
     </li>
   );
 }

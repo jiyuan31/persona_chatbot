@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { mediaUrl } from "@/lib/media";
 import type { ChatMessage } from "@/lib/types";
+import { GroupOffer } from "./GroupOffer";
 import { SourceNote } from "./SourceNote";
 
 type Props = {
@@ -38,6 +39,7 @@ export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, o
       {/* Raw HTML stays disabled (react-markdown default). */}
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
       {!isUser && <SourceNote metadata={m.metadata} />}
+      {!isUser && m.metadata?.group_offer && <GroupOffer messageId={m.id} kind={m.metadata.group_offer} />}
       {editing ? (
         <p className="editing-note">Editing in the message box below</p>
       ) : (

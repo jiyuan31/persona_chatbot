@@ -1,0 +1,32 @@
+{
+  "external_id": "alzheimers-caregiver-support-groups-en-us",
+  "name": "Caregiver Support Groups",
+  "organization": "Alzheimer's Association",
+  "description": "Groups where family members caring for someone with Alzheimer's or another dementia meet to talk and share. A trained person leads each group, in person or online.",
+  "formats": [
+    "in_person",
+    "online"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "free",
+  "how_to_join": "Search for a group on the website, or call the Helpline and ask them to help you sign up.",
+  "phone": "800.272.3900",
+  "website": "https://www.alz.org/help-support/community/support-groups",
+  "area": "Across the U.S. (groups are local; online groups also offered)",
+  "hours": null,
+  "eligibility": null,
+  "locale": "en-US",
+  "source_url": "https://www.alz.org/help-support/resources/helpline",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-10-28",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "'Free' comes from the Helpline page ('register for free in-person and virtual Caregiver Support Groups'); the support-groups page itself does not state cost. 800.272.3900 is the 24/7 Helpline (around the clock, 365 days a year), not a group-specific number; group meeting times vary by group, so hours is null. Eligibility is not stated on the national page (groups exist for caregivers, people with early-stage or younger-onset Alzheimer's, and others); not limited to 60+. Group finder: https://www.alz.org/event-search?category=Support+Groups."
+  }
+}

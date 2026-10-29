@@ -94,6 +94,12 @@ class TurnAnalysis(BaseModel):
     # medicines, symptoms or conditions, which general sources cannot settle.
     personal_health_question: bool = False
 
+    # The user says they feel lonely, isolated or cut off from people, or
+    # asks about groups, clubs or ways to meet or talk with others. Decide
+    # whether the reply offers "Find a group" (backend/community/offer.py).
+    feels_lonely: bool = False
+    asks_about_groups: bool = False
+
     concise_reason: str = Field(
         description=(
             "A short explanation for backend logs. "
