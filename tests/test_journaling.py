@@ -176,8 +176,9 @@ def test_journal_session_chat_summary_and_entries(monkeypatch):
             calls["knowledge"] += 1
             return []
 
-        async def summarize(messages):
+        async def summarize(messages, *, session_type):
             assert [m["role"] for m in messages] == ["user", "assistant"]
+            assert session_type == "journal"
             return JournalSummary(title="A demanding day", summary="You wrote about a tiring day.")
 
         monkeypatch.setattr(main.persona_repository, "get_by_user", get_persona)

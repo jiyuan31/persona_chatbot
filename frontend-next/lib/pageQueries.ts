@@ -34,7 +34,7 @@ export function queriesFor(href: string) {
   switch (href) {
     case "/chat/memories":
       return [pageQueries.memories];
-    case "/chat/journal":
+    case "/chat/summaries":
       return [pageQueries.journal];
     case "/chat/profile":
       return [pageQueries.profileSchema, pageQueries.profile];

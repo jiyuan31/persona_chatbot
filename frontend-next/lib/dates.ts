@@ -28,3 +28,11 @@ export function formatWhen(iso: string | null | undefined, now = new Date()): st
   if (days === 1) return "Yesterday";
   return d.getFullYear() === now.getFullYear() ? dayMonth.format(d) : dayMonthYear.format(d);
 }
+
+/** "27 October" · "27 October 2025" (other years). */
+export function formatDay(iso: string | null | undefined, now = new Date()): string {
+  if (!iso) return "";
+  const d = parseUtc(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.getFullYear() === now.getFullYear() ? dayMonth.format(d) : dayMonthYear.format(d);
+}

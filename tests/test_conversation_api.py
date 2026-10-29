@@ -128,7 +128,7 @@ def test_create_list_rename_archive_delete(monkeypatch):
                 await client.patch(f"/conversations/{first_id}", json={})
             ).status_code == 422
 
-            # Delete is soft, and the conversation disappears everywhere.
+            # Delete is permanent, and the conversation disappears everywhere.
             deleted = await client.delete(f"/conversations/{first_id}")
             assert deleted.status_code == 204
             assert (await client.get(f"/conversations/{first_id}")).status_code == 404

@@ -10,7 +10,7 @@ import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { JournalEntry } from "@/lib/types";
 
-/** Reflections the user chose to keep. Nothing appears here automatically. */
+/** Reflections and conversation summaries the user chose to keep. Nothing appears here automatically. */
 export default function JournalPage() {
   const qc = useQueryClient();
   const journal = useQuery(pageQueries.journal);
@@ -27,7 +27,7 @@ export default function JournalPage() {
       qc.setQueryData<{ entries: JournalEntry[] }>(keys.journal, (d) =>
         d ? { entries: d.entries.filter((e) => e.id !== entry.id) } : d,
       );
-      setAnnouncement("Journal entry deleted.");
+      setAnnouncement("Summary deleted.");
     } catch {
       setNotice("We could not delete that entry. Please try again.");
     }
@@ -40,7 +40,7 @@ export default function JournalPage() {
           ← Conversations
         </Link>
         <h2 ref={heading} tabIndex={-1}>
-          Journal
+          Saved summaries
         </h2>
       </header>
 
@@ -52,19 +52,19 @@ export default function JournalPage() {
 
       <div className="messages memories">
         <p>
-          Reflections you chose to keep. To add one, start a conversation with <strong>Reflect on my day</strong> and
-          choose <em>Summarize and choose what to keep</em>.
+          Reflections and conversation summaries you chose to keep. To add one, choose{" "}
+          <em>Summarize and choose what to keep</em> in any conversation.
         </p>
-        {journal.isPending && <p className="empty">Loading your journal…</p>}
+        {journal.isPending && <p className="empty">Loading your saved summaries…</p>}
         {journal.isError && (
           <div className="empty" role="alert">
-            <p>We could not load your journal.</p>
+            <p>We could not load your saved summaries.</p>
             <button className="btn btn-primary" onClick={() => journal.refetch()}>
               Try again
             </button>
           </div>
         )}
-        {journal.data && journal.data.entries.length === 0 && <p>Your journal is empty.</p>}
+        {journal.data && journal.data.entries.length === 0 && <p>You have no saved summaries yet.</p>}
         {journal.data && journal.data.entries.length > 0 && (
           <ul className="memory-list">
             {journal.data.entries.map((entry) => (
@@ -103,6 +103,15 @@ function JournalRow({ entry, onDelete }: { entry: JournalEntry; onDelete: (e: Jo
         </div>
       ) : (
         <div className="actions">
+          {entry.summary && (
+            <Link
+              className="btn"
+              href={`/chat/new?from=${encodeURIComponent(entry.id)}`}
+              aria-label={`Continue from this summary: ${entry.title || "Reflection"}`}
+            >
+              Continue from this summary
+            </Link>
+          )}
           <button className="btn" aria-label={`Delete: ${entry.title || "Reflection"}`} onClick={() => setConfirming(true)}>
             Delete
           </button>

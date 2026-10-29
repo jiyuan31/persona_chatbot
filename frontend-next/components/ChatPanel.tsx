@@ -25,7 +25,7 @@ import type {
   PrivacyMode,
   SessionType,
 } from "@/lib/types";
-import { displayTitle } from "./ConversationListItem";
+import { displayTitle } from "@/lib/titles";
 import { GamePanel } from "./GamePanel";
 import { LiveAnnouncer } from "./LiveAnnouncer";
 import { describeSources } from "@/lib/grounding";
@@ -75,7 +75,14 @@ function useThinkingSeconds(active: boolean) {
 }
 
 /** `conversationId === null` is the empty "new conversation" screen (created lazily on first send). */
-export function ChatPanel({ conversationId }: { conversationId: string | null }) {
+export function ChatPanel({
+  conversationId,
+  contextEntryId = null,
+}: {
+  conversationId: string | null;
+  /** New conversations only: a saved Journal summary to start from. */
+  contextEntryId?: string | null;
+}) {
   const qc = useQueryClient();
   const router = useRouter();
   const detail = useConversation(conversationId ?? undefined);
@@ -164,7 +171,7 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
     if (!data || announcedOpen.current) return;
     announcedOpen.current = true;
     heading.current?.focus();
-    setAnnouncement(`Opened conversation: ${displayTitle(data.title)}`);
+    setAnnouncement(`Opened conversation: ${displayTitle(data)}`);
   }, [data]);
 
   // --- announce replies (never history) --------------------------------------
@@ -263,6 +270,7 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
       chosenPurpose ?? "talk",
       greetingOptions,
       chosenFocus,
+      startFrom?.id ?? null,
     );
     const { greeting_message: greetingMessage, ...summary } = created;
     qc.setQueryData<ConversationDetail>(keys.detail(created.id), {
@@ -419,7 +427,31 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
 
   // --- render -----------------------------------------------------------------
   const notFound = (detail.error as ApiError | null)?.status === 404;
-  const title = conversationId === null ? "New conversation" : displayTitle(data?.title ?? null);
+  const title = conversationId === null || !data ? "New conversation" : displayTitle(data);
+
+  // A saved Journal summary used as background: chosen on Saved summaries for a
+  // new conversation (and can be turned down here), or already in use.
+  const journal = useQuery({
+    queryKey: keys.journal,
+    queryFn: api.journal,
+    enabled: conversationId === null && contextEntryId !== null,
+  });
+  const [declinedContext, setDeclinedContext] = useState(false);
+  const pickedEntry = journal.data?.entries.find((e) => e.id === contextEntryId && e.summary);
+  const startFrom = conversationId === null && !declinedContext && pickedEntry ? pickedEntry : null;
+  const usingEntry = conversationId === null ? startFrom : (data?.context_entry ?? null);
+  const stopUsingEntry = async () => {
+    if (conversationId === null) {
+      setDeclinedContext(true);
+      return;
+    }
+    try {
+      const updated = await api.updateConversation(conversationId, { clear_context: true });
+      qc.setQueryData<ConversationDetail>(keys.detail(conversationId), (old) => (old ? { ...old, ...updated } : old));
+    } catch {
+      setNotice("We could not change that. Please try again.");
+    }
+  };
   const archived = data?.status === "archived";
   // Who the conversation is about (caregiver mode); null for everyone else.
   const aboutLabel = conversationAboutLabel(
@@ -476,6 +508,18 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
           sessionType={sessionType}
           onEnd={isPrivate && conversationId !== null ? endSession : undefined}
         />
+      )}
+
+      {usingEntry && !notFound && (
+        <div className="notice context-entry">
+          <span>
+            {conversationId === null ? "This conversation will start from" : "Using"} your saved summary “
+            {usingEntry.title || "Conversation summary"}” as background.
+          </span>
+          <button className="btn" onClick={stopUsingEntry}>
+            {conversationId === null ? "Don’t use it" : "Stop using it"}
+          </button>
+        </div>
       )}
 
       {notice && (
@@ -598,13 +642,14 @@ export function ChatPanel({ conversationId }: { conversationId: string | null })
             />
           )}
 
-          {sessionType === "journal" && conversationId !== null && data?.messages.some((m) => m.role === "assistant" && !m.metadata?.greeting) && (
+          {conversationId !== null && !game && data?.messages.some((m) => m.role === "assistant" && !m.metadata?.greeting) && (
             <JournalSummaryCard
               key={conversationId}
               conversationId={conversationId}
               isPrivate={isPrivate}
+              reflection={sessionType === "journal"}
               canSummarize={!sending}
-              afterPause={justPaused}
+              afterPause={sessionType === "journal" && justPaused}
             />
           )}
 

@@ -14,6 +14,8 @@ export const keys = {
   profileSchema: ["profile-schema"] as const,
   /** "Remember this?" offers from replies, per conversation. Client-only (never fetched). */
   memoryOffers: (conversationId: string) => ["memory-offers", conversationId] as const,
+  /** Memories saved at the user's request in this conversation, for Undo. Client-only. */
+  savedMemories: (conversationId: string) => ["saved-memories", conversationId] as const,
   /** One-shot flag: open the game menu once this (just created) conversation mounts. */
   openGame: (conversationId: string) => ["open-game", conversationId] as const,
 };

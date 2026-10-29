@@ -98,3 +98,36 @@ def build_query_plan(
         topics=matched_topics[:3],
         locale=locale,
     )
+
+
+# Search terms for the care recipient's needs (the profile's
+# care_recipient_conditions), so a question about them finds guidance for
+# that condition. Needs with no specific caregiving source add nothing.
+CARE_RECIPIENT_SEARCH_TERMS = {
+    "dementia_or_memory": "dementia Alzheimer's",
+    "mobility": "falls moving around",
+}
+
+
+def add_care_recipient_context(
+    plan: KnowledgeQueryPlan,
+    *,
+    care_recipient_conditions: list[str] | None = None,
+) -> KnowledgeQueryPlan:
+    """Also search caregiving sources for a health question about the
+    person the user cares for ("how can I help Mom sleep?"), with their
+    needs from the profile added to the query. Other plans are unchanged."""
+    if plan.need == KnowledgeNeed.NONE:
+        return plan
+    topics = plan.topics
+    if "caregiving" not in topics:
+        topics = topics[:2] + ["caregiving"]
+    words = plan.search_query.split()
+    for condition in care_recipient_conditions or []:
+        for word in CARE_RECIPIENT_SEARCH_TERMS.get(condition, "").split():
+            if word.lower() not in (existing.lower() for existing in words):
+                words.append(word)
+    query = " ".join(words)
+    return plan.model_copy(
+        update={"topics": topics, "search_query": query.strip()[:300]}
+    )

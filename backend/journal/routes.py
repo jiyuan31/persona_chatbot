@@ -4,11 +4,11 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..conversation.repository import ConversationRepository
-from ..database.models import JournalEntry
+from ..database.models import Conversation, JournalEntry
 from ..database.session import get_db_session
 from ..dependencies import get_current_user_id
 from ..llm.router import AllModelsUnavailableError
@@ -78,16 +78,16 @@ async def summarize_reflection(
     session: AsyncSession = Depends(get_db_session),
     summarizer: JournalSummarizer = Depends(_summarizer),
 ) -> JournalSummary:
-    """A private summary for the user to read. It is NOT stored."""
+    """A private summary of any conversation for the user to read. It is NOT stored."""
     async with session.begin():
-        _, messages = await _owned_messages(session, user_id, conversation_id)
+        conversation, messages = await _owned_messages(session, user_id, conversation_id)
     if not any(m["role"] == "user" for m in messages):
         raise HTTPException(
             status_code=409,
             detail={"code": "NOTHING_TO_SUMMARIZE", "message": "There is nothing to summarize yet."},
         )
     try:
-        return await summarizer.summarize(messages)
+        return await summarizer.summarize(messages, session_type=conversation.session_type)
     except AllModelsUnavailableError:
         raise HTTPException(
             status_code=503,
@@ -128,12 +128,13 @@ async def save_journal_entry(
             transcript = "\n\n".join(
                 f"{'You' if m['role'] == 'user' else 'Assistant'}: {m['content']}" for m in messages
             )
+        fallback = "Reflection" if conversation.session_type == "journal" else "Conversation summary"
         row = JournalEntry(
             id=str(uuid4()),
             user_id=user_id,
             conversation_id=conversation.id,
             kind=payload.kind,
-            title=((payload.title or "").strip() or conversation.title or "Reflection")[:200],
+            title=((payload.title or "").strip() or conversation.title or fallback)[:200],
             summary=summary,
             transcript=transcript,
             created_at=datetime.now(UTC),
@@ -153,5 +154,11 @@ async def delete_journal_entry(
         row = await session.get(JournalEntry, entry_id)
         if row is None or row.user_id != user_id:
             raise HTTPException(status_code=404, detail="Journal entry was not found.")
+        # Conversations started from it stop using it as context.
+        await session.execute(
+            update(Conversation)
+            .where(Conversation.user_id == user_id, Conversation.context_entry_id == entry_id)
+            .values(context_entry_id=None)
+        )
         await session.delete(row)  # a real delete: the user asked for it to be gone
     return Response(status_code=204)

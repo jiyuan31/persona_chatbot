@@ -71,6 +71,11 @@ class TurnAnalysis(BaseModel):
     # boredom) that optional suggestions could help with, without asking for
     # advice. Decides whether to ask permission first (gmmar/policy.py).
     could_use_suggestions: bool = False
+    # The user is stuck on a concrete practical problem of their own, of any
+    # kind (a phone that will not set up, a form, a symptom, a routine), not
+    # only one wellness suggestions could help with. With an upset user and
+    # no question allowed, the reply offers help (gmmar/initiative.py).
+    has_practical_problem: bool = False
     accepts_previous_advice: bool = False
     rejects_previous_advice: bool = False
 
@@ -136,6 +141,11 @@ class ConversationState(BaseModel):
     # talk about support or a break (gmmar/caregiving.py); a "yes" next turn
     # leads to Recommend with those suggestions.
     support_offer_pending: bool = False
+    # That offer was the general one for low mood, not the caregiver one.
+    support_offer_wellbeing: bool = False
+    # Support or a break has come up in this conversation, so a turn the
+    # safety check flagged as caregiver strain does not mention it again.
+    support_mentioned: bool = False
 
 
 class Suggestion(BaseModel):

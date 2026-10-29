@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from backend.gmmar.initiative import offers_suggestions
+from backend.gmmar.initiative import is_plain_yes, offers_suggestions
 from backend.gmmar.models import (
     Affect,
     ConversationState,
@@ -123,6 +123,12 @@ def test_yes_after_an_offer_recommends():
         "Mornings can be slow. Would you like to explore some ways to loosen up?",
         "Shall I share some tips?",
         "Would it help to hear a few things you could try?",
+        # Offers of something concrete, missed before (a "yes" then got no ideas).
+        "Would you like to explore some gentle bedtime routines that do not involve medication?",
+        "Would you like to hear about a couple of gentle stretches?",
+        "Would you like me to share those gentle stretches?",
+        "Would you like to hear about a different meal option?",
+        "Would you like to explore a beginner-friendly recipe for a simple stir-fry today?",
     ],
 )
 def test_offers_are_recognised(reply):
@@ -136,10 +142,23 @@ def test_offers_are_recognised(reply):
         "What kind of tomatoes did you plant?",
         "Here are some ideas that might help.",
         "Would you like some ideas? Or would you rather just talk?",
+        "Would you like to talk about what might be keeping you awake?",
+        "Would you like to discuss outdoor or indoor walking preferences?",
+        "What kind of games do you usually enjoy playing?",
     ],
 )
 def test_other_questions_are_not_offers(reply):
     assert not offers_suggestions(reply)
+
+
+@pytest.mark.parametrize("message", ["Yes", "Yes please.", "Why not?", "Sure!", "OK, thanks", "I’d like that"])
+def test_plain_yes(message):
+    assert is_plain_yes(message)
+
+
+@pytest.mark.parametrize("message", ["No", "Not really", "Yes. My knees hurt.", "Yes, my mother would like that"])
+def test_more_than_a_plain_yes(message):
+    assert not is_plain_yes(message)
 
 
 class SequenceAnalyzer:

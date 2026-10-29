@@ -92,7 +92,8 @@ def test_conversation_history_is_user_scoped_and_ordered():
                     "a-old",
                 ]
                 assert conversations[0]["message_count"] == 2
-                assert conversations[0]["preview"] == "Latest answer"
+                # Message text is never sent in the list.
+                assert conversations[0]["preview"] is None
                 older_page = await repository.list_for_user(
                     session=session,
                     user_id="user-a",

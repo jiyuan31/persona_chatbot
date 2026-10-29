@@ -4,10 +4,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..database.models import JournalEntry
 from ..database.session import get_db_session
 from ..dependencies import get_current_user_id
 from ..gmmar.state_repository import conversation_state_repository
 from ..schemas import (
+    ContextEntry,
     ConversationCreatedResponse,
     ConversationCreateRequest,
     ConversationDetailResponse,
@@ -31,11 +33,23 @@ NOT_FOUND = {
 }
 
 
-def _summary(conversation, *, preview=None, message_count=0) -> ConversationSummary:
+async def owned_entry(session: AsyncSession, user_id: str, entry_id: str | None) -> JournalEntry | None:
+    """One of the user's saved Journal entries, or None."""
+    if entry_id is None:
+        return None
+    entry = await session.get(JournalEntry, entry_id)
+    return entry if entry is not None and entry.user_id == user_id else None
+
+
+def _context(entry: JournalEntry | None) -> ContextEntry | None:
+    return ContextEntry(id=entry.id, title=entry.title) if entry is not None else None
+
+
+def _summary(conversation, *, message_count=0, context_entry=None) -> ConversationSummary:
     return ConversationSummary(
         id=conversation.id,
         title=conversation.title,
-        preview=preview,
+        preview=None,
         message_count=message_count,
         status=conversation.status,
         created_at=conversation.created_at,
@@ -45,6 +59,7 @@ def _summary(conversation, *, preview=None, message_count=0) -> ConversationSumm
         expires_at=conversation.expires_at,
         session_type=conversation.session_type,
         focus=conversation.focus or "self",
+        context_entry=context_entry,
     )
 
 
@@ -135,6 +150,12 @@ async def create_conversation(
         )
     greeting_message = None
     async with session.begin():
+        entry = await owned_entry(session, user_id, payload.context_entry_id)
+        if payload.context_entry_id is not None and (entry is None or not entry.summary):
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "JOURNAL_ENTRY_NOT_FOUND", "message": "That saved summary was not found."},
+            )
         try:
             conversation = await repository.create(
                 session=session,
@@ -144,6 +165,7 @@ async def create_conversation(
                 privacy_mode=ConversationPrivacyMode(payload.privacy_mode),
                 session_type=SessionType(payload.session_type),
                 focus=payload.focus,
+                context_entry_id=entry.id if entry is not None else None,
             )
         except ConversationNotFoundError:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
@@ -167,7 +189,11 @@ async def create_conversation(
                     "safety_level": "none",
                 },
             )
-        summary = _summary(conversation, message_count=1 if greeting_message else 0)
+        summary = _summary(
+            conversation,
+            message_count=1 if greeting_message else 0,
+            context_entry=_context(entry),
+        )
     return ConversationCreatedResponse(
         **summary.model_dump(),
         greeting_message=greeting_message,
@@ -201,8 +227,10 @@ async def get_conversation(
         )
         summary = _summary(
             conversation,
-            preview=messages[-1]["content"] if messages else None,
             message_count=count,
+            context_entry=_context(
+                await owned_entry(session, user_id, conversation.context_entry_id)
+            ),
         )
     return ConversationDetailResponse(
         **summary.model_dump(),
@@ -272,6 +300,7 @@ async def update_conversation(
             conversation_id=conversation_id,
             title=payload.title,
             status=payload.status,
+            clear_context=payload.clear_context,
         )
         if conversation is None:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
@@ -280,7 +309,13 @@ async def update_conversation(
             user_id=user_id,
             conversation_id=conversation_id,
         )
-        summary = _summary(conversation, message_count=count)
+        summary = _summary(
+            conversation,
+            message_count=count,
+            context_entry=_context(
+                await owned_entry(session, user_id, conversation.context_entry_id)
+            ),
+        )
     return summary
 
 
@@ -291,13 +326,13 @@ async def delete_conversation(
     session: AsyncSession = Depends(get_db_session),
 ) -> Response:
     async with session.begin():
-        # Ending a private session deletes it permanently; saved
-        # conversations keep the existing soft delete.
+        # Both are deleted permanently. A saved conversation keeps the
+        # memories the user confirmed; a private session never has any.
         deleted = await repository.purge_private(
             session=session,
             user_id=user_id,
             conversation_id=conversation_id,
-        ) or await repository.soft_delete(
+        ) or await repository.delete_saved(
             session=session,
             user_id=user_id,
             conversation_id=conversation_id,

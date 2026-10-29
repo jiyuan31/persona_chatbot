@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { memoryOfferQuestion } from "@/lib/memories";
@@ -10,6 +11,7 @@ import type { MemoryCandidate } from "@/lib/types";
 /**
  * "Would you like me to remember this?" cards for candidates returned by
  * /chat. Nothing is saved until the user confirms (the backend keeps them pending).
+ * Also what was saved because the user asked for it, with an Undo.
  */
 export function MemoryOffers({ conversationId }: { conversationId: string }) {
   const qc = useQueryClient();
@@ -21,6 +23,13 @@ export function MemoryOffers({ conversationId }: { conversationId: string }) {
     staleTime: Infinity,
     gcTime: Infinity,
   });
+  const savedKey = keys.savedMemories(conversationId);
+  const saved = useQuery({
+    queryKey: savedKey,
+    queryFn: () => qc.getQueryData<MemoryCandidate[]>(savedKey) ?? [],
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
   const [confirmation, setConfirmation] = useState<string | null>(null);
 
   const remove = (id: string) =>
@@ -28,6 +37,17 @@ export function MemoryOffers({ conversationId }: { conversationId: string }) {
 
   return (
     <>
+      {saved.data?.map((memory) => (
+        <SavedMemoryNote
+          key={memory.id}
+          memory={memory}
+          onUndone={() => {
+            qc.setQueryData<MemoryCandidate[]>(savedKey, (list = []) => list.filter((m) => m.id !== memory.id));
+            qc.invalidateQueries({ queryKey: keys.memories });
+            setConfirmation(`I won’t remember “${memory.value}”.`);
+          }}
+        />
+      ))}
       {offers.data?.map((offer) => (
         <MemoryOfferCard
           key={offer.id}
@@ -49,6 +69,41 @@ export function MemoryOffers({ conversationId }: { conversationId: string }) {
         </p>
       )}
     </>
+  );
+}
+
+function SavedMemoryNote({ memory, onUndone }: { memory: MemoryCandidate; onUndone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const undo = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteMemory(memory.id);
+      onUndone();
+    } catch {
+      setError("I couldn’t undo that. You can forget it in Memories.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="memory-saved" aria-label="Saved to your memories">
+      <p>
+        Saved to your <Link href="/chat/memories">memories</Link>
+        {memory.subject === "care_recipient" && " about the person you care for"}:
+      </p>
+      <p className="memory-value">{memory.value}</p>
+      <button className="btn" disabled={busy} onClick={undo} aria-label={`Undo: ${memory.value}`}>
+        Undo
+      </button>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 

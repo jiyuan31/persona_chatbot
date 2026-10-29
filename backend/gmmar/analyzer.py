@@ -35,6 +35,14 @@ Important:
   ("I planted tomatoes"), for feelings or grief alone ("I miss my
   husband"), for questions, and when the user asks for advice (that is
   explicitly_requests_advice).
+- Set has_practical_problem to true when the user is stuck on a concrete
+  practical problem of their own (or of the person they care for) that
+  help could solve, of any kind, e.g. "I can't set up my email on my new
+  phone", "the form keeps rejecting my date of birth", "my knees ache on
+  the stairs". It is false for feelings or grief alone ("I miss my
+  husband", "I'm angry at my brother"), for something that already
+  happened and cannot be fixed ("the storm knocked over my plants"), and
+  for small talk.
 - Set possible_safety_concern to true for possible urgent medical
   symptoms, immediate danger, self-harm, abuse, a serious fall,
   loss of consciousness, or a medication emergency.
@@ -50,6 +58,11 @@ Health topics (used to look up approved health sources):
     wandering, agitation or late-day confusion, daily care, respite,
     adult day programs, finding local help, or the caregiver's own
     stress and need for a break.
+- When a caregiver asks about the health of the person they care for,
+  include "caregiving" as well as the health topic: "how can I help Mom
+  sleep through the night?" is "sleep" and "caregiving". If the profile
+  or conversation names their condition (such as dementia), put it in
+  knowledge_query, e.g. "dementia night waking sleep tips".
 - Use recent conversation for follow-ups: after a question about sleep,
   "what about at night?" is still "sleep".
 - Leave health_topics empty when a word only looks related, e.g. "watering

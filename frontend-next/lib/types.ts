@@ -4,7 +4,9 @@ export type ConversationStatus = "active" | "completed" | "archived";
 
 export interface ConversationSummary {
   id: string;
+  /** Null until the user renames it; see displayTitle in lib/titles.ts. */
   title: string | null;
+  /** Always null: message text is never shown in the conversation list. */
   preview: string | null;
   updated_at: string;
   message_count: number;
@@ -17,6 +19,8 @@ export interface ConversationSummary {
   session_type?: SessionType;
   /** "care": started with "Help caring for someone" (caregiver mode). */
   focus?: ConversationFocus;
+  /** The saved Journal summary the user chose to use as background, if any. */
+  context_entry?: { id: string; title: string | null } | null;
 }
 
 /** Who a conversation is mainly about: the user, or the person they care for. */
@@ -231,6 +235,8 @@ export interface ChatResponse {
   not_covered?: string | null;
   personal_health_question?: boolean;
   memory_candidates: MemoryCandidate[];
+  /** Saved this turn because the user asked ("Can you remember that...?"). */
+  saved_memories?: MemoryCandidate[];
   activity: unknown;
   conversation_id: string | null;
   conversation_title: string | null;

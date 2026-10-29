@@ -5,15 +5,28 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { api, ApiError } from "@/lib/api";
+import { isCaregiver } from "@/lib/caregiving";
 import { splitMemoriesBySubject } from "@/lib/memories";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
-import type { MemoryCandidate, MemoryList } from "@/lib/types";
+import type { MemoryCandidate, MemoryList, MemorySubject } from "@/lib/types";
+
+/** What a user can add by hand (mirrors ADDABLE_MEMORY_TYPES in the backend). */
+const ADD_TYPES = [
+  { value: "stable_preference", label: "Something about me or how I like things" },
+  { value: "interest", label: "Something I enjoy" },
+  { value: "routine", label: "A routine" },
+  { value: "goal", label: "A goal", selfOnly: true },
+  { value: "accessibility_need", label: "Something that makes things easier (for example larger text)" },
+  { value: "avoided_topic", label: "A topic to avoid" },
+];
 
 /** View, change and forget saved memories; turn memory and mood tracking on or off. */
 export default function MemoriesPage() {
   const qc = useQueryClient();
   const memories = useQuery(pageQueries.memories);
+  const profile = useQuery(pageQueries.profile);
+  const caregiver = isCaregiver(profile.data?.values);
   const [notice, setNotice] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [switching, setSwitching] = useState(false);
@@ -76,6 +89,12 @@ export default function MemoriesPage() {
     }
   };
 
+  const add = async (memory: { value: string; memory_type: string; subject: MemorySubject }) => {
+    const saved = await api.addMemory(memory);
+    update((d) => ({ ...d, memories: [saved, ...d.memories] }));
+    setAnnouncement(`I’ll remember: ${saved.value}`);
+  };
+
   const deleteAll = async () => {
     setConfirmingDeleteAll(false);
     setNotice(null);
@@ -133,7 +152,7 @@ export default function MemoriesPage() {
               <h3 id="memory-setting-title">Memory is {data.memory_enabled ? "on" : "off"}</h3>
               <p>
                 {data.memory_enabled
-                  ? "I may offer to remember things you tell me. I always ask before saving anything."
+                  ? "I may offer to remember things you tell me, and I always ask first. If you ask me to remember something, I save it straight away and show you what I saved."
                   : "I will not use or create long-term memories. Your saved memories stay here for you to review or delete."}
               </p>
               <button
@@ -146,10 +165,10 @@ export default function MemoriesPage() {
             </section>
 
             <section className="memory-setting" aria-labelledby="mood-setting-title">
-              <h3 id="mood-setting-title">Track my mood: {data.mood_tracking_enabled ? "on" : "off"}</h3>
+              <h3 id="mood-setting-title">Track mood: {data.mood_tracking_enabled ? "on" : "off"}</h3>
               <p>
                 {data.mood_tracking_enabled
-                  ? "I note how you seem to be feeling in each saved conversation, including when you reflect on your day, so I can notice how things go over time. Private sessions are never tracked."
+                  ? "I note how you seem to be feeling in each saved conversation, including when you reflect on your day. If you’ve seemed low for a while, I may gently ask whether you’d like to talk about what might help. Private sessions are never tracked."
                   : "I will not note how you seem to be feeling. Moods noted before you turned this off are not used."}
               </p>
               <button
@@ -160,6 +179,8 @@ export default function MemoriesPage() {
                 {data.mood_tracking_enabled ? "Turn mood tracking off" : "Turn mood tracking on"}
               </button>
             </section>
+
+            {data.memory_enabled && <AddMemory caregiver={caregiver} onAdd={add} />}
 
             <section aria-labelledby="memory-list-title">
               <h3 id="memory-list-title">Things you asked me to remember</h3>
@@ -211,6 +232,101 @@ export default function MemoriesPage() {
 
       <LiveAnnouncer message={announcement} />
     </>
+  );
+}
+
+function AddMemory({
+  caregiver,
+  onAdd,
+}: {
+  caregiver: boolean;
+  onAdd: (memory: { value: string; memory_type: string; subject: MemorySubject }) => Promise<void>;
+}) {
+  const [value, setValue] = useState("");
+  const [memoryType, setMemoryType] = useState(ADD_TYPES[0].value);
+  const [subject, setSubject] = useState<MemorySubject>("self");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const types = ADD_TYPES.filter((t) => subject === "self" || !t.selfOnly);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = value.trim();
+    if (!text) {
+      setError("Please write what you’d like me to remember.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await onAdd({ value: text, memory_type: memoryType, subject });
+      setValue("");
+    } catch (err) {
+      // The backend explains what can never be kept.
+      setError((err as ApiError).message || "We could not save this memory. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="memory-setting add-memory" aria-labelledby="add-memory-title">
+      <h3 id="add-memory-title">Add a memory</h3>
+      <p>Tell me something to remember in future conversations. Health details, medicines and contact or ID numbers are never kept.</p>
+      <form onSubmit={submit}>
+        {caregiver && (
+          <>
+            <label htmlFor="add-memory-subject">About</label>
+            <select
+              id="add-memory-subject"
+              className="text-input"
+              value={subject}
+              onChange={(e) => {
+                const next = e.target.value as MemorySubject;
+                setSubject(next);
+                if (next !== "self" && ADD_TYPES.find((t) => t.value === memoryType)?.selfOnly) {
+                  setMemoryType(ADD_TYPES[0].value);
+                }
+              }}
+            >
+              <option value="self">Me</option>
+              <option value="care_recipient">The person I care for</option>
+            </select>
+          </>
+        )}
+        <label htmlFor="add-memory-type">Kind</label>
+        <select
+          id="add-memory-type"
+          className="text-input"
+          value={memoryType}
+          onChange={(e) => setMemoryType(e.target.value)}
+        >
+          {types.map((t) => (
+            <option key={t.value} value={t.value}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="add-memory-value">What to remember</label>
+        <input
+          id="add-memory-value"
+          className="text-input"
+          value={value}
+          maxLength={200}
+          placeholder={subject === "self" ? "For example: Prefers short answers" : "For example: Likes the radio on at bedtime"}
+          aria-invalid={Boolean(error)}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          Remember this
+        </button>
+      </form>
+    </section>
   );
 }
 

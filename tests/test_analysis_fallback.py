@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from backend.gmmar.models import GMMARStage, ResponseDraft, Suggestion
+from backend.gmmar.models import ConversationState, GMMARStage, ResponseDraft, Suggestion
 from backend.gmmar.orchestrator import GMMAROrchestrator
 from backend.gmmar.state_repository import ConversationStateRepository
 from backend.gmmar.initiative import Interaction
@@ -78,6 +78,49 @@ def test_reply_is_still_written_when_the_analysis_fails(error, early):
     assert result.gmmar_stage == GMMARStage.MATCH
     assert "natural dip" in result.message
     assert len(generator.calls) == 1
+
+
+def _after_an_offer(message, *, offered=True):
+    """The last reply offered ideas; the analysis then fails."""
+    generator = RecordingGenerator()
+    orchestrator = GMMAROrchestrator(
+        analyzer=FailingAnalyzer(AllModelsUnavailableError("down", task=LLMTask.GMMAR_ANALYSIS, attempts=[])),
+        generator=generator,
+        state_repository=ConversationStateRepository(),
+    )
+
+    async def run():
+        await orchestrator.state_repository.save(
+            user_id="user",
+            conversation_id="conversation",
+            state=ConversationState(greeted=True, awaiting_advice_permission=offered),
+        )
+        return await orchestrator.respond(
+            user_id="user",
+            conversation_id="conversation",
+            user_message=message,
+            persona_instruction="",
+            recent_history=[{"role": "model", "text": "Would you like a few gentle ideas?"}],
+        )
+
+    return asyncio.run(run())
+
+
+@pytest.mark.parametrize("message", ["Yes please", "Why not?", "Sure."])
+def test_a_plain_yes_to_an_offer_gets_the_ideas_without_an_analysis(message):
+    result = _after_an_offer(message)
+
+    assert result.analysis_unavailable is True
+    assert result.gmmar_stage == GMMARStage.RECOMMEND
+    assert "Short walk" in result.message
+
+
+def test_a_yes_with_no_offer_pending_is_still_just_answered():
+    assert _after_an_offer("Yes", offered=False).gmmar_stage == GMMARStage.MATCH
+
+
+def test_more_than_a_yes_is_still_just_answered_without_an_analysis():
+    assert _after_an_offer("Yes. My knees hurt in the morning.").gmmar_stage == GMMARStage.MATCH
 
 
 def test_suggestion_button_still_works_without_an_analysis():
