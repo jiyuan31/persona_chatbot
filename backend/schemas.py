@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from .gmmar.models import GMMARStage
 from .activity.models import ActivityCard
+from .feedback.schemas import MessageFeedbackOut
 from .knowledge.models import KnowledgeCitation
 from .memory.models import MemoryCandidateResponse
 from .safety.models import SafetyCategory, SafetyLevel
@@ -107,6 +108,8 @@ class ConversationHistoryMessage(BaseModel):
     content: str
     created_at: datetime
     metadata: dict[str, Any] = Field(default_factory=dict)
+    # The user's thumbs up/down on an assistant reply (backend/feedback).
+    feedback: MessageFeedbackOut | None = None
 
 
 class ConversationDetailResponse(ConversationSummary):

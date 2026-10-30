@@ -129,6 +129,8 @@ from .gmmar.initiative import (
     normalize_frequency,
 )
 from .journal.routes import router as journal_router
+# Thumbs up/down on replies, for evaluation (backend/feedback/report.py).
+from .feedback.routes import router as feedback_router
 from .journal.summary import JournalSummarizer
 # In-memory conversation-stage state management.
 from .gmmar.state_repository import conversation_state_repository
@@ -788,6 +790,7 @@ app.include_router(auth_router)
 app.include_router(conversation_router)
 app.include_router(journal_router)
 app.include_router(community_router)
+app.include_router(feedback_router)
 app.state.journal_summarizer = JournalSummarizer(router=chatbot_service.router)
 
 

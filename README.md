@@ -400,6 +400,38 @@ It prints the repetition rate overall, by session type, by problem and by
 day, how many repeats the retry fixed, and how many extra model calls that
 cost. It is read-only. Private sessions count only until they are deleted.
 
+## Reply feedback
+
+Every saved assistant reply (not the opening greeting) has 👍 / 👎 buttons.
+👎 is saved at once and then offers optional reasons (*Not helpful*,
+*Repeated itself*, *Too long*, *Advice I didn't ask for*, *Didn't understand
+me*, *Health info seemed wrong*, *Something else*) and a comment of up to 500
+characters. Pressing the same button again removes the rating.
+
+- `PUT /messages/{message_id}/feedback` with `{"rating": 1 | -1, "reasons": [...], "comment": "..."}`
+  saves or replaces the user's rating. Reasons are kept for 👎 only.
+- `DELETE /messages/{message_id}/feedback` removes it.
+- Each assistant message in `GET /conversations/{id}` (and `/messages`) has a
+  `feedback` field.
+
+Ratings are stored in `message_feedback` (migration `20261030_20`) with a
+`context` copied from the reply's metadata: GMMAR stage, question policy,
+safety level, grounding and citation count, whether repetition or journaling
+limits stepped in, session type, privacy mode, focus and reply length. No
+message text is copied. When a conversation is deleted (including private
+sessions) or a turn is edited, the rating is kept but detached from the
+message, and its comment is cleared. Ratings move with a guest's data on
+sign-in. To see the results:
+
+```bash
+python -m backend.feedback.report --days 7 --json report.json
+```
+
+It prints the helpful rate overall, how many replies were rated, why replies
+were not helpful, and the helpful rate by session type, GMMAR stage, question
+policy, grounding, safety level, repetition check, focus and day. It is
+read-only. `--comments` adds the written comments to the JSON.
+
 ## Private sessions
 
 A conversation is created with `privacy_mode` `"saved"` (the default) or

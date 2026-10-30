@@ -4,6 +4,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { mediaUrl } from "@/lib/media";
 import type { ChatMessage } from "@/lib/types";
+import { canRate } from "@/lib/feedback";
+import { FeedbackControls } from "./FeedbackControls";
 import { GroupOffer } from "./GroupOffer";
 import { SourceNote } from "./SourceNote";
 
@@ -17,9 +19,11 @@ type Props = {
   onEdit?: (m: ChatMessage) => void;
   /** This message is being edited in the message box. */
   editing?: boolean;
+  /** Set for a conversation's messages; its saved replies can be rated. */
+  conversationId?: string;
 };
 
-export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, onRemove, onEdit, editing }: Props) {
+export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, onRemove, onEdit, editing, conversationId }: Props) {
   const isUser = m.role === "user";
   const caution = !isUser && m.metadata?.safety_level && m.metadata.safety_level !== "none";
   const thumb = mediaUrl(avatarUrl);
@@ -40,6 +44,9 @@ export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, o
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
       {!isUser && <SourceNote metadata={m.metadata} />}
       {!isUser && m.metadata?.group_offer && <GroupOffer messageId={m.id} kind={m.metadata.group_offer} />}
+      {conversationId && canRate(m) && (
+        <FeedbackControls conversationId={conversationId} messageId={m.id} feedback={m.feedback} />
+      )}
       {editing ? (
         <p className="editing-note">Editing in the message box below</p>
       ) : (
