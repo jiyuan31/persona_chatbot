@@ -93,6 +93,25 @@ export interface ChatMessage {
   content: string;
   created_at: string;
   metadata: MessageMetadata;
+  /** The user's rating of an assistant reply (backend/feedback). */
+  feedback?: MessageFeedback | null;
+}
+
+/** Why a reply was not helpful (backend/feedback/schemas.py). */
+export type FeedbackReason =
+  | "not_helpful"
+  | "repeated"
+  | "too_long"
+  | "unwanted_advice"
+  | "misunderstood"
+  | "health_info_wrong"
+  | "other";
+
+export interface MessageFeedback {
+  rating: 1 | -1;
+  reasons: FeedbackReason[];
+  comment: string | null;
+  updated_at?: string | null;
 }
 
 /** Reply controls under the assistant's message (backend/gmmar/initiative.py). */

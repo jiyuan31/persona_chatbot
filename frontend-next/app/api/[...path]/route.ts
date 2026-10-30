@@ -14,6 +14,7 @@ const ALLOWED = [
   /^game-sessions\/.+$/,
   /^speech\/transcribe$/,
   /^community\/groups$/,
+  /^messages\/[0-9a-f-]{36}\/feedback$/,
   /^auth\/(me|config|logout|login\/start)$/,
 ];
 

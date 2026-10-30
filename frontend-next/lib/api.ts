@@ -18,6 +18,7 @@ import type {
   MemoryList,
   MemorySettings,
   MemorySubject,
+  MessageFeedback,
   MessagesPage,
   OnboardingStatus,
   PersonaFieldValue,
@@ -194,6 +195,14 @@ export const api = {
   },
   logout: () => request<unknown>("/auth/logout", { method: "POST", body: "{}" }),
   getConversation: (id: string) => request<ConversationDetail>(`/conversations/${enc(id)}`),
+  /** Rating a reply again replaces the earlier rating. */
+  rateReply: (messageId: string, feedback: Pick<MessageFeedback, "rating" | "reasons" | "comment">) =>
+    request<MessageFeedback>(`/messages/${enc(messageId)}/feedback`, {
+      method: "PUT",
+      body: JSON.stringify(feedback),
+    }),
+  removeRating: (messageId: string) =>
+    request<void>(`/messages/${enc(messageId)}/feedback`, { method: "DELETE" }),
   olderMessages: (id: string, before: string) =>
     request<MessagesPage>(`/conversations/${enc(id)}/messages?before=${enc(before)}`),
   updateConversation: (

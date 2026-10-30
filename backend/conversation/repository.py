@@ -20,6 +20,7 @@ from ..database.models import (
     UserMemory,
 )
 from .privacy import ConversationPrivacyMode, private_expiry
+from ..feedback.repository import detach_feedback
 from ..gmmar.session_modes import SessionType
 from ..memory.models import MemoryStatus
 
@@ -227,6 +228,8 @@ class ConversationRepository:
         memories they already answered are kept, detached from the deleted
         messages; offers they never answered are removed with the messages.
         """
+        # Ratings are kept for evaluation, without their comments.
+        await detach_feedback(session=session, conversation_id=conversation_id)
         for model, column in (
             (Message, Message.conversation_id),
             (ConversationSummary, ConversationSummary.conversation_id),
@@ -664,6 +667,7 @@ class ConversationRepository:
             {"id": str(message.id), "role": message.role, "content": message.content}
             for message in removed
         ]
+        await detach_feedback(session=session, message_ids=[message.id for message in removed])
         for message in removed:
             await session.delete(message)
         await session.flush()

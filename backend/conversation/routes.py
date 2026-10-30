@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..database.models import JournalEntry
 from ..database.session import get_db_session
 from ..dependencies import get_current_user_id
+from ..feedback.repository import FeedbackRepository
 from ..gmmar.state_repository import conversation_state_repository
 from ..schemas import (
     ContextEntry,
@@ -26,6 +27,7 @@ from .repository import ConversationNotFoundError, ConversationRepository
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 repository = ConversationRepository()
+feedback_repository = FeedbackRepository()
 
 NOT_FOUND = {
     "code": "CONVERSATION_NOT_FOUND",
@@ -43,6 +45,17 @@ async def owned_entry(session: AsyncSession, user_id: str, entry_id: str | None)
 
 def _context(entry: JournalEntry | None) -> ContextEntry | None:
     return ContextEntry(id=entry.id, title=entry.title) if entry is not None else None
+
+
+async def _with_feedback(session: AsyncSession, user_id: str, messages: list[dict]) -> None:
+    """Add the user's rating to each assistant reply, so the buttons show it."""
+    ratings = await feedback_repository.for_messages(
+        session=session,
+        user_id=user_id,
+        message_ids=[m["id"] for m in messages if m["role"] == "assistant"],
+    )
+    for message in messages:
+        message["feedback"] = ratings.get(message["id"])
 
 
 def _summary(conversation, *, message_count=0, context_entry=None) -> ConversationSummary:
@@ -228,6 +241,7 @@ async def get_conversation(
             conversation_id=conversation_id,
             limit=50,
         )
+        await _with_feedback(session, user_id, messages)
         summary = _summary(
             conversation,
             message_count=count,
@@ -265,6 +279,7 @@ async def list_older_messages(
             before_id=str(before),
             limit=limit + 1,
         )
+        await _with_feedback(session, user_id, rows)
     return ConversationMessagesPage(
         messages=rows[-limit:],
         has_older_messages=len(rows) > limit,

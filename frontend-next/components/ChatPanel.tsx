@@ -618,6 +618,7 @@ export function ChatPanel({
                 onRemove={dropMessage}
                 onEdit={m.id === editableId && !game ? setEditing : undefined}
                 editing={editing?.id === m.id}
+                conversationId={conversationId ?? undefined}
               />
             ))}
 
