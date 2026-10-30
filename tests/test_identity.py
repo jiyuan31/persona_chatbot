@@ -41,6 +41,24 @@ def test_disclosure_only_on_first_greeting_or_when_asked():
         assert decide_disclosure(state=greeted, user_message=asked, recent_history=HISTORY) == Disclosure.ASKED, asked
 
 
+def test_asking_the_assistants_name_lets_it_answer():
+    # Seen live: "My name is Rosa." was removed as a repeat introduction and
+    # the question went unanswered.
+    greeted = ConversationState(greeted=True)
+    for asked in [
+        "Sorry, what was your name again?",
+        "What's your name?",
+        "What should I call you?",
+        "Who am I talking to?",
+        "你叫什么名字？",
+    ]:
+        assert decide_disclosure(state=greeted, user_message=asked, recent_history=HISTORY) == Disclosure.NAME, asked
+    # Asking what it is still gets the full answer.
+    assert decide_disclosure(state=greeted, user_message="What's your name, are you a robot?", recent_history=HISTORY) == Disclosure.ASKED
+    for ordinary in ["What's your favourite flower?", "My name is Margaret.", "I named my cat Rosa."]:
+        assert decide_disclosure(state=greeted, user_message=ordinary, recent_history=HISTORY) == Disclosure.NONE, ordinary
+
+
 # --- stripping -----------------------------------------------------------------------
 
 def test_strips_repeat_introduction():

@@ -7,6 +7,20 @@ from .definition import (
 )
 
 
+# Values saved before an option changed, and what they mean now.
+LEGACY_VALUES: dict[str, dict[Any, Any]] = {
+    "language": {"en-SG": "en-US", "zh-SG": "zh-CN"},
+}
+
+
+def current_value(key: str, value: Any) -> Any:
+    """``value`` with a retired option replaced by the one that took its place."""
+    try:
+        return LEGACY_VALUES.get(key, {}).get(value, value)
+    except TypeError:  # an unhashable value is simply invalid
+        return value
+
+
 class AccessibilityValidationError(ValueError):
     def __init__(self, errors: dict[str, str]):
         self.errors = errors
@@ -26,7 +40,7 @@ def validate_accessibility_values(
             errors[key] = "Unknown accessibility setting."
 
     for field in ACCESSIBILITY_FIELDS:
-        value = submitted.get(field.key, field.default)
+        value = current_value(field.key, submitted.get(field.key, field.default))
         allowed = {option.value for option in field.options}
         if field.field_type == "boolean" and type(value) is not bool:
             errors[field.key] = "Please choose true or false."

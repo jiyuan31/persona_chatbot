@@ -74,7 +74,7 @@ class ActivityCatalogInput(BaseModel):
     id: str = Field(min_length=1, max_length=100)
     title: str = Field(min_length=1, max_length=300)
     category: str = Field(min_length=1, max_length=100)
-    locale: str = Field(default="en-SG", max_length=20)
+    locale: str = Field(default="en-US", max_length=20)
     status: Literal["draft", "under_review", "approved", "retired"] = "draft"
     summary: str = Field(min_length=1, max_length=2000)
     duration_text: str | None = Field(default=None, max_length=100)

@@ -132,23 +132,32 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
         instruction="You can change this later.",
         prompt_label="Answer length",
         options=(
+            # The numbers live in ANSWER_LENGTHS below; the prompt and the
+            # check in gmmar/length.py both read them from there.
             PersonaOption(
                 value="short",
                 label="Short",
-                description="A few clear sentences (up to 50 words).",
-                prompt_value="Respond in up to 50 words.",
+                description="A few sentences.",
+                prompt_value="Short: the answer in 1 to 3 sentences.",
             ),
             PersonaOption(
                 value="balanced",
                 label="Balanced",
-                description="Some explanation, but not too much (up to 100 words).",
-                prompt_value="Respond in up to 100 words.",
+                description="A short explanation.",
+                prompt_value=(
+                    "Balanced: the answer plus one short explanation or "
+                    "example, in 3 to 5 sentences."
+                ),
             ),
             PersonaOption(
                 value="detailed",
                 label="Detailed",
-                description="More explanation and examples (up to 200 words).",
-                prompt_value="Respond in up to 200 words.",
+                description="A fuller explanation with examples.",
+                prompt_value=(
+                    "Detailed: the answer, the reason, and examples or "
+                    "numbered steps, in 2 or 3 short paragraphs, when the "
+                    "message calls for an explanation. Simple chat stays brief."
+                ),
             ),
         ),
     ),
@@ -210,6 +219,25 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
         ),
     ),
 )
+
+
+@dataclass(frozen=True)
+class AnswerLength:
+    """Words for one response_length setting: the range the model aims for,
+    and the limit the reply is held to (gmmar/length.py). The acknowledgment,
+    main response and question count; suggestion cards do not."""
+    low: int
+    high: int
+    limit: int
+
+
+# Sized for a chat bubble read on a phone at large text sizes: Short fits
+# without scrolling; Detailed explains without becoming a wall of text.
+ANSWER_LENGTHS: dict[str, AnswerLength] = {
+    "short": AnswerLength(low=25, high=40, limit=50),
+    "balanced": AnswerLength(low=50, high=80, limit=100),
+    "detailed": AnswerLength(low=100, high=150, limit=180),
+}
 
 
 PERSONA_FIELDS_BY_KEY = {

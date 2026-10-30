@@ -128,7 +128,7 @@ export function ChatPanel({
   useEffect(() => setVoiceSupported(isVoiceSupported()), []);
   const voiceLanguage =
     voiceSupported && accessibility.data && accessibility.data.voice_input_enabled !== false
-      ? (accessibility.data.language ?? "en-SG")
+      ? (accessibility.data.language ?? "en-US")
       : null;
   const sending = conversationId !== null && sendingIds.includes(conversationId);
   const thinkingSeconds = useThinkingSeconds(sending);

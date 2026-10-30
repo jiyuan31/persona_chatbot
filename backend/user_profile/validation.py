@@ -22,7 +22,6 @@ def validate_user_profile(
     reject_unknown_fields: bool = True,
 ) -> dict[str, Any]:
     """Validate profile values and normalize them before saving."""
-    print("Submitted user profile:", repr(submitted))
     errors: dict[str, str] = {}
     validated = get_profile_defaults()
 

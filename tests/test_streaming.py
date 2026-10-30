@@ -227,7 +227,7 @@ class FixedAnalyzer:
         return TurnAnalysis(intent=UserIntent.INFORMATION_REQUEST, concise_reason="test")
 
 
-def _orchestrate(generator, session_type=SessionType.TALK):
+def _orchestrate(generator, session_type=SessionType.TALK, stream=True, **options):
     sent: list[str] = []
 
     async def on_text(delta):
@@ -246,7 +246,8 @@ def _orchestrate(generator, session_type=SessionType.TALK):
             persona_instruction="",
             recent_history=[{"role": "model", "text": "Hello."}],
             session_type=session_type,
-            on_text=on_text,
+            on_text=on_text if stream else None,
+            **options,
         )
     )
     return result, sent
@@ -266,6 +267,31 @@ def test_orchestrator_streams_the_first_draft():
     assert "".join(sent) == "Good question.\n\nA regular bedtime helps. Light evening meals help too."
     assert result.message.startswith("".join(sent))
     assert result.gmmar_stage == GMMARStage.MATCH
+
+
+def _long_draft():
+    return ResponseDraft(
+        acknowledgment="That is a very common thing to wonder about.",
+        main_response=" ".join(["Sleep"] * 40) + ".",
+        question="Would you like a few gentle ideas for deeper rest?",
+    )
+
+
+def test_a_streamed_acknowledgment_is_not_removed_to_fit_the_length():
+    result, sent = _orchestrate(StreamingGenerator([_long_draft()]), max_words=45)
+
+    shown = "".join(sent)
+    assert shown.startswith("That is a very common thing to wonder about.")
+    # Nothing already on screen vanishes: the final reply still starts with it.
+    assert result.message.startswith(shown)
+    assert "Would you like" not in result.message  # the unstreamed question went
+
+
+def test_without_streaming_the_acknowledgment_is_trimmed_too():
+    result, _ = _orchestrate(StreamingGenerator([_long_draft()]), stream=False, max_words=45)
+
+    assert not result.message.startswith("That is")
+    assert "Would you like" not in result.message
 
 
 def test_journaling_replies_are_not_streamed():

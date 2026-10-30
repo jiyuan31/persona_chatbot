@@ -90,7 +90,8 @@ def test_keyword_fallback_ignores_lookalikes():
 
 def test_country_picks_the_knowledge_locale():
     assert knowledge_locale_for({"country": "united_states"}, "en-SG") == "en-US"
-    assert knowledge_locale_for({"country": "singapore"}, "en-US") == "en-SG"
+    # Only the United States has its own settings for now.
+    assert knowledge_locale_for({"country": "other", "country_other": "sg"}, "en-US") == "en-US"
     assert knowledge_locale_for({"country": "other"}, "en-US") == "en-US"
     assert knowledge_locale_for({"country": "prefer_not_to_say"}, "en-SG") == "en-SG"
     assert knowledge_locale_for(None, "en-SG") == "en-SG"
@@ -98,7 +99,7 @@ def test_country_picks_the_knowledge_locale():
 
 def test_country_picks_the_safety_region():
     assert safety_region_for({"country": "united_states"}, "default") == "US"
-    assert safety_region_for({"country": "singapore"}, "default") == "SG"
+    assert safety_region_for({"country": "other", "country_other": "sg"}, "default") == "default"
     assert safety_region_for({"country": "other"}, "default") == "default"
     assert safety_region_for(None, "US") == "US"
 

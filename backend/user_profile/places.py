@@ -364,8 +364,6 @@ def chosen_country(values: dict[str, Any]) -> str | None:
     country = values.get("country")
     if country == "united_states":
         return "us"
-    if country == "singapore":
-        return "sg"
     if country == "other":
         return country_code_for(values.get("country_other"))
     return None

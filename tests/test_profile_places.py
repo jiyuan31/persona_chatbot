@@ -46,11 +46,11 @@ def test_shared_place_names_map_to_every_country():
     [
         {"country": "united_states", "location": "Paris, Texas"},
         {"country": "united_states", "location": "Bethlehem, PA"},
-        {"country": "singapore", "location": "Tampines"},
+        {"country": "other", "country_other": "sg", "location": "Tampines"},
         {"country": "other", "country_other": "au", "location": "Perth"},
         {"country": "other", "country_other": "gb", "location": "London"},
         # Unknown or misspelled places are not checked.
-        {"country": "singapore", "location": "Tampnies"},
+        {"country": "other", "country_other": "sg", "location": "Tampnies"},
         # No country chosen: nothing to disagree with.
         {"country": "prefer_not_to_say", "location": "Tokyo"},
         {"country": "united_states", "location": ""},
@@ -64,7 +64,7 @@ def test_agreeing_or_unknown_places_pass(values):
     ("values", "expected"),
     [
         ({"country": "united_states", "location": "Kuala Lumpur"}, ("United States", "Kuala Lumpur", "Malaysia")),
-        ({"country": "singapore", "location": "Johor Bahru"}, ("Singapore", "Johor Bahru", "Malaysia")),
+        ({"country": "other", "country_other": "sg", "location": "Johor Bahru"}, ("Singapore", "Johor Bahru", "Malaysia")),
         ({"country": "other", "country_other": "gb", "location": "Toronto"}, ("United Kingdom", "Toronto", "Canada")),
         ({"country": "united_states", "location": "Singapore"}, ("United States", "Singapore", "Singapore")),
     ],
@@ -80,7 +80,10 @@ def test_other_country_is_a_long_list_without_the_main_choices():
     field = USER_PROFILE_FIELDS_BY_KEY["country_other"]
     codes = {option.value for option in field.options}
     assert field.field_type == "single_choice" and field.long_list
-    assert "my" in codes and "us" not in codes and "sg" not in codes
+    # Singapore is one of the other countries since the app focused on the US.
+    assert "my" in codes and "sg" in codes and "us" not in codes
+    countries = {option.value for option in USER_PROFILE_FIELDS_BY_KEY["country"].options}
+    assert countries == {"united_states", "other", "prefer_not_to_say"}
     assert field.public_definition()["long_list"] is True
 
 
@@ -140,8 +143,8 @@ def test_a_confirmed_disagreement_is_saved():
 
 
 def test_agreeing_answers_save_without_a_question():
-    saved = _save(profile(country="singapore", location="Tampines"))
-    assert saved.values["country"] == "singapore"
+    saved = _save(profile(country="other", country_other="sg", location="Tampines"))
+    assert saved.values["country_other"] == "sg"
 
 
 # --- safety replies ----------------------------------------------------------

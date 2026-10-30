@@ -70,14 +70,18 @@ def test_the_care_recipient_is_named_with_the_right_pronoun():
 @pytest.mark.parametrize(
     ("profile_language", "message", "expected"),
     [
+        # The profile decides, as for every reply.
         ("mandarin", "我不想活了", "mandarin"),
-        ("english", "我不想活了", "mandarin"),  # written in Mandarin
-        (None, "我摔倒了 help", "mandarin"),
-        ("mandarin", "I can't breathe", "english"),  # written in English
-        ("mandarin", "kms", "english"),
-        ("mandarin", "...", "mandarin"),  # no letters: the profile decides
+        ("english", "我不想活了", "english"),
+        ("mandarin", "I can't breathe", "mandarin"),
+        ("mandarin", "kms", "mandarin"),
         ("english", "...", "english"),
+        # No profile language (games): the message's script decides.
+        (None, "我不想活了", "mandarin"),
+        (None, "我摔倒了 help", "mandarin"),
+        (None, "I can't breathe", "english"),
         (None, "I feel 很难过 today, really bad", "english"),
+        (None, "...", "english"),
     ],
 )
 def test_safety_language(profile_language, message, expected):
@@ -93,7 +97,8 @@ class Classifier:
     ("message", "profile_language", "phrase"),
     [
         ("我觉得活着没意思", None, "谢谢您告诉我"),
-        ("Everything feels pointless", "mandarin", "Thank you for telling me"),
+        ("Everything feels pointless", "mandarin", "谢谢您告诉我"),
+        ("我觉得活着没意思", "english", "Thank you for telling me"),
         ("……", "mandarin", "谢谢您告诉我"),
     ],
 )

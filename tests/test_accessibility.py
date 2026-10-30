@@ -66,7 +66,7 @@ def test_accessibility_preferences_persist_per_user():
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         repository = AccessibilityRepository()
         submitted = validate_accessibility_values(
-            {"font_size": "extra_large", "language": "zh-SG"}
+            {"font_size": "extra_large", "language": "zh-CN"}
         )
 
         async with sessions() as session:
@@ -86,7 +86,7 @@ def test_accessibility_preferences_persist_per_user():
 
         assert saved["version"] == 1
         assert loaded["values"]["font_size"] == "extra_large"
-        assert loaded["values"]["language"] == "zh-SG"
+        assert loaded["values"]["language"] == "zh-CN"
         await engine.dispose()
 
     asyncio.run(run())
@@ -121,13 +121,15 @@ def test_transcription_endpoint_returns_text_only(monkeypatch):
                     file=BytesIO(b"\x1a\x45\xdf\xa3raw webm bytes"),
                     headers=Headers({"content-type": "pcm16"}),
                 ),
+                # Sent by a page opened before the voice languages became
+                # en-US and zh-CN: still accepted, as en-US.
                 language="en-SG",
                 user_id="voice-user",
                 session=session,
             )
 
         assert response.text == "I feel dizzy"
-        assert response.language == "en-SG"
+        assert response.language == "en-US"
         assert provider.call["audio"] == b"\x1a\x45\xdf\xa3raw webm bytes"
         assert provider.call["mime_type"] == "audio/pcm;rate=24000"
         await engine.dispose()
@@ -169,3 +171,8 @@ def test_pcm_is_wrapped_as_wav_with_its_sample_rate():
         assert wav_file.getframerate() == 24000
         assert wav_file.readframes(wav_file.getnframes()) == audio
     assert mime_type == "audio/wav"
+
+def test_a_saved_singapore_voice_language_still_loads():
+    # Saved before the app focused on the United States.
+    assert validate_accessibility_values({"language": "zh-SG"})["language"] == "zh-CN"
+    assert validate_accessibility_values({"language": "en-SG"})["language"] == "en-US"

@@ -18,7 +18,7 @@ def groups_locale(profile_values: dict[str, Any] | None) -> str:
     """The same country choice as approved health sources."""
     return knowledge_locale_for(
         profile_values,
-        os.getenv("KNOWLEDGE_LOCALE", os.getenv("ACTIVITY_LOCALE", "en-SG")),
+        os.getenv("KNOWLEDGE_LOCALE", os.getenv("ACTIVITY_LOCALE", "en-US")),
     )
 
 

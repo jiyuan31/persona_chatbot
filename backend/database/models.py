@@ -788,7 +788,7 @@ class KnowledgeResource(Base, TimestampMixin):
         String(20),
         index=True,
         nullable=False,
-        default="en-SG",
+        default="en-US",
     )
 
     audience: Mapped[str] = mapped_column(
@@ -946,7 +946,7 @@ class Activity(Base, TimestampMixin):
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     category: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
     locale: Mapped[str] = mapped_column(
-        String(20), index=True, nullable=False, default="en-SG"
+        String(20), index=True, nullable=False, default="en-US"
     )
     status: Mapped[str] = mapped_column(
         String(30), index=True, nullable=False, default="draft"

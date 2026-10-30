@@ -91,11 +91,13 @@ ACCESSIBILITY_FIELDS: tuple[AccessibilityField, ...] = (
     AccessibilityField(
         key="language",
         field_type="choice",
-        default="en-SG",
+        default="en-US",
         question="Language for voice transcription",
+        # Singapore English and Chinese until the app focused on the United
+        # States; saved values are converted by LEGACY_VALUES (validation.py).
         options=(
-            AccessibilityOption("en-SG", "English"),
-            AccessibilityOption("zh-SG", "中文"),
+            AccessibilityOption("en-US", "English"),
+            AccessibilityOption("zh-CN", "中文"),
         ),
     ),
     AccessibilityField(

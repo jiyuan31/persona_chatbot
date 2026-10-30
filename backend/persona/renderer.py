@@ -1,6 +1,6 @@
 from typing import Any
 
-from .definition import PERSONA_FIELDS
+from .definition import ANSWER_LENGTHS, PERSONA_FIELDS
 from .validation import validate_persona_values
 
 
@@ -64,14 +64,22 @@ def render_persona_instruction(
 
         lines.append(f"- {label}: {formatted_value}")
 
-    # The acknowledgment and the question count too: replies that kept only
-    # main_response within the limit ran about 10 words over it.
-    limit = {"short": 50, "balanced": 100, "detailed": 200}.get(values["response_length"])
-    if limit is not None:
+    # A target, not only a ceiling: with "up to 200 words" the model wrote
+    # about 70, so the three settings came out alike. The acknowledgment
+    # and question count too (they pushed Short replies about 10 words over).
+    length = ANSWER_LENGTHS.get(values["response_length"])
+    if length is not None:
         lines.append(
-            f"- Keep replies to {limit} words or fewer, counting the "
-            "acknowledgment, main_response and question together "
-            "(suggestion cards are not counted)."
+            f"- Aim for {length.low} to {length.high} words when the "
+            "message asks for an answer or explanation (shorter is fine "
+            f"for simple chat), and never more than {length.limit}, "
+            "counting the acknowledgment, "
+            "main_response and question together. In Chinese, count about "
+            "two characters per word."
+        )
+        lines.append(
+            "- Suggestion cards are not counted, but keep each one to one "
+            "or two short sentences."
         )
 
     if values["ask_before_advice"]:

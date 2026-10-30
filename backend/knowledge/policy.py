@@ -16,7 +16,7 @@ class KnowledgeQueryPlan(BaseModel):
     need: KnowledgeNeed
     search_query: str = Field(default="", max_length=300)
     topics: list[str] = Field(default_factory=list, max_length=3)
-    locale: str = "en-SG"
+    locale: str = "en-US"
 
 
 # Each keyword must start a word, so "sleep" matches "sleepy" and "eat"
