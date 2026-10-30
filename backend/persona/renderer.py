@@ -64,12 +64,15 @@ def render_persona_instruction(
 
         lines.append(f"- {label}: {formatted_value}")
 
-    if values["response_length"] == "short":
-        lines.append("- Keep replies to 50 words or fewer.")
-    elif values["response_length"] == "balanced":
-        lines.append("- Keep replies to 100 words or fewer.")
-    elif values["response_length"] == "detailed":
-        lines.append("- Keep replies to 200 words or fewer.")
+    # The acknowledgment and the question count too: replies that kept only
+    # main_response within the limit ran about 10 words over it.
+    limit = {"short": 50, "balanced": 100, "detailed": 200}.get(values["response_length"])
+    if limit is not None:
+        lines.append(
+            f"- Keep replies to {limit} words or fewer, counting the "
+            "acknowledgment, main_response and question together "
+            "(suggestion cards are not counted)."
+        )
 
     if values["ask_before_advice"]:
         lines.append(

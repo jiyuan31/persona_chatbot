@@ -8,22 +8,37 @@ import { useEffect, useRef, useState } from "react";
 import { useConversations } from "@/hooks/useConversations";
 import { usePrefetchPage } from "@/hooks/usePrefetchPage";
 import { api } from "@/lib/api";
+import { groupByDate } from "@/lib/dates";
 import { getLastOpened, setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
+import { foundMessage } from "@/lib/search";
 import type { ConversationList, ConversationSummary } from "@/lib/types";
 import { ConversationListItem } from "./ConversationListItem";
+
+const MIN_SEARCH_LENGTH = 2;
+const SEARCH_DELAY_MS = 300;
 
 export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
   const qc = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
   const prefetch = usePrefetchPage();
-  const list = useConversations();
+  // "Find a conversation": the box's text, and the search it starts once
+  // typing pauses (from 2 characters; one letter matches nearly everything).
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const text = query.trim();
+    const timer = setTimeout(() => setSearch(text.length >= MIN_SEARCH_LENGTH ? text : ""), SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const list = useConversations("active", search);
   const [pendingDelete, setPendingDelete] = useState<ConversationSummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
   const rows = list.data?.pages.flatMap((p) => p.conversations) ?? [];
+  const groups = groupByDate(rows, (c) => c.last_message_at ?? c.updated_at);
 
   useEffect(() => {
     if (pendingDelete) dialog.current?.showModal();
@@ -36,8 +51,9 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
     qc.invalidateQueries({ queryKey: keys.detail(id) });
   };
 
+  // Every cached list, searched or not.
   const removeFromActive = (id: string) =>
-    qc.setQueryData<InfiniteData<ConversationList>>(keys.list("active"), (data) =>
+    qc.setQueriesData<InfiniteData<ConversationList>>({ queryKey: keys.lists }, (data) =>
       data && {
         ...data,
         pages: data.pages.map((p) => ({
@@ -95,33 +111,70 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           </button>
         </p>
       )}
+      <div className="conversation-search" role="search">
+        <label htmlFor="conversation-search">Find a conversation</label>
+        <div className="conversation-search-row">
+          <input
+            id="conversation-search"
+            className="text-input"
+            type="search"
+            value={query}
+            maxLength={100}
+            placeholder="A word you used, e.g. tablets"
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+          />
+          {query && (
+            <button type="button" className="btn" onClick={() => setQuery("")}>
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
       {list.isSuccess && rows.length === 0 && (
-        <p className="notice">No conversations yet. Start a new one!</p>
+        <p className="notice" role="status">
+          {search ? `No conversations with “${search}”.` : "No conversations yet. Start a new one!"}
+        </p>
+      )}
+      {search && rows.length > 0 && (
+        <p className="sr-only" role="status">
+          {foundMessage(rows.length, "conversation", "conversations")}
+        </p>
       )}
 
-      <ul className="conversation-list">
-        {rows.map((c) => (
-          <ConversationListItem
-            key={c.id}
-            conversation={c}
-            selected={c.id === selectedId}
-            onRename={rename}
-            onDelete={setPendingDelete}
-          />
+      <div className="conversation-list">
+        {groups.map((group) => (
+          <section key={group.label} aria-labelledby={`group-${group.label}`}>
+            <h2 className="conversation-group-heading" id={`group-${group.label}`}>
+              {group.label}
+            </h2>
+            <ul className="conversation-group">
+              {group.items.map((c) => (
+                <ConversationListItem
+                  key={c.id}
+                  conversation={c}
+                  selected={c.id === selectedId}
+                  onRename={rename}
+                  onDelete={setPendingDelete}
+                />
+              ))}
+            </ul>
+          </section>
         ))}
         {list.hasNextPage && (
-          <li>
+          <div>
             <button
               className="btn"
               style={{ width: "100%" }}
               disabled={list.isFetchingNextPage}
               onClick={() => list.fetchNextPage()}
             >
-              {list.isFetchingNextPage ? "Loading…" : "Show older conversations"}
+              {list.isFetchingNextPage ? "Loading…" : search ? "Show more results" : "Show older conversations"}
             </button>
-          </li>
+          </div>
         )}
-      </ul>
+      </div>
 
       <div className="sidebar-footer">
           <Link

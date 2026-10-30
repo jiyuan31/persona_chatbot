@@ -22,13 +22,16 @@ class CatalogAvatar:
     pair_id: str
     presentation: Literal["female", "male"]
     label: str
+    # The persona, shown under the picture: what talking with it is like,
+    # not what it looks like (the picture shows that).
     description: str
     portrait_path: str
     thumbnail_path: str
     alt_text: str
     enabled: bool = True
 
-    # Defaults proposed after selecting this avatar.
+    # Defaults proposed after selecting this avatar: its name and the
+    # speaking style its description promises. The user can still change both.
     persona_defaults: dict[str, Any] = field(
         default_factory=dict
     )
@@ -57,7 +60,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         pair_id="pair-01",
         presentation="female",
         label="Mei",
-        description="Calm and friendly appearance.",
+        description="Calm and gentle: patient, warm and unhurried.",
         portrait_path="avatars/mei-01.png",
         thumbnail_path="avatars/mei-01.png",  # no separate thumbnail file exists yet
         alt_text=(
@@ -66,6 +69,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         ),
         persona_defaults={
             "display_name": "Mei",
+            "speaking_style": "calm_gentle",
         },
     ),
     CatalogAvatar(
@@ -73,12 +77,13 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         pair_id="pair-01",
         presentation="male",
         label="Ming",
-        description="Calm and friendly appearance.",
+        description="Calm and gentle: patient, warm and unhurried.",
         portrait_path="avatars/ming-01.png",
         thumbnail_path="avatars/ming-01.png",  # no separate thumbnail file exists yet
         alt_text="Illustrated assistant with a male-presenting appearance.",
         persona_defaults={
             "display_name": "Ming",
+            "speaking_style": "calm_gentle",
         },
     ),
     CatalogAvatar(
@@ -86,12 +91,13 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         pair_id="pair-02",
         presentation="female",
         label="Sarah",
-        description="Warm and practical appearance.",
+        description="Clear and practical: direct, organized and easy to follow.",
         portrait_path="avatars/sarah-01.png",
         thumbnail_path="avatars/sarah-01.png",  # no separate thumbnail file exists yet
         alt_text="Illustrated assistant with a female-presenting appearance.",
         persona_defaults={
             "display_name": "Sarah",
+            "speaking_style": "clear_practical",
         },
     ),
     CatalogAvatar(
@@ -99,7 +105,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         pair_id="pair-02",
         presentation="male",
         label="Sam",
-        description="Warm and practical appearance.",
+        description="Clear and practical: direct, organized and easy to follow.",
         portrait_path="avatars/sam-01.png",
         thumbnail_path="avatars/sam-01.png",  # no separate thumbnail file exists yet
         alt_text=(
@@ -108,6 +114,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         ),
         persona_defaults={
             "display_name": "Sam",
+            "speaking_style": "clear_practical",
         },
     ),
     CatalogAvatar(
@@ -115,7 +122,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         pair_id="pair-03",
         presentation="female",
         label="Alex",
-        description="Cheerful and welcoming appearance.",
+        description="Cheerful and encouraging: positive, friendly and energetic.",
         portrait_path="avatars/alex-01.png",
         thumbnail_path="avatars/alex-01.png",  # no separate thumbnail file exists yet
         alt_text=(
@@ -123,6 +130,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         ),
         persona_defaults={
             "display_name": "Alex",
+            "speaking_style": "cheerful_encouraging",
         },
     ),
     CatalogAvatar(
@@ -130,12 +138,13 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         pair_id="pair-03",
         presentation="male",
         label="Arthur",
-        description="Cheerful and welcoming appearance.",
+        description="Cheerful and encouraging: positive, friendly and energetic.",
         portrait_path="avatars/arthur-01.png",
         thumbnail_path="avatars/arthur-01.png",  # no separate thumbnail file exists yet
         alt_text="Illustrated assistant with a male-presenting appearance.",
         persona_defaults={
             "display_name": "Arthur",
+            "speaking_style": "cheerful_encouraging",
         },
     ),
 )

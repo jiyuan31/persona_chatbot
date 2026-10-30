@@ -2,8 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConversationSidebar } from "@/components/ConversationSidebar";
+import { ScrollButtons } from "@/components/ScrollButtons";
 import { useApplyAccessibility } from "@/hooks/useAccessibility";
 import { useEndPrivateSessionOnLeave } from "@/hooks/usePrivateSession";
 import { api } from "@/lib/api";
@@ -15,6 +16,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const params = useParams<{ conversationId?: string }>();
   const pathname = usePathname();
   const [refreshed, setRefreshed] = useState(false);
+  const main = useRef<HTMLElement>(null);
 
   const gate = useQuery({
     queryKey: keys.onboarding,
@@ -55,13 +57,14 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="shell" data-has-selection={hasSelection ? "true" : "false"}>
       <ConversationSidebar selectedId={params.conversationId} />
-      <main id="main" className="panel" tabIndex={-1}>
+      <main id="main" className="panel" tabIndex={-1} ref={main}>
         {refreshed && (
           <p className="notice" role="status">
             Your session expired and has been refreshed.
           </p>
         )}
         {children}
+        <ScrollButtons container={main} />
       </main>
     </div>
   );

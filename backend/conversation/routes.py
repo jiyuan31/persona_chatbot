@@ -68,6 +68,8 @@ async def list_conversations(
     offset: int = Query(0, ge=0, le=100_000),
     limit: int = Query(10, ge=1, le=50),  # default 10 keeps Chainlit's page math
     status: Literal["active", "archived"] = Query("active"),
+    # "Find a conversation": words from the title or the user's own messages.
+    q: str | None = Query(None, max_length=100),
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
 ) -> ConversationHistoryResponse:
@@ -78,6 +80,7 @@ async def list_conversations(
             limit=limit + 1,
             offset=offset,
             status=status,
+            search=q,
         )
     return ConversationHistoryResponse(
         conversations=rows[:limit],

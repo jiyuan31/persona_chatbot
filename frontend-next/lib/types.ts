@@ -282,6 +282,8 @@ export interface PersonaSchema {
 
 export interface CatalogAvatar {
   id: string;
+  /** Pictures sharing a pair_id share a persona (description and speaking style). */
+  pair_id?: string;
   label: string;
   description: string;
   alt_text: string;

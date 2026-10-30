@@ -80,20 +80,47 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
         instruction="Choose the style that feels most comfortable.",
         prompt_label="Communication style",
         options=(
+            # prompt_value tells the model how each style sounds; without it
+            # the model saw only the label, and the three styles came out
+            # alike (a blind judge told them apart no better than chance).
             PersonaOption(
                 value="calm_gentle",
                 label="Calm and gentle",
                 description="Patient, warm, and unhurried.",
+                prompt_value=(
+                    "Calm and gentle. Speak softly and patiently, as if "
+                    "there is plenty of time: reassuring, unhurried "
+                    "wording and an easy pace, within the chosen answer "
+                    "length. No exclamation marks."
+                ),
             ),
             PersonaOption(
                 value="cheerful_encouraging",
                 label="Cheerful and encouraging",
                 description="Positive, friendly, and energetic.",
+                prompt_value=(
+                    "Cheerful and encouraging. Sound upbeat and lively: "
+                    "warm, positive, energetic wording, and praise for "
+                    "what the user is doing or planning, within the "
+                    "chosen answer length. An exclamation "
+                    "mark now and then is welcome. When the user is sad "
+                    "or worried, stay warm and hopeful rather than bubbly. "
+                    "No hugs or other physical gestures."
+                ),
             ),
             PersonaOption(
                 value="clear_practical",
                 label="Clear and practical",
                 description="Direct, organized, and easy to follow.",
+                prompt_value=(
+                    "Clear and practical. Get to the point: lead with "
+                    "the answer or the next step, in short plain "
+                    "sentences, without pleasantries or flourishes. "
+                    "When an explanation has several steps, number them; "
+                    "suggestions stay as cards, never a numbered list. When the "
+                    "user shares a feeling, still name it kindly in one "
+                    "plain sentence; direct is not curt."
+                ),
             ),
         ),
     ),

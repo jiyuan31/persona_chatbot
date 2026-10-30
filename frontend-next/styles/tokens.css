@@ -22,6 +22,8 @@
   --danger: #a12622;
   --danger-bg: #fbeaea;
   --focus: #b45309;
+  /* A switch that is on: bright, but at least 3:1 against white (3.5). */
+  --switch-on: #1f9d4f;
 }
 
 :root[data-font-size="large"] {
@@ -46,4 +48,5 @@
   --surface-alt: #f0f0f0;
   --accent: #003a63;
   --selected-bg: #d6e6f5;
+  --switch-on: #0b6b34;
 }

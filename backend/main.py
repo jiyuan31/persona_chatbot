@@ -1165,8 +1165,8 @@ async def get_persona_schema():
     return {
         "title": "Set up your assistant",
         "introduction": (
-            "We will ask some short questions. "
-            "Your choices can be changed later."
+            "Choose how your assistant talks with you, and a picture. "
+            "You can change this any time in Assistant settings."
         ),
         "fields": get_public_persona_schema(),
         "defaults": get_persona_defaults(),
@@ -1231,8 +1231,9 @@ async def get_user_profile_schema():
         "title": "A little about you",
         "introduction": (
             "These short questions help your assistant "
-            "provide more useful responses. "
-            "You can skip optional questions."
+            "give more useful replies. "
+            "You can skip any question marked optional, and change "
+            "your answers any time in About you."
         ),
         "fields": get_public_profile_schema(),
         "defaults": get_profile_defaults(),

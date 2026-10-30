@@ -122,13 +122,45 @@ a.btn-primary {
 .sidebar-header .btn {
   width: 100%;
 }
+.conversation-search {
+  padding: 0 16px 12px;
+}
+.conversation-search label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.conversation-search-row {
+  display: flex;
+  gap: 8px;
+}
+.conversation-search .text-input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+}
 .conversation-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   margin: 0;
   padding: 0 12px 12px;
+}
+.conversation-group {
+  margin: 0;
+  padding: 0;
   list-style: none;
+}
+/* "Today", "Yesterday", ...: plain text above the rows, not a control. */
+.conversation-group-heading {
+  margin: 12px 4px 6px;
+  font-size: var(--font-small);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.conversation-list section:first-child .conversation-group-heading {
+  margin-top: 0;
 }
 .sidebar-footer {
   position: relative;
@@ -407,11 +439,6 @@ a.btn-primary {
   border-radius: var(--radius);
   background: var(--selected-bg);
 }
-.jump {
-  position: sticky;
-  bottom: 0;
-  align-self: center;
-}
 .thinking {
   align-self: flex-start;
   color: var(--text-muted);
@@ -502,6 +529,19 @@ dialog .actions {
 }
 .setup .notice {
   margin: 0;
+}
+.setup-progress {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.setup h1:focus {
+  outline: none;
+}
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 .setup-step {
   margin: 0;
@@ -651,8 +691,31 @@ select.text-input {
 .add-memory .field-error {
   margin: 0 0 10px;
 }
-.add-memory .btn {
-  justify-self: start;
+dialog.add-memory {
+  width: min(34rem, calc(100vw - 32px));
+}
+dialog.add-memory h2 {
+  margin: 0 0 8px;
+}
+dialog.add-memory .actions .btn {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  dialog.add-memory {
+    padding: 16px;
+  }
+}
+/* A section heading with its action beside it ("+ Add a memory"). */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.memories .section-head h3 {
+  margin: 0;
 }
 .memory-confirmation {
   align-self: flex-start;
@@ -671,6 +734,83 @@ select.text-input {
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+}
+/* "What I keep": memory and mood tracking, one row each. */
+.keep-setting + .keep-setting {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: var(--border-width) solid var(--border);
+}
+.keep-setting h4 {
+  margin: 0;
+  font-size: inherit;
+}
+.keep-setting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+.keep-setting p {
+  margin: 0;
+}
+
+/* ---------- Switch (components/Switch.tsx) ---------- */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-height);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 32px;
+  border: var(--border-width) solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-alt);
+  transition: background-color 0.15s;
+}
+.switch-thumb {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--text);
+  transform: translateY(-50%);
+  transition: transform 0.15s;
+}
+.switch[aria-checked="true"] .switch-track {
+  border-color: var(--switch-on);
+  background: var(--switch-on);
+}
+.switch[aria-checked="true"] .switch-thumb {
+  background: #ffffff;
+  transform: translate(24px, -50%);
+}
+/* Fixed width so the switch does not move between "On" and "Off". */
+.switch-state {
+  min-width: 2.2em;
+  font-weight: 600;
+  text-align: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch-track,
+  .switch-thumb {
+    transition: none;
+  }
 }
 .memory-list {
   display: grid;
@@ -994,6 +1134,29 @@ select.text-input {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Top / Bottom buttons over a page's scroll area (components/ScrollButtons.tsx). */
+.panel {
+  position: relative;
+}
+.scroll-buttons {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.scroll-buttons .round-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.3em;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
+}
 .mic-button,
 .icon-button {
   min-width: var(--control-height);
@@ -1169,6 +1332,11 @@ select.text-input {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+/* The same search box as the sidebar's, inside the page's own padding. */
+.summary-search {
+  padding: 0;
+  margin: 12px 0;
 }
 .journal-entry h3 {
   margin: 0;
