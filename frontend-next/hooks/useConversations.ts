@@ -7,12 +7,15 @@ import { keys } from "@/lib/queryKeys";
 
 const PAGE_SIZE = 20;
 
-export function useConversations(status: "active" | "archived" = "active") {
+/** ``search`` keeps the conversations whose title or the user's own messages contain it. */
+export function useConversations(status: "active" | "archived" = "active", search = "") {
   return useInfiniteQuery({
-    queryKey: keys.list(status),
-    queryFn: ({ pageParam }) => api.listConversations(pageParam, status, PAGE_SIZE),
+    queryKey: keys.list(status, search),
+    queryFn: ({ pageParam }) => api.listConversations(pageParam, status, PAGE_SIZE, search),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next_offset ?? undefined,
+    // While a new search loads, keep showing the last results instead of a blank list.
+    placeholderData: (previous) => previous,
   });
 }
 

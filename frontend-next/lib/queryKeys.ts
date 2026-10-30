@@ -1,6 +1,7 @@
 export const keys = {
   lists: ["conversations"] as const,
-  list: (status: "active" | "archived") => ["conversations", status] as const,
+  /** The sidebar list; `search` is the "Find a conversation" text ("" for none). */
+  list: (status: "active" | "archived", search = "") => ["conversations", status, search] as const,
   detail: (id: string) => ["conversation", id] as const,
   onboarding: ["onboarding"] as const,
   accessibility: ["accessibility"] as const,

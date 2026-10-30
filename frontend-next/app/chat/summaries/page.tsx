@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { formatWhen } from "@/lib/dates";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
+import { foundMessage, matchingSummaries } from "@/lib/search";
 import type { JournalEntry } from "@/lib/types";
 
 /** Reflections and conversation summaries the user chose to keep. Nothing appears here automatically. */
@@ -19,6 +20,13 @@ export default function JournalPage() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), []);
+
+  // "Find a summary": filters this page as you type. The whole list (at
+  // most 200) is already loaded, so no request is needed.
+  const [query, setQuery] = useState("");
+  const entries = journal.data?.entries ?? [];
+  const shown = matchingSummaries(entries, query);
+  const searching = query.trim() !== "";
 
   const remove = async (entry: JournalEntry) => {
     setNotice(null);
@@ -64,10 +72,39 @@ export default function JournalPage() {
             </button>
           </div>
         )}
-        {journal.data && journal.data.entries.length === 0 && <p>You have no saved summaries yet.</p>}
-        {journal.data && journal.data.entries.length > 0 && (
+        {journal.data && entries.length === 0 && <p>You have no saved summaries yet.</p>}
+        {entries.length > 0 && (
+          <div className="conversation-search summary-search" role="search">
+            <label htmlFor="summary-search">Find a summary</label>
+            <div className="conversation-search-row">
+              <input
+                id="summary-search"
+                className="text-input"
+                type="search"
+                value={query}
+                maxLength={100}
+                placeholder="A word in its title or summary"
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              />
+              {query && (
+                <button type="button" className="btn" onClick={() => setQuery("")}>
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {searching && (
+          <p className={shown.length ? "sr-only" : undefined} role="status">
+            {shown.length
+              ? foundMessage(shown.length, "saved summary", "saved summaries")
+              : `No saved summaries with “${query.trim()}”.`}
+          </p>
+        )}
+        {shown.length > 0 && (
           <ul className="memory-list">
-            {journal.data.entries.map((entry) => (
+            {shown.map((entry) => (
               <JournalRow key={entry.id} entry={entry} onDelete={remove} />
             ))}
           </ul>

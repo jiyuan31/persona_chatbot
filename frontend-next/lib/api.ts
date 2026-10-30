@@ -139,8 +139,11 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ persona_values: personaValues, catalog_avatar_id: catalogAvatarId }),
     }),
-  listConversations: (offset = 0, status: "active" | "archived" = "active", limit = 20) =>
-    request<ConversationList>(`/conversations?offset=${offset}&limit=${limit}&status=${status}`),
+  listConversations: (offset = 0, status: "active" | "archived" = "active", limit = 20, search = "") =>
+    request<ConversationList>(
+      `/conversations?offset=${offset}&limit=${limit}&status=${status}` +
+        (search ? `&q=${encodeURIComponent(search)}` : ""),
+    ),
   createConversation: (
     privacyMode: PrivacyMode = "saved",
     sessionType: SessionType = "talk",

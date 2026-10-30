@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
+import { Switch } from "@/components/Switch";
 import { api, ApiError } from "@/lib/api";
 import { isCaregiver } from "@/lib/caregiving";
 import { splitMemoriesBySubject } from "@/lib/memories";
@@ -13,11 +14,11 @@ import type { MemoryCandidate, MemoryList, MemorySubject } from "@/lib/types";
 
 /** What a user can add by hand (mirrors ADDABLE_MEMORY_TYPES in the backend). */
 const ADD_TYPES = [
-  { value: "stable_preference", label: "Something about me or how I like things" },
+  { value: "stable_preference", label: "Me and my preferences" },
   { value: "interest", label: "Something I enjoy" },
   { value: "routine", label: "A routine" },
   { value: "goal", label: "A goal", selfOnly: true },
-  { value: "accessibility_need", label: "Something that makes things easier (for example larger text)" },
+  { value: "accessibility_need", label: "A need, like larger text" },
   { value: "avoided_topic", label: "A topic to avoid" },
 ];
 
@@ -148,42 +149,51 @@ export default function MemoriesPage() {
 
         {data && groups && (
           <>
-            <section className="memory-setting" aria-labelledby="memory-setting-title">
-              <h3 id="memory-setting-title">Memory is {data.memory_enabled ? "on" : "off"}</h3>
-              <p>
-                {data.memory_enabled
-                  ? "I may offer to remember things you tell me, and I always ask first. If you ask me to remember something, I save it straight away and show you what I saved."
-                  : "I will not use or create long-term memories. Your saved memories stay here for you to review or delete."}
-              </p>
-              <button
-                className={data.memory_enabled ? "btn" : "btn btn-primary"}
-                disabled={switching}
-                onClick={() => setEnabled(!data.memory_enabled)}
-              >
-                {data.memory_enabled ? "Turn memory off" : "Turn memory on"}
-              </button>
+            {/* Both switches control what is kept about the user across
+                conversations, so they share one section. */}
+            <section className="memory-setting keep-settings" aria-labelledby="keep-settings-title">
+              <h3 id="keep-settings-title">What I keep</h3>
+              <div className="keep-setting">
+                <div className="keep-setting-head">
+                  <h4 id="memory-setting-title">Memory</h4>
+                  <Switch
+                    checked={data.memory_enabled}
+                    onChange={setEnabled}
+                    labelledBy="memory-setting-title"
+                    describedBy="memory-setting-text"
+                    disabled={switching}
+                  />
+                </div>
+                <p id="memory-setting-text">
+                  {data.memory_enabled
+                    ? "I ask before saving anything, unless you ask me to remember it."
+                    : "I won’t use or save memories. Saved ones stay below to review or delete."}
+                </p>
+              </div>
+              <div className="keep-setting">
+                <div className="keep-setting-head">
+                  <h4 id="mood-setting-title">Mood tracking</h4>
+                  <Switch
+                    checked={data.mood_tracking_enabled}
+                    onChange={setMoodTracking}
+                    labelledBy="mood-setting-title"
+                    describedBy="mood-setting-text"
+                    disabled={switching}
+                  />
+                </div>
+                <p id="mood-setting-text">
+                  {data.mood_tracking_enabled
+                    ? "I note how you seem to feel in saved conversations, and may gently check in if you’ve seemed low for a while. Private sessions are never tracked."
+                    : "I won’t note how you feel. Earlier notes aren’t used."}
+                </p>
+              </div>
             </section>
-
-            <section className="memory-setting" aria-labelledby="mood-setting-title">
-              <h3 id="mood-setting-title">Track mood: {data.mood_tracking_enabled ? "on" : "off"}</h3>
-              <p>
-                {data.mood_tracking_enabled
-                  ? "I note how you seem to be feeling in each saved conversation, including when you reflect on your day. If you’ve seemed low for a while, I may gently ask whether you’d like to talk about what might help. Private sessions are never tracked."
-                  : "I will not note how you seem to be feeling. Moods noted before you turned this off are not used."}
-              </p>
-              <button
-                className={data.mood_tracking_enabled ? "btn" : "btn btn-primary"}
-                disabled={switching}
-                onClick={() => setMoodTracking(!data.mood_tracking_enabled)}
-              >
-                {data.mood_tracking_enabled ? "Turn mood tracking off" : "Turn mood tracking on"}
-              </button>
-            </section>
-
-            {data.memory_enabled && <AddMemory caregiver={caregiver} onAdd={add} />}
 
             <section aria-labelledby="memory-list-title">
-              <h3 id="memory-list-title">Things you asked me to remember</h3>
+              <div className="section-head">
+                <h3 id="memory-list-title">Things you asked me to remember</h3>
+                {data.memory_enabled && <AddMemory caregiver={caregiver} onAdd={add} />}
+              </div>
               {groups.self.length === 0 ? (
                 <p>
                   {groups.careRecipient.length === 0
@@ -247,7 +257,16 @@ function AddMemory({
   const [subject, setSubject] = useState<MemorySubject>("self");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const types = ADD_TYPES.filter((t) => subject === "self" || !t.selfOnly);
+
+  const open = () => {
+    setError(null);
+    dialog.current?.showModal();
+    input.current?.focus();
+  };
+  const close = () => dialog.current?.close();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -261,6 +280,7 @@ function AddMemory({
     try {
       await onAdd({ value: text, memory_type: memoryType, subject });
       setValue("");
+      close();
     } catch (err) {
       // The backend explains what can never be kept.
       setError((err as ApiError).message || "We could not save this memory. Please try again.");
@@ -270,63 +290,74 @@ function AddMemory({
   };
 
   return (
-    <section className="memory-setting add-memory" aria-labelledby="add-memory-title">
-      <h3 id="add-memory-title">Add a memory</h3>
-      <p>Tell me something to remember in future conversations. Health details, medicines and contact or ID numbers are never kept.</p>
-      <form onSubmit={submit}>
-        {caregiver && (
-          <>
-            <label htmlFor="add-memory-subject">About</label>
-            <select
-              id="add-memory-subject"
-              className="text-input"
-              value={subject}
-              onChange={(e) => {
-                const next = e.target.value as MemorySubject;
-                setSubject(next);
-                if (next !== "self" && ADD_TYPES.find((t) => t.value === memoryType)?.selfOnly) {
-                  setMemoryType(ADD_TYPES[0].value);
-                }
-              }}
-            >
-              <option value="self">Me</option>
-              <option value="care_recipient">The person I care for</option>
-            </select>
-          </>
-        )}
-        <label htmlFor="add-memory-type">Kind</label>
-        <select
-          id="add-memory-type"
-          className="text-input"
-          value={memoryType}
-          onChange={(e) => setMemoryType(e.target.value)}
-        >
-          {types.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-        <label htmlFor="add-memory-value">What to remember</label>
-        <input
-          id="add-memory-value"
-          className="text-input"
-          value={value}
-          maxLength={200}
-          placeholder={subject === "self" ? "For example: Prefers short answers" : "For example: Likes the radio on at bedtime"}
-          aria-invalid={Boolean(error)}
-          onChange={(e) => setValue(e.target.value)}
-        />
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          Remember this
-        </button>
-      </form>
-    </section>
+    <>
+      <button className="btn" onClick={open}>
+        + Add a memory
+      </button>
+      <dialog ref={dialog} className="add-memory" aria-labelledby="add-memory-title">
+        <h2 id="add-memory-title">Add a memory</h2>
+        <p>Tell me something to remember in future conversations. Health details, medicines and contact or ID numbers are never kept.</p>
+        <form onSubmit={submit}>
+          {caregiver && (
+            <>
+              <label htmlFor="add-memory-subject">About</label>
+              <select
+                id="add-memory-subject"
+                className="text-input"
+                value={subject}
+                onChange={(e) => {
+                  const next = e.target.value as MemorySubject;
+                  setSubject(next);
+                  if (next !== "self" && ADD_TYPES.find((t) => t.value === memoryType)?.selfOnly) {
+                    setMemoryType(ADD_TYPES[0].value);
+                  }
+                }}
+              >
+                <option value="self">Me</option>
+                <option value="care_recipient">The person I care for</option>
+              </select>
+            </>
+          )}
+          <label htmlFor="add-memory-type">Kind</label>
+          <select
+            id="add-memory-type"
+            className="text-input"
+            value={memoryType}
+            onChange={(e) => setMemoryType(e.target.value)}
+          >
+            {types.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="add-memory-value">What to remember</label>
+          <input
+            ref={input}
+            id="add-memory-value"
+            className="text-input"
+            value={value}
+            maxLength={200}
+            placeholder={subject === "self" ? "e.g. Prefers short answers" : "e.g. Likes radio at bedtime"}
+            aria-invalid={Boolean(error)}
+            onChange={(e) => setValue(e.target.value)}
+          />
+          {error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="actions">
+            <button type="button" className="btn" onClick={close}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              Remember this
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }
 

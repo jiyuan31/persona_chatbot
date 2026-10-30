@@ -139,7 +139,7 @@ export function ChatPanel({
   const lastUserMessage = data ? [...data.messages].reverse().find((m) => m.role === "user") : undefined;
   const editableId =
     conversationId !== null && data
-      ? editableMessageId(data.messages, { busy: sending || data.status === "archived" })
+      ? editableMessageId(data.messages, { busy: sending })
       : null;
   // Another message was sent meanwhile (e.g. a reply control): stop editing.
   useEffect(() => {
@@ -149,7 +149,6 @@ export function ChatPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
-  const [showJump, setShowJump] = useState(false);
   const lastAssistantId = useRef<string | null | undefined>(undefined);
 
   // --- selection side effects -------------------------------------------------
@@ -196,7 +195,6 @@ export function ChatPanel({
   const scrollToBottom = useCallback(() => {
     const el = scroller.current;
     if (el) el.scrollTop = el.scrollHeight;
-    setShowJump(false);
   }, []);
 
   const messageCount = data?.messages.length ?? 0;
@@ -206,15 +204,14 @@ export function ChatPanel({
   const prepending = useRef(false);
   useLayoutEffect(() => {
     if (prepending.current) return; // keep position while older messages load
+    // Scrolled up to read: stay put; the "Latest" button brings the reply into view.
     if (nearBottom.current) scrollToBottom();
-    else if (messageCount) setShowJump(true);
   }, [messageCount, sending, streamedLength, scrollToBottom]);
 
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
     nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
-    if (nearBottom.current) setShowJump(false);
   };
 
   const loadOlder = async () => {
@@ -397,17 +394,6 @@ export function ChatPanel({
     );
   };
 
-  const restore = async () => {
-    if (!conversationId) return;
-    try {
-      await api.updateConversation(conversationId, { status: "active" });
-      qc.invalidateQueries({ queryKey: keys.lists });
-      qc.invalidateQueries({ queryKey: keys.detail(conversationId) });
-    } catch {
-      setNotice("We could not restore this conversation. Please try again.");
-    }
-  };
-
   const choose = (picked: PrivacyMode) => {
     setChosenMode(picked);
     setAnnouncement(picked === "ephemeral" ? "Private session. This conversation will not be added to your history." : "Saved conversation.");
@@ -452,7 +438,6 @@ export function ChatPanel({
       setNotice("We could not change that. Please try again.");
     }
   };
-  const archived = data?.status === "archived";
   // Who the conversation is about (caregiver mode); null for everyone else.
   const aboutLabel = conversationAboutLabel(
     conversationId === null && chosenPurpose === null ? undefined : focus,
@@ -475,7 +460,6 @@ export function ChatPanel({
   const lastMessage = data?.messages.filter((m) => m.role !== "system").at(-1);
   const showReplyControls =
     conversationId !== null &&
-    !archived &&
     !sending &&
     lastMessage?.role === "assistant" &&
     !lastMessage.metadata?.greeting && // nothing to continue yet
@@ -494,7 +478,7 @@ export function ChatPanel({
           </h2>
           {aboutLabel && <p className="about-label">{aboutLabel}</p>}
         </div>
-        {!game && !notFound && !archived && !choosing && (conversationId === null || data) && (
+        {!game && !notFound && !choosing && (conversationId === null || data) && (
           <button className="btn header-action" onClick={() => openGames()}>
             <GameControllerIcon />
             Play a game
@@ -528,7 +512,7 @@ export function ChatPanel({
         </p>
       )}
 
-      {!game && pausedGame && !archived && (
+      {!game && pausedGame && (
         <div className="notice game-resume">
           <span>You have a game in progress.</span>
           <button className="btn btn-primary" onClick={() => openGames(pausedGame)}>
@@ -558,7 +542,13 @@ export function ChatPanel({
           </div>
         </div>
       ) : (
-        <div className="messages" ref={scroller} onScroll={onScroll}>
+        <div
+          className="messages"
+          ref={scroller}
+          onScroll={onScroll}
+          // The shell's scroll buttons (components/ScrollButtons.tsx) go to the latest message here.
+          data-bottom-label="Go to latest message"
+        >
           {conversationId !== null && detail.isPending && <p className="empty">Opening conversation…</p>}
 
           {choosing &&
@@ -658,31 +648,19 @@ export function ChatPanel({
               Thinking… {thinkingSeconds}s
             </p>
           )}
-
-          {showJump && (
-            <button className="btn btn-primary jump" onClick={scrollToBottom}>
-              Jump to latest message
-            </button>
-          )}
         </div>
       )}
 
-      {game || choosing ? null : archived ? (
-        <div className="notice">
-          This conversation is archived. <button className="btn btn-primary" onClick={restore}>Restore</button>
-        </div>
-      ) : (
-        !notFound && (
-          <MessageComposer
-            key={composerKey}
-            draftKey={conversationId ?? "new"}
-            disabled={sending || (conversationId !== null && !data)}
-            voiceLanguage={voiceLanguage}
-            onSend={submit}
-            editText={editing?.content ?? null}
-            onCancelEdit={() => setEditing(null)}
-          />
-        )
+      {!game && !choosing && !notFound && (
+        <MessageComposer
+          key={composerKey}
+          draftKey={conversationId ?? "new"}
+          disabled={sending || (conversationId !== null && !data)}
+          voiceLanguage={voiceLanguage}
+          onSend={submit}
+          editText={editing?.content ?? null}
+          onCancelEdit={() => setEditing(null)}
+        />
       )}
 
       <LiveAnnouncer message={announcement} />

@@ -1,3 +1,4 @@
+import re
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -27,6 +28,12 @@ VISIBLE_STATUSES = ("active", "completed")
 
 class ConversationNotFoundError(LookupError):
     """Raised when a conversation is missing, deleted, or owned by someone else."""
+
+
+def _contains(text: str) -> str:
+    """A LIKE pattern for ``text`` anywhere, lowercased, with %, _ and \\ literal."""
+    escaped = re.sub(r"([\\%_])", r"\\\1", " ".join(text.split()).lower())
+    return f"%{escaped}%"
 
 
 def _not_expired(now: datetime):
@@ -387,7 +394,12 @@ class ConversationRepository:
         limit: int = 50,
         offset: int = 0,
         status: Literal["active", "archived"] = "active",
+        search: str | None = None,
     ) -> list[dict[str, Any]]:
+        """``search`` keeps the conversations whose title, or one of the
+        user's own messages, contains it (ignoring case). Replies are not
+        searched: the user looks for what they talked about, and the
+        assistant's wording would match almost any common word."""
         message_count = (
             select(func.count(Message.id))
             .where(
@@ -417,6 +429,25 @@ class ConversationRepository:
             .offset(offset)
             .limit(limit)
         )
+        if search and search.strip():
+            pattern = _contains(search)
+            said_it = (
+                select(Message.id)
+                .where(
+                    Message.conversation_id == Conversation.id,
+                    Message.user_id == user_id,
+                    Message.role == "user",
+                    func.lower(Message.content).like(pattern, escape="\\"),
+                )
+                .correlate(Conversation)
+                .exists()
+            )
+            statement = statement.where(
+                or_(
+                    func.lower(Conversation.title).like(pattern, escape="\\"),
+                    said_it,
+                )
+            )
         result = await session.execute(statement)
         return [
             {
