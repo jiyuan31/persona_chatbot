@@ -1,3 +1,7 @@
 .env
 __pycache__/
 .chainlit/
+
+# Local databases and their backups
+*.db
+*.db.*
