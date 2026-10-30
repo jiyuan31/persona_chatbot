@@ -40,6 +40,7 @@ from .initiative import (
     stage_without_question,
 )
 from .generator import ResponseGenerator
+from .length import fit_length
 from .identity import (
     Disclosure,
     decide_disclosure,
@@ -112,9 +113,15 @@ class GMMAROrchestrator:
         questions_allowed: bool = True,
         disclosure: Disclosure = Disclosure.NONE,
         recent_history: list[dict[str, Any]] | None = None,
+        max_words: int | None = None,
+        acknowledgment_shown: bool = False,
     ) -> tuple[ResponseDraft, str, bool]:
         """Check a draft and compose the message; the flag says whether the
-        draft repeated itself (see repetition.remove_repeats_within_reply)."""
+        draft repeated itself (see repetition.remove_repeats_within_reply).
+
+        ``max_words`` is the chosen answer length's limit (see length.py);
+        ``acknowledgment_shown`` says this draft's acknowledgment was already
+        streamed, so the length limit does not remove it."""
         history = recent_history or []
         repeated_itself = False
         try:
@@ -128,6 +135,12 @@ class GMMAROrchestrator:
             )
             normalized = limit_questions(normalized, allowed=questions_allowed)
             normalized, repeated_itself = remove_repeats_within_reply(normalized, stage=stage)
+            normalized = fit_length(
+                normalized,
+                stage=stage,
+                limit=max_words,
+                keep_acknowledgment=acknowledgment_shown,
+            )
             message = compose_message(
                 stage=stage,
                 draft=normalized,
@@ -186,6 +199,7 @@ class GMMAROrchestrator:
         safety_caution: bool = False,
         strain_flagged: bool = False,
         support_kind: SupportKind = SupportKind.CAREGIVER,
+        max_words: int | None = None,
     ) -> GMMARResult:
         """Handle one user turn end-to-end: analyze, draft, validate, and persist conversational state.
 
@@ -197,6 +211,10 @@ class GMMAROrchestrator:
         written (see streaming.py); the returned message is still the final
         reply. Journaling replies are not streamed: they are the ones most
         often rewritten by the journaling limits.
+
+        ``max_words`` holds the reply to the user's answer length (the
+        limit from ``length.word_limit``); None leaves it to the prompt.
+        Text already streamed is not removed to fit it (see length.py).
         """
         # Read the state here even with an early analysis: the safety step
         # may have changed it (activity reset) after the analysis started.
@@ -374,6 +392,14 @@ class GMMAROrchestrator:
             questions_allowed=questions_allowed,
             disclosure=disclosure,
             recent_history=recent_history,
+            max_words=max_words,
+            # Its start is on screen only if the stream released it (a lone
+            # greeting, for one, is held back).
+            acknowledgment_shown=(
+                stream is not None
+                and bool(draft.acknowledgment)
+                and draft.acknowledgment.strip()[:30] in stream.sent
+            ),
         )
 
         adjustments: list[str] = []
@@ -402,6 +428,7 @@ class GMMAROrchestrator:
                     questions_allowed=questions_allowed,
                     disclosure=disclosure,
                     recent_history=recent_history,
+                    max_words=max_words,
                 )
                 if journal_reply_problems(message, advice_requested=advice_requested):
                     message = enforce_journal_limits(message, advice_requested=advice_requested)
@@ -434,6 +461,7 @@ class GMMAROrchestrator:
                 questions_allowed=questions_allowed,
                 disclosure=disclosure,
                 recent_history=recent_history,
+                max_words=max_words,
             )
             retry_repetition = find_repetition(
                 retry_message,

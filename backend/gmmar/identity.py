@@ -25,6 +25,8 @@ from .models import ConversationState, ResponseDraft
 class Disclosure(str, Enum):
     FIRST_GREETING = "first_greeting"
     ASKED = "asked"
+    # Only the name was asked: say it, without the full "I am an AI" answer.
+    NAME = "name"
     NONE = "none"
 
 
@@ -34,6 +36,15 @@ IDENTITY_QUESTION = re.compile(
     r"|\b(?:who|what)\s+(?:are|r)\s+(?:you|u)\b"
     r"|\bare\s+you\s+(?:just\s+)?(?:a\s+)?(?:program|software)\b"
     r"|\bdo\s+you\s+(?:have|really\s+have)\s+(?:feelings|emotions|a\s+body)\b",
+    re.IGNORECASE,
+)
+
+# Asking its name. The answer is a self-introduction, which is otherwise
+# removed from the reply, so the question went unanswered.
+NAME_QUESTION = re.compile(
+    r"\bwhat(?:'s|’s|\s+is|\s+was)\s+your\s+name\b|\byour\s+name\s+again\b"
+    r"|\bwhat\s+(?:should|do|can)\s+i\s+call\s+you\b|\bwho\s+am\s+i\s+(?:talking|speaking|chatting)\s+(?:to|with)\b"
+    r"|你叫什么|你的名字",
     re.IGNORECASE,
 )
 
@@ -57,6 +68,8 @@ def decide_disclosure(
     """Decide whether this reply may introduce itself or mention being an AI."""
     if IDENTITY_QUESTION.search(user_message) or RELATIONSHIP_TOPIC.search(user_message):
         return Disclosure.ASKED
+    if NAME_QUESTION.search(user_message):
+        return Disclosure.NAME
     assistant_spoke = any(turn.get("role") in {"model", "assistant"} for turn in recent_history)
     if not state.greeted and not assistant_spoke:
         return Disclosure.FIRST_GREETING
@@ -77,6 +90,13 @@ def disclosure_instruction(disclosure: Disclosure) -> str:
             "The user is asking what you are or is talking about their relationship "
             "with you. Say plainly and kindly that you are an AI, not a person, and "
             "gently encourage connection with people in their life where it fits."
+        )
+    if disclosure == Disclosure.NAME:
+        return (
+            "IDENTITY THIS TURN\n"
+            "The user is asking your name. Tell them in one short, friendly "
+            "sentence (\"I'm Rosa, your AI wellness assistant.\" with your own "
+            "name). Do not explain further what an AI is or cannot do."
         )
     return (
         "IDENTITY THIS TURN\n"

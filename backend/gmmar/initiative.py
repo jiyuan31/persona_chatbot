@@ -252,9 +252,10 @@ HELP_OFFER_INSTRUCTIONS = {
 OFFER TO HELP
 The user is stuck on a practical problem. After responding to what they
 said (and how they feel), use this turn's one question to ask gently, in
-your own words, whether they would like some help with it, for example
-"Would you like some help with it?". Put it in the `question` field. Do
-not give the steps or any suggestions yet.
+your own words, whether they would like help, naming what kind of help
+fits the problem (for example, "Would you like a few ideas for setting up
+your email?"). Put it in the `question` field. Do not give the steps or
+any suggestions yet.
 """,
     HelpOffer.STATEMENT: """
 OFFER TO HELP
@@ -371,6 +372,32 @@ def remove_questions(text: str | None, *, keep_last: bool = False) -> str | None
     return cleaned or None
 
 
+# A question that only points back at something said before it: "Would that
+# be alright?", "Is this okay?", "How does that sound?".
+_REFERS_BACK = re.compile(
+    r"^\s*(?:would|will|is|does|did|could|can|shall|how does|how would|"
+    r"what do you think (?:of|about))\s+(?:that|this|it)\b",
+    re.IGNORECASE,
+)
+
+
+def _refers_back(question: str) -> bool:
+    return bool(_REFERS_BACK.match(question))
+
+
+def _has_question(data: dict) -> bool:
+    return any(
+        part.strip().endswith("?")
+        for key in ("acknowledgment", "main_response")
+        for part in SENTENCE.findall(data.get(key) or "")
+    )
+
+
+def _last_question(text: str | None) -> str | None:
+    questions = [part.strip() for part in SENTENCE.findall(text or "") if part.strip().endswith("?")]
+    return questions[-1] if questions else None
+
+
 def _first_question(question: str) -> str:
     return question.split("?")[0].strip() + "?" if "?" in question else question.strip()
 
@@ -384,7 +411,17 @@ def limit_questions(draft: ResponseDraft, *, allowed: bool) -> ResponseDraft:
         data["main_response"] = remove_questions(data.get("main_response"))
         return ResponseDraft.model_validate(data)
 
-    if data.get("question"):
+    if data.get("question") and _refers_back(data["question"]) and _has_question(data):
+        # "Would that be alright?" only makes sense after the question it
+        # refers to ("Would you like a few ideas?"), which is in the body:
+        # keep that one instead of leaving the follow-up on its own.
+        data["question"] = None
+        data["acknowledgment"] = remove_questions(data.get("acknowledgment"))
+        data["main_response"] = remove_questions(data.get("main_response"), keep_last=True)
+        if not _has_question(data):
+            # The body's question was in the acknowledgment: move it out.
+            data["question"] = _last_question(draft.acknowledgment)
+    elif data.get("question"):
         data["question"] = _first_question(data["question"])
         data["acknowledgment"] = remove_questions(data.get("acknowledgment"))
         data["main_response"] = remove_questions(data.get("main_response"))

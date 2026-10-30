@@ -98,16 +98,26 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
         instruction="Choose the language that is easiest for you.",
         prompt_label="Preferred language",
         required=True,
+        # The reply follows this choice, not the language a message is
+        # typed in: someone who reads Chinese best may still find typing
+        # English easier. Safety messages follow it too
+        # (safety/responses.py). Asking to switch still works.
         options=(
             ProfileOption(
                 value="english",
                 label="English",
-                prompt_value="Respond in clear English.",
+                prompt_value=(
+                    "Respond in clear English, even when the user writes in "
+                    "another language, unless they ask you to switch."
+                ),
             ),
             ProfileOption(
                 value="mandarin",
                 label="中文",
-                prompt_value="Respond in Mandarin Chinese.",
+                prompt_value=(
+                    "Respond in Mandarin Chinese (simplified characters), even "
+                    "when the user writes in English, unless they ask you to switch."
+                ),
             ),
         ),
     ),
@@ -139,22 +149,32 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
         question="What would you mainly like help with?",
         instruction="Choose any options that would be useful to you.",
         prompt_label="Primary support goal",
+        # With only the label, "Staying active" and "Healthy eating" got
+        # nearly the same suggestions; these say what each goal changes.
         options=(
             ProfileOption(
                 "general_conversation",
                 "General conversation",
+                "General conversation: mostly friendly chat, with no area to "
+                "steer suggestions toward.",
             ),
             ProfileOption(
                 "stay_active",
                 "Staying active",
+                "Staying active: when suggesting things, lean toward gentle "
+                "movement and physical activity that fit the user's day.",
             ),
             ProfileOption(
                 "healthy_eating",
                 "Healthy eating",
+                "Healthy eating: when suggesting things, lean toward meals, "
+                "snacks, drinking enough water, and simple healthy eating habits.",
             ),
             ProfileOption(
                 "daily_routine",
                 "Daily routines",
+                "Daily routines: when suggesting things, lean toward a steady "
+                "daily rhythm, such as regular times for meals, sleep, activity and rest.",
             ),
         ),
     ),
@@ -265,9 +285,12 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
             "services for your country."
         ),
         prompt_label="Country",
+        # The app focuses on the United States for now. Singapore had its own
+        # option (and draft health sources and support numbers, still in
+        # resources/ and safety/resources.py); it is now one of the other
+        # countries, with the default sources and emergency wording.
         options=(
             ProfileOption("united_states", "United States"),
-            ProfileOption("singapore", "Singapore"),
             # Left out of the prompt; the typed country_other is used instead.
             ProfileOption("other", "Another country", ""),
             ProfileOption(
@@ -289,7 +312,7 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
         options=tuple(
             ProfileOption(code, name)
             for code, name, _aliases in sorted(COUNTRIES, key=lambda country: plain_text(country[1]))
-            if code not in {"us", "sg"}
+            if code != "us"
         ),
         long_list=True,
     ),

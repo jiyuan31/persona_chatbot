@@ -90,6 +90,14 @@ The user is a caregiver and this message is about the person they care for
   suggest asking that person's own doctor, nurse or pharmacist.
 - Speak about the person they care for with respect and dignity.
 - Keep it short: one or two concrete steps the user can take today.
+- Use what is widely known about caring for someone with the needs in
+  the profile, and say it so the user feels understood: for memory
+  problems, for example, that restlessness and asking to go home often
+  get worse in the late afternoon and evening, or that arguing about the
+  facts tends to upset more than it helps. Present it as common
+  experience, never as a diagnosis of this person.
+- When you offer help, name the kind of help ("a few ideas for settling
+  her in the evening"), not just "help with it".
 """
 
 BOTH_INSTRUCTION = """

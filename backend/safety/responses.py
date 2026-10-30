@@ -52,17 +52,18 @@ _LATIN = re.compile(r"[A-Za-z]")
 def safety_language(profile_language: str | None, message: str) -> str:
     """The language of the safety message: "english" or "mandarin".
 
-    The message's own script decides when it uses one (someone who writes
-    in English can read the reply in English, whatever the profile says);
-    a mixed or script-less message follows the profile's language.
+    The profile's language decides, as it does for every other reply
+    (someone who reads Chinese best may still type in English). Only
+    without one (a game, an incomplete profile) does the message's own
+    script decide, and a mixed or script-less message gets English.
     """
+    if profile_language in (ENGLISH, MANDARIN):
+        return profile_language
     cjk = len(_CJK.findall(message))
     latin = len(_LATIN.findall(message))
     if cjk and cjk >= latin:
         return MANDARIN
-    if latin and not cjk:
-        return ENGLISH
-    return MANDARIN if profile_language == MANDARIN else ENGLISH
+    return ENGLISH
 
 
 def build_safety_response(

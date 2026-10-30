@@ -53,7 +53,10 @@ from .accessibility.schemas import (
     AccessibilityResponse,
     AccessibilityUpdateRequest,
 )
-from .accessibility.validation import validate_accessibility_values
+from .accessibility.validation import (
+    current_value as current_accessibility_value,
+    validate_accessibility_values,
+)
 # Approved activity request models and readiness response types.
 from .activity.models import (
     ActivityActionRequest,
@@ -864,11 +867,13 @@ MAX_AUDIO_BYTES = 10 * 1024 * 1024
 @app.post("/speech/transcribe", response_model=SpeechTranscript)
 async def transcribe_speech(
     audio: UploadFile = File(...),
-    language: str = Form(default="en-SG"),
+    language: str = Form(default="en-US"),
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
 ):
-    if language not in {"en-SG", "zh-SG"}:
+    # An open page from before the change may still send en-SG or zh-SG.
+    language = current_accessibility_value("language", language)
+    if language not in {"en-US", "zh-CN"}:
         raise HTTPException(status_code=422, detail="Unsupported language.")
 
     async with session.begin():
@@ -1329,8 +1334,6 @@ async def select_my_avatar(
     user_id: str = Depends(get_current_user_id),
 ):
     """Persist the user's avatar selection and return the saved response."""
-    print("Received request:", payload.model_dump())
-
     catalog_avatar_id = payload.catalog_avatar_id
 
     if catalog_avatar_id is None:
@@ -2123,7 +2126,7 @@ async def _chat_turn(
                 profile["values"] if profile is not None else None,
                 os.getenv(
                     "KNOWLEDGE_LOCALE",
-                    os.getenv("ACTIVITY_LOCALE", "en-SG"),
+                    os.getenv("ACTIVITY_LOCALE", "en-US"),
                 ),
             ),
             analysis_topics=(
@@ -2418,7 +2421,7 @@ async def _chat_turn(
                         user_id=user_id,
                         conversation_id=request.conversation_id,
                         user_message=request.message,
-                        locale=os.getenv("ACTIVITY_LOCALE", "en-SG"),
+                        locale=os.getenv("ACTIVITY_LOCALE", "en-US"),
                         readiness=ActivityReadiness.model_validate(
                             activity_state.activity_readiness
                         ),
@@ -2432,7 +2435,7 @@ async def _chat_turn(
                     user_id=user_id,
                     conversation_id=request.conversation_id,
                     user_message=request.message,
-                    locale=os.getenv("ACTIVITY_LOCALE", "en-SG"),
+                    locale=os.getenv("ACTIVITY_LOCALE", "en-US"),
                     readiness=ActivityReadiness.model_validate(
                         activity_state.activity_readiness
                     ),

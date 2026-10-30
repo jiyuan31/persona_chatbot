@@ -121,7 +121,7 @@ export function MessageComposer({
   }, [check]);
 
   const voice = useVoiceInput({
-    language: voiceLanguage ?? "en-SG",
+    language: voiceLanguage ?? "en-US",
     disabled: disabled || Boolean(check),
     onSend: sendChecked,
     onEdit: (transcript) => {

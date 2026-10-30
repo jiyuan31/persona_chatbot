@@ -2693,7 +2693,7 @@ async def on_audio_end():
         transcript = await backend_upload_audio(
             audio=audio,
             mime_type=mime_type,
-            language=preferences.get("language", "en-SG"),
+            language=preferences.get("language", "en-US"),
         )
         audio = b""
     except httpx.HTTPStatusError as exc:

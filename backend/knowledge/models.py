@@ -16,7 +16,7 @@ class KnowledgeResourceInput(BaseModel):
     source_url: HttpUrl
 
     topic: str = Field(max_length=100)
-    locale: str = Field(default="en-SG", max_length=20)
+    locale: str = Field(default="en-US", max_length=20)
     audience: str = Field(default="older_adults", max_length=100)
 
     status: str

@@ -303,7 +303,7 @@ export interface AccessibilityValues {
   font_size?: "normal" | "large" | "extra_large";
   high_contrast?: boolean;
   voice_input_enabled?: boolean;
-  /** Voice transcription language: "en-SG" or "zh-SG". */
+  /** Voice transcription language: "en-US" or "zh-CN". */
   language?: string;
   confirm_voice_transcript?: boolean;
 }

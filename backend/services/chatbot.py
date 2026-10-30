@@ -11,6 +11,7 @@ from ..gmmar.session_modes import MAXIMUM_SUGGESTIONS, SessionType
 from ..gmmar.analyzer import TurnAnalyzer
 from ..gmmar.caregiving import SupportKind
 from ..gmmar.initiative import Interaction, normalize_frequency
+from ..gmmar.length import word_limit
 from ..gmmar.models import TurnAnalysis
 from ..gmmar.generator import ResponseGenerator
 from ..gmmar.orchestrator import GMMAROrchestrator
@@ -208,6 +209,7 @@ class ChatbotService:
                     agent_persona_values.get("follow_up_frequency")
                 ),
                 ask_before_advice=agent_persona_values.get("ask_before_advice", True) is not False,
+                max_words=word_limit(agent_persona_values.get("response_length")),
                 interaction=interaction,
                 caregiver_context=caregiver_context,
                 support_nudge=support_nudge,

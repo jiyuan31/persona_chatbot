@@ -77,10 +77,11 @@ def test_the_reply_is_told_to_offer_help_after_a_recent_question():
 
 
 def test_the_reply_asks_whether_they_want_help_when_a_question_is_allowed():
-    draft = DRAFT.model_copy(update={"question": "Would you like some help with it?"})
+    draft = DRAFT.model_copy(update={"question": "Would you like a few ideas for your phone?"})
     result, generator = orchestrate(draft, analysis=STUCK, message=PHONE, follow_up_frequency=FollowUpFrequency.OFTEN)
-    assert "whether they would like some help with it" in generator.calls[0]["mode_instruction"]
-    assert result.message.endswith("Would you like some help with it?")
+    # The offer names the kind of help (the bare "help with it" was copied verbatim).
+    assert "naming what kind of help" in generator.calls[0]["mode_instruction"]
+    assert result.message.endswith("Would you like a few ideas for your phone?")
 
 
 def test_no_help_offer_while_venting_or_journaling():
