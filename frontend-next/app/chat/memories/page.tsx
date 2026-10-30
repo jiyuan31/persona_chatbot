@@ -14,11 +14,11 @@ import type { MemoryCandidate, MemoryList, MemorySubject } from "@/lib/types";
 
 /** What a user can add by hand (mirrors ADDABLE_MEMORY_TYPES in the backend). */
 const ADD_TYPES = [
-  { value: "stable_preference", label: "Me and my preferences" },
-  { value: "interest", label: "Something I enjoy" },
+  { value: "stable_preference", label: "Me and my preferences", careLabel: "Their preferences" },
+  { value: "interest", label: "Something I enjoy", careLabel: "Something they enjoy" },
   { value: "routine", label: "A routine" },
   { value: "goal", label: "A goal", selfOnly: true },
-  { value: "accessibility_need", label: "A need, like larger text" },
+  { value: "accessibility_need", label: "A need, like larger text", careLabel: "A need, like speaking slowly" },
   { value: "avoided_topic", label: "A topic to avoid" },
 ];
 
@@ -111,6 +111,7 @@ export default function MemoriesPage() {
 
   const data = memories.data;
   const groups = data ? splitMemoriesBySubject(data.memories) : null;
+  const showCareSection = caregiver || (groups?.careRecipient.length ?? 0) > 0;
   const memoryList = (list: MemoryCandidate[]) => (
     <ul className="memory-list">
       {list.map((m) => (
@@ -167,7 +168,7 @@ export default function MemoriesPage() {
                 <p id="memory-setting-text">
                   {data.memory_enabled
                     ? "I ask before saving anything, unless you ask me to remember it."
-                    : "I won’t use or save memories. Saved ones stay below to review or delete."}
+                    : "I won’t use or save new memories. Saved ones stay below."}
                 </p>
               </div>
               <div className="keep-setting">
@@ -192,27 +193,35 @@ export default function MemoriesPage() {
             <section aria-labelledby="memory-list-title">
               <div className="section-head">
                 <h3 id="memory-list-title">Things you asked me to remember</h3>
-                {data.memory_enabled && <AddMemory caregiver={caregiver} onAdd={add} />}
+                <AddMemory subject="self" onAdd={add} disabled={!data.memory_enabled} />
               </div>
               {groups.self.length === 0 ? (
-                <p>
-                  {groups.careRecipient.length === 0
-                    ? "I don’t have any saved memories."
-                    : "I don’t have any saved memories about you."}
-                </p>
+                <p>{showCareSection ? "I don’t have any saved memories about you." : "I don’t have any saved memories."}</p>
               ) : (
                 memoryList(groups.self)
               )}
             </section>
 
-            {groups.careRecipient.length > 0 && (
+            {/* Shown to caregivers even when empty, like the list above, so
+                they know it exists; after caregiver mode ends, only while
+                something is left in it to review or forget. */}
+            {showCareSection && (
               <section aria-labelledby="care-memory-list-title">
-                <h3 id="care-memory-list-title">About the person you care for</h3>
+                <div className="section-head">
+                  <h3 id="care-memory-list-title">About the person you care for</h3>
+                  {caregiver && (
+                    <AddMemory subject="care_recipient" onAdd={add} disabled={!data.memory_enabled} />
+                  )}
+                </div>
                 <p>
                   Practical things you asked me to remember about them. They never agreed to be remembered, so please
                   keep these brief and forget anything you no longer need.
                 </p>
-                {memoryList(groups.careRecipient)}
+                {groups.careRecipient.length === 0 ? (
+                  <p>I don’t have any saved memories about them.</p>
+                ) : (
+                  memoryList(groups.careRecipient)
+                )}
               </section>
             )}
 
@@ -245,21 +254,26 @@ export default function MemoriesPage() {
   );
 }
 
+/** "+ Add a memory" and its form, for one section: about the user, or about the person they care for. */
 function AddMemory({
-  caregiver,
+  subject,
   onAdd,
+  disabled = false,
 }: {
-  caregiver: boolean;
+  subject: MemorySubject;
   onAdd: (memory: { value: string; memory_type: string; subject: MemorySubject }) => Promise<void>;
+  /** Memory is off: the button stays in place (nothing on the page moves); the Memory switch's text says why. */
+  disabled?: boolean;
 }) {
+  const aboutThem = subject === "care_recipient";
+  const id = (name: string) => `add-${subject}-${name}`; // one form per section
+  const types = ADD_TYPES.filter((t) => !aboutThem || !t.selfOnly);
   const [value, setValue] = useState("");
-  const [memoryType, setMemoryType] = useState(ADD_TYPES[0].value);
-  const [subject, setSubject] = useState<MemorySubject>("self");
+  const [memoryType, setMemoryType] = useState(types[0].value);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const types = ADD_TYPES.filter((t) => subject === "self" || !t.selfOnly);
 
   const open = () => {
     setError(null);
@@ -291,54 +305,44 @@ function AddMemory({
 
   return (
     <>
-      <button className="btn" onClick={open}>
+      <button
+        className="btn"
+        onClick={open}
+        disabled={disabled}
+        aria-describedby={disabled ? "memory-setting-text" : undefined}
+        aria-label={aboutThem ? "Add a memory about the person you care for" : undefined}
+      >
         + Add a memory
       </button>
-      <dialog ref={dialog} className="add-memory" aria-labelledby="add-memory-title">
-        <h2 id="add-memory-title">Add a memory</h2>
-        <p>Tell me something to remember in future conversations. Health details, medicines and contact or ID numbers are never kept.</p>
+      <dialog ref={dialog} className="add-memory" aria-labelledby={id("title")}>
+        <h2 id={id("title")}>{aboutThem ? "Add a memory about them" : "Add a memory"}</h2>
+        <p>
+          {aboutThem
+            ? "Something practical about the person you care for, like a routine or what they enjoy. Health conditions, medicines and incidents such as falls are never kept."
+            : "Tell me something to remember in future conversations. Health details, medicines and contact or ID numbers are never kept."}
+        </p>
         <form onSubmit={submit}>
-          {caregiver && (
-            <>
-              <label htmlFor="add-memory-subject">About</label>
-              <select
-                id="add-memory-subject"
-                className="text-input"
-                value={subject}
-                onChange={(e) => {
-                  const next = e.target.value as MemorySubject;
-                  setSubject(next);
-                  if (next !== "self" && ADD_TYPES.find((t) => t.value === memoryType)?.selfOnly) {
-                    setMemoryType(ADD_TYPES[0].value);
-                  }
-                }}
-              >
-                <option value="self">Me</option>
-                <option value="care_recipient">The person I care for</option>
-              </select>
-            </>
-          )}
-          <label htmlFor="add-memory-type">Kind</label>
+          <label htmlFor={id("type")}>Kind</label>
           <select
-            id="add-memory-type"
+            id={id("type")}
             className="text-input"
             value={memoryType}
             onChange={(e) => setMemoryType(e.target.value)}
           >
             {types.map((t) => (
               <option key={t.value} value={t.value}>
-                {t.label}
+                {aboutThem ? (t.careLabel ?? t.label) : t.label}
               </option>
             ))}
           </select>
-          <label htmlFor="add-memory-value">What to remember</label>
+          <label htmlFor={id("value")}>What to remember</label>
           <input
             ref={input}
-            id="add-memory-value"
+            id={id("value")}
             className="text-input"
             value={value}
             maxLength={200}
-            placeholder={subject === "self" ? "e.g. Prefers short answers" : "e.g. Likes radio at bedtime"}
+            placeholder={aboutThem ? "e.g. Likes radio at bedtime" : "e.g. Prefers short answers"}
             aria-invalid={Boolean(error)}
             onChange={(e) => setValue(e.target.value)}
           />
