@@ -14,7 +14,7 @@ from ..dependencies import get_current_user_id
 from ..llm.router import AllModelsUnavailableError
 from .summary import JournalSummarizer, JournalSummary
 
-router = APIRouter(tags=["journal"])
+router = APIRouter(tags=["summaries"])
 conversations = ConversationRepository()
 
 NOT_FOUND = {"code": "CONVERSATION_NOT_FOUND", "message": "Conversation was not found."}
@@ -81,7 +81,7 @@ async def _owned_messages(session: AsyncSession, user_id: str, conversation_id: 
     return conversation, [m for m in messages if m["role"] in ("user", "assistant")]
 
 
-@router.post("/conversations/{conversation_id}/journal-summary", response_model=JournalSummary)
+@router.post("/conversations/{conversation_id}/summary", response_model=JournalSummary)
 async def summarize_reflection(
     conversation_id: str,
     user_id: str = Depends(get_current_user_id),
@@ -105,7 +105,7 @@ async def summarize_reflection(
         )
 
 
-@router.get("/users/me/journal", response_model=JournalList)
+@router.get("/users/me/summaries", response_model=JournalList)
 async def list_journal(
     conversation_id: str | None = None,
     user_id: str = Depends(get_current_user_id),
@@ -122,7 +122,7 @@ async def list_journal(
         return JournalList(entries=[_entry(row) for row in rows.scalars()])
 
 
-@router.post("/users/me/journal", response_model=JournalEntryResponse, status_code=201)
+@router.post("/users/me/summaries", response_model=JournalEntryResponse, status_code=201)
 async def save_journal_entry(
     payload: JournalEntryCreate,
     response: Response,
@@ -171,7 +171,7 @@ async def save_journal_entry(
         return _entry(row)
 
 
-@router.patch("/users/me/journal/{entry_id}", response_model=JournalEntryResponse)
+@router.patch("/users/me/summaries/{entry_id}", response_model=JournalEntryResponse)
 async def update_journal_entry(
     entry_id: str,
     payload: JournalEntryUpdate,
@@ -202,7 +202,7 @@ async def update_journal_entry(
         return _entry(row)
 
 
-@router.delete("/users/me/journal/{entry_id}", status_code=204)
+@router.delete("/users/me/summaries/{entry_id}", status_code=204)
 async def delete_journal_entry(
     entry_id: str,
     user_id: str = Depends(get_current_user_id),

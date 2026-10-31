@@ -102,7 +102,7 @@ class WordUnscrambleGame(GamePlugin):
             id="word_unscramble",
             version=1,
             title="Word Unscramble",
-            description="Put the mixed-up letters back in order to find the word.",
+            description="Put the letters in order.",
             instructions=(
                 "Read the clue, then type the word. You can ask for a hint, "
                 "skip a word, pause or stop whenever you like. There is no "

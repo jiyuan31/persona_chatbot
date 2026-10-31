@@ -169,7 +169,7 @@ export function MessageComposer({
           value={text}
           disabled={disabled || Boolean(check)}
           maxLength={10_000}
-          placeholder={editing ? "Edit your message" : (placeholder ?? "Type your message here")}
+          placeholder={editing ? "Edit your message" : (placeholder ?? "Type a message")}
           onChange={(e) => change(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {

@@ -172,7 +172,7 @@ export function JournalSummaryCard({
         </p>
       )}
       <button className={afterPause ? "btn btn-primary" : "btn"} disabled={!canSummarize || open} onClick={summarize}>
-        Summarize and choose what to keep
+        Save summary
       </button>
       {state.step === "error" && (
         <p className="field-error summary-notice" role="alert">

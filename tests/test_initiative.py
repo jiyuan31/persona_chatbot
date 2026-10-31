@@ -199,9 +199,9 @@ def test_orchestrator_allows_one_question_when_permitted():
     assert result.question_policy == "allowed"
 
 
-def test_give_me_suggestions_recommends():
+def test_give_advice_recommends():
     draft = ResponseDraft(main_response="Here are some ideas.", suggestions=[{"title": "Walk", "explanation": "A short walk."}])
-    result, _ = orchestrate(draft, interaction=Interaction.SUGGESTIONS, message="Give me suggestions")
+    result, _ = orchestrate(draft, interaction=Interaction.SUGGESTIONS, message="Give advice")
     assert result.gmmar_stage == GMMARStage.RECOMMEND
     assert "**Walk**" in result.message
 

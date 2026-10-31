@@ -27,7 +27,7 @@ def test_a_saved_summary_can_be_renamed_by_its_owner_only(monkeypatch):
         try:
             conversation = await conversation_with_messages(main, sessions, client)
             entry = (await save(client, conversation, "Summary.", title="Bedtime Routines")).json()
-            path = f"/users/me/journal/{entry['id']}"
+            path = f"/users/me/summaries/{entry['id']}"
 
             renamed = await client.patch(path, json={"title": "  Mum's sleep tips "})
             assert renamed.status_code == 200
@@ -38,12 +38,12 @@ def test_a_saved_summary_can_be_renamed_by_its_owner_only(monkeypatch):
 
             assert (await client.patch(path, json={"title": "   "})).status_code == 422
             assert (await client.patch(path, json={"title": "x" * 201})).status_code == 422
-            assert (await client.patch("/users/me/journal/missing", json={"title": "A"})).status_code == 404
+            assert (await client.patch("/users/me/summaries/missing", json={"title": "A"})).status_code == 404
 
             current["user"] = "user-b"
             assert (await client.patch(path, json={"title": "Taken"})).status_code == 404
             current["user"] = "user-a"
-            entries = (await client.get("/users/me/journal")).json()["entries"]
+            entries = (await client.get("/users/me/summaries")).json()["entries"]
             assert [e["title"] for e in entries] == ["Mum's sleep tips"]
 
             # A renamed entry stays renamed after its conversation is deleted.

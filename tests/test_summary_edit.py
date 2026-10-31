@@ -12,7 +12,7 @@ def test_the_summary_text_can_be_rewritten_by_its_owner(monkeypatch):
         try:
             conversation = await conversation_with_messages(main, sessions, client)
             entry = (await save(client, conversation, "Try a routine.", title="Bedtime")).json()
-            path = f"/users/me/journal/{entry['id']}"
+            path = f"/users/me/summaries/{entry['id']}"
 
             edited = await client.patch(path, json={"summary": "  Try a routine. The vet suggested a ThunderShirt.  "})
             assert edited.status_code == 200
@@ -32,7 +32,7 @@ def test_the_summary_text_can_be_rewritten_by_its_owner(monkeypatch):
             current["user"] = "user-b"
             assert (await client.patch(path, json={"summary": "Taken."})).status_code == 404
             current["user"] = "user-a"
-            entries = (await client.get("/users/me/journal")).json()["entries"]
+            entries = (await client.get("/users/me/summaries")).json()["entries"]
             assert [e["summary"] for e in entries] == ["Shorter."]
         finally:
             await _teardown(main, engine, client)
@@ -47,11 +47,11 @@ def test_an_entry_with_its_conversation_keeps_the_conversation_unchanged(monkeyp
             conversation = await conversation_with_messages(main, sessions, client)
             entry = (
                 await client.post(
-                    "/users/me/journal",
+                    "/users/me/summaries",
                     json={"conversation_id": conversation, "kind": "entry", "summary": "First version."},
                 )
             ).json()
-            path = f"/users/me/journal/{entry['id']}"
+            path = f"/users/me/summaries/{entry['id']}"
 
             edited = (await client.patch(path, json={"summary": "Second version."})).json()
             assert edited["transcript"] == entry["transcript"]

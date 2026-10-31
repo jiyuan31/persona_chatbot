@@ -347,7 +347,7 @@ def initiative_instruction(
         )
     if interaction == Interaction.SUGGESTIONS:
         lines.append(
-            "- The user pressed \"Give me suggestions\": they are asking for optional suggestions. "
+            "- The user pressed \"Give advice\": they are asking for optional suggestions. "
             "Do not mention the button."
         )
     return "\n".join(lines)

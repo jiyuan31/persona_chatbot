@@ -116,7 +116,7 @@ def test_deleting_the_entry_stops_its_use(monkeypatch):
             ).json()["id"]
             assert (await client.get(f"/conversations/{conversation}")).json()["context_entry"]["id"] == entry_id
 
-            assert (await client.delete(f"/users/me/journal/{entry_id}")).status_code == 204
+            assert (await client.delete(f"/users/me/summaries/{entry_id}")).status_code == 204
             assert (await client.get(f"/conversations/{conversation}")).json()["context_entry"] is None
         finally:
             await _teardown(main, engine, client)

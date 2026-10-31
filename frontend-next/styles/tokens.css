@@ -32,12 +32,15 @@
   --font-body: 20px;
   --font-sidebar-title: 21px;
   --font-small: 18px;
+  /* Wide enough that each menu label fits beside its icon on one line. */
+  --sidebar-width: 360px;
 }
 
 :root[data-font-size="extra_large"] {
   --font-body: 24px;
   --font-sidebar-title: 25px;
   --font-small: 21px;
+  --sidebar-width: 400px;
   --row-min-height: 104px;
 }
 

@@ -142,7 +142,7 @@ class PictureMatchingGame(GamePlugin):
             id="picture_matching",
             version=1,
             title="Picture Matching",
-            description="Find matching pairs by turning over the picture cards.",
+            description="Find the matching pictures.",
             instructions=(
                 "Choose two cards to find a matching pair. Cards that do not "
                 "match stay visible until you choose your next card. There is "

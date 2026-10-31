@@ -65,7 +65,7 @@ class EverydayMathsGame(GamePlugin):
             id="everyday_maths",
             version=1,
             title="Everyday Maths",
-            description="Practical questions about shopping, time and sharing.",
+            description="Shopping and time maths.",
             instructions=(
                 "Choose the answer you think is right. Take your time, and "
                 "use pen and paper if you like. You can skip, pause or stop "

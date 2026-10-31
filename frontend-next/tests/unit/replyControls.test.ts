@@ -5,7 +5,7 @@ const labels = (...args: Parameters<typeof replyControlsFor>) => replyControlsFo
 
 describe("reply controls", () => {
   it("offers all three when talking freely", () => {
-    expect(labels("talk", { pausedOnly: false })).toEqual(["Keep talking", "Give me suggestions", "Pause here"]);
+    expect(labels("talk", { pausedOnly: false })).toEqual(["Keep talking", "Give advice", "Pause here"]);
   });
 
   it("offers no suggestions button when journaling", () => {

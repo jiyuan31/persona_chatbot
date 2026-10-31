@@ -198,7 +198,7 @@ def test_journal_session_chat_summary_and_entries(monkeypatch):
             assert body["session_type"] == "journal"
 
             # Nothing to summarize before the user has written anything.
-            early = await client.post(f"/conversations/{body['id']}/journal-summary")
+            early = await client.post(f"/conversations/{body['id']}/summary")
             assert early.status_code == 409
 
             async with sessions() as session:
@@ -213,7 +213,7 @@ def test_journal_session_chat_summary_and_entries(monkeypatch):
             detail = (await client.get(f"/conversations/{body['id']}")).json()
             assert detail["messages"][-1]["metadata"]["journal_adjustments"] == ["unrequested_advice"]
 
-            summary = await client.post(f"/conversations/{body['id']}/journal-summary")
+            summary = await client.post(f"/conversations/{body['id']}/summary")
             assert summary.status_code == 200
             assert summary.json() == {"title": "A demanding day", "summary": "You wrote about a tiring day."}
             # The summary is only shown, never stored on its own.
@@ -221,7 +221,7 @@ def test_journal_session_chat_summary_and_entries(monkeypatch):
                 assert await session.scalar(select(func.count()).select_from(JournalEntry)) == 0
 
             saved = await client.post(
-                "/users/me/journal",
+                "/users/me/summaries",
                 json={"conversation_id": body["id"], "kind": "summary", "summary": "You wrote about a tiring day (edited)."},
             )
             assert saved.status_code == 201
@@ -229,29 +229,29 @@ def test_journal_session_chat_summary_and_entries(monkeypatch):
             assert saved.json()["transcript"] is None
 
             whole = await client.post(
-                "/users/me/journal",
+                "/users/me/summaries",
                 json={"conversation_id": body["id"], "kind": "entry", "summary": None},
             )
             assert "You: I slept badly and work was hard." in whole.json()["transcript"]
 
             missing = await client.post(
-                "/users/me/journal", json={"conversation_id": body["id"], "kind": "summary", "summary": "  "}
+                "/users/me/summaries", json={"conversation_id": body["id"], "kind": "summary", "summary": "  "}
             )
             assert missing.status_code == 422
 
             # Ending the private session keeps what the user chose to save.
             assert (await client.delete(f"/conversations/{body['id']}")).status_code == 204
-            entries = (await client.get("/users/me/journal")).json()["entries"]
+            entries = (await client.get("/users/me/summaries")).json()["entries"]
             assert len(entries) == 2
             assert all(e["conversation_id"] is None for e in entries)
 
             # Other users cannot see or delete them; the owner can.
             current["user"] = "user-b"
-            assert (await client.get("/users/me/journal")).json()["entries"] == []
-            assert (await client.delete(f"/users/me/journal/{entries[0]['id']}")).status_code == 404
+            assert (await client.get("/users/me/summaries")).json()["entries"] == []
+            assert (await client.delete(f"/users/me/summaries/{entries[0]['id']}")).status_code == 404
             current["user"] = "user-a"
-            assert (await client.delete(f"/users/me/journal/{entries[0]['id']}")).status_code == 204
-            assert len((await client.get("/users/me/journal")).json()["entries"]) == 1
+            assert (await client.delete(f"/users/me/summaries/{entries[0]['id']}")).status_code == 204
+            assert len((await client.get("/users/me/summaries")).json()["entries"]) == 1
         finally:
             await _teardown(main, engine, client)
 

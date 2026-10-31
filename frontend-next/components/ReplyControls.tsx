@@ -17,7 +17,7 @@ export function replyControlsFor(sessionType: SessionType, { pausedOnly }: { pau
         ]
       : [
           { interaction: "keep_talking", label: "Keep talking" },
-          { interaction: "suggestions", label: "Give me suggestions" },
+          { interaction: "suggestions", label: "Give advice" },
           { interaction: "pause", label: "Pause here" },
         ];
   // After a pause, only offer to carry on.
