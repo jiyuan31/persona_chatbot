@@ -41,6 +41,34 @@ def test_build_query_plan_matches_everyday_words_at_word_starts():
     assert topics("Can you pass me a napkin?") == []
 
 
+def test_build_query_plan_new_topics_falls_connection_and_services():
+    def topics(message: str) -> list[str]:
+        return build_query_plan(user_message=message, locale="en-US").topics
+
+    assert topics("I tripped on the rug and I'm scared of falling") == ["falls"]
+    assert topics("I fell in the bathroom last month") == ["falls"]
+    # The season is not a fall.
+    assert topics("What should I do about the leaves this fall?") == []
+    assert topics("I feel so lonely since my wife died") == ["social_connection"]
+    assert topics("I need transportation to my doctor") == ["local_services"]
+    assert "local_services" in topics("Is there anyone who can deliver meals to me?")
+    assert topics("Who do I call about my Medicare plan?") == ["local_services"]
+
+
+def test_build_query_plan_medicine_and_brain_health_topics():
+    def topics(message: str) -> list[str]:
+        return build_query_plan(user_message=message, locale="en-US").topics
+
+    assert topics("How do I get rid of expired pills?") == ["medication_safety"]
+    assert topics("I keep missing my medication doses") == ["medication_safety"]
+    assert topics("I've become so forgetful lately, is that normal?") == ["brain_health"]
+    assert topics("How can I keep my mind sharp?") == ["brain_health"]
+    assert "brain_health" in topics("What are the signs of dementia?")
+    # The app's own memory commands are not brain-health questions.
+    assert topics("Please forget what I told you earlier") == []
+    assert topics("Turn off memory") == []
+
+
 def test_analyzer_topics_decide_when_available():
     # A paraphrase with no keyword: the analyzer's topic and query are used.
     plan = build_query_plan(

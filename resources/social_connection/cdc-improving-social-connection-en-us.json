@@ -1,0 +1,35 @@
+{
+  "external_id": "cdc-improving-social-connection-en-us",
+  "title": "Improving Social Connectedness",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/social-connectedness/improving/index.html",
+  "topic": "social_connection",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-05-15",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows an update date of May 15, 2024 and a review date of March 27, 2024. The source notes that no official guidelines exist; these are CDC's suggestions. Left out: the section on children and teens.",
+  "metadata": {"region": "US", "source_page_date": "2024-05-15", "source_reviewed_on": "2024-03-27", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "Small steps make a difference",
+      "content": "Making connections can be hard, especially when you are in poor health, short of money, or living alone, but a few small acts of connection can build supportive relationships. Something as simple as checking in with a friend to let them know you are thinking of them matters. There are no official guidelines, but CDC suggests the ideas below."
+    },
+    {
+      "heading": "Ways to build connections",
+      "content": "Make time in your routine to contact people who care about you. Reach out to different people so you have a wider circle of support. Join a group with shared interests. Volunteer with a group or organization, or get involved in your community. Spend more time with family and friends, including time together outdoors. Share things you already do, such as exercising or cooking, with others. Offer help to others who need it, and ask for help yourself, even when it feels hard."
+    },
+    {
+      "heading": "Keeping relationships strong",
+      "content": "Focus on close, meaningful relationships. Be supportive and thankful toward others, and try to deal with conflict or hurt feelings when they come up. Taking care of your health makes it easier to connect and enjoy time with others. Try not to let screen time take the place of seeing people in person."
+    },
+    {
+      "heading": "When to get more help",
+      "content": "Health problems, divorce, or the death of a loved one can be very hard. If you feel disconnected, lonely, or stressed, talk with a professional who can identify ways to help you."
+    }
+  ]
+}

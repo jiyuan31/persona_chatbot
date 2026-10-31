@@ -52,6 +52,11 @@ class HealthTopic(str, Enum):
     PHYSICAL_ACTIVITY = "physical_activity"
     HYDRATION = "hydration"
     CAREGIVING = "caregiving"
+    FALLS = "falls"
+    SOCIAL_CONNECTION = "social_connection"
+    LOCAL_SERVICES = "local_services"
+    MEDICATION_SAFETY = "medication_safety"
+    BRAIN_HEALTH = "brain_health"
 
 
 MAXIMUM_HEALTH_TOPICS = 3

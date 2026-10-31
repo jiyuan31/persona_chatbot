@@ -1,0 +1,31 @@
+{
+  "external_id": "cdc-loneliness-health-effects-en-us",
+  "title": "Health Effects of Social Isolation and Loneliness",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/social-connectedness/risk-factors/index.html",
+  "topic": "social_connection",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-05-15",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows an update date of May 15, 2024 and a review date of March 26, 2024. Left out: the list of groups affected more often (other than older adults) and survey methodology. Also left out on purpose, for reviewer decision: the source lists 'suicidality and self-harm' among the health risks. This resource is retrieved when someone says they feel lonely, and reading that risk back to them could cause harm; suicide risk is handled by the app's separate safety module.",
+  "metadata": {"region": "US", "source_page_date": "2024-05-15", "source_reviewed_on": "2024-03-26", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "Loneliness and social isolation",
+      "content": "Social isolation means not having relationships or contact with other people, and having little or no support. Loneliness is the feeling of being alone, disconnected, or not close to others; even someone with many friends can feel lonely. Both are common: about 1 in 3 U.S. adults say they feel lonely. Older adults are more at risk of social isolation."
+    },
+    {
+      "heading": "What can make loneliness more likely",
+      "content": "Some situations make isolation and loneliness more likely, such as having a physical or mental health problem, having little access to resources, or going through hard life events like divorce, losing a job, or the death of a loved one."
+    },
+    {
+      "heading": "Why it matters for health",
+      "content": "Social isolation and loneliness can raise the risk of heart disease and stroke, type 2 diabetes, depression and anxiety, dementia, and earlier death."
+    }
+  ]
+}

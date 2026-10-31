@@ -1,0 +1,27 @@
+{
+  "external_id": "acl-eldercare-locator-older-adults-en-us",
+  "title": "Eldercare Locator: Finding Local Help for Older Adults",
+  "publisher": "U.S. Administration for Community Living (ACL)",
+  "source_url": "https://eldercare.acl.gov/home",
+  "topic": "local_services",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2026-03-02",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked on 2026-10-31. The home page shows 'Last Modified: 03/02/2026'. The list of service types comes from ACL's page https://acl.gov/help ('Last modified on 07/22/2026'), which describes the Eldercare Locator. The same service is also in resources/caregiving/acl-eldercare-locator-en-us.json, written for caregivers; this copy is written for older adults asking for themselves, so it is found under the local_services topic. The contact email shown in the caregiving resource is not repeated here because it was not on the home page on 2026-10-31.",
+  "metadata": {"region": "US", "source_page_date": "2026-03-02", "source_checked_on": "2026-10-31", "supporting_urls": ["https://acl.gov/help"], "supporting_page_dates": {"https://acl.gov/help": "2026-07-22"}},
+  "sections": [
+    {
+      "heading": "Finding help in your community",
+      "content": "The Eldercare Locator is a public service of the U.S. Administration for Community Living. It connects older adults and their families with services in their own community. You can call or send a text message to trained staff at 1-800-677-1116, chat online with them, or search the website eldercare.acl.gov by entering your city, state, or ZIP code."
+    },
+    {
+      "heading": "What kinds of help it can find",
+      "content": "It can connect you with local help such as meals and nutrition programs, help at home, and transportation. It can also point you to your local Area Agency on Aging and other community services that help older adults keep living well and independently at home."
+    }
+  ]
+}

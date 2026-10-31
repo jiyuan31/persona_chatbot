@@ -1,0 +1,31 @@
+{
+  "external_id": "medicare-contact-help-en-us",
+  "title": "Contact Medicare: Getting Help With Medicare",
+  "publisher": "Medicare.gov (U.S. Centers for Medicare & Medicaid Services)",
+  "source_url": "https://www.medicare.gov/talk-to-someone",
+  "topic": "local_services",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": null,
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page states no update or review date, so the source checker reports it as NO_SOURCE_DATE and it must be re-checked by hand. source_page_date records the day it was checked. Left out: the email sign-up and live-chat details.",
+  "metadata": {"region": "US", "source_page_date": "2026-10-31", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "Talk to someone at Medicare",
+      "content": "You can call 1-800-MEDICARE (1-800-633-4227) to talk with a real person, 24 hours a day, 7 days a week, except some federal holidays. TTY users can call 1-877-486-2048. You can also start a live chat on Medicare.gov."
+    },
+    {
+      "heading": "Who to contact for what",
+      "content": "Contact the Social Security Administration to sign up for Medicare Part A or Part B, change your address, or apply for Extra Help with Medicare drug costs. Contact your state for Medicare Savings Programs that can lower your Medicare costs, for how to apply for Medicaid, and for other state programs that help with health costs."
+    },
+    {
+      "heading": "Free, personal help choosing a plan",
+      "content": "State Health Insurance Assistance Programs (SHIPs) give free health insurance counseling to people with Medicare and their families. They can help you choose a plan, review your coverage, understand costs, apply for Extra Help, and file a complaint or an appeal."
+    }
+  ]
+}

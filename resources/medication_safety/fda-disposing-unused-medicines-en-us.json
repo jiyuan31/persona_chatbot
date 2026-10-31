@@ -1,0 +1,35 @@
+{
+  "external_id": "fda-disposing-unused-medicines-en-us",
+  "title": "Disposal of Unused Medicines: What You Should Know",
+  "publisher": "U.S. Food and Drug Administration (FDA)",
+  "source_url": "https://www.fda.gov/drugs/safe-disposal-medicines/disposal-unused-medicines-what-you-should-know",
+  "topic": "medication_safety",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-10-31",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows 'Content current as of: 10/31/2024'. Left out: the opioid-disposal outreach toolkit and the details of needle and syringe disposal (the page refers to a separate Q&A for those).",
+  "metadata": {"region": "US", "source_page_date": "2024-10-31", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "Why to get rid of old medicines",
+      "content": "Unused or expired medicines at home can cause harm if someone takes medicine that was not prescribed for them, or if a child or pet swallows it by accident."
+    },
+    {
+      "heading": "Best option: a take-back location or mail-back envelope",
+      "content": "For most unused or expired medicines, prescription or not, the best choice is a take-back option. You can drop them off at a drug take-back location, which may be at a pharmacy or police station, or mail them in a prepaid drug mail-back envelope from any U.S. Postal Service office or drop box. The Drug Enforcement Administration's website can help you find a take-back location by ZIP code."
+    },
+    {
+      "heading": "If there is no take-back option",
+      "content": "Check whether your medicine is on the FDA's flush list. Medicines on that list, such as opioids, can be dangerous with even one dose if someone else takes them, so flush them down the toilet. Do not flush a medicine that is not on the list."
+    },
+    {
+      "heading": "Throwing medicines away in the trash",
+      "content": "If there is no take-back option and the medicine is not on the flush list, you can throw it away at home. Mix it with something unappealing, such as dirt, cat litter, or used coffee grounds, without crushing pills. Put the mixture in a sealed plastic bag before throwing it in the trash, and scratch out your personal information on the empty prescription label. Some products, such as sprays or lozenges, have their own disposal instructions, so check the instructions that came with them or ask your pharmacist."
+    }
+  ]
+}

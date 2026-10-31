@@ -1,0 +1,35 @@
+{
+  "external_id": "cdc-falls-facts-risk-factors-en-us",
+  "title": "Facts About Older Adult Falls: Risk Factors and After a Fall",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/falls/data-research/facts-stats/index.html",
+  "topic": "falls",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2026-09-04",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows 'Updated: September 4, 2026' and 'Reviewed: September 8, 2026' (reviewed by CDC subject matter experts). Left out: national counts of emergency visits, hospitalizations and costs.",
+  "metadata": {"region": "US", "source_page_date": "2026-09-04", "source_reviewed_on": "2026-09-08", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "How common falls are",
+      "content": "More than one in four people aged 65 and older fall each year, but fewer than half tell their doctor. Falling once doubles the chance of falling again."
+    },
+    {
+      "heading": "What makes a fall more likely",
+      "content": "Many things that raise the chance of falling can be changed. They include weakness in the legs; not having enough vitamin D; trouble with walking and balance; some medicines, such as tranquilizers, sedatives or antidepressants, and even some medicines bought without a prescription; vision problems; foot pain or poor footwear; and hazards at home, such as broken or uneven steps, throw rugs and clutter. Most falls happen because of several of these together, and the more of them a person has, the higher the chance of falling."
+    },
+    {
+      "heading": "After a fall",
+      "content": "Many falls do not cause an injury, but some cause broken bones, such as a broken wrist, arm, ankle or hip, or a head injury. A head injury can be very serious, especially for someone taking certain medicines such as blood thinners. An older person who falls and hits their head should see their doctor right away to make sure they do not have a brain injury."
+    },
+    {
+      "heading": "Fear of falling",
+      "content": "Many people who have fallen, even without being hurt, become afraid of falling and cut down on everyday activities. Being less active makes a person weaker, which raises the chance of falling again."
+    }
+  ]
+}

@@ -105,6 +105,36 @@
       "checked_at": null,
       "check_due_at": null,
       "notes": "Links confirmed to load in a browser on 2026-10-25. The Eldercare Locator's contact email is at usaging.org (USAging); a person should confirm how USAging is involved in running the service."
+    },
+    {
+      "name": "Medicare.gov (U.S. Centers for Medicare & Medicaid Services, CMS)",
+      "domains": ["medicare.gov", "cms.gov"],
+      "kind": "U.S. federal agency (part of HHS); Medicare.gov is its official Medicare site",
+      "mission_url": "https://www.cms.gov/about-cms",
+      "funding": "U.S. federal government budget.",
+      "funding_url": "https://www.cms.gov/about-cms/performance-budget/current",
+      "editorial_review": "Medicare.gov pages do not state an update or review date, and no reviewers are named.",
+      "editorial_review_url": "https://www.medicare.gov/about-us/plain-writing",
+      "reuse_terms_url": null,
+      "checked_by": null,
+      "checked_at": null,
+      "check_due_at": null,
+      "notes": "Links confirmed to load on 2026-10-31 (https://www.medicare.gov/about-us also loads). Because pages are undated, the source checker cannot detect changes; re-check phone numbers by hand at each review."
+    },
+    {
+      "name": "U.S. Food and Drug Administration (FDA)",
+      "domains": ["fda.gov"],
+      "kind": "U.S. federal regulatory agency (part of HHS)",
+      "mission_url": "https://www.fda.gov/about-fda/what-we-do",
+      "funding": "U.S. federal government budget.",
+      "funding_url": null,
+      "editorial_review": "Pages state 'Content current as of' a date; no reviewers are named.",
+      "editorial_review_url": null,
+      "reuse_terms_url": "https://www.fda.gov/about-fda/about-website/website-policies",
+      "checked_by": null,
+      "checked_at": null,
+      "check_due_at": null,
+      "notes": "Links confirmed to load on 2026-10-31. No budget page was found at the expected address; look one up from https://www.fda.gov/about-fda."
     }
   ]
 }

@@ -1,0 +1,39 @@
+{
+  "external_id": "cdc-preventing-falls-en-us",
+  "title": "Preventing Falls and Hip Fractures",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/falls/prevention/index.html",
+  "topic": "falls",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-05-09",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows 'Updated: May 9, 2024' and 'Reviewed: January 27, 2026' (reviewed by CDC subject matter experts). Left out: hospitalization statistics and links to brochures.",
+  "metadata": {"region": "US", "source_page_date": "2024-05-09", "source_reviewed_on": "2026-01-27", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "Talk with your doctor about falls",
+      "content": "Ask your doctor or health care provider to check your risk of falling and to talk with you about what you can do to prevent falls. Ask your doctor or pharmacist to review all your medicines, including ones you buy without a prescription, to see whether any of them could make you dizzy or sleepy. Ask your doctor whether you should take vitamin D. Get checked for osteoporosis (weak bones) and treated if needed."
+    },
+    {
+      "heading": "Exercises for strength and balance",
+      "content": "Do exercises that make your legs stronger and improve your balance. Tai Chi is one good example of this kind of exercise."
+    },
+    {
+      "heading": "Eyes and glasses",
+      "content": "Have your eyes checked by an eye doctor at least once a year, and update your glasses when needed. Bifocal or progressive lenses can sometimes make things look closer or farther away than they are, so some people use glasses with only their distance prescription for walking outdoors."
+    },
+    {
+      "heading": "Making your home safer",
+      "content": "Remove things you could trip over. Put grab bars inside and outside the tub or shower and next to the toilet. Put railings on both sides of the stairs. Make sure your home is well lit by adding more or brighter light bulbs."
+    },
+    {
+      "heading": "Why preventing falls matters",
+      "content": "A broken hip is one of the most serious injuries a fall can cause. It is hard to recover from, and many people cannot live on their own afterwards."
+    }
+  ]
+}

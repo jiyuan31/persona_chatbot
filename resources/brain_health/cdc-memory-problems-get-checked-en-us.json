@@ -1,0 +1,35 @@
+{
+  "external_id": "cdc-memory-problems-get-checked-en-us",
+  "title": "About Dementia: Treatable Causes and Getting Checked",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/alzheimers-dementia/about/index.html",
+  "topic": "brain_health",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-08-17",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows August 17, 2024 as both its update and review date. Only the overview, 'Testing and diagnosis' and treatment sections are used. Left out: the descriptions of each type of dementia and the prevalence figures, so the chatbot does not match a user's symptoms to a type.",
+  "metadata": {"region": "US", "source_page_date": "2024-08-17", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "What dementia is",
+      "content": "Dementia is not one specific disease. It is a general term for a decline in memory, thinking, and behavior that gets in the way of daily life, and its symptoms tend to get worse over time. Alzheimer's disease is the most common type. Dementia mostly affects older adults, but it is not a part of normal aging."
+    },
+    {
+      "heading": "Some memory problems can be treated",
+      "content": "If you think you or a loved one may have dementia, talk to a health care provider, who can work out what the problem is and what might be causing it. Some memory problems come from conditions that can be treated, and they can get better when that condition is treated. Examples include side effects of medicines, vitamin deficiency, a thyroid hormone imbalance, and increased pressure in the brain."
+    },
+    {
+      "heading": "How a provider checks memory problems",
+      "content": "A provider looks for problems with attention, memory, problem solving, and other thinking skills, and tries to find the cause. This can include a medical history, a physical exam, a neurological exam, a depression screening, blood tests, and brain scans such as a CT or MRI."
+    },
+    {
+      "heading": "Why finding out early helps",
+      "content": "Treatment depends on the cause. Some prescription medicines can ease some symptoms for a time, often working best in the early or middle stages, and others can slow how fast dementia progresses. The sooner dementia is diagnosed, the sooner treatment can begin."
+    }
+  ]
+}

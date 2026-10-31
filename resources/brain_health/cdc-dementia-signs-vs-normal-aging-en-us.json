@@ -1,0 +1,35 @@
+{
+  "external_id": "cdc-dementia-signs-vs-normal-aging-en-us",
+  "title": "Signs and Symptoms of Dementia: Normal Aging or Something More?",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/alzheimers-dementia/signs-symptoms/index.html",
+  "topic": "brain_health",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-08-14",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows August 14, 2024 as both its update and review date. Left out: survey statistics. This resource explains when to see a provider; the chatbot must not use it to tell anyone whether they have dementia.",
+  "metadata": {"region": "US", "source_page_date": "2024-08-14", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "Dementia is not a normal part of aging",
+      "content": "Some changes in memory are common as we get older, but dementia, which makes it hard to remember, think clearly, or make everyday decisions, is not a normal part of aging. Many older adults live their whole lives without developing it."
+    },
+    {
+      "heading": "Normal memory changes with age",
+      "content": "Normal changes can include sometimes forgetting where you put your keys, struggling to find a word but remembering it later, forgetting the name of someone you do not know well, or forgetting very recent events. These can be frustrating, but they should not affect your daily life. Your overall memory and thinking, the knowledge and experience you have gained over the years, old memories, and language stay intact."
+    },
+    {
+      "heading": "Signs that may point to dementia",
+      "content": "Signs that may point to dementia include getting lost in a familiar neighborhood, using unusual words for familiar objects, forgetting the name of a close family member or friend, forgetting old memories, and not being able to finish common tasks on your own. People with dementia have problems with one or more of: memory, attention, communication, reasoning and judgment, or some kinds of vision such as judging depth or recognizing objects."
+    },
+    {
+      "heading": "When to talk with a health care provider",
+      "content": "If you notice any of these signs in yourself or someone else, see a health care provider. They can check whether the changes come from dementia or from a condition that is easier to treat. Finding out early can help slow the progression and ease some symptoms, and it gives you and your family time to think about treatment, finances, advance directives, clinical trials, and future care needs."
+    }
+  ]
+}

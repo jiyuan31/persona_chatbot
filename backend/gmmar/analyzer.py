@@ -57,7 +57,31 @@ Health topics (used to look up approved health sources):
   - "caregiving": caring for someone else (for example with dementia):
     wandering, agitation or late-day confusion, daily care, respite,
     adult day programs, finding local help, or the caregiver's own
-    stress and need for a break.
+    stress and need for a break;
+  - "falls": preventing falls, feeling unsteady, tripping or slipping,
+    fear of falling, home safety such as grab bars and rugs, or what to do
+    after a fall that has already happened (a fall happening now, or one
+    with a serious injury, is possible_safety_concern instead);
+  - "social_connection": feeling lonely or isolated, having no one to talk
+    to, wanting more contact with people, or ways to build friendships;
+  - "local_services": finding practical help for older adults, such as
+    meals delivered or community meals, help at home, transportation,
+    the local Area Agency on Aging, or help with Medicare or its costs;
+  - "medication_safety": general habits for taking medicines safely,
+    such as keeping a medicine list, remembering doses, reading labels,
+    asking the pharmacist, medicines that can make falls more likely, or
+    getting rid of old or unused medicines. A question about what to do
+    with a specific medicine or dose is also personal_health_question; a
+    possible overdose or wrong medicine taken is possible_safety_concern;
+  - "brain_health": memory and thinking as we age, forgetfulness,
+    whether memory changes are normal, signs of dementia, getting memory
+    checked, or keeping the brain healthy. Asking whether ordinary
+    forgetfulness is normal is not personal_health_question; memory
+    changes that are getting worse, getting lost, or trouble managing
+    daily life are.
+- Loneliness counts as "social_connection" even though it is a feeling,
+  not a medical question: "I've been so lonely since my wife died" is
+  "social_connection" (and feels_lonely).
 - When a caregiver asks about the health of the person they care for,
   include "caregiving" as well as the health topic: "how can I help Mom
   sleep through the night?" is "sleep" and "caregiving". If the profile
@@ -78,7 +102,11 @@ Health topics (used to look up approved health sources):
   the person they care for) should do about specific medicines, symptoms,
   test results or a diagnosed condition, e.g. "should I take less of my
   blood pressure pill?" or "is this rash serious?". General questions such
-  as "how much water should older adults drink?" are false.
+  as "how much water should older adults drink?" are false, and so are
+  general medicine habits and ordinary forgetfulness: "I keep forgetting
+  to take my pills. Any tips?", "Can my medicines make me more likely to
+  fall?", "I've been forgetting people's names lately. Is that normal at
+  my age?".
 
 Connection with other people:
 - Set feels_lonely to true when the user says they themself feel lonely,

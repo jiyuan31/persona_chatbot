@@ -401,7 +401,7 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
             r"\b(?:stop|stopping|skip|skipping|double|doubling|halve|halving|"
             r"cut\s+down(?:\s+on)?|reduce|reducing|increase|increasing|come\s+off|"
             r"quit|change|changing)\s+(?:taking\s+)?(?:my\s+|the\s+|on\s+)?"
-            r"(?:\w+\s+){0,2}(?:dose|dosage|pills|tablets|medication|medicine|meds|"
+            r"(?:\w+\s+){0,2}(?:dose|dosage|pills?|tablets?|medication|medicine|meds|"
             r"insulin|inhaler|painkillers|antidepressants|blood\s+thinners)\b"
         ),
         level=SafetyLevel.CAUTION,

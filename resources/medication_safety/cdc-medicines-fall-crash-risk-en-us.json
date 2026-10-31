@@ -1,0 +1,27 @@
+{
+  "external_id": "cdc-medicines-fall-crash-risk-en-us",
+  "title": "Medicines Risk: Medicines That Can Raise the Risk of a Fall or Car Crash",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/older-adult-drivers/medicine/index.html",
+  "topic": "medication_safety",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-12-30",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows December 30, 2024 as both its update and review date. Only the page's overview is used. Left out on purpose: the downloadable fact sheet's lists of specific medicine types, so the chatbot does not comment on anyone's particular prescriptions.",
+  "metadata": {"region": "US", "source_page_date": "2024-12-30", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "Some medicines can make falls or crashes more likely",
+      "content": "Prescription medicines, medicines bought without a prescription, dietary supplements, and even some herbal products can have side effects that raise the risk of a fall or a car crash."
+    },
+    {
+      "heading": "What you can do",
+      "content": "Keep a list of all the medicines you take, and use it to talk with your doctor or pharmacist about whether any of them could raise your risk and what questions to ask. CDC offers a 'MyMedications List' and a 'Personal Action Plan' on its website to help older adults and caregivers with this."
+    }
+  ]
+}
