@@ -2,7 +2,6 @@ import asyncio
 import logging
 import os
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from sqlalchemy import delete, exists, or_
 from sqlalchemy.exc import SQLAlchemyError
@@ -65,9 +64,7 @@ async def clean_expired_auth_data(
     )
 
 
-async def run_auth_cleanup_daily(
-    profile_repository: Any | None = None,
-) -> None:
+async def run_auth_cleanup_daily() -> None:
     try:
         retention_days = guest_data_retention_days()
     except RuntimeError as exc:
@@ -79,9 +76,5 @@ async def run_auth_cleanup_daily(
             async with async_session_factory() as session:
                 async with session.begin():
                     await clean_expired_auth_data(session, retention_days)
-            if profile_repository is not None:
-                await profile_repository.delete_expired_profiles(
-                    retention_days
-                )
         except SQLAlchemyError:
             logger.exception("Daily expired-auth cleanup failed.")

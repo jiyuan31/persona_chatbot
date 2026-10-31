@@ -35,6 +35,7 @@ from backend.database.models import (
     User,
     UserMemorySetting,
     UserPersona,
+    UserProfile,
 )
 from backend.dependencies import get_current_principal
 from backend.auth.routes import create_guest_session, logout
@@ -226,6 +227,11 @@ def test_guest_merge_moves_owned_data_and_keeps_account_preferences(monkeypatch)
                             version=3,
                             onboarding_completed=True,
                         ),
+                        UserProfile(
+                            user_id=guest.id,
+                            values={"preferred_name": "Guest name"},
+                            version=1,
+                        ),
                         UserMemorySetting(
                             user_id=guest.id,
                             memory_enabled=False,
@@ -280,6 +286,11 @@ def test_guest_merge_moves_owned_data_and_keeps_account_preferences(monkeypatch)
                 )
             ).scalar_one()
             memory_setting = await session.get(UserMemorySetting, account.id)
+            moved_profile = (
+                await session.execute(
+                    select(UserProfile).where(UserProfile.user_id == account.id)
+                )
+            ).scalar_one()
             await session.refresh(guest_session)
             assert guest_after is not None
             assert guest_after.merged_into_user_id == account.id
@@ -289,6 +300,7 @@ def test_guest_merge_moves_owned_data_and_keeps_account_preferences(monkeypatch)
             assert moved_conversation.user_id == account.id
             assert moved_message.user_id == account.id
             assert memory_setting.memory_enabled is True
+            assert moved_profile.values == {"preferred_name": "Guest name"}
             assert (
                 await repository.resolve_session(session=session, raw_token=token)
                 is None

@@ -1,27 +1,40 @@
 from copy import deepcopy
-from datetime import UTC, datetime, timedelta
 from typing import Any
-from uuid import uuid4
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from ..database.models import UserProfile
+from ..database.session import async_session_factory
 
 
 class UserProfileRepository:
-    """Temporary in-memory storage for each user's profile settings."""
+    """Stores each user's profile settings in the user_profiles table.
 
-    def __init__(self) -> None:
-        """Create an empty repository for user profile records."""
-        self._profiles: dict[str, dict[str, Any]] = {}
+    Each call opens its own session, so callers do not need one. A guest's
+    profile moves to their account in AuthRepository.merge_guest_into_account,
+    and is removed with the guest user by the cascade on users.id.
+    """
+
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession] = async_session_factory,
+    ) -> None:
+        self._session_factory = session_factory
 
     async def get_by_user(
         self,
         user_id: str,
     ) -> dict[str, Any] | None:
         """Return the saved profile record for the user, if one exists."""
-        profile = self._profiles.get(user_id)
-
-        if profile is None:
-            return None
-
-        return deepcopy(profile)
+        async with self._session_factory() as session:
+            result = await session.execute(
+                select(UserProfile).where(UserProfile.user_id == user_id)
+            )
+            profile = result.scalar_one_or_none()
+            if profile is None:
+                return None
+            return self._to_dict(profile)
 
     async def save_for_user(
         self,
@@ -30,63 +43,54 @@ class UserProfileRepository:
         values: dict[str, Any],
     ) -> dict[str, Any]:
         """Persist a new or updated user profile record."""
-        now = datetime.now(UTC)
-        existing = self._profiles.get(user_id)
-
-        if existing is None:
-            profile = {
-                "id": str(uuid4()),
-                "user_id": user_id,
-                "version": 1,
-                "values": deepcopy(values),
-                "onboarding_completed": True,
-                "created_at": now,
-                "updated_at": now,
-            }
-        else:
-            profile = {
-                **existing,
-                "version": existing["version"] + 1,
-                "values": deepcopy(values),
-                "onboarding_completed": True,
-                "updated_at": now,
-            }
-
-        self._profiles[user_id] = profile
-
-        return deepcopy(profile)
+        async with self._session_factory() as session:
+            async with session.begin():
+                result = await session.execute(
+                    select(UserProfile)
+                    .where(UserProfile.user_id == user_id)
+                    .with_for_update()
+                )
+                profile = result.scalar_one_or_none()
+                if profile is None:
+                    profile = UserProfile(
+                        user_id=user_id,
+                        values=deepcopy(values),
+                        version=1,
+                        onboarding_completed=True,
+                    )
+                    session.add(profile)
+                else:
+                    profile.values = deepcopy(values)
+                    profile.version += 1
+                    profile.onboarding_completed = True
+                await session.flush()
+                await session.refresh(profile)
+                return self._to_dict(profile)
 
     async def delete_by_user(
         self,
         user_id: str,
     ) -> bool:
         """Delete the saved profile record for a user and indicate whether it existed."""
-        return self._profiles.pop(user_id, None) is not None
+        async with self._session_factory() as session:
+            async with session.begin():
+                result = await session.execute(
+                    select(UserProfile).where(UserProfile.user_id == user_id)
+                )
+                profile = result.scalar_one_or_none()
+                if profile is None:
+                    return False
+                await session.delete(profile)
+                return True
 
-    async def merge_guest_into_account(
-        self,
-        *,
-        guest_user_id: str,
-        account_user_id: str,
-    ) -> None:
-        """Keep an existing account profile, otherwise transfer the guest profile."""
-        if guest_user_id == account_user_id:
-            return
-        guest_profile = self._profiles.get(guest_user_id)
-        if guest_profile is not None and account_user_id not in self._profiles:
-            guest_profile = self._profiles.pop(guest_user_id)
-            guest_profile["user_id"] = account_user_id
-            guest_profile["updated_at"] = datetime.now(UTC)
-            self._profiles[account_user_id] = guest_profile
-
-    async def delete_expired_profiles(self, retention_days: int) -> None:
-        cutoff = datetime.now(UTC) - timedelta(days=retention_days)
-        expired = []
-        for user_id, profile in self._profiles.items():
-            updated_at = profile["updated_at"]
-            if updated_at.tzinfo is None:
-                updated_at = updated_at.replace(tzinfo=UTC)
-            if updated_at < cutoff:
-                expired.append(user_id)
-        for user_id in expired:
-            self._profiles.pop(user_id, None)
+    @staticmethod
+    def _to_dict(profile: UserProfile) -> dict[str, Any]:
+        return {
+            "id": str(profile.id),
+            "user_id": profile.user_id,
+            "version": profile.version,
+            "values": deepcopy(profile.values),
+            "onboarding_completed": profile.onboarding_completed,
+            "created_at": profile.created_at,
+            "updated_at": profile.updated_at,
+        }

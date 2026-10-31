@@ -23,6 +23,7 @@ from ..database.models import (
     UserMemory,
     UserMemorySetting,
     UserPersona,
+    UserProfile,
 )
 from .tokens import create_raw_session_token, hash_session_token
 
@@ -263,6 +264,12 @@ class AuthRepository:
         await self._move_singleton(
             session=session,
             model=UserAccessibilityPreferences,
+            guest_user_id=guest_user_id,
+            account_user_id=account_user_id,
+        )
+        await self._move_singleton(
+            session=session,
+            model=UserProfile,
             guest_user_id=guest_user_id,
             account_user_id=account_user_id,
         )
