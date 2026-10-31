@@ -194,6 +194,9 @@ def test_unapproved_resources_are_reported_not_approved(tmp_path):
     path = tmp_path / "sleep" / "cdc.json"
     path.parent.mkdir()
     path.write_text(json.dumps(resource), encoding="utf-8")
+    group_path = tmp_path / "groups" / "aarp.json"
+    group_path.parent.mkdir()
+    group_path.write_text(json.dumps({"external_id": "group-1"}), encoding="utf-8")
     publishers = tmp_path / "publishers.json"
     publishers.write_text(json.dumps({"publishers": PUBLISHERS}), encoding="utf-8")
     before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
@@ -205,3 +208,4 @@ def test_unapproved_resources_are_reported_not_approved(tmp_path):
     # Read-only: no file was changed, and publishers.json is not treated as a resource.
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
     assert resource_files(tmp_path) == [path]
+    assert resource_files(group_path.parent) == []

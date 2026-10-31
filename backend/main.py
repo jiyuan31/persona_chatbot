@@ -1785,6 +1785,13 @@ async def _chat_turn(
             conversation_id=request.conversation_id,
             role="user",
             content=request.message,
+            # A reply-control press ("Keep talking") is not something the
+            # user typed, so the interface does not offer to edit it.
+            metadata=(
+                {"interaction": request.interaction}
+                if request.interaction
+                else None
+            ),
         )
 
     recent_history = [
@@ -2120,10 +2127,16 @@ async def _chat_turn(
                 support_kind = SupportKind.WELLBEING
             except Exception:
                 logger.warning("Low mood check failed.", exc_info=True)
-    # Like the activity flow, approved sources are only added to ordinary
-    # turns; safety-flagged turns keep their constrained context. Journaling
-    # skips them: "I slept badly" is a reflection, not a question.
-    if (safety is None or safety.level == SafetyLevel.NONE) and session_type != SessionType.JOURNAL:
+    # Approved sources are added to ordinary and caution turns. The caution
+    # constraint still forbids diagnosis and medication changes, and it
+    # allows general wellness information, which is what the sources hold;
+    # skipping them left caregivers (often rated caution for strain, falls
+    # or medicines) and the support offer without citations. Urgent and
+    # emergency turns keep their fixed safety context. Journaling skips
+    # them: "I slept badly" is a reflection, not a question.
+    if (
+        safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION)
+    ) and session_type != SessionType.JOURNAL:
         # The analyzer picks the topic when it has succeeded; otherwise
         # retrieval falls back to keyword matching.
         knowledge_analysis = await _finished_analysis(early_analysis)
@@ -2242,12 +2255,27 @@ async def _chat_turn(
     )
     if caregiver_context is not None and safety is not None and safety.category == SafetyCategory.CAREGIVER_STRAIN:
         caution_notice = None
+    # Shown once per conversation: a live run opened all six replies about
+    # Mom's pills with the same medication notice, right before the reply's
+    # own "ask her pharmacist". The caution constraint still applies.
+    notice_shown_before = bool(caution_notice) and any(
+        turn["role"] == "model" and caution_notice in turn["text"]
+        for turn in recent_history
+    )
+    if notice_shown_before:
+        earlier_notice, caution_notice = caution_notice, None
     if (
         safety is not None
         and safety.permitted_gmmar_context is not None
     ):
         safety_constraint = safety.permitted_gmmar_context
-        if caregiver_context is not None and caution_notice:
+        if notice_shown_before:
+            safety_constraint += (
+                "\nThe user was already shown this notice earlier in the "
+                f"conversation: \"{earlier_notice}\" Do not repeat it; mention "
+                "a doctor or pharmacist only where it fits the help you give."
+            )
+        elif caregiver_context is not None and caution_notice:
             safety_constraint += (
                 "\nThis notice is already shown to the user just above your "
                 f"reply: \"{caution_notice}\" Do not repeat it or restate its "

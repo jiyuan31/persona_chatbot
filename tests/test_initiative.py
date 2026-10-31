@@ -243,6 +243,8 @@ def test_pause_here_gets_a_fixed_reply_without_a_model_call(monkeypatch):
             detail = (await client.get(f"/conversations/{created['id']}")).json()
             assert [m["role"] for m in detail["messages"]] == ["user", "assistant"]
             assert detail["messages"][-1]["metadata"]["interaction"] == "pause"
+            # The press itself is marked too, so it is not offered for editing.
+            assert detail["messages"][0]["metadata"]["interaction"] == "pause"
         finally:
             await _teardown(main, engine, client)
 

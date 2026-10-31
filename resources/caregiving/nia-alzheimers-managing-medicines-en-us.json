@@ -1,0 +1,35 @@
+{
+  "external_id": "nia-alzheimers-managing-medicines-en-us",
+  "title": "Managing Medicines for a Person With Alzheimer's",
+  "publisher": "U.S. National Institute on Aging (NIA), NIH",
+  "source_url": "https://www.nia.nih.gov/health/alzheimers-caregiving/common-medical-problems-alzheimers-disease-information-caregivers#medicines",
+  "topic": "caregiving",
+  "locale": "en-US",
+  "audience": "caregivers",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-07-11",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Drafted on 2026-10-31 from the 'Managing medicines for a person with Alzheimer's' section of NIA's page 'Common Medical Problems in Alzheimer's Disease: Information for Caregivers' (page shows 'Content reviewed: July 11, 2024'); the old URL .../medicines-and-medication-management/managing-medicines-person-alzheimers redirects there. Summarized closely in our own words. Only the medicines section is used: the page's sections on respiratory illness, dehydration, falls, bowel changes, incontinence, dental problems and doctor visits are left out, as is the 'Managing Medications and Supplements' worksheet. The page does not cover a person who refuses to take their medicines, so replies about refusal should say that this source does not cover it.",
+  "metadata": {"region": "US", "source_page_date": "2024-07-11", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "Why help with medicines matters",
+      "content": "Older adults often have several medical conditions and may take many medicines. Taking medicines the wrong way, or mixing certain drugs and supplements, can be dangerous. People with Alzheimer's often need help taking their medicines."
+    },
+    {
+      "heading": "Keeping track of medicines",
+      "content": "Know every medicine the person takes: prescriptions, over-the-counter drugs, vitamins, dietary supplements, and herbal remedies. Keep a list of all of them, with the time to take each one, how much to take, and why it was prescribed.\n\nTo remember when a dose is due, set phone alerts or use a chart, calendar, or timer. A weekly pill organizer can help keep track of the person's medicines. If the person lives alone, call to remind them to take their medicine."
+    },
+    {
+      "heading": "Trouble swallowing pills",
+      "content": "If the person has trouble swallowing, talk with a doctor or pharmacist about whether the medicine comes in liquid form.\n\nIn some cases, pills can be crushed and mixed with food such as applesauce or yogurt, which may make them easier to swallow. But some pills must be taken whole to work properly, so ask a health care provider before trying this."
+    },
+    {
+      "heading": "Side effects and stopping a medicine",
+      "content": "If a medicine is causing uncomfortable side effects, talk with a doctor or pharmacist. They may be able to prescribe a different medicine or help manage the side effects in other ways. The person should not stop taking any medicine without checking with their health care provider first."
+    }
+  ]
+}

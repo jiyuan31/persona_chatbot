@@ -7,10 +7,15 @@ import type { ChatMessage } from "./types";
  */
 export function editableMessageId(messages: ChatMessage[], { busy }: { busy: boolean }): string | null {
   if (busy) return null;
-  const last = [...messages].reverse().find((m) => m.role === "user");
-  if (!last) return null;
+  let index = messages.length - 1;
+  while (index >= 0 && messages[index].role !== "user") index -= 1;
+  if (index < 0) return null;
+  const last = messages[index];
   const saved = !last.id.startsWith("temp-") && !last.metadata?.pending && !last.metadata?.failed;
-  return saved && !last.metadata?.interaction ? last.id : null;
+  // Messages saved before the press itself was marked: its reply is.
+  const reply = messages.slice(index + 1).find((m) => m.role === "assistant");
+  const pressed = Boolean(last.metadata?.interaction || reply?.metadata?.interaction);
+  return saved && !pressed ? last.id : null;
 }
 
 /** The messages left once `replaces` and everything after it (its reply) are removed. */

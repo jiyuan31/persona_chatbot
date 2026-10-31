@@ -253,9 +253,9 @@ function JournalRow({
             <Link
               className="btn"
               href={`/chat/new?from=${encodeURIComponent(entry.id)}`}
-              aria-label={`Continue from this summary: ${name}`}
+              aria-label={`New chat from this summary: ${name}`}
             >
-              Continue from this summary
+              New chat from this summary
             </Link>
           )}
           <button className="btn" aria-label={`Edit: ${name}`} onClick={startEditing}>

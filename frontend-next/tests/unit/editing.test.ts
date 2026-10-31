@@ -28,6 +28,14 @@ describe("editing the last message", () => {
     expect(editableMessageId([...history, msg("u3", "user", { interaction: "pause" })], { busy: false })).toBeNull();
   });
 
+  it("a press saved without its own mark is recognised by its reply", () => {
+    // Saved before the backend marked the press itself ("Keep talking").
+    const pressed = [...history, msg("u3", "user"), msg("a3", "assistant", { interaction: "keep_talking" })];
+    expect(editableMessageId(pressed, { busy: false })).toBeNull();
+    // A typed message followed by an ordinary reply stays editable.
+    expect(editableMessageId([...history, msg("u3", "user"), msg("a3", "assistant")], { busy: false })).toBe("u3");
+  });
+
   it("an edit removes the message and its reply, and nothing earlier", () => {
     expect(withoutEditedTurn(history, "u2").map((m) => m.id)).toEqual(["greeting", "u1", "a1"]);
     expect(withoutEditedTurn(history, undefined)).toBe(history);

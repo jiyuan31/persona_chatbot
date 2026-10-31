@@ -84,11 +84,15 @@ PUBLISHERS_FILE_NAME = "publishers.json"
 
 
 def resource_files(resource_directory: Path) -> list[Path]:
-    """Every knowledge resource file under the directory, in a stable order."""
+    """List knowledge resources, excluding publisher metadata and group records."""
+    if resource_directory.name == "groups":
+        return []
+
     return sorted(
         path
         for path in resource_directory.rglob("*.json")
         if path.name != PUBLISHERS_FILE_NAME
+        and "groups" not in path.relative_to(resource_directory).parts[:-1]
     )
 
 

@@ -233,10 +233,11 @@ name 1–200 characters after trimming, the summary up to 4,000; the entry's
 date is unchanged. An empty name is refused (422), and so is an empty
 summary on a summary-only entry; an entry that kept the conversation may be
 left without one. The saved conversation is never editable: it is the
-record of what was said. The new text is what *Continue from this summary*
+record of what was said. The new text is what *New chat from this summary*
 uses.
 
-**Continuing from a saved summary.** *Continue from this summary* on Saved
+**Starting a new chat from a saved summary.** *New chat from this summary*
+on Saved
 summaries opens `/chat/new?from=<entry id>`, and the new conversation is
 created with `context_entry_id`. Only the user's own entries that have a
 summary can be used (otherwise 404 `JOURNAL_ENTRY_NOT_FOUND`); a saved
@@ -310,7 +311,9 @@ caregiver reply: the turn analysis's `possible_safety_concern` does not
 replace it with the fixed escalation text, because the safety check has
 already rated the turn. The caution notice is shown once above the reply and
 the reply is told not to repeat it; a `caregiver_strain` caution shows no
-notice. Instead, if support has not come up yet in that conversation, the
+notice. For every user, a notice already shown in an earlier reply of the
+conversation is not shown again: later caution turns keep the caution
+constraint, and the reply is told the user has seen the notice. Instead, if support has not come up yet in that conversation, the
 reply ends with the same one-sentence statement (`support_form:
 "statement"`), even below the nudge thresholds; this is not a nudge and
 starts no cooldown. URGENT and EMERGENCY turns are unchanged.
@@ -540,8 +543,9 @@ hydration, or caregiving (caring for someone else: wandering, respite,
 adult day programs, the caregiver's own stress), `/chat` searches the
 approved knowledge base and, if anything matches, adds a
 `knowledge_sources` entry to the prompt telling the model to use only those
-sources (labelled `S1`, `S2`, …) for health facts. Turns with a safety
-concern and journaling turns skip this step.
+sources (labelled `S1`, `S2`, …) for health facts. Caution turns use
+them too (the caution constraint still rules out diagnosis and medication
+changes); urgent and emergency turns and journaling turns skip this step.
 
 **Which topic a turn is about** is decided by the turn analyzer, which
 already runs on every turn (`health_topics` in `TurnAnalysis`). It
@@ -605,8 +609,9 @@ and 988; Singapore: 995, 999 and Samaritans of Singapore 1767; anyone else:
 detected topic are always candidates and are ranked by how many query terms
 they contain.
 
-The knowledge tables start empty. Load the JSON files under `resources/`
-(one resource per file, see the existing examples) with:
+The knowledge tables start empty. Load the knowledge-resource JSON files under
+`resources/` (one resource per file, see the existing examples; community-group
+files under `resources/groups/` are loaded separately) with:
 
 ```bash
 python -m backend.knowledge.ingestion resources
@@ -669,6 +674,7 @@ column is the date the summary was last checked against the source page
 | caregiving | `caregiving/nia-alzheimers-behavior-changes-en-us.json` | NIA, Managing Personality and Behavior Changes | 2026-10-25 |
 | caregiving | `caregiving/alzheimers-gov-everyday-care-en-us.json` | Alzheimers.gov (NIA), Tips for Caregivers and Families | 2026-10-25 |
 | caregiving | `caregiving/acl-eldercare-locator-en-us.json` | ACL, Eldercare Locator | 2026-10-25 |
+| caregiving | `caregiving/nia-alzheimers-managing-medicines-en-us.json` | NIA, Managing Medicines for a Person With Alzheimer's (**draft**, not yet reviewed) | 2026-10-31 |
 
 > **The approvals still need a person's sign-off.** Every file says
 > `"reviewed_by": "developer"` and `"reviewed_at": "2026-10-01"`, which is

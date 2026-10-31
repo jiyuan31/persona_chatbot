@@ -392,6 +392,81 @@ def test_personal_note_is_skipped_when_the_safety_notice_is_shown(monkeypatch):
     assert "personal_health_question" not in metadata
 
 
+def test_a_caution_turn_still_gets_the_approved_sources(monkeypatch):
+    # Caregivers are often rated caution (strain, falls, medicines); the
+    # caution constraint allows general wellness information, so the
+    # sources are searched as on an ordinary turn.
+    calls, responses = _run_chat(
+        monkeypatch,
+        ["How can I sleep better? I keep waking up at night."],
+        respond_result=lambda _kwargs: ChatResponse(
+            message="Keep a regular schedule.", citations=[SLEEP_CITATION]
+        ),
+        analysis=TurnAnalysis(
+            intent=UserIntent.INFORMATION_REQUEST,
+            concise_reason="test",
+            health_topics=[HealthTopic.SLEEP],
+            knowledge_query="sleep better waking at night",
+        ),
+        safety=SafetyAssessment(
+            level=SafetyLevel.CAUTION,
+            category=SafetyCategory.MEDICAL,
+            source="test",
+            response_message="This is worth discussing with a qualified healthcare professional.",
+            permitted_gmmar_context="A safety caution is active.",
+        ),
+    )
+
+    assert calls[0]["knowledge_chunks"]
+    assert responses[0].grounding == "sourced"
+    assert _metadata(responses[0])["safety_level"] == "caution"
+
+
+MEDICATION_NOTICE = (
+    "I cannot safely advise you to start, stop, or change a medication dose. "
+    "Please check with a doctor or pharmacist who knows your medication history."
+)
+
+
+def test_a_caution_notice_is_shown_once_per_conversation(monkeypatch):
+    # Live run, 2026-10-31: all six replies about Mom's pills opened with the
+    # same medication notice.
+    calls, responses = _run_chat(
+        monkeypatch,
+        [
+            "She has a hard time swallowing her pills.",
+            "Can I crush them into applesauce?",
+        ],
+        respond_result=lambda _kwargs: ChatResponse(
+            message="Ask her pharmacist whether they can be crushed."
+        ),
+        safety=SafetyAssessment(
+            level=SafetyLevel.CAUTION,
+            category=SafetyCategory.MEDICATION,
+            source="test",
+            response_message=MEDICATION_NOTICE,
+            permitted_gmmar_context="A safety caution is active.",
+        ),
+    )
+
+    assert responses[0].message.startswith(MEDICATION_NOTICE)
+    assert MEDICATION_NOTICE not in responses[1].message
+    assert responses[1].message == "Ask her pharmacist whether they can be crushed."
+    # The caution still applies, and the model is told not to restate it.
+    constraint = [
+        item["content"]
+        for item in calls[1]["approved_context"]
+        if item["type"] == "safety_constraint"
+    ][0]
+    assert constraint.startswith("A safety caution is active.")
+    assert "already shown this notice earlier" in constraint
+    assert "already shown" not in [
+        item["content"]
+        for item in calls[0]["approved_context"]
+        if item["type"] == "safety_constraint"
+    ][0]
+
+
 def test_thanks_after_a_health_question_gets_no_unsourced_warning(monkeypatch):
     # The analyzer may still carry the topic over from the previous turn.
     thanks = TurnAnalysis(
