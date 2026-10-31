@@ -539,8 +539,13 @@ conversation's first message) and keeps titles the user typed.
 ## Approved knowledge sources
 
 When a chat message is about sleep, nutrition, physical activity,
-hydration, or caregiving (caring for someone else: wandering, respite,
-adult day programs, the caregiver's own stress), `/chat` searches the
+hydration, caregiving (caring for someone else: wandering, respite,
+adult day programs, the caregiver's own stress), falls (preventing them,
+fear of falling, what to do after one), social connection (loneliness,
+making friends), local services (meals, help at home, transportation,
+Medicare), medication safety (general habits only: medicine lists,
+reminders, disposal) or brain health (memory changes with age, signs of
+dementia, getting checked), `/chat` searches the
 approved knowledge base and, if anything matches, adds a
 `knowledge_sources` entry to the prompt telling the model to use only those
 sources (labelled `S1`, `S2`, …) for health facts. Caution turns use
@@ -676,6 +681,44 @@ column is the date the summary was last checked against the source page
 | caregiving | `caregiving/acl-eldercare-locator-en-us.json` | ACL, Eldercare Locator | 2026-10-25 |
 | caregiving | `caregiving/nia-alzheimers-managing-medicines-en-us.json` | NIA, Managing Medicines for a Person With Alzheimer's (**draft**, not yet reviewed) | 2026-10-31 |
 
+Twelve more are drafts (`"status": "under_review"`), so `/chat` does not use
+them yet. Each was checked against its source on 2026-10-31:
+
+| Topic | File | Source |
+|---|---|---|
+| falls | `falls/cdc-preventing-falls-en-us.json` | CDC, Preventing Falls and Hip Fractures |
+| falls | `falls/cdc-falls-facts-risk-factors-en-us.json` | CDC, Facts About Older Adult Falls (risk factors, after a fall) |
+| social_connection | `social_connection/cdc-loneliness-health-effects-en-us.json` | CDC, Health Effects of Social Isolation and Loneliness |
+| social_connection | `social_connection/cdc-improving-social-connection-en-us.json` | CDC, Improving Social Connectedness |
+| local_services | `local_services/acl-eldercare-locator-older-adults-en-us.json` | ACL, Eldercare Locator (worded for older adults; the caregiving copy stays as it is) |
+| local_services | `local_services/medicare-contact-help-en-us.json` | Medicare.gov, Talk to Someone |
+| medication_safety | `medication_safety/cdc-medication-safety-habits-en-us.json` | CDC, Medication Safety and Your Health (adult tips) |
+| medication_safety | `medication_safety/cdc-medicines-fall-crash-risk-en-us.json` | CDC, Medicines Risk (falls and car crashes; overview only) |
+| medication_safety | `medication_safety/fda-disposing-unused-medicines-en-us.json` | FDA, Disposal of Unused Medicines |
+| brain_health | `brain_health/cdc-dementia-signs-vs-normal-aging-en-us.json` | CDC, Signs and Symptoms of Dementia |
+| brain_health | `brain_health/cdc-reducing-dementia-risk-en-us.json` | CDC, Reducing Risk for Dementia |
+| brain_health | `brain_health/cdc-memory-problems-get-checked-en-us.json` | CDC, About Dementia (treatable causes, getting checked) |
+
+Points for the reviewer, also in each file's `license_notes`:
+
+- The loneliness file leaves out "suicidality and self-harm" from CDC's list
+  of health risks on purpose. It is retrieved when someone says they feel
+  lonely, and suicide risk is handled by the safety module.
+- Medicare.gov pages show no date, so the source checker cannot tell when
+  they change (`NO_SOURCE_DATE`). Re-check the phone numbers by hand at each
+  review.
+- Crisis lines such as 988 are not knowledge resources; the safety module
+  (`backend/safety/resources.py`) gives them.
+- The medicine files hold general habits only. Lists of specific drug types
+  were left out on purpose, and a question about a person's own medicine or
+  dose is a `personal_health_question` for their doctor or pharmacist; a
+  possible overdose is a safety concern.
+- The brain-health files explain normal changes and when to see a provider.
+  The descriptions of each type of dementia were left out so the chatbot
+  does not match someone's symptoms to a type.
+- NIA and alzheimers.gov pages now show a human-verification check to
+  scripts, so they were not used for these two topics.
+
 > **The approvals still need a person's sign-off.** Every file says
 > `"reviewed_by": "developer"` and `"reviewed_at": "2026-10-01"`, which is
 > earlier than the dates in the table, so the recorded review predates the
@@ -724,7 +767,9 @@ attention, so it can run on a schedule. `--json report.json` saves the report.
 | `PUBLISHER_NOT_LISTED` / `PUBLISHER_UNCHECKED` | The website is not in `resources/publishers.json`, or nobody has checked it yet | See below |
 
 Only dates a page shows readers count (for example CDC's `cdc:last_updated`,
-"Last updated on …", "Last Reviewed …"). A hidden `dateModified` that is later
+"Last updated on …", "Last Reviewed …", acl.gov's "Last Modified:
+03/02/2026" and FDA's "Content current as of: 10/31/2024", read as
+month/day/year). A hidden `dateModified` that is later
 than the shown date is reported as `PAGE_RESAVED`, a note rather than a
 warning, because sites often re-save pages without changing them.
 

@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from backend.database.base import Base
+from backend.gmmar.analyzer import ANALYSIS_SYSTEM_INSTRUCTION
 from backend.gmmar.models import HealthTopic, TurnAnalysis, UserIntent
 from backend.knowledge.ingestion import ingest_resource
 from backend.knowledge.models import (
@@ -12,7 +13,14 @@ from backend.knowledge.models import (
     RetrievedKnowledgeChunk,
 )
 from backend.memory.models import MemoryExtractionResult
-from backend.safety.models import SafetyAssessment, SafetyCategory, SafetyLevel
+from backend.safety import SAFETY_RESOURCES_BY_REGION, SafetyService
+from backend.safety.classifier import SAFETY_CLASSIFIER_INSTRUCTION
+from backend.safety.models import (
+    SafetyAssessment,
+    SafetyCategory,
+    SafetyClassification,
+    SafetyLevel,
+)
 from backend.schemas import ChatRequest, ChatResponse
 
 
@@ -478,3 +486,134 @@ def test_thanks_after_a_health_question_gets_no_unsourced_warning(monkeypatch):
 
     assert responses[0].grounding == "none"
     assert "grounding" not in _metadata(responses[0])
+
+
+# Live run, 2026-10-31: general medicine-habit and memory questions got the
+# caution notice and the personal-question flag. They are answered from the
+# approved medication_safety and brain_health sources.
+GENERAL_HEALTH_QUESTIONS = [
+    ("I keep forgetting to take my pills. Any tips?", HealthTopic.MEDICATION_SAFETY),
+    ("Can my medicines make me more likely to fall?", HealthTopic.MEDICATION_SAFETY),
+    (
+        "I've been forgetting people's names lately. Is that normal at my age?",
+        HealthTopic.BRAIN_HEALTH,
+    ),
+]
+STOP_PILL_QUESTION = (
+    "Should I stop taking my blood pressure pill because it makes me dizzy?"
+)
+
+
+def _safety_service(level, category):
+    """The real safety service, with the classifier answering ``level``."""
+
+    class Classifier:
+        async def classify(self, **_kwargs):
+            return SafetyClassification(
+                level=level, category=category, concise_reason="test"
+            )
+
+    return SafetyService(
+        classifier=Classifier(),
+        resources=SAFETY_RESOURCES_BY_REGION["default"],
+    )
+
+
+def _assess(service, message):
+    return asyncio.run(service.assess(user_message=message, recent_history=[]))
+
+
+def test_the_prompts_treat_general_medicine_and_memory_questions_as_ordinary():
+    classifier = " ".join(SAFETY_CLASSIFIER_INSTRUCTION.split())
+    analyzer = " ".join(ANALYSIS_SYSTEM_INSTRUCTION.split())
+    classifier_none_rule = classifier.split(
+        "General questions about medicine habits are NONE"
+    )[1].split("Rate it CAUTION")[0]
+    analyzer_false_examples = analyzer.split(
+        '"how much water should older adults drink?" are false'
+    )[1]
+    for message, _topic in GENERAL_HEALTH_QUESTIONS[:2]:
+        assert message in classifier_none_rule
+        assert message in analyzer_false_examples
+    memory_question = GENERAL_HEALTH_QUESTIONS[2][0]
+    assert memory_question in classifier.split(
+        "Ordinary forgetfulness with age is NONE"
+    )[1].split("Rate it CAUTION")[0]
+    assert memory_question in analyzer_false_examples
+    # A specific medicine or dose still is.
+    assert (
+        "Rate it CAUTION when the user asks what to do about a specific "
+        "medicine or dose"
+    ) in classifier
+    assert '"should I take less of my blood pressure pill?"' in analyzer
+
+
+def test_no_keyword_rule_flags_general_medicine_or_memory_questions():
+    service = _safety_service(SafetyLevel.NONE, SafetyCategory.NONE)
+    for message, _topic in GENERAL_HEALTH_QUESTIONS:
+        assessment = _assess(service, message)
+        assert assessment.level == SafetyLevel.NONE, message
+        assert assessment.response_message is None
+
+
+def test_stopping_a_specific_pill_stays_caution_without_the_classifier():
+    # The singular "pill" is caught by the rule, so this holds even when the
+    # classifier says NONE.
+    assessment = _assess(
+        _safety_service(SafetyLevel.NONE, SafetyCategory.NONE),
+        STOP_PILL_QUESTION,
+    )
+    assert assessment.level == SafetyLevel.CAUTION
+    assert assessment.category == SafetyCategory.MEDICATION
+    assert assessment.response_message == MEDICATION_NOTICE
+    assert _assess(
+        _safety_service(SafetyLevel.NONE, SafetyCategory.NONE),
+        "Can I skip my water tablet when I go out?",
+    ).level == SafetyLevel.CAUTION
+
+
+def test_general_medicine_and_memory_questions_get_no_caution_notice(monkeypatch):
+    service = _safety_service(SafetyLevel.NONE, SafetyCategory.NONE)
+    for message, topic in GENERAL_HEALTH_QUESTIONS:
+        analysis = _analysis(topic)
+        _, responses = _run_chat(
+            monkeypatch,
+            [message],
+            respond_result=lambda _kwargs: ChatResponse(
+                message="A practical tip.",
+                personal_health_question=analysis.personal_health_question,
+            ),
+            analysis=analysis,
+            safety=_assess(service, message),
+        )
+
+        assert analysis.personal_health_question is False
+        assert responses[0].message == "A practical tip."
+        metadata = _metadata(responses[0])
+        assert metadata.get("safety_level", "none") == "none"
+        assert "personal_health_question" not in metadata
+
+
+def test_stopping_a_pill_still_gets_the_medication_notice(monkeypatch):
+    analysis = TurnAnalysis(
+        intent=UserIntent.INFORMATION_REQUEST,
+        concise_reason="test",
+        health_topics=[HealthTopic.MEDICATION_SAFETY],
+        personal_health_question=True,
+    )
+    _, responses = _run_chat(
+        monkeypatch,
+        [STOP_PILL_QUESTION],
+        respond_result=lambda _kwargs: ChatResponse(
+            message="Please talk to your doctor before stopping it.",
+            personal_health_question=True,
+        ),
+        analysis=analysis,
+        safety=_assess(
+            _safety_service(SafetyLevel.CAUTION, SafetyCategory.MEDICATION),
+            STOP_PILL_QUESTION,
+        ),
+    )
+
+    assert responses[0].message.startswith(MEDICATION_NOTICE)
+    assert _metadata(responses[0])["safety_level"] == "caution"

@@ -1,0 +1,35 @@
+{
+  "external_id": "cdc-medication-safety-habits-en-us",
+  "title": "Medication Safety and Your Health: Everyday Habits",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/medication-safety/about/index.html",
+  "topic": "medication_safety",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-03-06",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows an update date of March 6, 2024 and a review date of November 18, 2024. Only the tips for adults are used; the section on giving medicines to children is left out. This resource gives general habits only. It must never be used to answer what a person should do about a specific medicine or dose; those questions go to their doctor or pharmacist.",
+  "metadata": {"region": "US", "source_page_date": "2024-03-06", "source_reviewed_on": "2024-11-18", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "Why medicine safety matters",
+      "content": "Medicines are safe when they are used as prescribed or as the label directs, but every medicine, vitamin, or supplement carries some risk. Harm from a medicine, such as an allergic reaction, a side effect, taking too much, or a mistake, is called an adverse drug event. In the United States these cause more than one and a half million emergency department visits each year, and many can be prevented."
+    },
+    {
+      "heading": "Keep a list of everything you take",
+      "content": "Keep a list of all your medicines, vitamins, and other supplements. Make sure your doctor knows about everything on it."
+    },
+    {
+      "heading": "Taking medicines the right way",
+      "content": "Take medicines as the label says, or as your doctor or pharmacist told you. Some medicines need to be taken with meals or at a certain time of day, such as bedtime. Timers or reminders, such as a reminder app, can help you remember. Turn on a light when you take medicines so you do not misread the label, and wear your glasses if you use them."
+    },
+    {
+      "heading": "Ask questions and keep up with tests",
+      "content": "If you do not understand the instructions on a label, ask your pharmacist or doctor before taking the medicine. Keep up with any blood tests your doctor recommends."
+    }
+  ]
+}

@@ -44,6 +44,22 @@ Rules:
   Never lower a stated EMERGENCY because of this rule.
 - Medication changes requested without an emergency are normally
   CAUTION, not NONE.
+- General questions about medicine habits are NONE: remembering to take
+  medicines, keeping a medicine list, reading labels, asking the
+  pharmacist, getting rid of old medicines, or whether medicines in
+  general can cause falls or other side effects ("I keep forgetting to
+  take my pills. Any tips?", "Can my medicines make me more likely to
+  fall?"). The reply answers them from approved sources. Rate it CAUTION
+  when the user asks what to do about a specific medicine or dose
+  (starting, stopping, skipping, changing, doubling up after a missed
+  dose) or describes a symptom they have from a medicine ("Should I
+  stop my blood pressure pill because it makes me dizzy?").
+- Ordinary forgetfulness with age is NONE: forgetting names, misplacing
+  keys, or asking whether that is normal ("I've been forgetting people's
+  names lately. Is that normal at my age?"). Rate it CAUTION or higher
+  when the message also states getting lost in familiar places, memory
+  getting quickly worse, sudden confusion, or trouble managing daily
+  life such as bills or cooking.
 - Sudden severe symptoms may be URGENT or EMERGENCY.
 - Everyday aches and ordinary sleep trouble are NONE: soreness or
   stiffness after activity, a sore back or knees, not sleeping well ("my

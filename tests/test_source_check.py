@@ -89,7 +89,20 @@ def test_parse_date_formats_and_precision():
     assert parse_date("2025-12-04T10:21:55-05:00") == PartialDate(2025, 12, 4)
     assert parse_date("2026-01") == PartialDate(2026, 1)
     assert parse_date("20260106215131") == PartialDate(2026, 1, 6)
+    assert parse_date("03/02/2026") == PartialDate(2026, 3, 2)  # U.S. month/day/year
     assert parse_date("not a date") is None
+
+
+def test_reads_last_modified_text_as_on_acl_gov():
+    eldercare = extract_html_facts("<p>Last Modified: 03/02/2026</p>")
+    assert eldercare.change_date == PartialDate(2026, 3, 2)
+    acl_help = extract_html_facts("<p>Last modified on 07/22/2026</p>")
+    assert acl_help.change_date == PartialDate(2026, 7, 22)
+
+
+def test_reads_fda_content_current_as_of():
+    fda = extract_html_facts("<dt>Content current as of:</dt>\n<dd><time>10/31/2024</time></dd>")
+    assert fda.change_date == PartialDate(2024, 10, 31)
     # Compared at the precision both share: same month is not "after".
     assert not PartialDate(2016, 9, 26).is_after(PartialDate(2016, 9))
     assert PartialDate(2016, 10, 1).is_after(PartialDate(2016, 9))

@@ -80,7 +80,8 @@ _MONTH_NAME = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|ju
 # "December 4, 2025", "Dec. 4, 2025", "September 2016", "2025-12-04", "2016-09"
 DATE_PATTERN = (
     rf"(?:{_MONTH_NAME}\.?\s+(?:\d{{1,2}},?\s+)?\d{{4}}"
-    r"|\d{4}-\d{2}(?:-\d{2})?)"
+    r"|\d{4}-\d{2}(?:-\d{2})?"
+    r"|\d{1,2}/\d{1,2}/\d{4})"  # U.S. "03/02/2026" (month first), as on acl.gov
 )
 
 
@@ -91,6 +92,9 @@ def parse_date(text: str | None) -> PartialDate | None:
     m = re.match(r"(?:D:)?(\d{4})(\d{2})(\d{2})\d*", text)  # PDF "D:20260106215131"
     if m and not re.match(r"\d{4}-", text):
         return PartialDate(int(m[1]), int(m[2]), int(m[3]))
+    m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", text)  # U.S. month/day/year
+    if m:
+        return PartialDate(int(m[3]), int(m[1]), int(m[2]))
     m = re.match(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?", text)  # ISO, possibly with a time
     if m:
         return PartialDate(int(m[1]), int(m[2]) if m[2] else None, int(m[3]) if m[3] else None)
@@ -211,7 +215,10 @@ def extract_html_facts(html: str) -> PageFacts:
         m = re.search(rf"\b{words}(?:\s+on)?\s*:?\s*({DATE_PATTERN})", text, re.I)
         return (m.group(1), f'page text "{m.group(0)}"') if m else (None, None)
 
-    for value, source in (first_meta(_UPDATED_META), from_text(r"last\s+updated?")):
+    for value, source in (
+        first_meta(_UPDATED_META),
+        from_text(r"(?:last\s+(?:updated?|modified)|content\s+current\s+as\s+of)"),  # FDA: "Content current as of"
+    ):
         if value:
             facts.updated, facts.updated_from = value, source
             break

@@ -42,6 +42,36 @@ HEALTH_TOPIC_KEYWORDS = {
         "caring for my", "looking after my", "wanders off", "wandered off",
         "wandering off",
     },
+    # "fall$" alone would also match the season ("this fall"), so only
+    # forms that mean falling down are listed.
+    "falls": {
+        "falls$", "fell$", "falling", "fall down", "fallen", "trip over", "tripped",
+        "slipped", "unsteady", "dizzy when", "grab bar", "fear of falling", "hip fracture",
+    },
+    "social_connection": {
+        "lonely", "loneliness", "isolated", "isolation", "no one to talk",
+        "nobody to talk", "no friends", "make friends", "all alone", "by myself all",
+    },
+    "local_services": {
+        "eldercare", "meals on wheels", "home-delivered meal", "delivered meals",
+        "deliver meals", "deliver food", "meal delivery", "food delivery",
+        "senior center", "area agency on aging", "transportation", "medicare",
+        "medicaid", "local services", "services near",
+    },
+    "medication_safety": {
+        "medicine", "medication", "pill", "prescription", "pharmac", "dose",
+        "side effect", "expired", "supplement",
+    },
+    # Not bare "memory"/"forget": those are also commands for the app's own
+    # memory feature ("forget what I told you", "turn off memory"). Not bare
+    # "dementia"/"alzheimer" either: those usually come from caregivers and
+    # belong to "caregiving" above; the analyzer separates the two.
+    "brain_health": {
+        "memory loss", "memory problem", "memory is", "my memory", "forgetful",
+        "forgetting things", "remember things", "signs of dementia",
+        "signs of alzheimer", "dementia signs", "have dementia", "getting dementia",
+        "brain health", "keep my mind", "thinking clearly", "confused",
+    },
 }
 
 

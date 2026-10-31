@@ -1,0 +1,39 @@
+{
+  "external_id": "cdc-reducing-dementia-risk-en-us",
+  "title": "Reducing Risk for Dementia: Habits for Brain Health",
+  "publisher": "U.S. Centers for Disease Control and Prevention (CDC)",
+  "source_url": "https://www.cdc.gov/alzheimers-dementia/prevention/index.html",
+  "topic": "brain_health",
+  "locale": "en-US",
+  "audience": "older_adults",
+  "status": "approved",
+  "version": 1,
+  "published_date": "2024-08-27",
+  "reviewed_at": "2026-10-01",
+  "review_due_at": "2027-10-01",
+  "reviewed_by": "developer",
+  "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words; checked against the source page on 2026-10-31. The page shows August 27, 2024 as both its update and review date. Left out: the paragraph on differences between racial and ethnic groups. The figure 'nearly 45% of dementia cases may be prevented or delayed' is kept with the source's own 'may'.",
+  "metadata": {"region": "US", "source_page_date": "2024-08-27", "source_checked_on": "2026-10-31"},
+  "sections": [
+    {
+      "heading": "What raises the risk of dementia",
+      "content": "Known risk factors for dementia include not being physically active, diabetes that is not under control, high blood pressure, hearing loss, and smoking or drinking alcohol. CDC says that nearly 45% of dementia cases may be prevented or delayed, and that small changes can make a big difference."
+    },
+    {
+      "heading": "Stay physically active",
+      "content": "What is good for your body is good for your brain. Experts recommend that adults get 150 minutes of physical activity each week."
+    },
+    {
+      "heading": "Look after blood sugar and blood pressure",
+      "content": "Diabetes that is not managed can damage organs, including the brain, and type 2 diabetes can be prevented or delayed. High blood pressure can limit blood flow to the brain and raises the risk of stroke. Keeping a healthy weight and taking blood pressure medicine as prescribed can help; talk with your health care provider if you are concerned about your blood pressure."
+    },
+    {
+      "heading": "Take care of your hearing",
+      "content": "Hearing loss is an important risk factor for dementia, and it can lead people to be less socially involved. Treating hearing loss, for example with hearing aids, may lower the risk. If you have or are worried about hearing loss, talk to a hearing care professional."
+    },
+    {
+      "heading": "Limit alcohol and avoid smoking",
+      "content": "Over time, heavy drinking can lead to high blood pressure or brain injury, both of which raise the risk of dementia, and smoking also raises the risk. If you drink, do so in moderation, and quitting smoking lowers the risk."
+    }
+  ]
+}
