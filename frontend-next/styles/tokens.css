@@ -19,6 +19,8 @@
   --accent: #1b5e8f;
   --accent-text: #ffffff;
   --selected-bg: #e3eef7;
+  /* Soft cream, as in the game artwork: inviting, never "disabled grey". */
+  --warm-bg: #fff5e8;
   --danger: #a12622;
   --danger-bg: #fbeaea;
   --focus: #b45309;
@@ -48,5 +50,6 @@
   --surface-alt: #f0f0f0;
   --accent: #003a63;
   --selected-bg: #d6e6f5;
+  --warm-bg: #fff8ec;
   --switch-on: #0b6b34;
 }

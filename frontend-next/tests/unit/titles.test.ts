@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { APP_LOCALE } from "@/lib/dates";
 import { displayTitle } from "@/lib/titles";
 
 const NOW = new Date(2026, 9, 27, 15, 0);
-// Dates follow the browser's locale ("27 October" or "October 27").
+// Dates are always in the app's English format, never the browser's language.
 const day = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long" }).format(new Date(`${iso}Z`));
+  new Intl.DateTimeFormat(APP_LOCALE, { day: "numeric", month: "long" }).format(new Date(`${iso}Z`));
 const dayYear = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}Z`));
+  new Intl.DateTimeFormat(APP_LOCALE, { day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}Z`));
 
 describe("displayTitle", () => {
   it("labels an untitled conversation with what the user chose and the day", () => {
@@ -22,6 +23,12 @@ describe("displayTitle", () => {
     expect(
       displayTitle({ title: "  ", created_at: null, updated_at: "2025-03-03T09:00:00" }, NOW),
     ).toBe(`Conversation · ${dayYear("2025-03-03T09:00:00")}`);
+  });
+
+  it("uses English dates whatever the browser language", () => {
+    expect(
+      displayTitle({ title: null, session_type: "talk", created_at: "2026-10-27T13:29:00", updated_at: "2026-10-27T13:29:00" }, NOW),
+    ).toBe("Talk freely · 27 October");
   });
 
   it("keeps a title the user typed", () => {

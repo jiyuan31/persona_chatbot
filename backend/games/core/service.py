@@ -27,7 +27,7 @@ class GameService:
         session: AsyncSession,
         game_id: str,
         user_id: str,
-        conversation_id: str,
+        conversation_id: str | None,
         preferences: dict[str, Any],
         user_context: dict[str, Any],
     ) -> tuple[dict[str, Any], GameView]:

@@ -216,7 +216,8 @@ export const api = {
   deleteConversation: (id: string) =>
     request<void>(`/conversations/${enc(id)}`, { method: "DELETE" }),
   games: () => request<{ games: GameDefinition[] }>("/games"),
-  startGame: (gameId: string, conversationId: string, preferences: Record<string, unknown> = {}) =>
+  /** `conversationId` null: a game from the Games page, outside any conversation. */
+  startGame: (gameId: string, conversationId: string | null, preferences: Record<string, unknown> = {}) =>
     request<GameSession>(`/games/${enc(gameId)}/sessions`, {
       method: "POST",
       body: JSON.stringify({ conversation_id: conversationId, preferences }),

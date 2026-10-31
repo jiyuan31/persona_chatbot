@@ -634,6 +634,14 @@ class SafetyEvent(Base):
         index=True,
         nullable=True,
     )
+    # Set when a typed game answer was flagged; the only link for games
+    # played on the Games page, which belong to no conversation.
+    game_session_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("game_sessions.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
     level: Mapped[str] = mapped_column(String(20), nullable=False)
     category: Mapped[str] = mapped_column(String(30), nullable=False)
     source: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -1140,10 +1148,11 @@ class GameSessionRecord(Base, TimestampMixin):
     user_id: Mapped[str] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
-    conversation_id: Mapped[str] = mapped_column(
+    # None for a game started from the Games page rather than inside a chat.
+    conversation_id: Mapped[str | None] = mapped_column(
         ForeignKey("conversations.id", ondelete="CASCADE"),
         index=True,
-        nullable=False,
+        nullable=True,
     )
     game_id: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
     game_version: Mapped[int] = mapped_column(Integer, nullable=False)

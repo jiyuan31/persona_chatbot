@@ -15,7 +15,7 @@ class GameSessionRepository:
         *,
         session: AsyncSession,
         user_id: str,
-        conversation_id: str,
+        conversation_id: str | None,
         game_id: str,
         game_version: int,
         state: dict[str, Any],

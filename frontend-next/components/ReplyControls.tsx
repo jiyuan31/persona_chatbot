@@ -1,6 +1,7 @@
 "use client";
 
 import type { ChatInteraction, SessionType } from "@/lib/types";
+import { GameControllerIcon } from "./GameControllerIcon";
 
 type Control = { interaction: ChatInteraction; label: string };
 
@@ -43,5 +44,18 @@ export function ReplyControls({ sessionType, pausedOnly, disabled, onChoose }: P
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * "Play a game", next to the summary button: something to do besides
+ * answering. Offered after a pause too: a game is a natural break.
+ */
+export function PlayGameButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="btn btn-with-icon" disabled={disabled} onClick={onClick}>
+      <GameControllerIcon />
+      Play a game
+    </button>
   );
 }

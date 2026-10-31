@@ -921,8 +921,9 @@ dialog.add-memory .actions .btn {
   padding: 0;
 }
 /* ---------- Games ---------- */
-.header-action {
-  flex: none;
+/* "Play a game" in the reply buttons and on the start screen: icon + text. */
+.btn-with-icon,
+.choice-label-with-icon {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1317,21 +1318,33 @@ dialog.add-memory .actions .btn {
 }
 .privacy-choice {
   align-self: center;
-  width: min(40rem, 100%);
+  width: min(52rem, 100%);
   margin: auto 0;
 }
 .privacy-choice h3 {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-size: var(--font-sidebar-title);
 }
+/* Two columns when there is room (one on phones or with very large text), so
+   all choices fit without scrolling, caregivers' extra option included. */
 .privacy-options {
   display: grid;
-  gap: 12px;
+  /* At most two columns (each at least half the width), at least 15em each. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(15em, calc((100% - 10px) / 2))), 1fr));
+  gap: 10px;
+}
+.privacy-options-stacked {
+  grid-template-columns: 1fr;
+}
+/* Caregivers' "Help caring for someone": first and across the whole row. */
+.privacy-options > .privacy-option-featured {
+  grid-column: 1 / -1;
 }
 .privacy-option {
   display: grid;
-  gap: 4px;
-  padding: 14px 18px;
+  align-content: start;
+  gap: 2px;
+  padding: 10px 14px;
   text-align: left;
   height: auto;
 }
@@ -1339,6 +1352,29 @@ dialog.add-memory .actions .btn {
   grid-column: auto;
   color: inherit;
   opacity: 0.9;
+}
+/* The start screen needs every line on short screens with the largest text. */
+.messages:has(> .privacy-choice) {
+  padding-block: 10px;
+}
+/* "Or, for a change of pace": not a kind of conversation, so set apart below a rule. */
+.other-activity {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: var(--border-width) solid var(--border);
+}
+.other-activity-lead {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+}
+/* Solid and warm: different from the conversation types, but clearly pressable. */
+.other-activity-option {
+  width: 100%;
+  background: var(--warm-bg);
+}
+.other-activity-arrow {
+  margin-left: auto;
+  padding-left: 12px;
 }
 /* ---------- Identifying-information check ---------- */
 .disclosure-check {
@@ -1390,10 +1426,6 @@ dialog.add-memory .actions .btn {
   color: var(--text-muted);
   font-size: var(--font-small);
 }
-.journal-summary-offer {
-  align-self: flex-start;
-  margin: 0;
-}
 .journal-summary {
   align-self: stretch;
   max-width: 46rem;
@@ -1405,6 +1437,38 @@ dialog.add-memory .actions .btn {
 .journal-summary h3 {
   margin: 0 0 4px;
   font-size: var(--font-sidebar-title);
+}
+/* The summary as a pop-up: wide enough to read and edit without scrolling. */
+dialog.summary-dialog {
+  position: fixed;
+  width: min(44rem, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 20px 22px;
+}
+dialog.summary-dialog h3 {
+  padding-right: 48px; /* room for the close button */
+}
+dialog.summary-dialog textarea {
+  min-height: 9em;
+}
+dialog.summary-dialog .actions {
+  justify-content: flex-start;
+  margin-top: 0;
+}
+.dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+@media (max-width: 480px) {
+  dialog.summary-dialog {
+    padding: 16px;
+  }
 }
 .journal-summary .hint {
   margin: 0 0 8px;
@@ -1457,6 +1521,29 @@ dialog.add-memory .actions .btn {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+/* The row under the reply buttons: "Summarize…" and "Play a game". When the
+   summary opens (or a sentence replaces the button) it takes the whole row. */
+.reply-extras {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+/* The pause hint goes above both buttons; a result (saved, or an error) below them. */
+.reply-extras > .summary-lead {
+  order: -1;
+  flex-basis: 100%;
+  margin: 0;
+}
+.reply-extras > .summary-notice {
+  order: 1;
+  flex-basis: 100%;
+  margin: 0;
+}
+.summary-notice:not(.field-error) {
+  color: var(--text-muted);
 }
 .settings-form {
   display: flex;

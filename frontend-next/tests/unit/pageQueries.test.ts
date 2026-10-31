@@ -11,6 +11,10 @@ describe("queriesFor", () => {
     expect(queriesFor("/chat/abc").map((q) => q.queryKey)).toEqual([keys.detail("abc")]);
   });
 
+  it("treats the Games page as a page, not a conversation called 'games'", () => {
+    expect(queriesFor("/chat/games").map((q) => q.queryKey)).toEqual([["games"]]);
+  });
+
   it("has nothing to load for pages without data of their own", () => {
     expect(queriesFor("/chat/new")).toEqual([]);
     expect(queriesFor("/chat")).toEqual([]);

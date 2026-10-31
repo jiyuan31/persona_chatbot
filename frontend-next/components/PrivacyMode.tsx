@@ -37,7 +37,8 @@ export function PrivacyChoice({
   return (
     <section className="privacy-choice" aria-labelledby="privacy-choice-title">
       <h3 id="privacy-choice-title">Start a new conversation</h3>
-      <div className="privacy-options">
+      {/* Two options with very different lengths: stacked reads better than side by side. */}
+      <div className="privacy-options privacy-options-stacked">
         {options.map((o) => (
           <button
             key={o.mode}

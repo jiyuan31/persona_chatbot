@@ -20,6 +20,7 @@ export const pageQueries = {
   profileSchema: queryOptions({ queryKey: keys.profileSchema, queryFn: api.profileSchema, staleTime: Infinity }),
   personaSchema: queryOptions({ queryKey: ["persona-schema"], queryFn: api.personaSchema, staleTime: Infinity }),
   onboarding: queryOptions({ queryKey: keys.onboarding, queryFn: api.onboarding, staleTime: 5 * 60_000 }),
+  games: queryOptions({ queryKey: ["games"], queryFn: api.games, staleTime: 10 * 60_000 }),
   conversation: (id: string) =>
     queryOptions({
       queryKey: keys.detail(id),
@@ -45,6 +46,8 @@ export function queriesFor(href: string) {
       return [pageQueries.personaSchema, pageQueries.onboarding];
     case "/chat/account":
       return [pageQueries.me, pageQueries.authConfig];
+    case "/chat/games": // not a conversation id
+      return [pageQueries.games];
   }
   const conversation = /^\/chat\/([^/]+)$/.exec(href);
   if (conversation && conversation[1] !== "new") return [pageQueries.conversation(conversation[1])];
