@@ -101,7 +101,10 @@ a.btn-primary {
   display: grid;
   /* minmax(0, …): long no-wrap previews must not widen the columns. */
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  height: 100dvh;
+  /* The page's height (html and body are 100%), not 100dvh: with the keyboard
+     resizing the page (app/layout.tsx), Android Chrome could keep 100dvh at
+     the keyboard-open height and leave a blank band at the bottom. */
+  height: 100%;
 }
 
 .sidebar {
@@ -162,22 +165,37 @@ a.btn-primary {
 .conversation-list section:first-child .conversation-group-heading {
   margin-top: 0;
 }
+/* The other pages: two equal columns of icon + label boxes, the same in the
+   sidebar and on a phone (both about 330px wide). */
 .sidebar-footer {
   position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  column-gap: 16px;
-  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 6px;
+  padding: 10px 12px;
   border-top: var(--border-width) solid var(--border);
 }
-.sidebar-footer .btn-link {
-  display: inline-flex;
+.sidebar-footer .menu-link {
+  display: flex;
   align-items: center;
-  padding: 0;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
   font-size: var(--font-small);
+  line-height: 1.2;
+  text-decoration: none;
+}
+.sidebar-footer .menu-link .btn-icon {
+  color: var(--accent);
 }
 .sidebar-footer [aria-current="page"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
   font-weight: 700;
 }
 
@@ -545,6 +563,7 @@ a.btn-primary {
 }
 .composer textarea {
   flex: 1;
+  min-width: 0;
   min-height: var(--control-height);
   max-height: 200px;
   padding: 12px;
@@ -552,6 +571,26 @@ a.btn-primary {
   border-radius: var(--radius);
   background: var(--surface);
   resize: vertical;
+}
+/* On a phone the microphone and Send took half the row and squeezed the
+   text box to a few words wide. */
+@media (max-width: 480px) {
+  .composer {
+    gap: 8px;
+  }
+  .composer textarea {
+    padding: 10px;
+  }
+  .composer .mic-button {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .composer .btn-primary {
+    min-height: 44px;
+    padding: 0 14px;
+  }
 }
 .notice {
   margin: 12px 20px 0;
@@ -771,6 +810,8 @@ select.text-input {
 /* One field per row, label above, button on its own line. */
 .add-memory form {
   display: grid;
+  /* Not wider than the dialog, however long the longest "Kind" option is. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   max-width: 36rem;
 }
@@ -783,8 +824,16 @@ select.text-input {
 .add-memory .field-error {
   margin: 0 0 10px;
 }
+/* Fits the screen left above the on-screen keyboard and scrolls inside itself. */
 dialog.add-memory {
   width: min(34rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+dialog.add-memory .text-input {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
 }
 dialog.add-memory h2 {
   margin: 0 0 8px;
@@ -795,6 +844,16 @@ dialog.add-memory .actions .btn {
 @media (max-width: 480px) {
   dialog.add-memory {
     padding: 16px;
+  }
+  /* Side by side they are wider than the dialog and were pushed past its left
+     edge: stacked full width instead, the main action first. */
+  dialog.add-memory .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  dialog.add-memory .actions .btn-primary {
+    order: -1;
   }
 }
 /* A section heading with its action beside it ("+ Add a memory"). */
@@ -846,6 +905,27 @@ dialog.add-memory .actions .btn {
 }
 .keep-setting p {
   margin: 0;
+}
+/* On a phone the two descriptions filled the first screen and pushed the
+   saved memories below it. */
+@media (max-width: 480px) {
+  .keep-settings {
+    padding: 12px 14px;
+  }
+  .keep-settings h3 {
+    margin: 0 0 4px;
+  }
+  .keep-setting + .keep-setting {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+  .keep-setting-head {
+    margin-bottom: 0;
+  }
+  .keep-setting p {
+    font-size: var(--font-small);
+    line-height: 1.4;
+  }
 }
 
 /* ---------- Switch (components/Switch.tsx) ---------- */
@@ -942,6 +1022,24 @@ dialog.add-memory .actions .btn {
   justify-content: space-between;
   gap: 8px 12px;
 }
+/* These sit above the conversation, not in it: on a phone they stay small
+   so the conversation keeps the screen. */
+@media (max-width: 480px) {
+  .game-resume,
+  .context-entry {
+    margin: 8px 14px 0;
+    padding: 8px 12px;
+    gap: 6px 12px;
+    font-size: var(--font-small);
+    line-height: 1.35;
+  }
+  .game-resume .btn,
+  .context-entry .btn {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: var(--font-small);
+  }
+}
 .game-bar {
   display: flex;
   flex-wrap: wrap;
@@ -963,28 +1061,78 @@ dialog.add-memory .actions .btn {
   padding: 0;
   list-style: none;
 }
-.game-card {
+/* One row per game; the whole row opens the game's details. */
+.game-row {
   display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  padding: 16px;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 12px 14px;
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.game-card img {
+.game-row:hover {
+  border-color: var(--accent);
+}
+.game-row img {
   flex: none;
 }
-.game-card h4 {
-  margin: 0 0 4px;
+.game-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.game-row-title {
+  font-weight: 700;
   font-size: var(--font-sidebar-title);
 }
-.game-card p {
-  margin: 0 0 8px;
-}
-.game-card .hint {
-  color: var(--text-muted);
+.game-row-description {
   font-size: var(--font-small);
+  line-height: 1.35;
+}
+@media (max-width: 480px) {
+  .game-row {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+}
+.game-row-arrow {
+  flex: none;
+  color: var(--accent);
+  font-size: 1.6em;
+  line-height: 1;
+}
+.game-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 46rem;
+}
+.game-details p,
+.game-details h4 {
+  margin: 0;
+}
+.game-details h4 {
+  font-size: var(--font-sidebar-title);
+}
+.game-details-intro {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.game-details-intro img {
+  flex: none;
+}
+.game-details .game-levels {
+  align-self: stretch;
 }
 .game-screen {
   display: flex;
@@ -992,14 +1140,18 @@ dialog.add-memory .actions .btn {
   gap: 16px;
   max-width: 46rem;
 }
+/* Every level button gets the same width and height, side by side when
+   they fit and stacked full width on a phone. */
 .game-levels {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));
+  grid-auto-rows: 1fr;
   gap: 8px;
 }
 .game-level {
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   padding: 6px 16px;
   line-height: 1.25;
@@ -1231,6 +1383,15 @@ dialog.add-memory .actions .btn {
 .panel {
   position: relative;
 }
+/* Smaller than other buttons so they cover less of the page, but still a
+   comfortable 44px to tap. */
+:root {
+  --scroll-button-size: 44px;
+}
+/* While the buttons show, the end of the page can scroll up clear of them. */
+.messages[data-scroll-buttons] {
+  padding-bottom: calc(2 * var(--scroll-button-size) + 28px);
+}
 .scroll-buttons {
   position: absolute;
   z-index: 5;
@@ -1238,15 +1399,25 @@ dialog.add-memory .actions .btn {
   flex-direction: column;
   gap: 8px;
 }
+/* Side by side on a phone, so the room kept for them is one button high. */
+@media (max-width: 480px) {
+  .scroll-buttons {
+    flex-direction: row;
+  }
+  .messages[data-scroll-buttons] {
+    padding-bottom: calc(var(--scroll-button-size) + 24px);
+  }
+}
 .scroll-buttons .round-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-height);
-  height: var(--control-height);
+  width: var(--scroll-button-size);
+  height: var(--scroll-button-size);
+  min-height: 0;
   padding: 0;
   border-radius: 50%;
-  font-size: 1.3em;
+  font-size: 1.1em;
   line-height: 1;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
 }
@@ -1315,6 +1486,38 @@ dialog.add-memory .actions .btn {
   align-items: center;
   gap: 8px;
   margin-top: 8px;
+}
+/* The banner sits above the message list, not in it: on a phone, keep it
+   short so the conversation and the message box stay in view. */
+@media (max-width: 768px) {
+  .privacy-banner {
+    margin: 8px 14px 0;
+    padding: 8px 12px;
+  }
+  /* "What is kept" and "End private session" share a row while closed. */
+  .privacy-banner.private {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 12px;
+  }
+  .privacy-banner.private > p,
+  .privacy-banner.private > details[open] {
+    flex-basis: 100%;
+  }
+  .privacy-banner.private > .actions {
+    margin-top: 0;
+  }
+  /* Opened, the list scrolls in a short box; its heading stays on top to close it. */
+  .privacy-banner details[open] {
+    max-height: 35vh;
+    overflow-y: auto;
+  }
+  .privacy-banner details[open] > summary {
+    position: sticky;
+    top: 0;
+    background: var(--selected-bg);
+  }
 }
 .privacy-choice {
   align-self: center;
@@ -1545,6 +1748,27 @@ dialog.summary-dialog .actions {
   align-items: center;
   gap: 8px;
 }
+/* On a phone the long "New chat from this summary" wrapped beside two small
+   buttons: it takes its own full-width row, the others share the next. */
+@media (max-width: 480px) {
+  .journal-entry .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .journal-entry .actions > a.btn,
+  .journal-entry .actions > span {
+    grid-column: 1 / -1;
+  }
+  /* The smaller text, as on the reply buttons, keeps every label on one line
+     in phone fonts wider than Segoe UI. */
+  .journal-entry .actions > .btn {
+    justify-content: center;
+    padding: 4px 10px;
+    font-size: var(--font-small);
+    text-align: center;
+  }
+}
 .journal-transcript {
   white-space: pre-wrap;
   margin: 8px 0;
@@ -1560,7 +1784,7 @@ dialog.summary-dialog .actions {
   flex-wrap: wrap;
   gap: 8px;
 }
-/* The row under the reply buttons: "Summarize…" and "Play a game". When the
+/* The row under the reply buttons: "Save summary" and "Play a game". When the
    summary opens (or a sentence replaces the button) it takes the whole row. */
 .reply-extras {
   align-self: stretch;
@@ -1582,6 +1806,40 @@ dialog.summary-dialog .actions {
 }
 .summary-notice:not(.field-error) {
   color: var(--text-muted);
+}
+/* On a phone, wrapped buttons of every width pushed the reply they answer off
+   the screen: two equal columns of smaller buttons instead, all in view. */
+@media (max-width: 480px) {
+  .reply-controls,
+  .reply-extras {
+    align-self: flex-start;
+    /* No wider than a reply can be (.bubble max-width). */
+    width: 88%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* If a label must wrap (very large text), its neighbours match its height. */
+    grid-auto-rows: 1fr;
+    align-items: stretch;
+  }
+  /* The pause hint and the saved/error line take the whole width. */
+  .reply-extras > p {
+    grid-column: 1 / -1;
+  }
+  /* Smaller than other buttons, but still 44px to tap. */
+  .reply-controls > .btn,
+  .reply-extras > .btn {
+    justify-content: center;
+    min-height: 44px;
+    /* Narrow sides leave room for "Save summary" in phone fonts wider than Segoe UI. */
+    padding: 4px 6px;
+    font-size: var(--font-small);
+    line-height: 1.2;
+  }
+  /* "Play a game": in a half-width button the icon pushed the words onto two
+     lines on some phones; the words alone match the other buttons. */
+  .reply-extras > .btn-with-icon .btn-icon {
+    display: none;
+  }
 }
 .settings-form {
   display: flex;

@@ -291,7 +291,7 @@ class GMMAROrchestrator:
             # without one, answer what was said (Match gives no advice).
             stage = GMMARStage.MATCH
         if interaction == Interaction.SUGGESTIONS:
-            # Pressing "Give me suggestions" is an explicit request for them.
+            # Pressing "Give advice" is an explicit request for suggestions.
             analysis = analysis.model_copy(update={"explicitly_requests_advice": True})
             stage = GMMARStage.RECOMMEND
         if (

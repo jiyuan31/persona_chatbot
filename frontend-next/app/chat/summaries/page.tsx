@@ -71,7 +71,7 @@ export default function JournalPage() {
       <div className="messages memories">
         <p>
           Reflections and conversation summaries you chose to keep. To add one, choose{" "}
-          <em>Summarize and choose what to keep</em> in any conversation.
+          <em>Save summary</em> in any conversation.
         </p>
         {journal.isPending && <p className="empty">Loading your saved summaries…</p>}
         {journal.isError && (

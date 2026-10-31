@@ -1,0 +1,65 @@
+import { GameControllerIcon } from "./GameControllerIcon";
+
+export type MenuIconName = "memories" | "games" | "groups" | "summaries" | "profile" | "settings" | "account";
+
+const STROKE = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+/** Line drawings for the sidebar menu (24×24, drawn in the text colour). */
+const PATHS: Record<Exclude<MenuIconName, "games">, React.ReactNode> = {
+  // A bookmark: something kept.
+  memories: <path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1Z" {...STROKE} />,
+  // Two people.
+  groups: (
+    <>
+      <circle cx="9" cy="8" r="3.2" {...STROKE} />
+      <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" {...STROKE} />
+      <circle cx="17" cy="9" r="2.6" {...STROKE} />
+      <path d="M16.5 14.1c2.6.2 4.5 2.6 4.5 5.4" {...STROKE} />
+    </>
+  ),
+  // A page with lines of text.
+  summaries: (
+    <>
+      <path d="M6 3h8l4 4v14H6Z" {...STROKE} />
+      <path d="M9 11h6M9 15h6M9 19h4" {...STROKE} />
+    </>
+  ),
+  // One person.
+  profile: (
+    <>
+      <circle cx="12" cy="8" r="3.6" {...STROKE} />
+      <path d="M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7" {...STROKE} />
+    </>
+  ),
+  // Sliders.
+  settings: (
+    <>
+      <path d="M4 7h16M4 17h16" {...STROKE} />
+      <circle cx="9" cy="7" r="2.4" fill="var(--surface-alt)" stroke="currentColor" strokeWidth={2} />
+      <circle cx="15" cy="17" r="2.4" fill="var(--surface-alt)" stroke="currentColor" strokeWidth={2} />
+    </>
+  ),
+  // A padlock.
+  account: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" {...STROKE} />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" {...STROKE} />
+    </>
+  ),
+};
+
+/** Decorative: the link's text names the page. */
+export function MenuIcon({ name }: { name: MenuIconName }) {
+  if (name === "games") return <GameControllerIcon />;
+  return (
+    <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {PATHS[name]}
+    </svg>
+  );
+}

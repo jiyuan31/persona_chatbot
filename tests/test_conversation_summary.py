@@ -72,12 +72,12 @@ def test_any_conversation_can_be_summarized_and_the_summary_kept(monkeypatch):
                             content=content,
                         )
 
-            summary = await client.post(f"/conversations/{conversation}/journal-summary")
+            summary = await client.post(f"/conversations/{conversation}/summary")
             assert summary.status_code == 200
             assert seen["session_type"] == "information"
 
             saved = await client.post(
-                "/users/me/journal",
+                "/users/me/summaries",
                 json={"conversation_id": conversation, "kind": "summary", "summary": ADVICE},
             )
             assert saved.status_code == 201
@@ -85,7 +85,7 @@ def test_any_conversation_can_be_summarized_and_the_summary_kept(monkeypatch):
 
             # Deleting the conversation keeps the summary the user chose to save.
             assert (await client.delete(f"/conversations/{conversation}")).status_code == 204
-            entries = (await client.get("/users/me/journal")).json()["entries"]
+            entries = (await client.get("/users/me/summaries")).json()["entries"]
             assert [(e["summary"], e["conversation_id"]) for e in entries] == [(ADVICE, None)]
         finally:
             await _teardown(main, engine, client)

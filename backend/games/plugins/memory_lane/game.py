@@ -56,7 +56,7 @@ class MemoryLaneGame(GamePlugin):
             id="memory_lane",
             version=1,
             title="Memory Lane",
-            description="Gentle questions about good memories, to share at your own pace.",
+            description="Share your good memories.",
             instructions=(
                 "Answer in your own words, as much or as little as you like. "
                 "Skip any question you would rather not answer. There are no "

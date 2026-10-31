@@ -25,7 +25,7 @@ async def conversation_with_messages(main, sessions, client):
 
 def save(client, conversation, summary, **extra):
     return client.post(
-        "/users/me/journal",
+        "/users/me/summaries",
         json={"conversation_id": conversation, "kind": "summary", "summary": summary, **extra},
     )
 
@@ -41,7 +41,7 @@ def test_a_new_summary_can_replace_the_saved_one_or_be_kept_beside_it(monkeypatc
 
             # Only this conversation's saves are listed for it.
             listed = (
-                await client.get("/users/me/journal", params={"conversation_id": conversation})
+                await client.get("/users/me/summaries", params={"conversation_id": conversation})
             ).json()["entries"]
             assert [e["summary"] for e in listed] == ["First summary."]
 
@@ -58,10 +58,10 @@ def test_a_new_summary_can_replace_the_saved_one_or_be_kept_beside_it(monkeypatc
             kept = await save(client, conversation, "A second summary.")
             assert kept.status_code == 201
             listed = (
-                await client.get("/users/me/journal", params={"conversation_id": conversation})
+                await client.get("/users/me/summaries", params={"conversation_id": conversation})
             ).json()["entries"]
             assert sorted(e["summary"] for e in listed) == ["A second summary.", "Updated summary."]
-            assert len((await client.get("/users/me/journal")).json()["entries"]) == 3
+            assert len((await client.get("/users/me/summaries")).json()["entries"]) == 3
         finally:
             await _teardown(main, engine, client)
 
@@ -89,10 +89,10 @@ def test_only_an_own_entry_from_the_same_conversation_can_be_replaced(monkeypatc
                     session=session, user_id="user-b", conversation_id=theirs, role="user", content="Hi"
                 )
             assert (await save(client, theirs, "Taken.", replaces_entry_id=from_other["id"])).status_code == 404
-            assert (await client.get("/users/me/journal", params={"conversation_id": other})).json()["entries"] == []
+            assert (await client.get("/users/me/summaries", params={"conversation_id": other})).json()["entries"] == []
 
             current["user"] = "user-a"
-            entries = (await client.get("/users/me/journal")).json()["entries"]
+            entries = (await client.get("/users/me/summaries")).json()["entries"]
             assert [e["summary"] for e in entries] == ["Other conversation."]
         finally:
             await _teardown(main, engine, client)

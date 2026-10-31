@@ -70,7 +70,8 @@ export function ConversationListItem({ conversation: c, selected, onRename, onDe
         aria-current={selected ? "page" : undefined}
         {...prefetch(`/chat/${c.id}`)}
       >
-        <span className="row-title">{title}</span>
+        {/* Number and word stay on one line: "31 October", never "31" then "October". */}
+        <span className="row-title">{title.replace(/(\d) (?=\p{L})|(\p{L}) (?=\d)/gu, "$1$2 ")}</span>
         {/* No message text here: anyone near the screen can read the sidebar. */}
         <span className="row-when">{formatWhen(c.last_message_at ?? c.updated_at)}</span>
       </Link>

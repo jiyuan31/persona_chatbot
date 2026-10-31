@@ -55,7 +55,7 @@ class OddOneOutGame(GamePlugin):
             id="odd_one_out",
             version=1,
             title="Odd One Out",
-            description="Spot the one thing that does not belong with the others.",
+            description="Spot the different one.",
             instructions=(
                 "Look at the four choices and pick the one that is different. "
                 "There is no time limit, and you can skip, pause or stop "

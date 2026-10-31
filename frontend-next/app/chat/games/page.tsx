@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { GamePanel } from "@/components/GamePanel";
 import { getActiveGame } from "@/lib/activeGame";
@@ -13,7 +12,6 @@ import { getActiveGame } from "@/lib/activeGame";
  * opens inside that conversation, as a break from it.)
  */
 export default function GamesPage() {
-  const router = useRouter();
   // An unfinished game from this page, offered on return (also after a reload).
   const [paused, setPaused] = useState<string | null>(null);
   const [resume, setResume] = useState<string | null>(null);
@@ -43,8 +41,6 @@ export default function GamesPage() {
         key={resume ?? "menu"}
         conversationId={null}
         resumeSessionId={resume}
-        closeLabel="Back to conversations"
-        onClose={() => router.push("/chat")}
       />
     </>
   );

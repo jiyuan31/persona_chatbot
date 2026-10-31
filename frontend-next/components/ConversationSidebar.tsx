@@ -14,6 +14,20 @@ import { keys } from "@/lib/queryKeys";
 import { foundMessage } from "@/lib/search";
 import type { ConversationList, ConversationSummary } from "@/lib/types";
 import { ConversationListItem } from "./ConversationListItem";
+import { MenuIcon, type MenuIconName } from "./MenuIcons";
+
+/** The other pages, under the conversation list. Labels are short enough to
+    sit beside an icon on one line; the pages keep their full names
+    ("Saved summaries", "Assistant settings") as headings. */
+const MENU: { href: string; label: string; icon: MenuIconName }[] = [
+  { href: "/chat/memories", label: "Memories", icon: "memories" },
+  { href: "/chat/games", label: "Games", icon: "games" },
+  { href: "/chat/groups", label: "Find a group", icon: "groups" },
+  { href: "/chat/summaries", label: "Summaries", icon: "summaries" },
+  { href: "/chat/profile", label: "About you", icon: "profile" },
+  { href: "/chat/settings", label: "Settings", icon: "settings" },
+  { href: "/chat/account", label: "Account", icon: "account" },
+];
 
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DELAY_MS = 300;
@@ -177,62 +191,18 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
       </div>
 
       <div className="sidebar-footer">
+        {MENU.map((item) => (
           <Link
-            className="btn-link"
-            href="/chat/memories"
-            {...prefetch("/chat/memories")}
-            aria-current={pathname === "/chat/memories" ? "page" : undefined}
+            key={item.href}
+            className="btn-link menu-link"
+            href={item.href}
+            {...prefetch(item.href)}
+            aria-current={pathname === item.href ? "page" : undefined}
           >
-            Memories
+            <MenuIcon name={item.icon} />
+            {item.label}
           </Link>
-          <Link
-            className="btn-link"
-            href="/chat/games"
-            {...prefetch("/chat/games")}
-            aria-current={pathname === "/chat/games" ? "page" : undefined}
-          >
-            Games
-          </Link>
-          <Link
-            className="btn-link"
-            href="/chat/groups"
-            {...prefetch("/chat/groups")}
-            aria-current={pathname === "/chat/groups" ? "page" : undefined}
-          >
-            Find a group
-          </Link>
-          <Link
-            className="btn-link"
-            href="/chat/summaries"
-            {...prefetch("/chat/summaries")}
-            aria-current={pathname === "/chat/summaries" ? "page" : undefined}
-          >
-            Saved summaries
-          </Link>
-          <Link
-            className="btn-link"
-            href="/chat/profile"
-            {...prefetch("/chat/profile")}
-            aria-current={pathname === "/chat/profile" ? "page" : undefined}
-          >
-            About you
-          </Link>
-          <Link
-            className="btn-link"
-            href="/chat/settings"
-            {...prefetch("/chat/settings")}
-            aria-current={pathname === "/chat/settings" ? "page" : undefined}
-          >
-            Assistant settings
-          </Link>
-          <Link
-            className="btn-link"
-            href="/chat/account"
-            {...prefetch("/chat/account")}
-            aria-current={pathname === "/chat/account" ? "page" : undefined}
-          >
-            Account
-          </Link>
+        ))}
       </div>
 
       <dialog ref={dialog} aria-labelledby="delete-title" onClose={() => setPendingDelete(null)}>

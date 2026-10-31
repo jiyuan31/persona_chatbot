@@ -41,10 +41,14 @@ export function ScrollButtons({ container }: { container: React.RefObject<HTMLEl
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const el = findScroller(root);
+        // The marked area keeps room at its end for the buttons (styles/layout.css).
+        // Once marked it stays scrollable, so marking never toggles itself off.
         if (!el || !canScroll(el)) {
+          el?.removeAttribute("data-scroll-buttons");
           setPlacement(null);
           return;
         }
+        el.setAttribute("data-scroll-buttons", "");
         const outer = root.getBoundingClientRect();
         const inner = el.getBoundingClientRect();
         const next: Placement = {

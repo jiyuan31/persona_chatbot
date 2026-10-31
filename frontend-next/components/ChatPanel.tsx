@@ -39,6 +39,10 @@ import { PurposeChoice } from "./SessionStart";
 
 const NEAR_BOTTOM_PX = 120;
 
+// Not crypto.randomUUID(): it exists only on HTTPS or localhost, so Send
+// would throw when a phone opens the app at http://<LAN IP>:3000.
+const tempId = () => `temp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
 const GAME_COMMANDS = new Set(["games", "play a game", "play games"]);
 const RESUME_COMMANDS = new Set(["resume game", "continue game"]);
 const normalizeCommand = (text: string) =>
@@ -313,7 +317,7 @@ export function ChatPanel({
       const target = editing;
       setEditing(null);
       send.mutate(
-        { conversationId, text, tempId: `temp-${crypto.randomUUID()}`, replaces: target.id },
+        { conversationId, text, tempId: tempId(), replaces: target.id },
         {
           onError: (err) => {
             if ((err as ApiError)?.code === "EDIT_NOT_LATEST") {
@@ -342,7 +346,7 @@ export function ChatPanel({
         return;
       }
     }
-    send.mutate({ conversationId: id, text, tempId: `temp-${crypto.randomUUID()}` }, { onError: handleSendError });
+    send.mutate({ conversationId: id, text, tempId: tempId() }, { onError: handleSendError });
   };
 
   const dropMessage = (m: ChatMessage) => {
@@ -361,7 +365,7 @@ export function ChatPanel({
         conversationId,
         text: m.content,
         interaction: m.metadata?.interaction,
-        tempId: `temp-${crypto.randomUUID()}`,
+        tempId: tempId(),
       },
       { onError: handleSendError },
     );
@@ -371,7 +375,7 @@ export function ChatPanel({
     if (!conversationId) return;
     setNotice(null);
     send.mutate(
-      { conversationId, text: label, interaction, tempId: `temp-${crypto.randomUUID()}` },
+      { conversationId, text: label, interaction, tempId: tempId() },
       { onError: handleSendError },
     );
   };
@@ -475,8 +479,7 @@ export function ChatPanel({
       {usingEntry && !notFound && (
         <div className="notice context-entry">
           <span>
-            {conversationId === null ? "This conversation will start from" : "Using"} your saved summary “
-            {usingEntry.title || "Conversation summary"}” as background.
+            Using your summary “{usingEntry.title || "Conversation summary"}” as background.
           </span>
           <button className="btn" onClick={stopUsingEntry}>
             {conversationId === null ? "Don’t use it" : "Stop using it"}

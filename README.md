@@ -46,7 +46,7 @@ user confirms it. Expired, rejected, superseded, or deleted memories are
 never retrieved.
 
 An offer is shown only in the conversation it came from. Reply buttons
-(*Keep talking*, *Give me suggestions*, *Pause here*) say nothing new about
+(*Keep talking*, *Give advice*, *Pause here*) say nothing new about
 the user, so they are not sent to memory extraction. A candidate whose value
 matches a memory already kept or offered, under any key, is not offered again.
 
@@ -185,14 +185,14 @@ corrected is stored as `journal_adjustments` in the assistant message
 metadata, so you can measure how often the limits stepped in. Journaling is
 not CBT, DBT or therapy, and is not presented as such.
 
-**Private summary and Journal.** `POST /conversations/{id}/journal-summary`
+**Private summary and Journal.** `POST /conversations/{id}/summary`
 returns a summary for the user to read; it is not stored. The user can edit
 it, then choose *Save summary*, *Save whole entry* (summary plus a server-side
-copy of the transcript) or *Don't save*: `POST /users/me/journal`. The
+copy of the transcript) or *Don't save*: `POST /users/me/summaries`. The
 transcript copy is offered only in private sessions ("Save summary and
 conversation" outside journaling); a saved conversation is already in the
 history, and a copy would outlive deleting it.
-`GET /users/me/journal` lists entries and `DELETE /users/me/journal/{id}`
+`GET /users/me/summaries` lists entries and `DELETE /users/me/summaries/{id}`
 deletes one permanently. Saved entries survive the end of a private session.
 
 The same card is offered in every conversation, not only journaling. Outside
@@ -202,13 +202,16 @@ summaries still drop advice). A saved summary is a Journal entry, so it stays
 after the conversation is deleted; this is how a user keeps the gist without
 keeping the whole conversation. Because the page now holds more than
 reflections, the interface calls it **Saved summaries** at
-`/chat/summaries` (`/chat/journal` redirects there); the code, the API
-(`/users/me/journal`) and the table keep the name "journal".
+`/chat/summaries` (`/chat/journal` redirects there), and so does the API
+(`/users/me/summaries`, `/conversations/{id}/summary`; the old
+`/users/me/journal` and `/journal-summary` paths are gone). The code
+(`backend/journal/`, `JournalEntry`) and the `journal_entries` table keep
+the name "journal".
 
 **Summarizing again.** When a conversation already has a saved summary, the
 pop-up says when it was saved and asks whether to *Replace it with this one*
 (the default) or *Keep it, and save this as a new one*. It finds earlier
-saves with `GET /users/me/journal?conversation_id=…`. Replacing sends
+saves with `GET /users/me/summaries?conversation_id=…`. Replacing sends
 `replaces_entry_id`, which must be the user's own entry from the same
 conversation (otherwise 404); that entry is updated in place (200, dated
 with the new save time) instead of a new one being added (201). An entry
@@ -227,7 +230,7 @@ Replace/Keep choice stay; if the user had changed the text, a note says this
 replaces their changes).
 
 **Editing saved summaries.** On Saved summaries, *Edit* opens the name and
-the summary text together, saved with one `PATCH /users/me/journal/{id}`
+the summary text together, saved with one `PATCH /users/me/summaries/{id}`
 (`title` and/or `summary`): the user's own entries only (otherwise 404); the
 name 1–200 characters after trimming, the summary up to 4,000; the entry's
 date is unchanged. An empty name is refused (422), and so is an empty

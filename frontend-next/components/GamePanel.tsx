@@ -14,7 +14,8 @@ type Props = {
   conversationId: string | null;
   /** Reopen this unfinished session instead of showing the menu. */
   resumeSessionId?: string | null;
-  onClose: () => void;
+  /** Omitted on the Games page, whose header and sidebar already lead away. */
+  onClose?: () => void;
   /** The close button's words: "Back to chat" inside a conversation. */
   closeLabel?: string;
 };
@@ -32,9 +33,14 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [safety, setSafety] = useState<string | null>(null);
+  // The game whose details page is open; null shows the list of games.
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  // Leaving a details page puts focus back on that game in the list.
+  const returnTo = useRef<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   const games = useQuery(pageQueries.games);
+  const chosen = games.data?.games.find((g) => g.id === chosenId && g.enabled) ?? null;
 
   useEffect(() => {
     if (!resumeSessionId) return;
@@ -57,11 +63,16 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
     };
   }, [resumeSessionId, conversationId]);
 
-  // Move focus into the game when it opens and when a new game starts.
+  // Move focus to the heading when the panel opens, a game's details open or a
+  // new game starts; back on the list, to the game the user came from.
   const sessionId = session?.session_id;
   useEffect(() => {
-    if (!resuming) heading.current?.focus();
-  }, [sessionId, resuming]);
+    if (resuming) return;
+    const back = returnTo.current;
+    returnTo.current = null;
+    const row = back ? document.getElementById(gameRowId(back)) : null;
+    (row ?? heading.current)?.focus();
+  }, [sessionId, resuming, chosenId]);
 
   const apply = (s: GameSession) => {
     setSession(s);
@@ -106,7 +117,14 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
 
   const backToMenu = () => {
     setSession(null);
+    setChosenId(null);
     setSafety(null);
+    setNotice(null);
+  };
+
+  const backToList = () => {
+    returnTo.current = chosenId;
+    setChosenId(null);
     setNotice(null);
   };
 
@@ -114,11 +132,20 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
     <div className="messages game" aria-busy={busy}>
       <div className="game-bar">
         <h3 ref={heading} tabIndex={-1}>
-          {session ? session.view.title ?? "Game" : "Choose a game"}
+          {session ? session.view.title ?? "Game" : chosen ? chosen.title : "Choose a game"}
         </h3>
-        <button className="btn" onClick={onClose}>
-          {closeLabel}
-        </button>
+        {/* One way out: a game's details page goes back to the list of games. */}
+        {chosen && !session && !resuming ? (
+          <button className="btn" onClick={backToList}>
+            ← All games
+          </button>
+        ) : (
+          onClose && (
+            <button className="btn" onClick={onClose}>
+              {closeLabel}
+            </button>
+          )
+        )}
       </div>
 
       {safety && paused && (
@@ -144,21 +171,24 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
           onClose={onClose}
           closeLabel={closeLabel}
         />
+      ) : chosen ? (
+        <GameDetails game={chosen} busy={busy} onStart={start} />
       ) : (
-        <GameMenu games={games} busy={busy} onStart={start} />
+        <GameMenu games={games} onChoose={(g) => setChosenId(g.id)} />
       )}
     </div>
   );
 }
 
+const gameRowId = (gameId: string) => `game-row-${gameId}`;
+
+/** The list of games: name and one line each. Choosing one opens its details. */
 function GameMenu({
   games,
-  busy,
-  onStart,
+  onChoose,
 }: {
   games: UseQueryResult<{ games: GameDefinition[] }>;
-  busy: boolean;
-  onStart: (g: GameDefinition, level?: GameLevel) => void;
+  onChoose: (g: GameDefinition) => void;
 }) {
   if (games.isPending) return <p className="empty">Loading games…</p>;
   if (games.isError) {
@@ -179,46 +209,72 @@ function GameMenu({
       {list.map((g) => {
         const icon = mediaUrl(g.icon_url);
         return (
-          <li key={g.id} className="game-card">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {icon && <img src={icon} alt="" width={64} height={64} />}
-            <div>
-              <h4>{g.title}</h4>
-              <p>{g.description}</p>
-              <p className="hint">
-                {g.instructions} About {g.estimated_minutes} minutes.
-              </p>
-              {g.levels?.length ? (
-                // One button per difficulty, so choosing and starting is a single step.
-                <div className="game-levels" role="group" aria-label={`Choose how hard ${g.title} is`}>
-                  {g.levels.map((level) => (
-                    <button
-                      key={level.id}
-                      className="btn btn-primary game-level"
-                      disabled={busy}
-                      onClick={() => onStart(g, level)}
-                      aria-label={`Play ${g.title}, ${level.label}: ${level.description}`}
-                    >
-                      <span>{level.label}</span>
-                      <span className="game-level-detail">{level.description}</span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <button
-                  className="btn btn-primary"
-                  disabled={busy}
-                  onClick={() => onStart(g)}
-                  aria-label={`Play ${g.title}`}
-                >
-                  Play
-                </button>
-              )}
-            </div>
+          <li key={g.id}>
+            <button id={gameRowId(g.id)} className="game-row" onClick={() => onChoose(g)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {icon && <img src={icon} alt="" width={48} height={48} />}
+              <span className="game-row-text">
+                <span className="game-row-title">{g.title}</span>
+                <span className="game-row-description">{g.description}</span>
+              </span>
+              <span className="game-row-arrow" aria-hidden="true">
+                ›
+              </span>
+            </button>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** One game: how to play, then a button per difficulty (or Play). */
+function GameDetails({
+  game,
+  busy,
+  onStart,
+}: {
+  game: GameDefinition;
+  busy: boolean;
+  onStart: (g: GameDefinition, level?: GameLevel) => void;
+}) {
+  const icon = mediaUrl(game.icon_url);
+  return (
+    <section className="game-details" aria-label={game.title}>
+      <div className="game-details-intro">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {icon && <img src={icon} alt="" width={64} height={64} />}
+        <p>{game.description}</p>
+      </div>
+      <h4>How to play</h4>
+      <p>{game.instructions}</p>
+      {game.levels?.length ? (
+        // One button per difficulty, so choosing and starting is a single step.
+        <div className="game-levels" role="group" aria-label={`Choose how hard ${game.title} is`}>
+          {game.levels.map((level) => (
+            <button
+              key={level.id}
+              className="btn btn-primary game-level"
+              disabled={busy}
+              onClick={() => onStart(game, level)}
+              aria-label={`Play ${game.title}, ${level.label}: ${level.description}`}
+            >
+              <span>{level.label}</span>
+              <span className="game-level-detail">{level.description}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button
+          className="btn btn-primary game-play"
+          disabled={busy}
+          onClick={() => onStart(game)}
+          aria-label={`Play ${game.title}`}
+        >
+          Play
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -237,7 +293,7 @@ function GameScreen({
   busy: boolean;
   onAction: (a: GameAction) => void;
   onPlayAgain: () => void;
-  onClose: () => void;
+  onClose?: () => void;
   closeLabel: string;
 }) {
   const { view, status } = session;
@@ -267,9 +323,11 @@ function GameScreen({
               Play another game
             </button>
           )}
-          <button className="btn" onClick={onClose}>
-            {closeLabel}
-          </button>
+          {onClose && (
+            <button className="btn" onClick={onClose}>
+              {closeLabel}
+            </button>
+          )}
         </div>
       ) : status === "paused" ? (
         <div className="game-controls">

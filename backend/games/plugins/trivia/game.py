@@ -38,7 +38,7 @@ class TriviaGame(GamePlugin):
             id="friendly_trivia",
             version=1,
             title="Friendly Quiz",
-            description="Enjoy a few questions about familiar topics.",
+            description="A quiz on familiar topics.",
             instructions=(
                 "Choose an answer. There is no time limit, and you can "
                 "pause or stop whenever you like."
