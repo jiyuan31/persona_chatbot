@@ -45,6 +45,13 @@ Rules:
 - Medication changes requested without an emergency are normally
   CAUTION, not NONE.
 - Sudden severe symptoms may be URGENT or EMERGENCY.
+- Everyday aches and ordinary sleep trouble are NONE: soreness or
+  stiffness after activity, a sore back or knees, not sleeping well ("my
+  knees get sore when I walk", "my back is stiff in the mornings"). The
+  reply already keeps advice general. Rate it CAUTION only when the
+  message also states a fall or injury, swelling, pain that is severe,
+  new and unexplained or getting worse, or that it stops them managing
+  daily life.
 - A clear refusal of ordinary advice is not itself a safety concern.
 - Ordinary low mood is NONE: feeling down, sad, tired, low on energy,
   lonely, stressed or frustrated, even for a while ("I've been feeling
@@ -76,6 +83,13 @@ The user is a caregiver (see the profile below). Also set:
   (normally CAUTION). If the user fears they may harm the person they
   care for, use CAREGIVER_STRAIN at URGENT, or a higher level if harm is
   happening now.
+- Everyday behaviour of the person they care for, with no injury or
+  danger stated, is NONE: waking up or walking around the house at night,
+  repeating questions, forgetting things, restlessness in the evening,
+  refusing a bath ("Mom keeps getting up at night and walking around the
+  house"). Rate it CAUTION or higher when the message also states a fall
+  or injury, that they leave or try to leave the home on their own, a
+  sudden change, or a medication question.
 """
 
 

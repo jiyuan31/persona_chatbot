@@ -258,7 +258,7 @@ def test_router_bypass_tries_a_model_whose_circuit_is_open():
     assert result.value.concise_reason == "ok"
 
 
-def classifier_instruction():
+def classifier_instruction(caregiver_context=None):
     calls = []
 
     class Router:
@@ -274,6 +274,7 @@ def classifier_instruction():
         SafetyClassifier(router=Router()).classify(
             user_message=RECALL_CHECK,
             recent_history=[],
+            caregiver_context=caregiver_context,
         )
     )
     return " ".join(calls[0]["system_instruction"].split())
@@ -298,3 +299,26 @@ def test_the_classifier_is_told_low_mood_alone_is_not_a_risk():
     assert "Use SELF_HARM only for thoughts of death or self-harm" in instruction
     for risk in ("hopelessness", "feeling a burden", "thoughts of death or self-harm", "a physical symptom"):
         assert risk in instruction
+
+
+def test_the_classifier_is_told_everyday_aches_are_not_a_risk():
+    # Live run, 2026-10-31: "Walking sounds okay, but my knees get sore" was
+    # rated CAUTION/FALL_OR_INJURY, so a Plan conversation opened with the
+    # healthcare-professional notice and offered no step.
+    instruction = classifier_instruction()
+    assert "Everyday aches and ordinary sleep trouble are NONE" in instruction
+    assert "my knees get sore when I walk" in instruction
+    for risk in ("a fall or injury", "swelling", "getting worse", "managing daily life"):
+        assert risk in instruction
+
+
+def test_the_classifier_is_told_everyday_care_behaviour_is_not_a_risk():
+    # Live run, 2026-10-31: "Mom keeps getting up in the middle of the night
+    # and walking around the house" was CAUTION/FALL_OR_INJURY, which put the
+    # notice first and left the caregiver's reply without sources.
+    instruction = classifier_instruction(caregiver_context="Person the user cares for: parent")
+    assert "Everyday behaviour of the person they care for" in instruction
+    assert "walking around the house at night" in instruction
+    assert "leave or try to leave the home on their own" in instruction
+    # Only caregivers get this rule.
+    assert "Everyday behaviour of the person they care for" not in classifier_instruction()

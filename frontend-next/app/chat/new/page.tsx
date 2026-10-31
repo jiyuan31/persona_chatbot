@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ChatPanel } from "@/components/ChatPanel";
 
-/** `?from=<journal entry id>`: start from a saved summary ("Continue from this summary" on Saved summaries). */
+/** `?from=<journal entry id>`: start from a saved summary ("New chat from this summary" on Saved summaries). */
 function NewConversation() {
   const from = useSearchParams().get("from");
   return <ChatPanel key={from ?? "new"} conversationId={null} contextEntryId={from} />;
