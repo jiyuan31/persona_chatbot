@@ -760,7 +760,7 @@ async def lifespan(app: FastAPI):
     register_games()
     await init_db()
     cleanup_tasks = [
-        asyncio.create_task(run_auth_cleanup_daily(user_profile_repository)),
+        asyncio.create_task(run_auth_cleanup_daily()),
         asyncio.create_task(run_private_session_cleanup()),
     ]
     try:

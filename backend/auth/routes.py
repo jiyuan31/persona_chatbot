@@ -394,7 +394,6 @@ async def get_login_status(
 @router.post("/login/complete")
 async def complete_login(
     request: LoginCompleteRequest,
-    http_request: Request,
     principal: CurrentPrincipal = Depends(get_current_principal),
     session: AsyncSession = Depends(get_db_session),
 ) -> dict[str, bool]:
@@ -410,7 +409,6 @@ async def complete_login(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail="Login flow was not found.") from exc
 
-    guest_user_id: str | None = None
     async with session.begin():
         flow = await session.get(LoginFlow, flow_id, with_for_update=True)
         if (
@@ -423,25 +421,14 @@ async def complete_login(
             raise HTTPException(status_code=404, detail="Login flow was not found.")
         if flow.merged_at is not None:
             return {"logged_in": True, "guest_data_merged": True}
-        guest_user_id = flow.guest_user_id
         try:
             await auth_repository.merge_guest_into_account(
                 session=session,
-                guest_user_id=guest_user_id,
+                guest_user_id=flow.guest_user_id,
                 account_user_id=principal.user_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         flow.merged_at = datetime.now(UTC)
 
-    profile_repository = getattr(
-        http_request.app.state,
-        "user_profile_repository",
-        None,
-    )
-    if profile_repository is not None and guest_user_id is not None:
-        await profile_repository.merge_guest_into_account(
-            guest_user_id=guest_user_id,
-            account_user_id=principal.user_id,
-        )
     return {"logged_in": True, "guest_data_merged": True}

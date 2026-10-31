@@ -28,8 +28,8 @@ Signing in from a guest session explicitly confirms transferring its
 conversations, memories, safety/activity/game history, and available settings.
 Existing account persona, avatar, accessibility, and memory settings take
 precedence. The transfer is transactional and revokes the guest session.
-User-profile settings use the existing in-memory repository, so they transfer
-only within the backend process that handled the confirmation.
+User-profile settings are stored in the `user_profiles` table (migration
+`20261031_22`) and transfer in the same transaction.
 
 Guest creation, OIDC login, chat, and speech transcription use
 database-backed fixed-window rate limits shared by application workers. Keep

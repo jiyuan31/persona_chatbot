@@ -330,26 +330,6 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
         sensitive=True,
         max_length=60,
     ),
-    # ProfileField(
-    #     key="interaction_preference",
-    #     field_type="single_choice",
-    #     default="ask_before_suggestions",
-    #     question="How should your assistant offer suggestions?",
-    #     instruction="You can change this later.",
-    #     prompt_label="Suggestion preference",
-    #     options=(
-    #         ProfileOption(
-    #             "ask_before_suggestions",
-    #             "Ask me first",
-    #             "Ask permission before offering ordinary suggestions.",
-    #         ),
-    #         ProfileOption(
-    #             "gentle_suggestions",
-    #             "Offer gentle suggestions",
-    #             "Offer optional suggestions without pressure.",
-    #         ),
-    #     ),
-    # ),
 )
 
 
