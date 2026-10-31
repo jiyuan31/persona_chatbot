@@ -1453,6 +1453,31 @@ dialog.summary-dialog h3 {
 dialog.summary-dialog textarea {
   min-height: 9em;
 }
+dialog.summary-dialog .summary-field-label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+dialog.summary-dialog .summary-name {
+  margin-bottom: 2px;
+}
+dialog.summary-dialog .summary-rewrite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+dialog.summary-dialog .summary-rewrite .hint {
+  margin: 0;
+}
+dialog.summary-dialog .summary-replace {
+  margin-bottom: 14px;
+}
+dialog.summary-dialog .summary-replace legend {
+  margin-bottom: 8px;
+  font-size: inherit;
+}
 dialog.summary-dialog .actions {
   justify-content: flex-start;
   margin-top: 0;
@@ -1488,6 +1513,19 @@ dialog.summary-dialog .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.summary-edit-form {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.summary-edit-form label {
+  font-weight: 600;
+}
+.summary-edit-form textarea {
+  min-height: 8em;
+  padding: 10px 12px;
+  resize: vertical;
 }
 /* The same search box as the sidebar's, inside the page's own padding. */
 .summary-search {

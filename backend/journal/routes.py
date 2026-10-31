@@ -27,6 +27,16 @@ class JournalEntryCreate(BaseModel):
     kind: Literal["summary", "entry"]
     title: str | None = Field(default=None, max_length=200)
     summary: str | None = Field(default=None, max_length=4000)
+    # The user chose to replace this earlier save of the same conversation
+    # instead of keeping both.
+    replaces_entry_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class JournalEntryUpdate(BaseModel):
+    # Either or both. The saved conversation itself is never edited: it is
+    # the record of what was said.
+    title: str | None = Field(default=None, max_length=200)
+    summary: str | None = Field(default=None, max_length=4000)
 
 
 class JournalEntryResponse(BaseModel):
@@ -97,15 +107,17 @@ async def summarize_reflection(
 
 @router.get("/users/me/journal", response_model=JournalList)
 async def list_journal(
+    conversation_id: str | None = None,
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
 ) -> JournalList:
+    """All entries, or (``conversation_id``) the ones saved from one conversation."""
+    query = select(JournalEntry).where(JournalEntry.user_id == user_id)
+    if conversation_id is not None:
+        query = query.where(JournalEntry.conversation_id == conversation_id)
     async with session.begin():
         rows = await session.execute(
-            select(JournalEntry)
-            .where(JournalEntry.user_id == user_id)
-            .order_by(JournalEntry.created_at.desc())
-            .limit(200)
+            query.order_by(JournalEntry.created_at.desc()).limit(200)
         )
         return JournalList(entries=[_entry(row) for row in rows.scalars()])
 
@@ -113,10 +125,12 @@ async def list_journal(
 @router.post("/users/me/journal", response_model=JournalEntryResponse, status_code=201)
 async def save_journal_entry(
     payload: JournalEntryCreate,
+    response: Response,
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
 ) -> JournalEntryResponse:
-    """Keep what the user chose: the summary, or the summary and the conversation."""
+    """Keep what the user chose: the summary, or the summary and the conversation,
+    as a new entry or in place of an earlier one from the same conversation."""
     summary = (payload.summary or "").strip() or None
     if payload.kind == "summary" and not summary:
         raise HTTPException(status_code=422, detail="A summary is required.")
@@ -129,17 +143,61 @@ async def save_journal_entry(
                 f"{'You' if m['role'] == 'user' else 'Assistant'}: {m['content']}" for m in messages
             )
         fallback = "Reflection" if conversation.session_type == "journal" else "Conversation summary"
-        row = JournalEntry(
-            id=str(uuid4()),
-            user_id=user_id,
-            conversation_id=conversation.id,
-            kind=payload.kind,
-            title=((payload.title or "").strip() or conversation.title or fallback)[:200],
-            summary=summary,
-            transcript=transcript,
-            created_at=datetime.now(UTC),
-        )
-        session.add(row)
+        title = ((payload.title or "").strip() or conversation.title or fallback)[:200]
+        if payload.replaces_entry_id is not None:
+            row = await session.get(JournalEntry, payload.replaces_entry_id)
+            if row is None or row.user_id != user_id or row.conversation_id != conversation.id:
+                raise HTTPException(status_code=404, detail="Journal entry was not found.")
+            row.kind = payload.kind
+            row.title = title
+            row.summary = summary
+            row.transcript = transcript
+            # Shown as when it was saved, so the list puts it first again.
+            row.created_at = datetime.now(UTC)
+            response.status_code = 200
+        else:
+            row = JournalEntry(
+                id=str(uuid4()),
+                user_id=user_id,
+                conversation_id=conversation.id,
+                kind=payload.kind,
+                title=title,
+                summary=summary,
+                transcript=transcript,
+                created_at=datetime.now(UTC),
+            )
+            session.add(row)
+        await session.flush()
+        return _entry(row)
+
+
+@router.patch("/users/me/journal/{entry_id}", response_model=JournalEntryResponse)
+async def update_journal_entry(
+    entry_id: str,
+    payload: JournalEntryUpdate,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+) -> JournalEntryResponse:
+    """Rename a saved summary (to find it, or to keep it discreet) or rewrite
+    its text. Its date is unchanged."""
+    if payload.title is None and payload.summary is None:
+        raise HTTPException(status_code=422, detail="Nothing to change.")
+    title = payload.title.strip() if payload.title is not None else None
+    if title == "":
+        raise HTTPException(status_code=422, detail="A name is required.")
+    async with session.begin():
+        row = await session.get(JournalEntry, entry_id)
+        if row is None or row.user_id != user_id:
+            raise HTTPException(status_code=404, detail="Journal entry was not found.")
+        if payload.summary is not None:
+            summary = payload.summary.strip() or None
+            # An entry that kept the conversation is still something without
+            # a summary; a summary-only entry would be empty.
+            if summary is None and row.kind == "summary":
+                raise HTTPException(status_code=422, detail="A summary is required.")
+            row.summary = summary
+        if title is not None:
+            row.title = title
         await session.flush()
         return _entry(row)
 

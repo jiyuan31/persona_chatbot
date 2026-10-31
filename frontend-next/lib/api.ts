@@ -172,13 +172,21 @@ export const api = {
   journalSummary: (conversationId: string) =>
     request<JournalSummary>(`/conversations/${enc(conversationId)}/journal-summary`, { method: "POST" }),
   journal: () => request<{ entries: JournalEntry[] }>("/users/me/journal"),
+  /** Summaries already saved from one conversation, newest first. */
+  journalFor: (conversationId: string) =>
+    request<{ entries: JournalEntry[] }>(`/users/me/journal?conversation_id=${enc(conversationId)}`),
   communityGroups: () => request<CommunityGroupList>("/community/groups"),
   saveJournalEntry: (entry: {
     conversation_id: string;
     kind: "summary" | "entry";
     title?: string;
     summary?: string | null;
+    /** Replace this earlier save of the same conversation instead of adding one. */
+    replaces_entry_id?: string;
   }) => request<JournalEntry>("/users/me/journal", { method: "POST", body: JSON.stringify(entry) }),
+  /** Change a saved summary's name and text (the saved conversation is never edited). */
+  updateJournalEntry: (id: string, changes: { title: string; summary: string }) =>
+    request<JournalEntry>(`/users/me/journal/${enc(id)}`, { method: "PATCH", body: JSON.stringify(changes) }),
   deleteJournalEntry: (id: string) => request<void>(`/users/me/journal/${enc(id)}`, { method: "DELETE" }),
   authConfig: () => request<AuthConfig>("/auth/config"),
   me: () => request<{ user: SessionUser }>("/auth/me"),

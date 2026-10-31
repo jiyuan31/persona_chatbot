@@ -205,6 +205,37 @@ reflections, the interface calls it **Saved summaries** at
 `/chat/summaries` (`/chat/journal` redirects there); the code, the API
 (`/users/me/journal`) and the table keep the name "journal".
 
+**Summarizing again.** When a conversation already has a saved summary, the
+pop-up says when it was saved and asks whether to *Replace it with this one*
+(the default) or *Keep it, and save this as a new one*. It finds earlier
+saves with `GET /users/me/journal?conversation_id=…`. Replacing sends
+`replaces_entry_id`, which must be the user's own entry from the same
+conversation (otherwise 404); that entry is updated in place (200, dated
+with the new save time) instead of a new one being added (201). An entry
+whose conversation was deleted is never offered for replacing.
+
+**Naming summaries.** The pop-up has a *Name* field, filled with the
+summarizer's suggested title, or with the earlier entry's name when
+replacing it (so a name the user chose is not lost); it follows the
+Replace/Keep choice until the user types their own. An empty name gets the
+default ("Conversation summary" or "Reflection"). A user can pick a
+discreet name, since titles are visible on screen.
+
+**Rewriting summaries.** In the pop-up, *Get a new summary* has the
+assistant write a fresh version of the summary text (a typed name and the
+Replace/Keep choice stay; if the user had changed the text, a note says this
+replaces their changes).
+
+**Editing saved summaries.** On Saved summaries, *Edit* opens the name and
+the summary text together, saved with one `PATCH /users/me/journal/{id}`
+(`title` and/or `summary`): the user's own entries only (otherwise 404); the
+name 1–200 characters after trimming, the summary up to 4,000; the entry's
+date is unchanged. An empty name is refused (422), and so is an empty
+summary on a summary-only entry; an entry that kept the conversation may be
+left without one. The saved conversation is never editable: it is the
+record of what was said. The new text is what *Continue from this summary*
+uses.
+
 **Continuing from a saved summary.** *Continue from this summary* on Saved
 summaries opens `/chat/new?from=<entry id>`, and the new conversation is
 created with `context_entry_id`. Only the user's own entries that have a

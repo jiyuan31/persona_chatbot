@@ -4,13 +4,37 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { formatDay } from "@/lib/dates";
 import { keys } from "@/lib/queryKeys";
+import type { JournalEntry } from "@/lib/types";
+
+/**
+ * `earlier`: the latest summary already saved from this conversation, if any;
+ * `replace`: the user's choice to save over it rather than keep both.
+ * `title` is the name the user will save it under: the suggested one, or the
+ * earlier entry's when replacing it, until they type their own (`named`).
+ */
+type Draft = {
+  title: string;
+  suggested: string;
+  named: boolean;
+  summary: string;
+  /** The user changed the summary text (writing it again would replace that). */
+  edited: boolean;
+  earlier: JournalEntry | null;
+  replace: boolean;
+};
+
+const defaultName = (d: Pick<Draft, "suggested" | "earlier">, replace: boolean) =>
+  (replace && d.earlier?.title) || d.suggested;
 
 type State =
   | { step: "idle" }
   | { step: "loading" }
-  | { step: "ready"; title: string; summary: string; error?: string }
-  | { step: "saving"; title: string; summary: string }
+  | ({ step: "ready"; error?: string } & Draft)
+  | ({ step: "saving" } & Draft)
+  // A new version is being written; the current one stays on screen.
+  | ({ step: "rewriting" } & Draft)
   | { step: "done"; message: string; saved: boolean }
   | { step: "error"; message: string };
 
@@ -46,11 +70,47 @@ export function JournalSummaryCard({
     const mine = ++attempt.current;
     setState({ step: "loading" });
     try {
-      const result = await api.journalSummary(conversationId);
-      if (mine === attempt.current) setState({ step: "ready", title: result.title, summary: result.summary });
+      const [result, saved] = await Promise.all([
+        api.journalSummary(conversationId),
+        // Not knowing about an earlier save only means it is not offered for replacing.
+        api.journalFor(conversationId).catch(() => ({ entries: [] })),
+      ]);
+      const earlier = saved.entries[0] ?? null;
+      if (mine === attempt.current) {
+        const replace = earlier !== null;
+        setState({
+          step: "ready",
+          title: defaultName({ suggested: result.title, earlier }, replace),
+          suggested: result.title,
+          named: false,
+          summary: result.summary,
+          edited: false,
+          earlier,
+          replace,
+        });
+      }
     } catch (err) {
       if (mine === attempt.current) {
         setState({ step: "error", message: (err as ApiError).message || "A summary could not be made. Please try again." });
+      }
+    }
+  };
+
+  // "Get a new summary": the assistant writes a fresh version of the text. A name the user
+  // typed and their Replace/Keep choice stay as they are.
+  const rewrite = async () => {
+    if (state.step !== "ready") return;
+    const { step: _step, error: _error, ...draft } = state;
+    const mine = ++attempt.current;
+    setState({ step: "rewriting", ...draft });
+    try {
+      const result = await api.journalSummary(conversationId);
+      if (mine !== attempt.current) return;
+      const next = { ...draft, suggested: result.title, summary: result.summary, edited: false };
+      setState({ step: "ready", ...next, title: draft.named ? draft.title : defaultName(next, draft.replace) });
+    } catch {
+      if (mine === attempt.current) {
+        setState({ step: "ready", ...draft, error: "A new summary could not be made. Your summary is unchanged." });
       }
     }
   };
@@ -62,23 +122,35 @@ export function JournalSummaryCard({
 
   const save = async (kind: "summary" | "entry") => {
     if (state.step !== "ready") return;
-    const { title, summary } = state;
-    setState({ step: "saving", title, summary });
+    const { step: _step, error: _error, ...draft } = state;
+    const replacing = draft.replace && draft.earlier !== null;
+    setState({ step: "saving", ...draft });
     try {
-      await api.saveJournalEntry({ conversation_id: conversationId, kind, title, summary: summary.trim() || null });
+      await api.saveJournalEntry({
+        conversation_id: conversationId,
+        kind,
+        title: draft.title.trim(),
+        summary: draft.summary.trim() || null,
+        ...(replacing ? { replaces_entry_id: draft.earlier!.id } : {}),
+      });
       qc.invalidateQueries({ queryKey: keys.journal });
       setState({
         step: "done",
         saved: true,
-        message: kind === "summary" ? "The summary was saved." : "The summary and the conversation were saved.",
+        message: replacing
+          ? "Your saved summary was updated."
+          : kind === "summary"
+            ? "The summary was saved."
+            : "The summary and the conversation were saved.",
       });
     } catch {
-      setState({ step: "ready", title, summary, error: "We could not save it. Please try again." });
+      setState({ step: "ready", ...draft, error: "We could not save it. Please try again." });
     }
   };
 
-  const open = state.step === "loading" || state.step === "ready" || state.step === "saving";
-  const busy = state.step === "saving";
+  const open =
+    state.step === "loading" || state.step === "ready" || state.step === "saving" || state.step === "rewriting";
+  const busy = state.step === "saving" || state.step === "rewriting";
 
   // The confirmation appears under the buttons, often just below the visible
   // part of the conversation: bring it into view.
@@ -123,12 +195,12 @@ export function JournalSummaryCard({
       <SummaryDialog
         open={open}
         // Esc or the close button: nothing is saved, and the button is offered again.
-        onDismiss={() => !busy && dismiss()}
+        onDismiss={() => state.step !== "saving" && dismiss()}
       >
         <h3 id="journal-summary-title">Your private summary</h3>
         {state.step === "loading" ? (
           <p role="status">Writing a private summary…</p>
-        ) : state.step === "ready" || state.step === "saving" ? (
+        ) : state.step === "ready" || state.step === "saving" || state.step === "rewriting" ? (
           <>
             <p className="hint">
               Only you can see this, and it is not saved unless you choose to. You can change the words first.
@@ -136,7 +208,23 @@ export function JournalSummaryCard({
                 ? " Saving keeps a copy in Saved summaries even after this private session ends."
                 : " A saved summary stays in Saved summaries even if you delete this conversation."}
             </p>
-            <label htmlFor="journal-summary-text" className="sr-only">
+            <label htmlFor="journal-summary-name" className="summary-field-label">
+              Name
+            </label>
+            <input
+              id="journal-summary-name"
+              className="text-input summary-name"
+              value={state.title}
+              maxLength={200}
+              disabled={busy}
+              autoFocus
+              aria-describedby="journal-summary-name-hint"
+              onChange={(e) => setState({ ...state, title: e.target.value, named: true })}
+            />
+            <p id="journal-summary-name-hint" className="hint">
+              How it is listed in Saved summaries. You can change it later.
+            </p>
+            <label htmlFor="journal-summary-text" className="summary-field-label">
               Summary
             </label>
             <textarea
@@ -145,9 +233,53 @@ export function JournalSummaryCard({
               maxLength={4000}
               value={state.summary}
               disabled={busy}
-              autoFocus
-              onChange={(e) => setState({ ...state, summary: e.target.value })}
+              onChange={(e) => setState({ ...state, summary: e.target.value, edited: true })}
             />
+            <div className="summary-rewrite">
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                aria-describedby={state.edited ? "journal-summary-rewrite-hint" : undefined}
+                onClick={rewrite}
+              >
+                {state.step === "rewriting" ? "Making a new summary…" : "Get a new summary"}
+              </button>
+              {state.edited && (
+                <span id="journal-summary-rewrite-hint" className="hint">
+                  A new summary replaces the changes you made.
+                </span>
+              )}
+            </div>
+            {state.earlier && (
+              <fieldset className="setup-step summary-replace" disabled={busy}>
+                <legend>You already saved a summary of this conversation on {formatDay(state.earlier.created_at)}.</legend>
+                <div className="choice-list">
+                  <label className="choice">
+                    <input
+                      type="radio"
+                      name="summary-replace"
+                      checked={state.replace}
+                      onChange={() =>
+                        setState({ ...state, replace: true, title: state.named ? state.title : defaultName(state, true) })
+                      }
+                    />
+                    <span className="choice-label">Replace it with this one</span>
+                  </label>
+                  <label className="choice">
+                    <input
+                      type="radio"
+                      name="summary-replace"
+                      checked={!state.replace}
+                      onChange={() =>
+                        setState({ ...state, replace: false, title: state.named ? state.title : defaultName(state, false) })
+                      }
+                    />
+                    <span className="choice-label">Keep it, and save this as a new one</span>
+                  </label>
+                </div>
+              </fieldset>
+            )}
             {state.step === "ready" && state.error && (
               <p className="field-error" role="alert">
                 {state.error}

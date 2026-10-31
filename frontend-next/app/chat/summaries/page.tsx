@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { formatWhen } from "@/lib/dates";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
@@ -39,6 +39,16 @@ export default function JournalPage() {
     } catch {
       setNotice("We could not delete that entry. Please try again.");
     }
+  };
+
+  const edit = async (entry: JournalEntry, changes: { title: string; summary: string }) => {
+    const saved = await api.updateJournalEntry(entry.id, changes);
+    qc.setQueryData<{ entries: JournalEntry[] }>(keys.journal, (d) =>
+      d
+        ? { entries: d.entries.map((e) => (e.id === entry.id ? { ...e, title: saved.title, summary: saved.summary } : e)) }
+        : d,
+    );
+    setAnnouncement("Changes saved.");
   };
 
   return (
@@ -105,7 +115,7 @@ export default function JournalPage() {
         {shown.length > 0 && (
           <ul className="memory-list">
             {shown.map((entry) => (
-              <JournalRow key={entry.id} entry={entry} onDelete={remove} />
+              <JournalRow key={entry.id} entry={entry} onEdit={edit} onDelete={remove} />
             ))}
           </ul>
         )}
@@ -115,11 +125,110 @@ export default function JournalPage() {
   );
 }
 
-function JournalRow({ entry, onDelete }: { entry: JournalEntry; onDelete: (e: JournalEntry) => void }) {
+function JournalRow({
+  entry,
+  onEdit,
+  onDelete,
+}: {
+  entry: JournalEntry;
+  onEdit: (e: JournalEntry, changes: { title: string; summary: string }) => Promise<void>;
+  onDelete: (e: JournalEntry) => void;
+}) {
   const [confirming, setConfirming] = useState(false);
+  const name = entry.title || "Reflection";
+
+  // Edit: the name and the summary text together. The saved conversation is
+  // never editable. An entry that also kept the conversation may be left
+  // without a summary; a summary-only entry may not.
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState("");
+  const [summary, setSummary] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const startEditing = () => {
+    setTitle(name);
+    setSummary(entry.summary ?? "");
+    setError(null);
+    setEditing(true);
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const changes = { title: title.trim(), summary: summary.trim() };
+    if (!changes.title) {
+      setError("Please enter a name.");
+      return;
+    }
+    if (!changes.summary && entry.kind === "summary") {
+      setError("Please write the summary, or delete this entry instead.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await onEdit(entry, changes);
+      setEditing(false);
+    } catch (err) {
+      setError((err as ApiError).message || "We could not save your changes. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <li className="memory-row journal-entry">
+        <form
+          className="summary-edit-form"
+          aria-label={`Edit: ${name}`}
+          onSubmit={save}
+          onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
+        >
+          <label htmlFor={`summary-name-${entry.id}`}>Name</label>
+          <input
+            id={`summary-name-${entry.id}`}
+            className="text-input"
+            value={title}
+            maxLength={200}
+            autoFocus
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <label htmlFor={`summary-text-${entry.id}`}>Summary</label>
+          <textarea
+            id={`summary-text-${entry.id}`}
+            className="text-input"
+            rows={6}
+            value={summary}
+            maxLength={4000}
+            onChange={(e) => setSummary(e.target.value)}
+          />
+          {error && (
+            <span className="field-error" role="alert">
+              {error}
+            </span>
+          )}
+          <div className="actions">
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+            <button type="button" className="btn" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+        {entry.transcript && (
+          <details>
+            <summary>Show the whole conversation</summary>
+            <div className="journal-transcript">{entry.transcript}</div>
+          </details>
+        )}
+      </li>
+    );
+  }
+
   return (
     <li className="memory-row journal-entry">
-      <h3>{entry.title || "Reflection"}</h3>
+      <h3>{name}</h3>
       <p className="row-when">{formatWhen(entry.created_at)}</p>
       {entry.summary && <p>{entry.summary}</p>}
       {entry.transcript && (
@@ -144,12 +253,15 @@ function JournalRow({ entry, onDelete }: { entry: JournalEntry; onDelete: (e: Jo
             <Link
               className="btn"
               href={`/chat/new?from=${encodeURIComponent(entry.id)}`}
-              aria-label={`Continue from this summary: ${entry.title || "Reflection"}`}
+              aria-label={`Continue from this summary: ${name}`}
             >
               Continue from this summary
             </Link>
           )}
-          <button className="btn" aria-label={`Delete: ${entry.title || "Reflection"}`} onClick={() => setConfirming(true)}>
+          <button className="btn" aria-label={`Edit: ${name}`} onClick={startEditing}>
+            Edit
+          </button>
+          <button className="btn" aria-label={`Delete: ${name}`} onClick={() => setConfirming(true)}>
             Delete
           </button>
         </div>
