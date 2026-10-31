@@ -187,6 +187,14 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
           </Link>
           <Link
             className="btn-link"
+            href="/chat/games"
+            {...prefetch("/chat/games")}
+            aria-current={pathname === "/chat/games" ? "page" : undefined}
+          >
+            Games
+          </Link>
+          <Link
+            className="btn-link"
             href="/chat/groups"
             {...prefetch("/chat/groups")}
             aria-current={pathname === "/chat/groups" ? "page" : undefined}

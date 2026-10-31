@@ -2,7 +2,7 @@ import asyncio
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,15 +21,18 @@ class SafetyEventRepository:
         self,
         *,
         user_id: str,
-        conversation_id: str,
+        conversation_id: str | None,
         assessment: SafetyAssessment,
         session: AsyncSession | None = None,
+        game_session_id: str | None = None,
     ) -> dict[str, Any]:
         if session is not None:
             try:
                 event = SafetyEvent(
                     user_id=user_id,
                     conversation_id=conversation_id,
+                    # A typed game answer: which game (the only link for Games-page games).
+                    game_session_id=UUID(game_session_id) if game_session_id else None,
                     level=assessment.level.value,
                     category=assessment.category.value,
                     source=assessment.source,
@@ -55,6 +58,7 @@ class SafetyEventRepository:
             "id": str(uuid4()),
             "user_id": user_id,
             "conversation_id": conversation_id,
+            "game_session_id": game_session_id,
             "level": assessment.level.value,
             "category": assessment.category.value,
             "source": assessment.source,

@@ -946,6 +946,86 @@ def test_game_api_pauses_on_safety_concern(monkeypatch):
     asyncio.run(run())
 
 
+def test_games_page_sessions_need_no_conversation(monkeypatch):
+    """Games started from the Games page belong to no conversation; a flagged
+    typed answer is still logged, linked to the game instead."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    from sqlalchemy import select
+
+    import backend.main as main
+    from backend.database.models import SafetyEvent
+    from backend.safety.repository import SafetyEventRepository
+
+    levels = iter([SafetyLevel.CAUTION, SafetyLevel.URGENT])
+
+    class ScriptedSafety:
+        async def check_user_input(self, *, text, use_classifier=True):
+            return SafetyAssessment(
+                level=next(levels),
+                category=SafetyCategory.OTHER,
+                source="test",
+                response_message="Support message.",
+            )
+
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        main.register_games()
+        monkeypatch.setattr(main, "game_safety_service", ScriptedSafety())
+        monkeypatch.setattr(main, "safety_event_repository", SafetyEventRepository())
+
+        async with sessions() as session:
+            # No conversation exists or is given.
+            started = await main.start_game(
+                game_id="memory_lane",
+                request=StartGameRequest(preferences={}),
+                user_id="games-page-user",
+                session=session,
+            )
+            assert started.status == "active"
+
+            reopened = await main.get_game_session(
+                session_id=started.session_id, user_id="games-page-user", session=session
+            )
+            assert reopened.view.progress_text == "Memory 1 of 3"
+
+            async def submit(text):
+                return await main.perform_game_action(
+                    session_id=started.session_id,
+                    request=GameActionRequest(action=GameAction(type="submit_text", text=text)),
+                    user_id="games-page-user",
+                    session=session,
+                )
+
+            caution = await submit("He passed away last year.")
+            assert caution.status == "active" and caution.safety_message == "Support message."
+            urgent = await submit("I feel very unwell.")
+            assert urgent.status == "paused"
+
+            async with session.begin():
+                events = (await session.execute(select(SafetyEvent))).scalars().all()
+            # Both flagged answers were saved, linked to the game, not a conversation.
+            assert [e.level for e in events] == ["caution", "urgent"]
+            assert all(e.conversation_id is None for e in events)
+            assert all(str(e.game_session_id) == started.session_id for e in events)
+
+            # A conversation that does not exist is still rejected.
+            with pytest.raises(HTTPException) as error:
+                await main.start_game(
+                    game_id="memory_lane",
+                    request=StartGameRequest(conversation_id="missing", preferences={}),
+                    user_id="games-page-user",
+                    session=session,
+                )
+            assert error.value.status_code == 404
+
+        await engine.dispose()
+
+    asyncio.run(run())
+
+
 def test_game_api_caution_continues_with_a_note(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     import backend.main as main
@@ -962,7 +1042,8 @@ def test_game_api_caution_continues_with_a_note(monkeypatch):
             )
 
     class RecordingEvents:
-        async def record(self, *, user_id, conversation_id, assessment, session):
+        async def record(self, *, user_id, conversation_id, assessment, session, game_session_id=None):
+            assert game_session_id  # every flagged game answer names its game
             recorded.append((conversation_id, assessment.level))
 
     async def run():

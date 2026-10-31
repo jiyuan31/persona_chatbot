@@ -991,19 +991,21 @@ async def start_game(
             session=session,
             user_id=user_id,
         )
-        conversation = await conversation_repository.get_owned(
-            session=session,
-            user_id=user_id,
-            conversation_id=request.conversation_id,
-        )
-        if conversation is None:
-            raise HTTPException(
-                status_code=404,
-                detail={
-                    "code": "CONVERSATION_NOT_FOUND",
-                    "message": "Conversation was not found.",
-                },
+        # No conversation_id: a game from the Games page, outside any chat.
+        if request.conversation_id is not None:
+            conversation = await conversation_repository.get_owned(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
             )
+            if conversation is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail={
+                        "code": "CONVERSATION_NOT_FOUND",
+                        "message": "Conversation was not found.",
+                    },
+                )
 
     record, view = await game_service.start_game(
         session=session,
@@ -1091,6 +1093,7 @@ async def perform_game_action(
                 await safety_event_repository.record(
                     user_id=user_id,
                     conversation_id=record["conversation_id"],
+                    game_session_id=record["id"],
                     assessment=safety,
                     session=session,
                 )
@@ -1117,6 +1120,7 @@ async def perform_game_action(
             await safety_event_repository.record(
                 user_id=user_id,
                 conversation_id=record["conversation_id"],
+                game_session_id=record["id"],
                 assessment=caution,
                 session=session,
             )

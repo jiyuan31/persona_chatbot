@@ -34,28 +34,10 @@ import { MessageBubble } from "./MessageBubble";
 import { MessageComposer } from "./MessageComposer";
 import { JournalSummaryCard } from "./JournalSummaryCard";
 import { PrivacyBanner, PrivacyChoice } from "./PrivacyMode";
-import { ReplyControls } from "./ReplyControls";
+import { PlayGameButton, ReplyControls } from "./ReplyControls";
 import { PurposeChoice } from "./SessionStart";
 
 const NEAR_BOTTOM_PX = 120;
-
-/** Decorative: the button's text names the action. Uses currentColor so it follows contrast settings. */
-function GameControllerIcon() {
-  return (
-    <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M7 6h10a5 5 0 0 1 4.9 4l1 5.2a2.6 2.6 0 0 1-4.5 2.2L16 15.5H8l-2.4 1.9a2.6 2.6 0 0 1-4.5-2.2l1-5.2A5 5 0 0 1 7 6Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path d="M8 9v4M6 11h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="15.5" cy="10" r="1.3" fill="currentColor" />
-      <circle cx="17.8" cy="12.6" r="1.3" fill="currentColor" />
-    </svg>
-  );
-}
 
 const GAME_COMMANDS = new Set(["games", "play a game", "play games"]);
 const RESUME_COMMANDS = new Set(["resume game", "continue game"]);
@@ -478,12 +460,8 @@ export function ChatPanel({
           </h2>
           {aboutLabel && <p className="about-label">{aboutLabel}</p>}
         </div>
-        {!game && !notFound && !choosing && (conversationId === null || data) && (
-          <button className="btn header-action" onClick={() => openGames()}>
-            <GameControllerIcon />
-            Play a game
-          </button>
-        )}
+        {/* Games are offered where people choose what to do next: the start
+            screen and the buttons under each reply, not in the page frame. */}
       </header>
 
       {mode && !notFound && (
@@ -559,6 +537,8 @@ export function ChatPanel({
                   setChosenFocus(chosen);
                   setChosenPurpose(type);
                 }}
+                // Games have their own page: no conversation is created for them.
+                onPlayGame={() => router.push("/chat/games")}
               />
             ) : (
               <PrivacyChoice onChoose={choose} recommended={chosenPurpose === "journal" ? "ephemeral" : "saved"} />
@@ -633,15 +613,19 @@ export function ChatPanel({
             />
           )}
 
+          {/* Second row, things to do besides answering: keep a summary, or take a break with a game. */}
           {conversationId !== null && !game && data?.messages.some((m) => m.role === "assistant" && !m.metadata?.greeting) && (
-            <JournalSummaryCard
-              key={conversationId}
-              conversationId={conversationId}
-              isPrivate={isPrivate}
-              reflection={sessionType === "journal"}
-              canSummarize={!sending}
-              afterPause={sessionType === "journal" && justPaused}
-            />
+            <div className="reply-extras">
+              <JournalSummaryCard
+                key={conversationId}
+                conversationId={conversationId}
+                isPrivate={isPrivate}
+                reflection={sessionType === "journal"}
+                canSummarize={!sending}
+                afterPause={sessionType === "journal" && justPaused}
+              />
+              {showReplyControls && <PlayGameButton disabled={sending} onClick={() => openGames()} />}
+            </div>
           )}
 
           {sending && !streamingReply && (

@@ -99,7 +99,7 @@ class GameAction(BaseModel):
 class GameSession(BaseModel):
     id: str
     user_id: str
-    conversation_id: str
+    conversation_id: str | None  # None: started from the Games page
     game_id: str
     game_version: int
     status: GameStatus
@@ -109,7 +109,8 @@ class GameSession(BaseModel):
 
 
 class StartGameRequest(BaseModel):
-    conversation_id: str = Field(min_length=1, max_length=100)
+    # Omitted (None) for a game started from the Games page.
+    conversation_id: str | None = Field(default=None, min_length=1, max_length=100)
     preferences: dict[str, Any] = Field(default_factory=dict)
 
 

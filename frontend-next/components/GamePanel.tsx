@@ -5,14 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import { Celebration } from "./Celebration";
 import { setActiveGame } from "@/lib/activeGame";
 import { api, ApiError } from "@/lib/api";
+import { pageQueries } from "@/lib/pageQueries";
 import { mediaUrl } from "@/lib/media";
 import type { GameAction, GameDefinition, GameLevel, GameOption, GameSession, GameView } from "@/lib/types";
 
 type Props = {
-  conversationId: string;
+  /** null on the Games page: the game belongs to no conversation. */
+  conversationId: string | null;
   /** Reopen this unfinished session instead of showing the menu. */
   resumeSessionId?: string | null;
   onClose: () => void;
+  /** The close button's words: "Back to chat" inside a conversation. */
+  closeLabel?: string;
 };
 
 const FINISHED = new Set(["completed", "cancelled"]);
@@ -22,7 +26,7 @@ const FINISHED = new Set(["completed", "cancelled"]);
  * them there). The backend owns all game rules; this only renders its views
  * and sends the user's actions.
  */
-export function GamePanel({ conversationId, resumeSessionId, onClose }: Props) {
+export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel = "Back to chat" }: Props) {
   const [session, setSession] = useState<GameSession | null>(null);
   const [resuming, setResuming] = useState(Boolean(resumeSessionId));
   const [busy, setBusy] = useState(false);
@@ -30,7 +34,7 @@ export function GamePanel({ conversationId, resumeSessionId, onClose }: Props) {
   const [safety, setSafety] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  const games = useQuery({ queryKey: ["games"], queryFn: api.games, staleTime: 10 * 60_000 });
+  const games = useQuery(pageQueries.games);
 
   useEffect(() => {
     if (!resumeSessionId) return;
@@ -113,7 +117,7 @@ export function GamePanel({ conversationId, resumeSessionId, onClose }: Props) {
           {session ? session.view.title ?? "Game" : "Choose a game"}
         </h3>
         <button className="btn" onClick={onClose}>
-          Back to chat
+          {closeLabel}
         </button>
       </div>
 
@@ -138,6 +142,7 @@ export function GamePanel({ conversationId, resumeSessionId, onClose }: Props) {
           onAction={act}
           onPlayAgain={backToMenu}
           onClose={onClose}
+          closeLabel={closeLabel}
         />
       ) : (
         <GameMenu games={games} busy={busy} onStart={start} />
@@ -224,6 +229,7 @@ function GameScreen({
   onAction,
   onPlayAgain,
   onClose,
+  closeLabel,
 }: {
   session: GameSession;
   /** A gentle safety note shown above the next question (CAUTION). */
@@ -232,6 +238,7 @@ function GameScreen({
   onAction: (a: GameAction) => void;
   onPlayAgain: () => void;
   onClose: () => void;
+  closeLabel: string;
 }) {
   const { view, status } = session;
   const finished = FINISHED.has(status) || view.type === "summary";
@@ -261,7 +268,7 @@ function GameScreen({
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Back to chat
+            {closeLabel}
           </button>
         </div>
       ) : status === "paused" ? (

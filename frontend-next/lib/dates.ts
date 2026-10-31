@@ -1,6 +1,13 @@
-const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-const dayMonth = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long" });
-const dayMonthYear = new Intl.DateTimeFormat(undefined, {
+/**
+ * The interface is in English, so dates are too, whatever language the
+ * browser is set to (a Chinese-language browser showed "10月27日" next to
+ * English labels). Day-first, 12-hour clock: "27 October", "10:30 am".
+ */
+export const APP_LOCALE = "en-GB";
+
+const time = new Intl.DateTimeFormat(APP_LOCALE, { hour: "numeric", minute: "2-digit", hour12: true });
+const dayMonth = new Intl.DateTimeFormat(APP_LOCALE, { day: "numeric", month: "long" });
+const dayMonthYear = new Intl.DateTimeFormat(APP_LOCALE, {
   day: "numeric",
   month: "long",
   year: "numeric",
@@ -18,7 +25,7 @@ export function parseUtc(iso: string): Date {
   return new Date(/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
 }
 
-/** "Today, 10:30 AM" · "Yesterday" · "3 October" · "3 October 2025". */
+/** "Today, 10:30 am" · "Yesterday" · "3 October" · "3 October 2025". */
 export function formatWhen(iso: string | null | undefined, now = new Date()): string {
   if (!iso) return "";
   const d = parseUtc(iso);
