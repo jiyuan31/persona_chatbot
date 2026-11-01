@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { Switch } from "@/components/Switch";
@@ -11,6 +10,7 @@ import { splitMemoriesBySubject } from "@/lib/memories";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate, MemoryList, MemorySubject } from "@/lib/types";
+import { BackLink } from "@/components/BackLink";
 
 /** What a user can add by hand (mirrors ADDABLE_MEMORY_TYPES in the backend). */
 const ADD_TYPES = [
@@ -38,7 +38,8 @@ export default function MemoriesPage() {
   useEffect(() => heading.current?.focus(), []);
 
   useEffect(() => {
-    if (confirmingDeleteAll) dialog.current?.showModal();
+    // Not when already open: older Chrome throws on a second showModal().
+    if (confirmingDeleteAll && !dialog.current?.open) dialog.current?.showModal();
     else dialog.current?.close();
   }, [confirmingDeleteAll]);
 
@@ -123,9 +124,7 @@ export default function MemoriesPage() {
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           Memories
         </h2>

@@ -18,6 +18,18 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const pathname = usePathname();
   const [refreshed, setRefreshed] = useState(false);
   const main = useRef<HTMLElement>(null);
+  // Phones show the list or the page, not both (layout.css). On the list,
+  // the reminder card is drawn at the top of the list instead of in the
+  // hidden page.
+  const [listSlot, setListSlot] = useState<HTMLDivElement | null>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 768px)");
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   const gate = useQuery({
     queryKey: keys.onboarding,
@@ -57,15 +69,16 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
 
   return (
     <div className="shell" data-has-selection={hasSelection ? "true" : "false"}>
-      <ConversationSidebar selectedId={params.conversationId} />
+      <ConversationSidebar selectedId={params.conversationId} reminderSlot={setListSlot} />
       <main id="main" className="panel" tabIndex={-1} ref={main}>
         {refreshed && (
           <p className="notice" role="status">
             Your session expired and has been refreshed.
           </p>
         )}
-        {/* On every page, so a reminder shows wherever the user is. */}
-        <DueReminders />
+        {/* On every page, so a reminder shows wherever the user is. One
+            instance, so it is announced once even when it moves. */}
+        <DueReminders showIn={narrow && !hasSelection ? listSlot : null} />
         {children}
         <ScrollButtons container={main} />
       </main>

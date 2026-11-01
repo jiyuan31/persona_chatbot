@@ -1,12 +1,12 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { api } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
 import type { LoginPollStatus } from "@/lib/types";
+import { BackLink } from "@/components/BackLink";
 
 const POLL_MS = 2_000;
 // The backend expires a sign-in after 10 minutes.
@@ -143,9 +143,7 @@ export default function AccountPage() {
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           Account
         </h2>

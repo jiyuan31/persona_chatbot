@@ -10,6 +10,7 @@ import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import { foundMessage, matchingSummaries } from "@/lib/search";
 import type { JournalEntry } from "@/lib/types";
+import { BackLink } from "@/components/BackLink";
 
 /** Reflections and conversation summaries the user chose to keep. Nothing appears here automatically. */
 export default function JournalPage() {
@@ -54,9 +55,7 @@ export default function JournalPage() {
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           Saved summaries
         </h2>

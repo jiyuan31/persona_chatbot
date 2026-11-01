@@ -11,6 +11,7 @@ import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import { profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import type { AccessibilitySchema, AccessibilityValues, PersonaFieldValue } from "@/lib/types";
+import { BackLink } from "@/components/BackLink";
 
 const SAMPLE = {
   "en-US": "Hello. This is how your replies will sound.",
@@ -30,9 +31,7 @@ export default function TextAndVoicePage() {
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           Text and voice
         </h2>

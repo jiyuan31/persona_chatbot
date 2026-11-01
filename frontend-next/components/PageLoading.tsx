@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { BackLink } from "./BackLink";
 
 /**
  * Shown by a route's loading.tsx while Next.js fetches the page, so a click
@@ -9,9 +9,7 @@ export function PageLoading({ title, message = "Loading…" }: { title: string; 
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <h2>{title}</h2>
       </header>
       <div className="messages" aria-busy="true">

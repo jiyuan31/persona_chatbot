@@ -38,6 +38,7 @@ import { JournalSummaryCard } from "./JournalSummaryCard";
 import { PrivacyBanner, PrivacyChoice } from "./PrivacyMode";
 import { PlayGameButton, ReplyControls } from "./ReplyControls";
 import { PurposeChoice } from "./SessionStart";
+import { BackLink } from "./BackLink";
 
 const NEAR_BOTTOM_PX = 120;
 
@@ -486,9 +487,7 @@ export function ChatPanel({
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <div className="panel-title">
           <h2 ref={heading} tabIndex={-1}>
             {title}

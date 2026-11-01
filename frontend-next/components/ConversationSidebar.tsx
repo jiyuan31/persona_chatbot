@@ -34,7 +34,14 @@ const MENU: { href: string; label: string; icon: MenuIconName }[] = [
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DELAY_MS = 300;
 
-export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
+export function ConversationSidebar({
+  selectedId,
+  reminderSlot,
+}: {
+  selectedId?: string;
+  /** Where the due-reminder card is drawn on a phone's list (app/chat/layout.tsx). */
+  reminderSlot?: (el: HTMLDivElement | null) => void;
+}) {
   const qc = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
@@ -57,7 +64,8 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
   const groups = groupByDate(rows, (c) => c.last_message_at ?? c.updated_at);
 
   useEffect(() => {
-    if (pendingDelete) dialog.current?.showModal();
+    // Not when already open: older Chrome throws on a second showModal().
+    if (pendingDelete && !dialog.current?.open) dialog.current?.showModal();
     else dialog.current?.close();
   }, [pendingDelete]);
 
@@ -105,6 +113,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
 
   return (
     <nav className="sidebar" aria-label="Conversations">
+      {reminderSlot && <div ref={reminderSlot} />}
       <div className="sidebar-header">
         <h1>Conversations</h1>
         <Link className="btn btn-primary" href="/chat/new" style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
@@ -118,7 +127,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
         </p>
       )}
 
-      {list.isPending && <p className="notice">Loading conversations…</p>}
+      {list.isPending && <p className="sidebar-note">Loading conversations…</p>}
       {list.isError && (
         <p className="notice error" role="alert">
           We could not load your conversations.{" "}
@@ -149,7 +158,7 @@ export function ConversationSidebar({ selectedId }: { selectedId?: string }) {
       </div>
 
       {list.isSuccess && rows.length === 0 && (
-        <p className="notice" role="status">
+        <p className="sidebar-note" role="status">
           {search ? `No conversations with “${search}”.` : "No conversations yet. Start a new one!"}
         </p>
       )}

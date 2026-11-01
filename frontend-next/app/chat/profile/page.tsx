@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { focusCountryQuestion, PlaceConfirm, placeMismatchMessage } from "@/components/PlaceConfirm";
@@ -12,6 +11,7 @@ import { checkProfileValues, initialProfileValues, profileValuesToSave } from "@
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { ProfileFieldValue, ProfileSchema, UserProfile } from "@/lib/types";
+import { BackLink } from "@/components/BackLink";
 
 /** "About you": who the support is for, language, country and so on (/users/me/profile). */
 export default function ProfilePage() {
@@ -24,9 +24,7 @@ export default function ProfilePage() {
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           About you
         </h2>
@@ -71,7 +69,8 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
   const [placeQuestion, setPlaceQuestion] = useState<string | null>(null);
 
   useEffect(() => {
-    if (careMemoryCount > 0) forgetDialog.current?.showModal();
+    // Not when already open: older Chrome throws on a second showModal().
+    if (careMemoryCount > 0 && !forgetDialog.current?.open) forgetDialog.current?.showModal();
     else forgetDialog.current?.close();
   }, [careMemoryCount]);
 

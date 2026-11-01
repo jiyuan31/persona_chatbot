@@ -10,10 +10,19 @@ body {
   height: 100%;
 }
 
+/* Curly quotes and apostrophes from a Latin font. On a phone set to Chinese,
+   system-ui is a Chinese font whose ’ is full width: "I’ ll", "don’ t". */
+@font-face {
+  font-family: "Latin Quotes";
+  src: local("Roboto"), local("Roboto-Regular"), local("Noto Sans"), local("NotoSans-Regular"),
+    local("Segoe UI"), local("Helvetica Neue"), local("Arial"), local("ArialMT");
+  unicode-range: U+2018-201F;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Latin Quotes", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: var(--font-body);
   line-height: 1.5;
 }
@@ -150,6 +159,12 @@ a.btn-primary {
   margin: 0;
   padding: 0 12px 12px;
 }
+/* "No conversations yet", "Loading…": plain text, not a box that looks
+   like a button. Errors keep the .notice box. */
+.sidebar-note {
+  margin: 4px 16px 12px;
+  color: var(--text-muted);
+}
 .conversation-group {
   margin: 0;
   padding: 0;
@@ -165,23 +180,32 @@ a.btn-primary {
 .conversation-list section:first-child .conversation-group-heading {
   margin-top: 0;
 }
-/* The other pages: two equal columns of icon + label boxes, the same in the
-   sidebar and on a phone (both about 330px wide). */
+/* The other pages: a 3 x 3 grid of tiles, icon above label, like a phone's
+   home screen, the same in the sidebar and on a phone (both about 330px
+   wide). Tiles in a row are as tall as each other; a row whose labels fit
+   on one line stays short rather than matching the row with "Text and
+   voice". */
 .sidebar-footer {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   padding: 10px 12px;
   border-top: var(--border-width) solid var(--border);
 }
 .sidebar-footer .menu-link {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
   min-height: 44px;
-  padding: 4px 8px;
+  padding: 4px;
+  text-align: center;
+  /* Last resort on a phone with a wide font: "Remind-ers" rather than
+     letters spilling out of the tile. */
+  hyphens: auto;
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -192,6 +216,47 @@ a.btn-primary {
 }
 .sidebar-footer .menu-link .btn-icon {
   color: var(--accent);
+}
+/* Extra-large text: a third of the sidebar is too narrow for "Reminders"
+   at 21px, so two columns with the icon beside the label; an odd last
+   tile ("Account") takes the whole row rather than sitting alone. */
+:root[data-font-size="extra_large"] .sidebar-footer {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:root[data-font-size="extra_large"] .sidebar-footer .menu-link {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 8px;
+  text-align: left;
+}
+:root[data-font-size="extra_large"] .sidebar-footer .menu-link:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+/* Narrow phones (360px) with a wide font: large text needs two columns
+   too (icon beside label, as extra-large above), and extra-large labels
+   go back under the icon to get the tile's whole width. */
+@media (max-width: 380px) {
+  :root[data-font-size="large"] .sidebar-footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :root[data-font-size="large"] .sidebar-footer .menu-link {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 4px 8px;
+    text-align: left;
+  }
+  :root[data-font-size="large"] .sidebar-footer .menu-link:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  :root[data-font-size="extra_large"] .sidebar-footer .menu-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px;
+    text-align: center;
+  }
 }
 .sidebar-footer [aria-current="page"] {
   border-color: var(--accent);
@@ -1907,6 +1972,18 @@ dialog.summary-dialog .actions {
     display: inline-flex;
     align-items: center;
   }
+  /* Beside the back button there is little room at large text: wrap the
+     title between words rather than cutting it to "Remind…". */
+  .panel-header {
+    padding: 10px 14px;
+  }
+  .back-link {
+    flex-shrink: 0;
+    padding: 0 12px;
+  }
+  .panel-header h2 {
+    white-space: normal;
+  }
   .messages {
     padding: 14px;
   }
@@ -2058,18 +2135,41 @@ dialog.summary-dialog .actions {
 .reminder-card-notes {
   margin: 0 0 10px;
 }
-.reminder-card-actions,
 .reminder-time-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
+/* Equal-width buttons: one row in a wide panel, two columns on a phone. */
+.reminder-card-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 10px;
+}
 .reminder-card-actions .btn {
-  min-width: 8rem;
-  display: inline-grid;
+  display: grid;
   place-items: center;
+  text-align: center;
   text-decoration: none;
+}
+@media (max-width: 480px) {
+  .reminder-card {
+    padding: 12px 14px;
+  }
+  .reminder-card-title {
+    font-size: calc(var(--font-body) * 1.2);
+  }
+  .reminder-card-actions {
+    grid-auto-rows: 1fr;
+    gap: 8px;
+  }
+  .reminder-card-actions .btn {
+    min-height: 44px;
+    padding: 4px 8px;
+    font-size: var(--font-small);
+    line-height: 1.2;
+  }
 }
 .reminder-proposal {
   margin-top: 10px;

@@ -25,7 +25,8 @@ export function PlaceConfirm({ message, busy, onKeep, onFix }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    if (message) dialog.current?.showModal();
+    // Not when already open: older Chrome throws on a second showModal().
+    if (message && !dialog.current?.open) dialog.current?.showModal();
     else dialog.current?.close();
   }, [message]);
 

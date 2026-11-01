@@ -20,11 +20,15 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
 /** 0 = Monday, as in the backend. */
 export const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** "08:00" → "8:00 AM" in the user's locale. */
+// The app's own language, not the phone's: a phone set to Chinese otherwise
+// shows "下午2:14" inside English sentences ("Every day at 下午2:14").
+const APP_LOCALE = "en";
+
+/** "08:00" → "8:00 AM". */
 export function formatTimeOfDay(timeOfDay: string): string {
   const [hours, minutes] = timeOfDay.split(":").map(Number);
   const d = new Date(2000, 0, 1, hours, minutes);
-  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return d.toLocaleTimeString(APP_LOCALE, { hour: "numeric", minute: "2-digit" });
 }
 
 /** "Every day at 8:00 AM", "Mondays and Thursdays at 2:30 PM", "On Thu, Nov 5 at 9:00 AM". */
@@ -42,7 +46,7 @@ export function describeSchedule(r: {
     return `${joined} ${at}`;
   }
   const [y, m, d] = r.start_date.split("-").map(Number);
-  const day = new Date(y, m - 1, d).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const day = new Date(y, m - 1, d).toLocaleDateString(APP_LOCALE, { weekday: "short", month: "short", day: "numeric" });
   return `On ${day} ${at}`;
 }
 

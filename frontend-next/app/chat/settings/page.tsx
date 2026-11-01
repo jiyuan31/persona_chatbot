@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { checkPersonaValues, PersonaFields, personaValuesToSave } from "@/components/PersonaFields";
@@ -9,6 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { OnboardingStatus, PersonaFieldValue, PersonaSchema } from "@/lib/types";
+import { BackLink } from "@/components/BackLink";
 
 /** Change how the assistant talks, including how often it asks questions. */
 export default function AssistantSettingsPage() {
@@ -21,9 +21,7 @@ export default function AssistantSettingsPage() {
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           Assistant settings
         </h2>

@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAccessibilityValues } from "@/hooks/useAccessibility";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/queryKeys";
@@ -17,8 +18,12 @@ const SPEECH_RATES: Record<string, number> = { slow: 0.85, normal: 1, fast: 1.15
  * Skip. Polled every minute. Each reminder is announced (spoken, if spoken
  * replies are on; a browser notification, if the user opted in) once, and
  * once more for its single gentle follow-up; the server then stops.
+ *
+ * ``showIn``: draw the card there instead (the phone's conversation list,
+ * where the page it normally sits in is hidden). A portal, not a second
+ * instance, so the card keeps what it has already announced.
  */
-export function DueReminders() {
+export function DueReminders({ showIn = null }: { showIn?: HTMLElement | null }) {
   const qc = useQueryClient();
   const due = useQuery({
     queryKey: keys.dueReminders,
@@ -86,7 +91,7 @@ export function DueReminders() {
   };
 
   const headingId = `reminder-${current.delivery_id}`;
-  return (
+  const card = (
     <section className="reminder-card" aria-labelledby={headingId}>
       <p className="reminder-card-label">
         {current.follow_up ? "Just checking in" : "Reminder"} · {formatTimeOfDay(current.time_of_day)}
@@ -100,7 +105,7 @@ export function DueReminders() {
           Done
         </button>
         <button className="btn" disabled={busy} onClick={() => answer("snooze")}>
-          Snooze 10 min
+          Snooze 10&nbsp;min
         </button>
         <button className="btn" disabled={busy} onClick={() => answer("skip")}>
           Skip
@@ -119,4 +124,5 @@ export function DueReminders() {
       <LiveAnnouncer message={status || reminderAnnouncement(current.title, current.follow_up)} />
     </section>
   );
+  return showIn ? createPortal(card, showIn) : card;
 }

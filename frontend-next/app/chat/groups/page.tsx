@@ -19,6 +19,7 @@ import {
 } from "@/lib/groups";
 import { pageQueries } from "@/lib/pageQueries";
 import type { CommunityGroup } from "@/lib/types";
+import { BackLink } from "@/components/BackLink";
 
 /** Real groups run by other organizations, checked by a person (backend/community). Nothing is shared with them. */
 export default function GroupsPage() {
@@ -45,9 +46,7 @@ export default function GroupsPage() {
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           Find a group
         </h2>

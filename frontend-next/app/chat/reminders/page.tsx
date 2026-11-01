@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { Switch } from "@/components/Switch";
@@ -17,6 +16,7 @@ import {
   setNotificationsWanted,
 } from "@/lib/reminders";
 import type { Reminder, ReminderInput, ReminderKind, ReminderRepeat } from "@/lib/types";
+import { BackLink } from "@/components/BackLink";
 
 const CHECK_IN_TITLE = "Daily check-in";
 
@@ -52,9 +52,7 @@ export default function RemindersPage() {
   return (
     <>
       <header className="panel-header">
-        <Link className="btn back-link" href="/chat">
-          ← Conversations
-        </Link>
+        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           Reminders
         </h2>
@@ -356,7 +354,9 @@ function ReminderForm({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    dialog.current?.showModal();
+    // Not when already open: the effect runs twice in development, and
+    // older Chrome (Android) throws on a second showModal(), crashing the page.
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
 
   const submit = async (e: React.FormEvent) => {
