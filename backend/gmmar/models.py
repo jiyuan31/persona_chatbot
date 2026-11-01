@@ -105,6 +105,12 @@ class TurnAnalysis(BaseModel):
     feels_lonely: bool = False
     asks_about_groups: bool = False
 
+    # The message states something lasting about the user (or the person
+    # they care for) that may be worth remembering. False skips the
+    # after-reply memory extraction call; True by default, so a missing
+    # field or a failed analysis still runs it (main.py).
+    states_lasting_fact: bool = True
+
     concise_reason: str = Field(
         description=(
             "A short explanation for backend logs. "

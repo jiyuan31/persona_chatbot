@@ -47,7 +47,10 @@ never retrieved.
 
 An offer is shown only in the conversation it came from. Reply buttons
 (*Keep talking*, *Give advice*, *Pause here*) say nothing new about
-the user, so they are not sent to memory extraction. A candidate whose value
+the user, so they are not sent to memory extraction, and their label skips
+the AI safety classifier (the keyword rules still run). The turn analysis
+also says whether a message states anything lasting (`states_lasting_fact`);
+when it does not, the extraction call is skipped. A candidate whose value
 matches a memory already kept or offered, under any key, is not offered again.
 
 **What is worth remembering.** The extractor proposes a fact only if it would

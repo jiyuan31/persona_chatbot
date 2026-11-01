@@ -120,6 +120,20 @@ Connection with other people:
   classes, senior centres, befriending or ways to meet or talk with other
   people, e.g. "are there any groups I could join?", "how do people my age
   make friends?". It is false for asking about one particular person.
+
+Memory:
+- Set states_lasting_fact to true when the message states something about
+  the user (or the person they care for) that would still matter in a
+  later conversation: a preference, routine, interest, goal, need,
+  boundary, background fact, a correction of something said before, or
+  a plan for the coming days or weeks, e.g. "I'm a retired teacher",
+  "I prefer short answers", "I don't like talking about my late husband",
+  "Mom gets restless in the afternoons", "I'm visiting my daughter until
+  Sunday", "I love gardening". It is false when the message only tells
+  how today went or what is happening right now, a one-off event, a
+  feeling, a question, a request, thanks or small talk, e.g. "I'm sitting
+  in the garden", "I watched a documentary last night", "I feel tired
+  today", "what should I eat?". When unsure, set it to true.
 """
 
 CAREGIVER_SUBJECT_INSTRUCTION = """
