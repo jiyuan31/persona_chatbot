@@ -2,7 +2,11 @@ import re
 
 from .models import PersonAtRisk, SafetyCategory, SafetyLevel
 from .resources import SafetyResources
-from .responses_zh import elsewhere_line_zh, safety_message_zh
+from .responses_zh import (
+    elsewhere_line_zh,
+    possible_concern_response_zh,
+    safety_message_zh,
+)
 
 
 # Values of the profile's "language" field.
@@ -93,6 +97,33 @@ def build_safety_response(
         pronoun=pronoun,
         user_can_act=user_can_act,
     )
+    return message + elsewhere_line(resources, message, language)
+
+
+def possible_concern_response(
+    resources: SafetyResources,
+    language: str = ENGLISH,
+) -> str:
+    """The reply when the turn analysis suspects a concern the safety check did not raise.
+
+    Like the safety check's own messages, it names the region's emergency
+    number when there is one.
+    """
+    if language == MANDARIN:
+        message = possible_concern_response_zh(resources)
+    else:
+        if resources.emergency_medical_number:
+            reach = (
+                f"call {resources.emergency_medical_label} at "
+                f"{resources.emergency_medical_number}, or tell someone you "
+                "trust nearby"
+            )
+        else:
+            reach = "contact your local emergency service or someone you trust nearby"
+        message = (
+            "This may need prompt attention from a qualified healthcare "
+            f"professional. If you may be in immediate danger, {reach}."
+        )
     return message + elsewhere_line(resources, message, language)
 
 

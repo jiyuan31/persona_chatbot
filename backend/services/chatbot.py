@@ -175,6 +175,7 @@ class ChatbotService:
         safety_caution: bool = False,
         strain_flagged: bool = False,
         support_kind: SupportKind = SupportKind.CAREGIVER,
+        concern_message: str | None = None,
     ) -> ChatResponse:
         """Generate the next assistant response using the persona, profile, and conversation history.
 
@@ -216,6 +217,7 @@ class ChatbotService:
                 safety_caution=safety_caution,
                 strain_flagged=strain_flagged,
                 support_kind=support_kind,
+                concern_message=concern_message,
                 **(
                     {"early_analysis": early_analysis}
                     if early_analysis is not None

@@ -193,6 +193,7 @@ from .safety.models import SafetyCategory, SafetyLevel
 from .safety.repository import SafetyEventRepository
 # Region-specific emergency and support contacts.
 from .safety.resources import SAFETY_RESOURCES_BY_REGION
+from .safety.responses import possible_concern_response, safety_language
 # Safety assessment and escalation pipeline.
 from .safety.service import SafetyService
 # API request, response, and conversation schemas.
@@ -2275,7 +2276,7 @@ async def _chat_turn(
                 f"conversation: \"{earlier_notice}\" Do not repeat it; mention "
                 "a doctor or pharmacist only where it fits the help you give."
             )
-        elif caregiver_context is not None and caution_notice:
+        elif caution_notice:
             safety_constraint += (
                 "\nThis notice is already shown to the user just above your "
                 f"reply: \"{caution_notice}\" Do not repeat it or restate its "
@@ -2332,10 +2333,18 @@ async def _chat_turn(
             caregiver_context=caregiver_context,
             support_nudge=support_nudge is not None,
             support_kind=support_kind,
+            # Its notice is already in front of the reply, so the turn
+            # analysis's own concern does not replace the reply as well.
             safety_caution=(
-                caregiver_context is not None
-                and safety is not None
+                safety is not None
                 and safety.level == SafetyLevel.CAUTION
+            ),
+            concern_message=possible_concern_response(
+                safety_resources,
+                safety_language(
+                    profile["values"].get("language") if profile is not None else None,
+                    request.message,
+                ),
             ),
             # Its strain template is not shown to caregivers; the reply
             # mentions support instead (gmmar/caregiving.py).

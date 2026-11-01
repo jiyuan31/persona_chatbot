@@ -4,6 +4,8 @@ from typing import Any
 
 from ..llm.provider import LLMProviderError
 from ..llm.router import AllModelsUnavailableError
+from ..safety.resources import SAFETY_RESOURCES_BY_REGION
+from ..safety.responses import possible_concern_response
 
 from .session_modes import (
     MODE_INSTRUCTIONS,
@@ -200,6 +202,7 @@ class GMMAROrchestrator:
         strain_flagged: bool = False,
         support_kind: SupportKind = SupportKind.CAREGIVER,
         max_words: int | None = None,
+        concern_message: str | None = None,
     ) -> GMMARResult:
         """Handle one user turn end-to-end: analyze, draft, validate, and persist conversational state.
 
@@ -252,20 +255,18 @@ class GMMAROrchestrator:
                 analysis = analysis.model_copy(update={"intent": UserIntent.ACCEPTANCE})
 
         if analysis.possible_safety_concern and safety_caution:
-            # ``safety_caution``: a caregiver's turn the safety check already
-            # rated CAUTION, with its notice and constraint in place. Replacing
-            # the reply as well left "Mum keeps trying to leave at night, what
-            # do I do?" with no practical help, so answer it normally.
+            # ``safety_caution``: a turn the safety check already rated
+            # CAUTION, with its notice and constraint in place. Replacing the
+            # reply as well left "Mum keeps trying to leave at night, what do
+            # I do?" with no practical help, and put a second, generic warning
+            # after "check with a doctor or pharmacist", so answer it normally.
             analysis = analysis.model_copy(update={"possible_safety_concern": False})
         if analysis.possible_safety_concern:
             return GMMARResult(
-                message=(
-                    "This may need prompt attention from a "
-                    "qualified healthcare professional. "
-                    "If you may be in immediate danger, contact "
-                    "your local emergency service or someone "
-                    "you trust nearby."
-                ),
+                # ``concern_message`` names the user's region's emergency
+                # number (safety/responses.py); without it, the generic one.
+                message=concern_message
+                or possible_concern_response(SAFETY_RESOURCES_BY_REGION["default"]),
                 gmmar_stage=GMMARStage.ASK,
                 analysis=analysis,
                 needs_escalation=True,

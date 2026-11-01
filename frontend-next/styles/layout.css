@@ -335,6 +335,14 @@ a.btn-primary {
   flex-direction: column;
   gap: 16px;
 }
+/* With the mode banner or a notice above it, the list gets its own top edge:
+   a message scrolled half out of view is then clearly cut off by the list,
+   not hidden under the card above. Directly under the header, the header's
+   border already is that edge. */
+.panel > :not(.panel-header) + .messages {
+  margin-top: 12px;
+  border-top: var(--border-width) solid var(--border);
+}
 .bubble {
   max-width: min(46rem, 88%);
   padding: 12px 16px;

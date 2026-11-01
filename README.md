@@ -309,12 +309,18 @@ safety check rates `caution / caregiver_strain` (burnout is rated CAUTION, so
 those turns count too). This needs *Track
 my mood* to be on (see [Conversation memory](#conversation-memory)).
 
-**Safety cautions in caregiver mode.** A CAUTION turn still gets the normal
-caregiver reply: the turn analysis's `possible_safety_concern` does not
+**Safety cautions.** For every user, caregiver or not, a CAUTION turn still
+gets the normal reply: the turn analysis's `possible_safety_concern` does not
 replace it with the fixed escalation text, because the safety check has
-already rated the turn. The caution notice is shown once above the reply and
-the reply is told not to repeat it; a `caregiver_strain` caution shows no
-notice. For every user, a notice already shown in an earlier reply of the
+already rated the turn (a medication question gets "check with a doctor or
+pharmacist" and then an answer, not a second, generic warning). The caution
+notice is shown once above the reply and the reply is told not to repeat it;
+a caregiver's `caregiver_strain` caution shows no notice. The fixed
+escalation text is still used when the turn analysis suspects a concern the
+safety check did not raise; it names the user's region's emergency number
+(U.S.: "call emergency services at 911", followed by what to do outside the
+U.S.; no number without a country), in Mandarin for Mandarin users
+(`possible_concern_response` in `backend/safety/responses.py`). For every user, a notice already shown in an earlier reply of the
 conversation is not shown again: later caution turns keep the caution
 constraint, and the reply is told the user has seen the notice. Instead, if support has not come up yet in that conversation, the
 reply ends with the same one-sentence statement (`support_form:
@@ -875,8 +881,22 @@ Only the Gemini provider is currently registered. A route object uses
 `maximum_concurrency`, `enabled`, and `capabilities` fields. Audio route
 capabilities must include both `text` and `audio`. Retryable capacity/network
 errors use the next enabled compatible route; invalid requests, authorization
-errors, and invalid structured output do not trigger model cycling. Routing
-configuration is read once when the backend starts.
+errors, and invalid structured output do not trigger model cycling. Each task
+takes at most three models (or three `LLM_ROUTES_JSON` routes); a longer list
+stops the backend at startup. Routing configuration is read once when the
+backend starts, so restart the backend after changing it (`--reload` does not
+watch `.env`).
+
+**Gemma models.** Gemma rejects a structured-output schema that carries many
+length and range limits with `400 INVALID_ARGUMENT`, and a 400 is not retried
+on the next model: with Gemma first in `LLM_MEMORY_EXTRACTION_MODELS`, no
+memory was ever offered. Models whose name starts with `gemma` are therefore
+sent a simplified copy of the schema, with references inlined and those limits
+removed (`gemma_json_schema` in `backend/llm/provider.py`); the full Pydantic
+model still validates every reply, so the limits still apply. Gemma is slower
+than the flash-lite models (about 11 seconds for a reply in a test run), so it
+suits background work such as memory extraction better than the safety check
+or the reply.
 
 Each model has its own `timeout_seconds`, and a request also has an overall
 time limit across all its models: 55 seconds by default. The turn analysis
