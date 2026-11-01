@@ -31,7 +31,11 @@ def validate_accessibility_values(
     submitted: dict[str, Any],
     *,
     reject_unknown_fields: bool = True,
+    invalid_as_default: bool = False,
 ) -> dict[str, Any]:
+    """``invalid_as_default``: for values already saved, an option that is no
+    longer offered (spoken replies "on" from before they were withdrawn) reads
+    as the default instead of failing every request for that user."""
     errors: dict[str, str] = {}
     values = get_accessibility_defaults()
 
@@ -43,10 +47,12 @@ def validate_accessibility_values(
         value = current_value(field.key, submitted.get(field.key, field.default))
         allowed = {option.value for option in field.options}
         if field.field_type == "boolean" and type(value) is not bool:
-            errors[field.key] = "Please choose true or false."
+            if not invalid_as_default:
+                errors[field.key] = "Please choose true or false."
             continue
         if value not in allowed:
-            errors[field.key] = "Please choose an available setting."
+            if not invalid_as_default:
+                errors[field.key] = "Please choose an available setting."
             continue
         values[field.key] = value
 

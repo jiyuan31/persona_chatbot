@@ -16,6 +16,7 @@ from ..database.models import (
     GameSessionRecord,
     Message,
     MessageFeedback,
+    Reminder,
     SafetyEvent,
     User,
     UserAccessibilityPreferences,
@@ -236,6 +237,11 @@ class AuthRepository:
         await session.execute(
             update(MessageFeedback)
             .where(MessageFeedback.user_id == guest_user_id)
+            .values(user_id=account_user_id)
+        )
+        await session.execute(
+            update(Reminder)
+            .where(Reminder.user_id == guest_user_id)
             .values(user_id=account_user_id)
         )
         await session.execute(

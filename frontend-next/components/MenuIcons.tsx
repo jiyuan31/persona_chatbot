@@ -1,6 +1,6 @@
 import { GameControllerIcon } from "./GameControllerIcon";
 
-export type MenuIconName = "memories" | "games" | "groups" | "summaries" | "profile" | "settings" | "text" | "account";
+export type MenuIconName = "memories" | "reminders" | "games" | "groups" | "summaries" | "profile" | "settings" | "text" | "account";
 
 const STROKE = {
   fill: "none",
@@ -14,6 +14,13 @@ const STROKE = {
 const PATHS: Record<Exclude<MenuIconName, "games">, React.ReactNode> = {
   // A bookmark: something kept.
   memories: <path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1Z" {...STROKE} />,
+  // A bell.
+  reminders: (
+    <>
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" {...STROKE} />
+      <path d="M10 20.5a2 2 0 0 0 4 0" {...STROKE} />
+    </>
+  ),
   // Two people.
   groups: (
     <>

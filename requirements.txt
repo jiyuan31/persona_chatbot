@@ -10,5 +10,7 @@ sqlalchemy[asyncio]
 asyncpg
 alembic
 aiosqlite
+# IANA time zones for reminders (zoneinfo has no system database on Windows).
+tzdata
 greenlet
 PyJWT[crypto]

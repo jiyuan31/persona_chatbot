@@ -11,6 +11,9 @@ import type {
   ConversationList,
   ConversationSummary,
   CreatedConversation,
+  DueReminder,
+  Reminder,
+  ReminderInput,
   GreetingOptions,
   GameAction,
   GameDefinition,
@@ -35,6 +38,7 @@ import type {
   SessionUser,
   SpeechTranscript,
 } from "./types";
+import { browserTimeZone } from "./reminders";
 import { readEvents } from "./sse";
 
 export class ApiError extends Error {
@@ -268,6 +272,24 @@ export const api = {
       method: "DELETE",
     }),
   accessibility: () => request<{ values: AccessibilityValues }>("/users/me/accessibility"),
+  reminders: () => request<{ reminders: Reminder[] }>("/users/me/reminders"),
+  /** `proposalMessageId`: confirming a reminder offered under that reply in chat. */
+  createReminder: (reminder: ReminderInput, proposalMessageId?: string) =>
+    request<Reminder>("/users/me/reminders", {
+      method: "POST",
+      body: JSON.stringify({ ...reminder, ...(proposalMessageId ? { proposal_message_id: proposalMessageId } : {}) }),
+    }),
+  updateReminder: (id: string, changes: Partial<ReminderInput> & { status?: Reminder["status"] }) =>
+    request<Reminder>(`/users/me/reminders/${enc(id)}`, { method: "PATCH", body: JSON.stringify(changes) }),
+  deleteReminder: (id: string) => request<void>(`/users/me/reminders/${enc(id)}`, { method: "DELETE" }),
+  dismissReminderProposal: (messageId: string) =>
+    request<void>(`/users/me/reminders/proposals/${enc(messageId)}/dismiss`, { method: "POST" }),
+  dueReminders: () => request<{ due: DueReminder[] }>("/users/me/reminders/due"),
+  answerReminder: (deliveryId: string, action: "done" | "snooze" | "skip", minutes = 10) =>
+    request<{ response: string; snoozed_until: string | null }>(
+      `/users/me/reminders/deliveries/${enc(deliveryId)}/response`,
+      { method: "POST", body: JSON.stringify({ action, minutes }) },
+    ),
   accessibilitySchema: () => request<AccessibilitySchema>("/accessibility/schema"),
   saveAccessibility: (values: AccessibilityValues) =>
     request<{ values: AccessibilityValues }>("/users/me/accessibility", {
@@ -285,7 +307,12 @@ export const api = {
   sendMessage: (conversationId: string, message: string, interaction?: ChatInteraction) =>
     request<ChatResponse>("/chat", {
       method: "POST",
-      body: JSON.stringify({ conversation_id: conversationId, message, ...(interaction ? { interaction } : {}) }),
+      body: JSON.stringify({
+        conversation_id: conversationId,
+        message,
+        timezone: browserTimeZone(),
+        ...(interaction ? { interaction } : {}),
+      }),
     }),
   streamMessage: (
     conversationId: string,
@@ -299,6 +326,8 @@ export const api = {
       {
         conversation_id: conversationId,
         message,
+        // For "Remind me ... at 8": the time is the user's own local time.
+        timezone: browserTimeZone(),
         ...(interaction ? { interaction } : {}),
         ...(replacesMessageId ? { replaces_message_id: replacesMessageId } : {}),
       },

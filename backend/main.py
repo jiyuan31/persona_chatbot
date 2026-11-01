@@ -133,6 +133,16 @@ from .journal.routes import router as journal_router
 # Thumbs up/down on replies, for evaluation (backend/feedback/report.py).
 from .feedback.routes import router as feedback_router
 from .journal.summary import JournalSummarizer
+# Reminders: the API, the dispatcher, and "Remind me ..." in chat.
+from .reminders.dispatch import run_reminder_dispatch
+from .reminders.extractor import ReminderExtractor
+from .reminders.policy import (
+    asks_for_reminder,
+    proposal_from_extraction,
+    reminder_note,
+)
+from .reminders.routes import router as reminders_router
+from .reminders.schedule import zone as reminder_zone
 # In-memory conversation-stage state management.
 from .gmmar.state_repository import conversation_state_repository
 # Rotates fixed replies so the same canned text is not sent twice in a row.
@@ -333,6 +343,7 @@ community_group_repository = CommunityGroupRepository()
 memory_repository = MemoryRepository()
 conversation_summary_repository = ConversationSummaryRepository()
 memory_extractor = chatbot_service.memory_extractor
+reminder_extractor = ReminderExtractor(router=chatbot_service.router)
 conversation_summarizer = ConversationSummarizer(
     router=chatbot_service.router,
 )
@@ -504,6 +515,47 @@ async def wait_for_background_work() -> None:
 # whether it was kept. Extraction starts with the turn analysis and is
 # usually done by then; the reply waits at most this long for it.
 REMEMBER_WAIT_SECONDS = 8.0
+# The same for "Remind me to ...": the reply says a reminder is waiting to be
+# confirmed only if one could be read from the message.
+REMINDER_WAIT_SECONDS = 8.0
+
+
+def _reminder_timezone(name: str | None) -> str:
+    """The browser's time zone; UTC when it is missing or not a real zone."""
+    if name:
+        try:
+            reminder_zone(name)
+            return name
+        except ValueError:
+            pass
+    return "UTC"
+
+
+async def _propose_reminder(
+    *,
+    message: str,
+    extraction: asyncio.Task | None,
+    timezone: str,
+) -> tuple[str, dict | None]:
+    """The reminder to offer for confirmation. Returns the outcome (a
+    REMINDER_NOTES key) and the proposal. Nothing is saved here."""
+    if extraction is None:
+        return "unavailable", None
+    done, _ = await asyncio.wait({extraction}, timeout=REMINDER_WAIT_SECONDS)
+    if not done:
+        _discard_task(extraction)
+        logger.warning("Requested reminder took too long to extract.")
+        return "unavailable", None
+    if extraction.cancelled() or extraction.exception() is not None:
+        logger.warning("Requested reminder could not be extracted.")
+        return "unavailable", None
+    proposal = proposal_from_extraction(
+        extraction.result(),
+        user_message=message,
+        timezone=timezone,
+        now=datetime.now(UTC),
+    )
+    return ("proposed", proposal) if proposal is not None else ("unclear", None)
 
 # What the reply is told about the request. Values are quoted as data.
 _NOT_KEPT = "Do not say you noted, saved or will remember it"
@@ -764,6 +816,7 @@ async def lifespan(app: FastAPI):
     cleanup_tasks = [
         asyncio.create_task(run_auth_cleanup_daily()),
         asyncio.create_task(run_private_session_cleanup()),
+        asyncio.create_task(run_reminder_dispatch()),
     ]
     try:
         yield
@@ -793,6 +846,7 @@ app.include_router(conversation_router)
 app.include_router(journal_router)
 app.include_router(community_router)
 app.include_router(feedback_router)
+app.include_router(reminders_router)
 app.state.journal_summarizer = JournalSummarizer(router=chatbot_service.router)
 
 
@@ -830,6 +884,7 @@ async def get_my_accessibility_preferences(
         values=validate_accessibility_values(
             saved["values"],
             reject_unknown_fields=False,
+            invalid_as_default=True,
         ),
     )
 
@@ -890,6 +945,7 @@ async def transcribe_speech(
         validate_accessibility_values(
             saved["values"],
             reject_unknown_fields=False,
+            invalid_as_default=True,
         )
         if saved is not None
         else get_accessibility_defaults()
@@ -1821,7 +1877,27 @@ async def _chat_turn(
         SAFETY_RESOURCES_BY_REGION["default"],
     )
     # "Can you remember that...?": extracted now, saved before the reply.
-    remember_request = interaction is None and asks_to_remember(request.message)
+    # "Remind me to take my pills at 8 every morning": read now, offered as a
+    # card the user must confirm (backend/reminders/policy.py). Never in a
+    # private session. Checked first: "don't forget to remind me" is a
+    # reminder, not a memory.
+    reminder_request = interaction is None and asks_for_reminder(request.message)
+    reminder_timezone = _reminder_timezone(request.timezone)
+    requested_reminder: asyncio.Task | None = None
+    if reminder_request and not is_private:
+        requested_reminder = asyncio.create_task(
+            reminder_extractor.extract(
+                user_message=request.message,
+                recent_history=recent_history,
+                timezone=reminder_timezone,
+                now=datetime.now(UTC),
+            )
+        )
+    remember_request = (
+        interaction is None
+        and not reminder_request
+        and asks_to_remember(request.message)
+    )
     requested_memory: asyncio.Task | None = None
     if remember_request and memory_enabled:
         async with session.begin():
@@ -1890,6 +1966,7 @@ async def _chat_turn(
         except BaseException:
             _discard_task(early_analysis)
             _discard_task(requested_memory)
+            _discard_task(requested_reminder)
             raise
 
     if safety is None or safety.level != SafetyLevel.NONE:
@@ -1929,6 +2006,7 @@ async def _chat_turn(
 
         _discard_task(early_analysis)
         _discard_task(requested_memory)
+        _discard_task(requested_reminder)
         return ChatResponse(
             message=response_message,
             gmmar_stage=None,
@@ -1952,6 +2030,7 @@ async def _chat_turn(
     ):
         # "Pause here" gets a fixed, question-free reply with no model call:
         # pausing must never be met with "Before you go, ...?"
+        _discard_task(requested_reminder)
         pause_reply = pick_unused(PAUSE_REPLIES, recent_history)
         pause_metadata = {
             "safety_level": "none",
@@ -2005,10 +2084,27 @@ async def _chat_turn(
             saved_memories = remembered
     _discard_task(requested_memory)
 
+    reminder_outcome: str | None = None
+    reminder_proposal: dict | None = None
+    if reminder_request:
+        if is_private:
+            reminder_outcome = "private"
+        elif safety is None or safety.level == SafetyLevel.NONE:
+            # A flagged turn ("I missed a dose, should I take two?") is
+            # answered by the safety path alone, with no reminder offer.
+            reminder_outcome, reminder_proposal = await _propose_reminder(
+                message=request.message,
+                extraction=requested_reminder,
+                timezone=reminder_timezone,
+            )
+    _discard_task(requested_reminder)
+
     active_memories: list[dict] = []
     approved_context: list[dict] = []
     if remember_outcome is not None:
         approved_context.append(_remember_note(remember_outcome, remembered))
+    if reminder_outcome is not None:
+        approved_context.append(reminder_note(reminder_outcome, reminder_proposal))
     if is_private:
         # Without this the model may promise to "remember" things.
         approved_context.append(
@@ -2655,6 +2751,11 @@ async def _chat_turn(
     if result.caregiver_check_in:
         # How often caregivers are asked about themselves (gmmar/caregiving.py).
         assistant_metadata["caregiver_check_in"] = result.caregiver_check_in
+    if reminder_proposal is not None:
+        # "Set this reminder?" card under the reply, also when reopened;
+        # its state changes when the user confirms or dismisses it.
+        assistant_metadata["reminder_proposal"] = reminder_proposal
+        result.reminder_proposal = reminder_proposal
     if group_offer is not None:
         # "Find a group" card under the reply, also when reopened; "lonely"
         # offers start a cooldown (backend/community/offer.py).

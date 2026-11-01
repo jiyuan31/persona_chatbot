@@ -28,6 +28,11 @@ export const pageQueries = {
   }),
   accessibilitySchema: queryOptions({ queryKey: ["accessibility-schema"], queryFn: api.accessibilitySchema, staleTime: Infinity }),
   games: queryOptions({ queryKey: ["games"], queryFn: api.games, staleTime: 10 * 60_000 }),
+  reminders: queryOptions({
+    queryKey: keys.reminders,
+    queryFn: async () => (await api.reminders()).reminders,
+    staleTime: 10_000,
+  }),
   conversation: (id: string) =>
     queryOptions({
       queryKey: keys.detail(id),
@@ -57,6 +62,8 @@ export function queriesFor(href: string) {
       return [pageQueries.me, pageQueries.authConfig];
     case "/chat/games": // not a conversation id
       return [pageQueries.games];
+    case "/chat/reminders":
+      return [pageQueries.reminders];
   }
   const conversation = /^\/chat\/([^/]+)$/.exec(href);
   if (conversation && conversation[1] !== "new") return [pageQueries.conversation(conversation[1])];

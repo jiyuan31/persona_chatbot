@@ -40,6 +40,8 @@ def load_model_routes(
         LLMTask.SUMMARIZATION: 40.0,
         LLMTask.ACTIVITY_SELECTION: 10.0,
         LLMTask.AUDIO_TRANSCRIPTION: 45.0,
+        # "Remind me to ..." waits for this before the reply.
+        LLMTask.REMINDER_EXTRACTION: 8.0,
     }
 
     for task in LLMTask:

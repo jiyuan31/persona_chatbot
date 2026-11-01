@@ -149,6 +149,69 @@ export interface MessageMetadata {
   subject?: "self" | "care_recipient" | "both" | "unclear";
   /** A "Find a group" card under the reply (backend/community/offer.py). */
   group_offer?: GroupOfferKind;
+  /** "Set this reminder?" card under the reply (backend/reminders/policy.py). */
+  reminder_proposal?: ReminderProposal;
+}
+
+// Mirrors backend/reminders/models.py.
+export type ReminderKind = "appointment" | "medication" | "activity" | "check_in" | "custom";
+export type ReminderRepeat = "none" | "daily" | "weekly";
+
+export interface Reminder {
+  id: string;
+  kind: ReminderKind;
+  title: string;
+  notes: string | null;
+  repeat: ReminderRepeat;
+  /** Weekly reminders: 0 = Monday ... 6 = Sunday. */
+  days_of_week: number[];
+  /** "HH:MM" in `timezone`. */
+  time_of_day: string;
+  /** The user's local date the reminder starts on (YYYY-MM-DD). */
+  start_date: string;
+  timezone: string;
+  next_due_at: string | null;
+  status: "active" | "paused" | "done";
+  source: "settings_form" | "chat";
+}
+
+/** What the Reminders form sends; also used to confirm a proposal from chat. */
+export interface ReminderInput {
+  kind: ReminderKind;
+  title: string;
+  notes?: string | null;
+  repeat: ReminderRepeat;
+  days_of_week: number[];
+  time_of_day: string;
+  start_date?: string | null;
+  timezone: string;
+}
+
+/** A reminder offered in chat; nothing is saved until the user confirms. */
+export interface ReminderProposal {
+  state: "pending" | "accepted" | "dismissed";
+  kind: ReminderKind;
+  title: string;
+  repeat: ReminderRepeat;
+  days_of_week: number[];
+  time_of_day: string;
+  start_date: string;
+  timezone: string;
+  reminder_id?: string;
+}
+
+/** A reminder waiting for Done / Snooze / Skip. */
+export interface DueReminder {
+  delivery_id: string;
+  reminder_id: string;
+  kind: ReminderKind;
+  title: string;
+  notes: string | null;
+  time_of_day: string;
+  due_at: string;
+  sent_at: string;
+  /** The one gentle repeat of an unanswered reminder. */
+  follow_up: boolean;
 }
 
 export interface ConversationDetail extends ConversationSummary {

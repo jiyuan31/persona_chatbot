@@ -7,6 +7,7 @@ import type { ChatMessage } from "@/lib/types";
 import { canRate } from "@/lib/feedback";
 import { FeedbackControls } from "./FeedbackControls";
 import { GroupOffer } from "./GroupOffer";
+import { ReminderProposalCard } from "./ReminderProposalCard";
 import { SourceNote } from "./SourceNote";
 
 type Props = {
@@ -68,6 +69,9 @@ export function MessageBubble({
         </div>
       )}
       {!isUser && m.metadata?.group_offer && <GroupOffer messageId={m.id} kind={m.metadata.group_offer} />}
+      {!isUser && m.metadata?.reminder_proposal && (
+        <ReminderProposalCard messageId={m.id} proposal={m.metadata.reminder_proposal} conversationId={conversationId} />
+      )}
       {conversationId && canRate(m) && (
         <FeedbackControls conversationId={conversationId} messageId={m.id} feedback={m.feedback} />
       )}

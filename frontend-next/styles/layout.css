@@ -2035,3 +2035,82 @@ dialog.summary-dialog .actions {
 .group-safety {
   margin-top: 16px;
 }
+
+/* Reminders (app/chat/reminders, components/DueReminders.tsx). The due card
+   is large on purpose: it is the one thing that needs the user now. */
+.reminder-card {
+  margin: 12px 16px 0;
+  padding: 18px 20px;
+  border: calc(var(--border-width) + 2px) solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--warm-bg);
+}
+.reminder-card-label {
+  margin: 0 0 4px;
+  font-size: var(--font-small);
+  color: var(--text-muted);
+}
+.reminder-card-title {
+  margin: 0 0 8px;
+  font-size: calc(var(--font-body) * 1.4);
+  overflow-wrap: anywhere;
+}
+.reminder-card-notes {
+  margin: 0 0 10px;
+}
+.reminder-card-actions,
+.reminder-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.reminder-card-actions .btn {
+  min-width: 8rem;
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+.reminder-proposal {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--selected-bg);
+}
+.reminder-proposal p {
+  margin: 0 0 8px;
+}
+.reminder-proposal .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reminder-proposal-done {
+  margin: 10px 0 0;
+  font-size: var(--font-small);
+}
+.reminder-schedule {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+}
+.reminder-time-row .text-input {
+  width: auto;
+}
+.reminder-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 8px 0;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+}
+.reminder-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.reminder-day input {
+  width: 22px;
+  height: 22px;
+}

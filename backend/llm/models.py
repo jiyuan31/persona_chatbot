@@ -12,6 +12,7 @@ class LLMTask(str, Enum):
     SUMMARIZATION = "summarization"
     ACTIVITY_SELECTION = "activity_selection"
     AUDIO_TRANSCRIPTION = "audio_transcription"
+    REMINDER_EXTRACTION = "reminder_extraction"
 
 
 class FailureType(str, Enum):

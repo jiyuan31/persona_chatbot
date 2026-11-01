@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConversationSidebar } from "@/components/ConversationSidebar";
+import { DueReminders } from "@/components/DueReminders";
 import { ScrollButtons } from "@/components/ScrollButtons";
 import { useApplyAccessibility } from "@/hooks/useAccessibility";
 import { useEndPrivateSessionOnLeave } from "@/hooks/usePrivateSession";
@@ -63,6 +64,8 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
             Your session expired and has been refreshed.
           </p>
         )}
+        {/* On every page, so a reminder shows wherever the user is. */}
+        <DueReminders />
         {children}
         <ScrollButtons container={main} />
       </main>

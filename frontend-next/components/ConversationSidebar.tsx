@@ -21,6 +21,7 @@ import { MenuIcon, type MenuIconName } from "./MenuIcons";
     ("Saved summaries", "Assistant settings") as headings. */
 const MENU: { href: string; label: string; icon: MenuIconName }[] = [
   { href: "/chat/memories", label: "Memories", icon: "memories" },
+  { href: "/chat/reminders", label: "Reminders", icon: "reminders" },
   { href: "/chat/games", label: "Games", icon: "games" },
   { href: "/chat/groups", label: "Find a group", icon: "groups" },
   { href: "/chat/summaries", label: "Summaries", icon: "summaries" },

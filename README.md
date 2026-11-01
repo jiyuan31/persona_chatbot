@@ -889,6 +889,49 @@ reason is stored as `group_offer` in the assistant message metadata, so the
 card comes back when the conversation is reopened. *Not now* is remembered
 per reply in the browser only. Tests: `tests/test_community_groups.py`.
 
+## Reminders
+
+*Reminders* (sidebar, `/chat/reminders`) lists the user's appointment,
+medicine, activity and other reminders, with *Change*, *Pause*/*Resume* and
+*Delete*, an opt-in **daily check-in** at a time the user picks, and an
+opt-in switch for browser notifications on that device. There is one
+daily check-in per user, and it always repeats every day: the form has no
+"Daily check-in" kind, asking for a check-in again (on the page or in chat)
+turns the existing one on at the new time, and only its time, time zone and
+on/off state can change. Each reminder keeps
+wall-clock time in the browser's IANA time zone (`time_of_day` + `timezone`),
+so "8:00 every morning" stays 8:00 across daylight-saving changes; the next
+time is computed with `zoneinfo` in `backend/reminders/schedule.py` and
+stored in UTC as `next_due_at` (migration `20261101_23`).
+
+**Dispatcher.** `run_reminder_dispatch()` (started in `lifespan`) runs every
+60 seconds. It claims each due reminder with an `UPDATE ... WHERE
+next_due_at = <value read>` (safe with several workers, on SQLite and
+PostgreSQL), records a `reminder_deliveries` row and moves `next_due_at` on.
+A reminder more than 2 hours late (the server was down) is recorded as
+`missed` and not shown; a repeating one skips ahead to its next future time.
+The app polls `GET /users/me/reminders/due` every minute and shows a large
+card with *Done*, *Snooze 10 min* and *Skip*
+(`POST /users/me/reminders/deliveries/{id}/response`). It is spoken with
+`speechSynthesis` only when `spoken_responses_enabled` is on.
+
+**No nagging.** An unanswered reminder is repeated once, gently, after 30
+minutes ("Just checking in"), and closed as `missed` 2 hours after it was
+shown. Nothing is repeated after that.
+
+**From chat.** "Remind me to take my pills at 8 every morning" is read by
+the `reminder_extraction` model task into a proposal, which the backend
+checks (a clear time, a future date, no number the user did not write) and
+stores in the reply's metadata as `reminder_proposal`. The reply shows a
+*Set this reminder?* card; nothing is saved until the user presses *Set
+reminder* (`POST /users/me/reminders` with `proposal_message_id`). The
+reply is told the reminder is not set yet, and never to give dose advice:
+reminders only repeat the user's own schedule, and a question such as "I
+missed a dose, should I take two?" goes through the safety check
+(medication category) with no reminder offer. Reminders are never offered
+in, or confirmed from, a private session, and they move to the account
+when a guest signs in. Tests: `tests/test_reminders.py`.
+
 ## Model routing
 
 All model-backed tasks use a shared Gemini router. By default, each task

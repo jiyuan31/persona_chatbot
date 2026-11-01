@@ -61,6 +61,8 @@ class ChatRequest(BaseModel):
     # Set when the user edited their last message: that message and its
     # reply are replaced by this one (only the latest user message).
     replaces_message_id: str | None = Field(default=None, min_length=1, max_length=64)
+    # The browser's IANA time zone, for "Remind me ... at 8" (backend/reminders).
+    timezone: str | None = Field(default=None, max_length=64)
 
 
 class ConversationStartRequest(BaseModel):
@@ -224,6 +226,9 @@ class ChatResponse(BaseModel):
     # "asked" or "lonely" when a "Find a group" card is shown under the
     # reply (backend/community/offer.py). Stored in the message metadata.
     group_offer: str | None = None
+    # A reminder the user asked for, waiting for them to confirm it
+    # (backend/reminders/policy.py). Stored in the message metadata.
+    reminder_proposal: dict[str, Any] | None = None
     # The turn analysis failed and a neutral default was used (see
     # GMMAROrchestrator.respond). Stored in the message metadata.
     analysis_unavailable: bool = False

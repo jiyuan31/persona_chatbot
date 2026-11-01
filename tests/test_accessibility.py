@@ -184,3 +184,17 @@ def test_a_saved_singapore_voice_language_still_loads():
     # Saved before the app focused on the United States.
     assert validate_accessibility_values({"language": "zh-SG"})["language"] == "zh-CN"
     assert validate_accessibility_values({"language": "en-SG"})["language"] == "en-US"
+
+
+def test_a_saved_option_that_was_withdrawn_reads_as_the_default():
+    # Spoken replies were saved "on" before that option was withdrawn; every
+    # GET /users/me/accessibility for that user failed with a 500.
+    saved = {"font_size": "large", "spoken_responses_enabled": True, "language": "zh-CN"}
+    values = validate_accessibility_values(
+        saved, reject_unknown_fields=False, invalid_as_default=True
+    )
+    assert values["spoken_responses_enabled"] is False
+    assert values["font_size"] == "large" and values["language"] == "zh-CN"
+    # Saving it again is still refused.
+    with pytest.raises(AccessibilityValidationError):
+        validate_accessibility_values(saved)

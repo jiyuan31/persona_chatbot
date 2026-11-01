@@ -1263,3 +1263,92 @@ class CommunityGroup(Base, TimestampMixin):
             name="valid_community_group_cost",
         ),
     )
+
+
+class Reminder(Base, TimestampMixin):
+    """Something the user asked to be reminded of (backend/reminders).
+
+    ``time_of_day`` is wall-clock time in ``timezone``, so "8:00 every
+    morning" stays 8:00 across daylight-saving changes; ``next_due_at`` is
+    that moment in UTC, advanced by the dispatcher each time it fires.
+    """
+
+    __tablename__ = "reminders"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="custom")
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    repeat: Mapped[str] = mapped_column(String(10), nullable=False, default="none")
+    # Weekly reminders: 0 = Monday ... 6 = Sunday.
+    days_of_week: Mapped[list[int]] = mapped_column(JSONB, nullable=False, default=list)
+    # "HH:MM", local to ``timezone``.
+    time_of_day: Mapped[str] = mapped_column(String(5), nullable=False)
+    # Local midnight of the first day the reminder may fire, in UTC.
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # IANA name from the browser ("America/New_York").
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False)
+    # NULL while paused, or once a one-off reminder has fired.
+    next_due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    # "settings_form", or "chat" when the user confirmed a proposal from a reply.
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="settings_form")
+
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('appointment', 'medication', 'activity', 'check_in', 'custom')",
+            name="valid_reminder_kind",
+        ),
+        CheckConstraint(
+            "repeat IN ('none', 'daily', 'weekly')",
+            name="valid_reminder_repeat",
+        ),
+        CheckConstraint(
+            "status IN ('active', 'paused', 'done', 'deleted')",
+            name="valid_reminder_status",
+        ),
+        CheckConstraint(
+            "source IN ('settings_form', 'chat')",
+            name="valid_reminder_source",
+        ),
+    )
+
+
+class ReminderDelivery(Base):
+    """One time a reminder was shown (or missed), and what the user did.
+
+    ``sent_at`` is NULL while a snoozed reminder waits to be shown again.
+    ``follow_ups`` counts the one gentle repeat of an unanswered reminder;
+    after that the delivery is closed as ``missed`` (no nagging).
+    """
+
+    __tablename__ = "reminder_deliveries"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    reminder_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("reminders.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    response: Mapped[str] = mapped_column(String(20), nullable=False, default="none")
+    responded_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    follow_ups: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    __table_args__ = (
+        CheckConstraint(
+            "response IN ('done', 'snoozed', 'skipped', 'missed', 'none')",
+            name="valid_reminder_response",
+        ),
+        Index("ix_reminder_deliveries_response_due", "response", "due_at"),
+    )

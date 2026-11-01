@@ -14,6 +14,9 @@ export const keys = {
   me: ["me"] as const,
   profile: ["profile"] as const,
   profileSchema: ["profile-schema"] as const,
+  reminders: ["reminders"] as const,
+  /** Reminders waiting for an answer; polled every minute. */
+  dueReminders: ["reminders", "due"] as const,
   /** "Remember this?" offers from replies, per conversation. Client-only (never fetched). */
   memoryOffers: (conversationId: string) => ["memory-offers", conversationId] as const,
   /** Memories saved at the user's request in this conversation, for Undo. Client-only. */
