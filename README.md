@@ -495,8 +495,11 @@ Speech API, `frontend-next/lib/speech.ts`): no audio is made on the server and
 nothing more is sent anywhere, which also suits private sessions. Markdown is
 removed first (so `**911**` is not read with its asterisks), long replies are
 read sentence by sentence, the speed follows *How fast should replies be
-read?* (very slowly 0.7, slowly 0.85, normal 1.0) and the voice follows the
-language setting (English or Chinese). Reading stops when the user starts a
+read?* (very slowly 0.7, slowly 0.85, normal 1.0) and the voice matches the
+language the reply is written in (English or Chinese, from its characters,
+falling back to the profile's language on *About you*). The language question
+on *Text and voice* is only for transcribing voice messages: what someone
+speaks may differ from what they read best. Reading stops when the user starts a
 voice message or leaves the conversation. While spoken replies are on, the
 screen-reader announcement of a new reply is skipped so the two do not talk
 over each other. If the browser has no speech or no voice for the language,

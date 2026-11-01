@@ -62,6 +62,26 @@ export function speechChunks(text: string, maxLength = 200): string[] {
   return chunks;
 }
 
+const CJK = /[㐀-鿿豈-﫿]/g;
+const LATIN = /[A-Za-z]/g;
+
+/**
+ * The language a reply is written in, for its voice: replies follow the
+ * profile's language (or a switch the user asked for), not the voice-message
+ * setting. ``fallback`` is used for text with no letters.
+ */
+export function textLanguage(text: string, fallback = "en-US"): string {
+  const cjk = text.match(CJK)?.length ?? 0;
+  const latin = text.match(LATIN)?.length ?? 0;
+  if (!cjk && !latin) return fallback;
+  return cjk >= latin ? "zh-CN" : "en-US";
+}
+
+/** The profile's language ("english" / "mandarin") as a voice language. */
+export function profileVoiceLanguage(profileLanguage: unknown): string {
+  return profileLanguage === "mandarin" ? "zh-CN" : "en-US";
+}
+
 /** The best installed voice for a language such as "en-US" or "zh-CN", if any. */
 export function pickVoice(voices: SpeechSynthesisVoice[], language: string): SpeechSynthesisVoice | null {
   const wanted = language.toLowerCase().replace("_", "-");
@@ -97,13 +117,19 @@ export function currentlySpeaking(): string | null {
   return speakingId;
 }
 
-/** Speak ``markdown`` as message ``id``, replacing whatever is being spoken. */
+/**
+ * Speak ``markdown`` as message ``id``, replacing whatever is being spoken.
+ * The voice matches the language the text is written in; ``language`` is
+ * the fallback for text without letters.
+ */
 export function speak(id: string, markdown: string, { rate = 1, language = "en-US" } = {}): boolean {
   if (!isSpeechSupported()) return false;
   const synth = window.speechSynthesis;
   synth.cancel();
-  const chunks = speechChunks(plainText(markdown));
+  const text = plainText(markdown);
+  const chunks = speechChunks(text);
   if (!chunks.length) return false;
+  language = textLanguage(text, language);
   const voice = pickVoice(synth.getVoices(), language);
   const playback = ++playbacks;
   chunks.forEach((chunk, index) => {

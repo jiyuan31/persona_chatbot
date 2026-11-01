@@ -96,7 +96,14 @@ ACCESSIBILITY_FIELDS: tuple[AccessibilityField, ...] = (
         key="language",
         field_type="choice",
         default="en-US",
-        question="Language for voice messages and spoken replies",
+        question="Which language will you speak in voice messages?",
+        # Only for transcription. Replies are written, and read aloud, in the
+        # profile's language (About you), which may differ: someone may read
+        # Chinese best and still speak English, or the other way round.
+        instruction=(
+            "This is the language you speak. Replies are written and read "
+            "aloud in the language you chose in About you."
+        ),
         # Singapore English and Chinese until the app focused on the United
         # States; saved values are converted by LEGACY_VALUES (validation.py).
         options=(
