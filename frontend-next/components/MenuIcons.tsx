@@ -1,6 +1,6 @@
 import { GameControllerIcon } from "./GameControllerIcon";
 
-export type MenuIconName = "memories" | "games" | "groups" | "summaries" | "profile" | "settings" | "account";
+export type MenuIconName = "memories" | "games" | "groups" | "summaries" | "profile" | "settings" | "text" | "account";
 
 const STROKE = {
   fill: "none",
@@ -43,6 +43,13 @@ const PATHS: Record<Exclude<MenuIconName, "games">, React.ReactNode> = {
       <path d="M4 7h16M4 17h16" {...STROKE} />
       <circle cx="9" cy="7" r="2.4" fill="var(--surface-alt)" stroke="currentColor" strokeWidth={2} />
       <circle cx="15" cy="17" r="2.4" fill="var(--surface-alt)" stroke="currentColor" strokeWidth={2} />
+    </>
+  ),
+  // A large and a small letter A: text size (and voice) settings.
+  text: (
+    <>
+      <path d="M3 20 8.5 5 14 20M5.2 14.5h6.6" {...STROKE} />
+      <path d="M14.5 20l3.25-8 3.25 8M15.7 17h4.1" {...STROKE} />
     </>
   ),
   // A padlock.

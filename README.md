@@ -478,6 +478,31 @@ were not helpful, and the helpful rate by session type, GMMAR stage, question
 policy, grounding, safety level, repetition check, focus and day. It is
 read-only. `--comments` adds the written comments to the JSON.
 
+## Text and voice (accessibility)
+
+Each user's text size, contrast, voice-message and spoken-reply settings are
+stored in `user_accessibility_preferences` (`GET` and `PUT
+/users/me/accessibility`; the questions come from `GET /accessibility/schema`,
+defined in `backend/accessibility/definition.py`). Without saved settings a
+user gets large text, high contrast, voice messages on, transcripts to
+confirm, and spoken replies off. In the Next.js app they are on *Text and
+voice* (sidebar).
+
+**Spoken replies.** With *Read replies aloud?* on, each new reply is read
+aloud and every reply gets a *Listen* / *Stop* button. Opening a conversation
+never reads earlier replies. Speech uses the browser's own voices (the Web
+Speech API, `frontend-next/lib/speech.ts`): no audio is made on the server and
+nothing more is sent anywhere, which also suits private sessions. Markdown is
+removed first (so `**911**` is not read with its asterisks), long replies are
+read sentence by sentence, the speed follows *How fast should replies be
+read?* (very slowly 0.7, slowly 0.85, normal 1.0) and the voice follows the
+language setting (English or Chinese). Reading stops when the user starts a
+voice message or leaves the conversation. While spoken replies are on, the
+screen-reader announcement of a new reply is skipped so the two do not talk
+over each other. If the browser has no speech or no voice for the language,
+*Text and voice* says so, and *Try it* plays a sample before saving. The
+Chainlit app lists the setting but does not speak.
+
 ## Private sessions
 
 A conversation is created with `privacy_mode` `"saved"` (the default) or

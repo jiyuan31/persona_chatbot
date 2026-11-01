@@ -20,6 +20,13 @@ export const pageQueries = {
   profileSchema: queryOptions({ queryKey: keys.profileSchema, queryFn: api.profileSchema, staleTime: Infinity }),
   personaSchema: queryOptions({ queryKey: ["persona-schema"], queryFn: api.personaSchema, staleTime: Infinity }),
   onboarding: queryOptions({ queryKey: keys.onboarding, queryFn: api.onboarding, staleTime: 5 * 60_000 }),
+  // Same key and shape as useAccessibilityValues, which applies them to the page.
+  accessibility: queryOptions({
+    queryKey: keys.accessibility,
+    queryFn: async () => (await api.accessibility()).values,
+    staleTime: 5 * 60_000,
+  }),
+  accessibilitySchema: queryOptions({ queryKey: ["accessibility-schema"], queryFn: api.accessibilitySchema, staleTime: Infinity }),
   games: queryOptions({ queryKey: ["games"], queryFn: api.games, staleTime: 10 * 60_000 }),
   conversation: (id: string) =>
     queryOptions({
@@ -44,6 +51,8 @@ export function queriesFor(href: string) {
       return [pageQueries.profileSchema, pageQueries.profile];
     case "/chat/settings":
       return [pageQueries.personaSchema, pageQueries.onboarding];
+    case "/chat/accessibility":
+      return [pageQueries.accessibilitySchema, pageQueries.accessibility];
     case "/chat/account":
       return [pageQueries.me, pageQueries.authConfig];
     case "/chat/games": // not a conversation id
