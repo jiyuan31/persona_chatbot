@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useAccessibilityValues } from "@/hooks/useAccessibility";
 import { useConversation } from "@/hooks/useConversations";
 import { useSendMessage, useSendingIds } from "@/hooks/useSendMessage";
+import { useSpeakingId, useSpeechSupport } from "@/hooks/useSpeech";
 import { endPrivateSession } from "@/hooks/usePrivateSession";
 import { isVoiceSupported } from "@/hooks/useVoiceRecorder";
 import { getActiveGame } from "@/lib/activeGame";
@@ -15,6 +16,7 @@ import { writeDraft } from "@/lib/drafts";
 import { editableMessageId } from "@/lib/editing";
 import { setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
+import { plainText, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import { conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
 import type {
   ChatInteraction,
@@ -116,6 +118,27 @@ export function ChatPanel({
     voiceSupported && accessibility.data && accessibility.data.voice_input_enabled !== false
       ? (accessibility.data.language ?? "en-US")
       : null;
+
+  // Spoken replies (Text and voice settings): new replies are read aloud and
+  // each reply gets a Listen button, in the browser's own voices.
+  const speechLanguage = accessibility.data?.language ?? "en-US";
+  const { supported: speechSupported } = useSpeechSupport(speechLanguage);
+  const spokenReplies = speechSupported && accessibility.data?.spoken_responses_enabled === true;
+  const speakingId = useSpeakingId();
+  const speechRateSetting = accessibility.data?.speech_rate;
+  const readAloud = useCallback(
+    (m: ChatMessage) => speak(m.id, m.content, { rate: speechRate(speechRateSetting), language: speechLanguage }),
+    [speechRateSetting, speechLanguage],
+  );
+  const speechFor = (m: ChatMessage) =>
+    spokenReplies
+      ? {
+          speaking: speakingId === m.id,
+          onToggle: (message: ChatMessage) => (speakingId === message.id ? stopSpeaking() : readAloud(message)),
+        }
+      : undefined;
+  // Leaving the conversation (or the chat) ends what is being read.
+  useEffect(() => stopSpeaking, [conversationId]);
   const sending = conversationId !== null && sendingIds.includes(conversationId);
   const thinkingSeconds = useThinkingSeconds(sending);
 
@@ -171,11 +194,17 @@ export function ChatPanel({
     if (lastAssistant && lastAssistant.id !== lastAssistantId.current) {
       lastAssistantId.current = lastAssistant.id;
       const sources = describeSources(lastAssistant.metadata);
-      setAnnouncement(
-        `${assistantName} replied: ${lastAssistant.content}${sources ? ` ${sources.announcement}` : ""}`,
-      );
+      if (spokenReplies) {
+        // Read aloud instead of announced, so the two do not talk over each other.
+        readAloud(lastAssistant);
+      } else {
+        // Without markdown, so a screen reader does not say "asterisk asterisk".
+        setAnnouncement(
+          `${assistantName} replied: ${plainText(lastAssistant.content)}${sources ? ` ${sources.announcement}` : ""}`,
+        );
+      }
     }
-  }, [data, assistantName]);
+  }, [data, assistantName, spokenReplies, readAloud]);
 
   // --- scrolling --------------------------------------------------------------
   const scrollToBottom = useCallback(() => {
@@ -602,6 +631,7 @@ export function ChatPanel({
                 onEdit={m.id === editableId && !game ? setEditing : undefined}
                 editing={editing?.id === m.id}
                 conversationId={conversationId ?? undefined}
+                speech={speechFor(m)}
               />
             ))}
 

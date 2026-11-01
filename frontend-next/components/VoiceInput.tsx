@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { type RecorderError, useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { api, ApiError } from "@/lib/api";
+import { stopSpeaking } from "@/lib/speech";
 import type { SpeechTranscript } from "@/lib/types";
 
 const RECORDER_MESSAGES: Record<RecorderError, string> = {
@@ -71,6 +72,7 @@ export function useVoiceInput({ language, disabled, onSend, onEdit }: Props) {
     setReview(null);
     setSentText(null);
     recorder.clearError();
+    stopSpeaking(); // the microphone must not record a reply being read aloud
     recorder.start();
   };
 

@@ -66,22 +66,26 @@ ACCESSIBILITY_FIELDS: tuple[AccessibilityField, ...] = (
     ),
     AccessibilityField(
         key="spoken_responses_enabled",
-        field_type="choice",
+        field_type="boolean",
         default=False,
-        question="Spoken assistant replies",
+        question="Read replies aloud?",
+        # Spoken by the browser's own voices (frontend-next/lib/speech.ts):
+        # no audio is generated on the server and nothing more is sent.
         instruction=(
-            "Spoken playback is not available in this version. Replies "
-            "remain visible as text and audio will not autoplay."
+            "Each new reply is read aloud, and every reply gets a Listen "
+            "button. Replies stay visible as text. This uses your device's "
+            "voices."
         ),
         options=(
-            AccessibilityOption(False, "Text only (spoken replies unavailable)"),
+            AccessibilityOption(True, "Yes, read replies aloud"),
+            AccessibilityOption(False, "No, text only"),
         ),
     ),
     AccessibilityField(
         key="speech_rate",
         field_type="choice",
         default="slow",
-        question="Preferred speech speed",
+        question="How fast should replies be read?",
         options=(
             AccessibilityOption("very_slow", "Very slowly"),
             AccessibilityOption("slow", "Slowly"),
@@ -92,7 +96,7 @@ ACCESSIBILITY_FIELDS: tuple[AccessibilityField, ...] = (
         key="language",
         field_type="choice",
         default="en-US",
-        question="Language for voice transcription",
+        question="Language for voice messages and spoken replies",
         # Singapore English and Chinese until the app focused on the United
         # States; saved values are converted by LEGACY_VALUES (validation.py).
         options=(

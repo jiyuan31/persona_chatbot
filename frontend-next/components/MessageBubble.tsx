@@ -21,9 +21,21 @@ type Props = {
   editing?: boolean;
   /** Set for a conversation's messages; its saved replies can be rated. */
   conversationId?: string;
+  /** Set when replies can be read aloud: a Listen / Stop button on each reply. */
+  speech?: { speaking: boolean; onToggle: (m: ChatMessage) => void };
 };
 
-export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, onRemove, onEdit, editing, conversationId }: Props) {
+export function MessageBubble({
+  message: m,
+  assistantName,
+  avatarUrl,
+  onRetry,
+  onRemove,
+  onEdit,
+  editing,
+  conversationId,
+  speech,
+}: Props) {
   const isUser = m.role === "user";
   const caution = !isUser && m.metadata?.safety_level && m.metadata.safety_level !== "none";
   const thumb = mediaUrl(avatarUrl);
@@ -43,6 +55,18 @@ export function MessageBubble({ message: m, assistantName, avatarUrl, onRetry, o
       {/* Raw HTML stays disabled (react-markdown default). */}
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
       {!isUser && <SourceNote metadata={m.metadata} />}
+      {speech && !isUser && !m.metadata?.streaming && m.content.trim() && (
+        <div className="message-actions">
+          <button
+            type="button"
+            className="btn listen-button"
+            onClick={() => speech.onToggle(m)}
+            aria-label={speech.speaking ? "Stop reading this reply" : "Listen to this reply"}
+          >
+            <span aria-hidden="true">{speech.speaking ? "■" : "🔊"}</span> {speech.speaking ? "Stop" : "Listen"}
+          </button>
+        </div>
+      )}
       {!isUser && m.metadata?.group_offer && <GroupOffer messageId={m.id} kind={m.metadata.group_offer} />}
       {conversationId && canRate(m) && (
         <FeedbackControls conversationId={conversationId} messageId={m.id} feedback={m.feedback} />

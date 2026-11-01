@@ -35,12 +35,20 @@ def test_accessibility_validation_returns_safe_defaults():
         {"font_size": "tiny"},
         {"high_contrast": 1},
         {"unknown": True},
-        {"spoken_responses_enabled": True},
+        {"spoken_responses_enabled": "yes"},
     ],
 )
 def test_accessibility_validation_rejects_unsupported_values(submitted):
     with pytest.raises(AccessibilityValidationError):
         validate_accessibility_values(submitted)
+
+
+def test_spoken_replies_can_be_turned_on():
+    values = validate_accessibility_values(
+        {"spoken_responses_enabled": True, "speech_rate": "very_slow"}
+    )
+    assert values["spoken_responses_enabled"] is True
+    assert values["speech_rate"] == "very_slow"
 
 
 def test_voice_transcript_confirmation_policy():

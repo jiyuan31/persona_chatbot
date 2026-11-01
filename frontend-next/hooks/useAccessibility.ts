@@ -2,17 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { api } from "@/lib/api";
-import { keys } from "@/lib/queryKeys";
+import { pageQueries } from "@/lib/pageQueries";
 
 /** The user's saved accessibility preferences (backend defaults when none are saved). */
 export function useAccessibilityValues(enabled = true) {
-  return useQuery({
-    queryKey: keys.accessibility,
-    queryFn: async () => (await api.accessibility()).values,
-    enabled,
-    staleTime: 5 * 60_000,
-  });
+  return useQuery({ ...pageQueries.accessibility, enabled });
 }
 
 /** Reads the user's saved preferences and applies them as data attributes on <html>. */
