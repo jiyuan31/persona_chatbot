@@ -208,3 +208,69 @@ def test_memory_offers_stay_in_their_conversation_and_are_not_repeated(monkeypat
         await engine.dispose()
 
     asyncio.run(run())
+
+
+def test_memory_extraction_is_skipped_when_the_analysis_finds_nothing_lasting(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    import backend.main as main
+    from backend.gmmar.models import TurnAnalysis, UserIntent
+    from backend.safety import SafetyAssessment, SafetyCategory, SafetyLevel
+
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        extracted = []
+        lasting = {"I'd like to walk every day.": True, "I'm sitting in the garden.": False}
+
+        async def get_persona(_user_id, session=None):
+            return {"values": {}, "onboarding_completed": True}
+
+        async def get_avatar(_user_id, session=None):
+            return {"source": "none"}
+
+        async def get_profile(_user_id):
+            return None
+
+        class CalmSafety:
+            async def assess(self, **kwargs):
+                return SafetyAssessment(level=SafetyLevel.NONE, category=SafetyCategory.NONE, source="test")
+
+        async def analyze_turn(**kwargs):
+            return TurnAnalysis(
+                intent=UserIntent.OTHER,
+                states_lasting_fact=lasting[kwargs["user_message"]],
+                concise_reason="test",
+            )
+
+        async def respond(**kwargs):
+            await kwargs["early_analysis"]  # As the real respond() does.
+            return ChatResponse(message="A reply.")
+
+        async def extract(**kwargs):
+            extracted.append(kwargs["user_message"])
+            return MemoryExtractionResult(candidates=[walking("walking_goal")])
+
+        monkeypatch.setattr(main.persona_repository, "get_by_user", get_persona)
+        monkeypatch.setattr(main.avatar_repository, "get_by_user", get_avatar)
+        monkeypatch.setattr(main.user_profile_repository, "get_by_user", get_profile)
+        monkeypatch.setattr(main, "safety_service", CalmSafety())
+        monkeypatch.setattr(main.chatbot_service, "analyze_turn", analyze_turn)
+        monkeypatch.setattr(main.chatbot_service, "respond", respond)
+        monkeypatch.setattr(main.memory_extractor, "extract", extract)
+
+        async with sessions() as session:
+            async with session.begin():
+                await main.conversation_repository.create(session=session, user_id="user", conversation_id="c")
+
+        for message in lasting:
+            async with sessions() as session:
+                await main.chat(ChatRequest(conversation_id="c", message=message), user_id="user", session=session)
+        await main.wait_for_background_work()
+        # Only the message with something lasting in it cost an extraction call.
+        assert extracted == ["I'd like to walk every day."]
+
+        await engine.dispose()
+
+    asyncio.run(run())

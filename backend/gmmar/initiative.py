@@ -122,6 +122,28 @@ def is_pause_request(message: str, interaction: Interaction | None) -> bool:
     return interaction == Interaction.PAUSE or is_pause_phrase(message)
 
 
+# The text the reply buttons send (frontend ReplyControls.tsx), including
+# the earlier "Give me suggestions" label.
+REPLY_BUTTON_TEXT = {
+    "keep talking",
+    "keep reflecting",
+    "give advice",
+    "give me suggestions",
+}
+
+
+def is_reply_button_text(message: str, interaction: Interaction | None) -> bool:
+    """A reply button was pressed and the message is only its label.
+
+    Checked on the text as well as the flag, so a request that sends other
+    text with an interaction is still treated as a typed message.
+    """
+    return (
+        interaction is not None
+        and _plain(message).rstrip(".!").casefold() in REPLY_BUTTON_TEXT
+    )
+
+
 def wants_no_questions(message: str) -> str | None:
     """Why the user's own words rule out a question this turn, if they do."""
     text = _plain(message)

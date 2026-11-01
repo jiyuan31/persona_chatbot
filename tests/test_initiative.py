@@ -8,6 +8,7 @@ from backend.gmmar.initiative import (
     decide_question_policy,
     is_pause_phrase,
     is_pause_request,
+    is_reply_button_text,
     limit_questions,
     stage_without_question,
     wants_no_questions,
@@ -322,6 +323,65 @@ def test_pause_button_skips_the_classifier_but_other_text_does_not(monkeypatch):
             # A second pause in the same conversation gets a different wording.
             assert result.message in PAUSE_REPLIES and result.message != PAUSE_REPLY
             assert "?" not in result.message
+            assert classifier.messages == ["I feel awful today"]
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+# --- Reply buttons skip the AI safety check too -------------------------------------------
+
+def test_reply_button_text_is_only_the_label_with_the_flag():
+    assert is_reply_button_text("Keep talking", Interaction.KEEP_TALKING)
+    assert is_reply_button_text("Give advice", Interaction.SUGGESTIONS)
+    assert is_reply_button_text("Keep reflecting", Interaction.KEEP_TALKING)
+    # Typed text, or other text sent with the flag, is a normal message.
+    assert not is_reply_button_text("Keep talking", None)
+    assert not is_reply_button_text("Give advice, I fell and can't get up", Interaction.SUGGESTIONS)
+
+
+def test_reply_button_skips_the_classifier_but_other_text_does_not(monkeypatch):
+    async def run():
+        main, engine, sessions, client, _current = await _setup(monkeypatch)
+
+        async def get_persona(_user_id, session=None):
+            return {"values": {}, "onboarding_completed": True}
+
+        async def get_avatar(_user_id, session=None):
+            return {"source": "none"}
+
+        async def get_profile(_user_id):
+            return None
+
+        async def respond(**kwargs):
+            if kwargs.get("early_analysis") is not None:
+                await kwargs["early_analysis"]
+            return ChatResponse(message="A reply.")
+
+        async def analyze_turn(**kwargs):
+            return CHAT
+
+        classifier = RecordingClassifier()
+        monkeypatch.setattr(main.persona_repository, "get_by_user", get_persona)
+        monkeypatch.setattr(main.avatar_repository, "get_by_user", get_avatar)
+        monkeypatch.setattr(main.user_profile_repository, "get_by_user", get_profile)
+        monkeypatch.setattr(main, "safety_service", safety_service(classifier))
+        monkeypatch.setattr(main.chatbot_service, "respond", respond)
+        monkeypatch.setattr(main.chatbot_service, "analyze_turn", analyze_turn)
+        try:
+            created = (await client.post("/conversations", json={})).json()
+            for message, interaction in (
+                ("Keep talking", "keep_talking"),
+                ("Give advice", "suggestions"),
+                ("I feel awful today", "keep_talking"),
+            ):
+                async with sessions() as session:
+                    await main.chat(
+                        ChatRequest(conversation_id=created["id"], message=message, interaction=interaction),
+                        user_id="user-a",
+                        session=session,
+                    )
             assert classifier.messages == ["I feel awful today"]
         finally:
             await _teardown(main, engine, client)

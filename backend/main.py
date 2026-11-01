@@ -126,6 +126,7 @@ from .gmmar.initiative import (
     Interaction,
     is_pause_phrase,
     is_pause_request,
+    is_reply_button_text,
     normalize_frequency,
 )
 from .journal.routes import router as journal_router
@@ -1868,11 +1869,15 @@ async def _chat_turn(
             safety = await safety_service.assess(
                 user_message=request.message,
                 recent_history=safety_history,
-                # A bare pause phrase ("Pause here") carries no risk content,
-                # so only the keyword rules run and the pause reply is instant.
-                # Checked on the text, not the interaction flag, so a request
-                # that sends other text with interaction=pause is still classified.
-                use_classifier=not is_pause_phrase(request.message),
+                # A bare pause phrase ("Pause here") or reply-button label
+                # ("Keep talking") carries no risk content, and the message
+                # before it was already checked, so only the keyword rules
+                # run. Checked on the text, not only the interaction flag, so
+                # a request that sends other text with it is still classified.
+                use_classifier=not (
+                    is_pause_phrase(request.message)
+                    or is_reply_button_text(request.message, interaction)
+                ),
                 # Lets the safety check tell "Mom fell" from "I fell".
                 caregiver_context=caregiver_context,
                 resources=safety_resources,
@@ -2742,7 +2747,15 @@ async def _chat_turn(
         # Already handled above, before the reply.
         and not remember_request
     )
-    if may_offer_memory and interaction is None:
+    # The turn analysis already says whether the message states anything
+    # lasting; when it says no, the extraction call is skipped. Without an
+    # analysis (it failed, or there was no early one) extraction still runs.
+    memory_analysis = await _finished_analysis(early_analysis)
+    if (
+        may_offer_memory
+        and interaction is None
+        and (memory_analysis is None or memory_analysis.states_lasting_fact)
+    ):
         # Runs after the reply is sent; an offer it finds is shown with the
         # next reply (below, as a pending memory). A reply button ("Keep
         # talking") says nothing new, so it is not sent to extraction.
