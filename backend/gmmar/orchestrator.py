@@ -249,10 +249,14 @@ class GMMAROrchestrator:
             logger.warning("Turn analysis unavailable (%s); using a neutral default.", type(exc).__name__)
             analysis = unavailable_analysis()
             analysis_unavailable = True
-            if state.awaiting_advice_permission and is_plain_yes(user_message):
-                # The last reply offered ideas and the user only said yes:
-                # that needs no model, and the user should get the ideas.
-                analysis = analysis.model_copy(update={"intent": UserIntent.ACCEPTANCE})
+        if state.awaiting_advice_permission and is_plain_yes(user_message):
+            # The last reply offered ideas and the user only said yes: that
+            # needs no model, and the user should get the ideas. Also when
+            # the analysis worked: it read "Why not" as an objection and the
+            # reply dropped the offer ("That is a fair question...").
+            analysis = analysis.model_copy(
+                update={"intent": UserIntent.ACCEPTANCE, "accepts_previous_advice": True}
+            )
 
         if analysis.possible_safety_concern and safety_caution:
             # ``safety_caution``: a turn the safety check already rated

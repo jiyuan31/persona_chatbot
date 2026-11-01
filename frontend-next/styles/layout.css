@@ -1816,6 +1816,11 @@ dialog.summary-dialog .actions {
   align-items: flex-start;
   gap: 8px;
 }
+/* Hidden while a reply is coming (ChatPanel), but kept mounted so a summary
+   being reviewed is not lost. Needed because display above beats [hidden]. */
+.reply-extras[hidden] {
+  display: none;
+}
 /* The pause hint goes above both buttons; a result (saved, or an error) below them. */
 .reply-extras > .summary-lead {
   order: -1;
