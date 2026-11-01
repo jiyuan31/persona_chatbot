@@ -16,7 +16,7 @@ import { writeDraft } from "@/lib/drafts";
 import { editableMessageId } from "@/lib/editing";
 import { setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
-import { plainText, speak, speechRate, stopSpeaking } from "@/lib/speech";
+import { plainText, profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import { conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
 import type {
   ChatInteraction,
@@ -121,7 +121,9 @@ export function ChatPanel({
 
   // Spoken replies (Text and voice settings): new replies are read aloud and
   // each reply gets a Listen button, in the browser's own voices.
-  const speechLanguage = accessibility.data?.language ?? "en-US";
+  // Replies are written in the profile language, so that is the fallback voice
+  // (the voice also follows the text itself, e.g. after asking to switch).
+  const speechLanguage = profileVoiceLanguage(profile.data?.values?.language);
   const { supported: speechSupported } = useSpeechSupport(speechLanguage);
   const spokenReplies = speechSupported && accessibility.data?.spoken_responses_enabled === true;
   const speakingId = useSpeakingId();

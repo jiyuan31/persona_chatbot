@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { currentlySpeaking, pickVoice, plainText, speak, speechChunks, speechRate, stopSpeaking } from "@/lib/speech";
+import {
+  currentlySpeaking,
+  pickVoice,
+  plainText,
+  profileVoiceLanguage,
+  speak,
+  speechChunks,
+  speechRate,
+  stopSpeaking,
+  textLanguage,
+} from "@/lib/speech";
 
 const voice = (lang: string, over: Partial<SpeechSynthesisVoice> = {}) =>
   ({ lang, name: lang, localService: false, default: false, voiceURI: lang, ...over }) as SpeechSynthesisVoice;
@@ -29,6 +39,21 @@ describe("speechChunks", () => {
 
   it("splits Chinese sentences", () => {
     expect(speechChunks("您好。今天怎么样？", 4)).toEqual(["您好。", "今天怎么样？"]);
+  });
+});
+
+describe("textLanguage", () => {
+  it("follows the language the reply is written in", () => {
+    expect(textLanguage("您好，今天怎么样？", "en-US")).toBe("zh-CN");
+    expect(textLanguage("Hello, how are you?", "zh-CN")).toBe("en-US");
+    expect(textLanguage("请拨打 911。", "en-US")).toBe("zh-CN");
+    expect(textLanguage("911", "zh-CN")).toBe("zh-CN");
+  });
+
+  it("maps the profile language", () => {
+    expect(profileVoiceLanguage("mandarin")).toBe("zh-CN");
+    expect(profileVoiceLanguage("english")).toBe("en-US");
+    expect(profileVoiceLanguage(undefined)).toBe("en-US");
   });
 });
 

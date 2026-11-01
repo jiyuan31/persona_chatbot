@@ -9,7 +9,7 @@ import { useSpeakingId, useSpeechSupport } from "@/hooks/useSpeech";
 import { api, ApiError } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
-import { speak, speechRate, stopSpeaking } from "@/lib/speech";
+import { profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import type { AccessibilitySchema, AccessibilityValues, PersonaFieldValue } from "@/lib/types";
 
 const SAMPLE = {
@@ -70,7 +70,10 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
   const [saving, setSaving] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
-  const language = String(values.language ?? "en-US");
+  // Replies are read in the language they are written in, which is the one
+  // on About you; the language question here is only for voice messages.
+  const profile = useQuery(pageQueries.profile);
+  const language = profileVoiceLanguage(profile.data?.values?.language);
   const spoken = values.spoken_responses_enabled === true;
   const { supported, hasVoice } = useSpeechSupport(language);
   const speakingSample = useSpeakingId() === SAMPLE_ID;
@@ -127,6 +130,10 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
                   read in another voice or not at all. You can add one in your device’s speech settings.
                 </p>
               )}
+              <p className="hint">
+                Replies are read in the language they are written in ({language === "zh-CN" ? "中文" : "English"}), which
+                you can change on <Link href="/chat/profile">About you</Link>.
+              </p>
               <button type="button" className="btn" onClick={trySpeech}>
                 <span aria-hidden="true">{speakingSample ? "■" : "🔊"}</span> {speakingSample ? "Stop" : "Try it"}
               </button>
