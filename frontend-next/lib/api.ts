@@ -1,4 +1,5 @@
 import type {
+  AccessibilitySchema,
   AccessibilityValues,
   AuthConfig,
   CommunityGroupList,
@@ -267,6 +268,12 @@ export const api = {
       method: "DELETE",
     }),
   accessibility: () => request<{ values: AccessibilityValues }>("/users/me/accessibility"),
+  accessibilitySchema: () => request<AccessibilitySchema>("/accessibility/schema"),
+  saveAccessibility: (values: AccessibilityValues) =>
+    request<{ values: AccessibilityValues }>("/users/me/accessibility", {
+      method: "PUT",
+      body: JSON.stringify({ values }),
+    }),
   transcribe: (audio: Blob, language: string) => {
     const form = new FormData();
     const ext = audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";

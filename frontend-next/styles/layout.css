@@ -448,6 +448,21 @@ a.btn-primary {
   justify-content: flex-end;
   margin-top: 8px;
 }
+/* Listen / Stop on a reply (spoken replies): first, where reading starts. */
+.message-actions:has(.listen-button) {
+  justify-content: flex-start;
+}
+/* "Try it" and any voice warning on Text and voice. */
+.speech-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: -12px;
+}
+.speech-check .notice {
+  margin: 0;
+}
 /* Thumbs up/down under a reply (components/FeedbackControls.tsx). */
 .feedback {
   margin-top: 10px;
@@ -1800,6 +1815,11 @@ dialog.summary-dialog .actions {
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
+}
+/* Hidden while a reply is coming (ChatPanel), but kept mounted so a summary
+   being reviewed is not lost. Needed because display above beats [hidden]. */
+.reply-extras[hidden] {
+  display: none;
 }
 /* The pause hint goes above both buttons; a result (saved, or an error) below them. */
 .reply-extras > .summary-lead {

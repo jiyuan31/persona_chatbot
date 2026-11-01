@@ -322,9 +322,20 @@ export interface AccessibilityValues {
   font_size?: "normal" | "large" | "extra_large";
   high_contrast?: boolean;
   voice_input_enabled?: boolean;
-  /** Voice transcription language: "en-US" or "zh-CN". */
+  /** Voice transcription and spoken-reply language: "en-US" or "zh-CN". */
   language?: string;
   confirm_voice_transcript?: boolean;
+  /** Read new replies aloud and show a Listen button (lib/speech.ts). */
+  spoken_responses_enabled?: boolean;
+  speech_rate?: "very_slow" | "slow" | "normal";
+}
+
+/** /accessibility/schema: the settings, in the same shape as persona fields. */
+export interface AccessibilitySchema {
+  title: string;
+  introduction: string;
+  fields: PersonaField[];
+  defaults: AccessibilityValues;
 }
 
 export interface SpeechTranscript {

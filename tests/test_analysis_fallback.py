@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from backend.gmmar.models import ConversationState, GMMARStage, ResponseDraft, Suggestion
+from backend.gmmar.models import ConversationState, GMMARStage, ResponseDraft, Suggestion, TurnAnalysis, UserIntent
 from backend.gmmar.orchestrator import GMMAROrchestrator
 from backend.gmmar.state_repository import ConversationStateRepository
 from backend.gmmar.initiative import Interaction
@@ -80,11 +80,18 @@ def test_reply_is_still_written_when_the_analysis_fails(error, early):
     assert len(generator.calls) == 1
 
 
-def _after_an_offer(message, *, offered=True):
-    """The last reply offered ideas; the analysis then fails."""
+class MisreadingAnalyzer:
+    """Works, but reads "Why not" as a question, as the live model did."""
+
+    async def analyze(self, **_kwargs):
+        return TurnAnalysis(intent=UserIntent.INFORMATION_REQUEST, concise_reason="asks why")
+
+
+def _after_an_offer(message, *, offered=True, analyzer=None):
+    """The last reply offered ideas; the analysis then fails (or misreads)."""
     generator = RecordingGenerator()
     orchestrator = GMMAROrchestrator(
-        analyzer=FailingAnalyzer(AllModelsUnavailableError("down", task=LLMTask.GMMAR_ANALYSIS, attempts=[])),
+        analyzer=analyzer or FailingAnalyzer(AllModelsUnavailableError("down", task=LLMTask.GMMAR_ANALYSIS, attempts=[])),
         generator=generator,
         state_repository=ConversationStateRepository(),
     )
@@ -111,6 +118,16 @@ def test_a_plain_yes_to_an_offer_gets_the_ideas_without_an_analysis(message):
     result = _after_an_offer(message)
 
     assert result.analysis_unavailable is True
+    assert result.gmmar_stage == GMMARStage.RECOMMEND
+    assert "Short walk" in result.message
+
+
+@pytest.mark.parametrize("message", ["Why not", "Yes please", "Sure."])
+def test_a_plain_yes_to_an_offer_gets_the_ideas_even_when_the_analysis_misreads_it(message):
+    # Seen live: "Why not" got "That is a fair question..." and no ideas.
+    result = _after_an_offer(message, analyzer=MisreadingAnalyzer())
+
+    assert result.analysis_unavailable is False
     assert result.gmmar_stage == GMMARStage.RECOMMEND
     assert "Short walk" in result.message
 
