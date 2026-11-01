@@ -58,6 +58,16 @@ def crisis_line_zh(resources: SafetyResources) -> str:
     return "请联系您所在地区的**心理援助热线**。"
 
 
+def possible_concern_response_zh(resources: SafetyResources) -> str:
+    """See ``possible_concern_response``."""
+    label = resources.emergency_medical_label_zh or resources.emergency_medical_label
+    if resources.emergency_medical_number:
+        reach = f"请拨打{label}：{resources.emergency_medical_number}，或告诉您身边信任的人"
+    else:
+        reach = f"请联系{label}或您身边信任的人"
+    return f"这可能需要合格的医疗专业人员尽快处理。如果您可能处于紧急危险中，{reach}。"
+
+
 def elsewhere_line_zh(resources: SafetyResources) -> str:
     region_name = resources.region_name_zh or resources.region_name
     return f"\n\n如果您不在{region_name}，请改为拨打当地的紧急电话。"

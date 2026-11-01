@@ -642,6 +642,44 @@ def test_a_cautioned_caregiver_turn_is_answered_not_replaced():
     # Without a safety check behind it, the analyzer's concern still escalates.
     escalated = turn(False)
     assert escalated.needs_escalation and "door chime" not in escalated.message.lower()
+    assert "local emergency service" in escalated.message
+
+
+def test_a_cautioned_turn_from_someone_who_is_not_a_caregiver_is_answered(monkeypatch):
+    """A medication question got the notice, then a second generic warning
+    with "your local emergency service" in place of the answer (even for a
+    U.S. user). Now it gets the notice and the reply, as caregivers do."""
+    notice = "I cannot safely advise you to start, stop, or change a medication dose."
+    responses, seen = run_caregiver_chat(
+        monkeypatch,
+        safety=caution(SafetyCategory.MEDICATION, notice),
+        turns=1,
+        profile={**get_profile_defaults(), "country": "united_states"},
+    )
+
+    call = seen["calls"][0]
+    assert call["safety_caution"] is True
+    assert responses[0].message == f"{notice}\n\nHere is something practical to try."
+    constraint = next(
+        item["content"] for item in call["approved_context"] if item["type"] == "safety_constraint"
+    )
+    assert "Do not repeat it" in constraint
+    # Should the turn analysis's concern still replace a reply, it names 911.
+    assert "911" in call["concern_message"]
+
+
+def test_the_concern_reply_names_the_region_emergency_number():
+    from backend.safety.resources import SAFETY_RESOURCES_BY_REGION
+    from backend.safety.responses import possible_concern_response
+
+    generic = possible_concern_response(SAFETY_RESOURCES_BY_REGION["default"])
+    us = possible_concern_response(SAFETY_RESOURCES_BY_REGION["US"])
+    us_mandarin = possible_concern_response(SAFETY_RESOURCES_BY_REGION["US"], "mandarin")
+
+    assert "local emergency service" in generic and "911" not in generic
+    assert "call emergency services at 911" in us
+    assert "If you are not in the United States" in us
+    assert "911" in us_mandarin and "美国" in us_mandarin
 
 
 # --- care-recipient health questions also search caregiving sources ---------------

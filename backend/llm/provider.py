@@ -158,12 +158,23 @@ class GeminiProvider:
         temperature: float,
         on_text: TextCallback | None = None,
     ) -> T:
-        config = types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            temperature=temperature,
-            response_mime_type="application/json",
-            response_schema=response_schema,
-        )
+        if model.startswith("gemma"):
+            # Gemma rejects larger schemas that carry many length and range
+            # limits (400 INVALID_ARGUMENT), so it gets a simplified copy.
+            # The full model still validates the reply below.
+            config = types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=temperature,
+                response_mime_type="application/json",
+                response_json_schema=gemma_json_schema(response_schema),
+            )
+        else:
+            config = types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=temperature,
+                response_mime_type="application/json",
+                response_schema=response_schema,
+            )
         if on_text is not None:
             text = await self._stream_text(
                 model=model,
@@ -249,6 +260,39 @@ class GeminiProvider:
                 "The model returned no text."
             )
         return text
+
+
+_SCHEMA_LIMITS = frozenset(
+    {"maxLength", "minLength", "maximum", "minimum", "maxItems", "minItems"}
+)
+
+
+def gemma_json_schema(response_schema: type[BaseModel]) -> dict[str, Any]:
+    """The response JSON schema with ``$ref``s inlined and limits removed."""
+    schema = response_schema.model_json_schema()
+    definitions = schema.pop("$defs", {})
+
+    def simplify(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "$ref" in node:
+                referenced = definitions[node["$ref"].rsplit("/", 1)[-1]]
+                siblings = {k: v for k, v in node.items() if k != "$ref"}
+                return simplify({**referenced, **siblings})
+            simplified = {}
+            for key, value in node.items():
+                if key == "properties":
+                    # Field names, not keywords: keep every one.
+                    simplified[key] = {
+                        name: simplify(field) for name, field in value.items()
+                    }
+                elif key not in _SCHEMA_LIMITS:
+                    simplified[key] = simplify(value)
+            return simplified
+        if isinstance(node, list):
+            return [simplify(item) for item in node]
+        return node
+
+    return simplify(schema)
 
 
 def _parse_structured(text: str | None, response_schema: type[T]) -> T:

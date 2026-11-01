@@ -468,11 +468,14 @@ def test_a_caution_notice_is_shown_once_per_conversation(monkeypatch):
     ][0]
     assert constraint.startswith("A safety caution is active.")
     assert "already shown this notice earlier" in constraint
-    assert "already shown" not in [
+    first_constraint = [
         item["content"]
         for item in calls[0]["approved_context"]
         if item["type"] == "safety_constraint"
     ][0]
+    # On the first turn the notice is just above the reply, not earlier.
+    assert "already shown this notice earlier" not in first_constraint
+    assert "just above your reply" in first_constraint
 
 
 def test_thanks_after_a_health_question_gets_no_unsourced_warning(monkeypatch):
