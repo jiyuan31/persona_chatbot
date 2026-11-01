@@ -648,9 +648,10 @@ export function ChatPanel({
             />
           )}
 
-          {/* Second row, things to do besides answering: keep a summary, or take a break with a game. */}
+          {/* Second row, things to do besides answering: keep a summary, or take a break with a game.
+              Hidden, not removed, while a reply is coming: it belongs to the reply, like the controls above. */}
           {conversationId !== null && !game && data?.messages.some((m) => m.role === "assistant" && !m.metadata?.greeting) && (
-            <div className="reply-extras">
+            <div className="reply-extras" hidden={sending}>
               <JournalSummaryCard
                 key={conversationId}
                 conversationId={conversationId}
