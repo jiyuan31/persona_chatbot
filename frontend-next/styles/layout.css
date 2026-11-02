@@ -1582,18 +1582,46 @@ dialog.add-memory .actions .btn {
     margin: 8px 14px 0;
     padding: 8px 12px;
   }
-  /* "What is kept" and "End private session" share a row while closed. */
+  /* A saved conversation is the usual case: just its name, one line. Screen
+     readers still hear the whole sentence. */
+  .privacy-banner .banner-detail {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .privacy-banner:not(.private) {
+    padding: 4px 12px;
+  }
+  /* Two short rows: "Private session" beside "End private session", then
+     "What is kept". The confirmation and an opened list take the full width. */
   .privacy-banner.private {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     column-gap: 12px;
+    padding: 4px 12px;
   }
-  .privacy-banner.private > p,
-  .privacy-banner.private > details[open] {
-    flex-basis: 100%;
+  .privacy-banner.private > p:first-child {
+    flex: 1;
   }
   .privacy-banner.private > .actions {
+    order: 1;
+    margin-top: 0;
+  }
+  .privacy-banner.private > .actions[role="group"],
+  .privacy-banner.private > .journal-note,
+  .privacy-banner.private > details {
+    flex-basis: 100%;
+  }
+  .privacy-banner.private > .journal-note {
+    order: 2;
+  }
+  .privacy-banner.private > details {
+    order: 3;
     margin-top: 0;
   }
   /* Opened, the list scrolls in a short box; its heading stays on top to close it. */
@@ -1885,6 +1913,15 @@ dialog.summary-dialog .actions {
    being reviewed is not lost. Needed because display above beats [hidden]. */
 .reply-extras[hidden] {
   display: none;
+}
+/* Until "More" is pressed (ChatPanel), only the row's messages show. */
+.reply-extras[data-collapsed] > .extra-action {
+  display: none;
+}
+/* With nothing to show, take back the gap the empty row adds (.messages gap).
+   Not display: none, which would also hide the summary pop-up inside it. */
+.reply-extras[data-collapsed]:not(:has(> :not(.extra-action, dialog))) {
+  margin-top: -16px;
 }
 /* The pause hint goes above both buttons; a result (saved, or an error) below them. */
 .reply-extras > .summary-lead {

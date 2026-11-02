@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** Below this much hidden content the page is short enough to need no buttons. */
 const MIN_OVERFLOW_PX = 80;
+/** This close to an end counts as there, so a button does not flicker while a reply streams in. */
+const END_SLACK_PX = 40;
 
-type Placement = { bottom: number; right: number; bottomLabel: string };
+type Placement = { bottom: number; right: number; bottomLabel: string; atTop: boolean; atBottom: boolean };
 
 /** The page's scroll area: every page in the chat shell scrolls in `.messages`. */
 export function findScroller(root: ParentNode): HTMLElement | null {
@@ -17,21 +19,45 @@ export function canScroll(el: Pick<HTMLElement, "scrollHeight" | "clientHeight">
   return el.scrollHeight - el.clientHeight > MIN_OVERFLOW_PX;
 }
 
+/** Which ends of the area are in view: there, the button going to that end is hidden. */
+export function scrollEnds(el: Pick<HTMLElement, "scrollTop" | "scrollHeight" | "clientHeight">) {
+  return {
+    atTop: el.scrollTop <= END_SLACK_PX,
+    atBottom: el.scrollHeight - el.scrollTop - el.clientHeight <= END_SLACK_PX,
+  };
+}
+
 function scrollBehavior(): ScrollBehavior {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 }
 
 const samePlacement = (a: Placement, b: Placement) =>
-  a.bottom === b.bottom && a.right === b.right && a.bottomLabel === b.bottomLabel;
+  a.bottom === b.bottom &&
+  a.right === b.right &&
+  a.bottomLabel === b.bottomLabel &&
+  a.atTop === b.atTop &&
+  a.atBottom === b.atBottom;
 
 /**
  * Round ↑ / ↓ buttons over the current page's scroll area, shown while the
  * page is long enough to scroll. They are arrows only; the label shows on
  * hover and is read by screen readers. A scroll area can rename the bottom
- * one with `data-bottom-label` (e.g. "Go to latest message").
+ * one with `data-bottom-label` (e.g. "Go to latest message"). At an end, the
+ * button going there is hidden.
  */
 export function ScrollButtons({ container }: { container: React.RefObject<HTMLElement | null> }) {
   const [placement, setPlacement] = useState<Placement | null>(null);
+  const up = useRef<HTMLButtonElement>(null);
+  const down = useRef<HTMLButtonElement>(null);
+
+  // A button that just hid loses keyboard focus: hand it to the other one,
+  // which always shows (canScroll keeps both ends from being in view at once).
+  const atTop = placement?.atTop ?? false;
+  const atBottom = placement?.atBottom ?? false;
+  useEffect(() => {
+    if (atTop && document.activeElement === up.current) down.current?.focus();
+    if (atBottom && document.activeElement === down.current) up.current?.focus();
+  }, [atTop, atBottom]);
 
   useEffect(() => {
     const root = container.current;
@@ -48,13 +74,20 @@ export function ScrollButtons({ container }: { container: React.RefObject<HTMLEl
           setPlacement(null);
           return;
         }
-        el.setAttribute("data-scroll-buttons", "");
+        if (!el.hasAttribute("data-scroll-buttons")) {
+          // The room added for the buttons would leave the end of the page
+          // under them: if the page was at its end, keep it there.
+          const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 2;
+          el.setAttribute("data-scroll-buttons", "");
+          if (atEnd) el.scrollTop = el.scrollHeight;
+        }
         const outer = root.getBoundingClientRect();
         const inner = el.getBoundingClientRect();
         const next: Placement = {
           bottom: Math.round(outer.bottom - inner.bottom) + 12,
           right: Math.round(outer.right - inner.right) + 20,
           bottomLabel: el.dataset.bottomLabel ?? "Go to bottom of the page",
+          ...scrollEnds(el),
         };
         // Our own render is a mutation too: only update on a real change.
         setPlacement((p) => (p && samePlacement(p, next) ? p : next));
@@ -67,11 +100,14 @@ export function ScrollButtons({ container }: { container: React.RefObject<HTMLEl
     const sizes = new ResizeObserver(update);
     sizes.observe(root);
     window.addEventListener("resize", update);
+    // Scroll events do not bubble: listen in the capture phase for the page's scroll area.
+    root.addEventListener("scroll", update, true);
     return () => {
       cancelAnimationFrame(frame);
       mutations.disconnect();
       sizes.disconnect();
       window.removeEventListener("resize", update);
+      root.removeEventListener("scroll", update, true);
     };
   }, [container]);
 
@@ -83,9 +119,12 @@ export function ScrollButtons({ container }: { container: React.RefObject<HTMLEl
   };
   return (
     <div className="scroll-buttons" style={{ bottom: placement.bottom, right: placement.right }}>
+      {/* Hidden, not removed: the other button keeps its place under a finger. */}
       <button
+        ref={up}
         type="button"
         className="btn round-button"
+        style={placement.atTop ? { visibility: "hidden" } : undefined}
         onClick={() => go("top")}
         aria-label="Go to top of the page"
         title="Go to top of the page"
@@ -93,8 +132,10 @@ export function ScrollButtons({ container }: { container: React.RefObject<HTMLEl
         <span aria-hidden="true">↑</span>
       </button>
       <button
+        ref={down}
         type="button"
         className="btn round-button"
+        style={placement.atBottom ? { visibility: "hidden" } : undefined}
         onClick={() => go("bottom")}
         aria-label={placement.bottomLabel}
         title={placement.bottomLabel}

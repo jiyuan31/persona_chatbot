@@ -162,12 +162,14 @@ export function MessageComposer({
         <label htmlFor="composer-input" className="sr-only">
           Your message
         </label>
+        {/* Not disabled while a reply is coming: a disabled box drops keyboard
+            focus, and the next message can be typed meanwhile. Send stays off. */}
         <textarea
           ref={input}
           id="composer-input"
           rows={2}
           value={text}
-          disabled={disabled || Boolean(check)}
+          disabled={Boolean(check)}
           maxLength={10_000}
           placeholder={editing ? "Edit your message" : (placeholder ?? "Type a message")}
           onChange={(e) => change(e.target.value)}

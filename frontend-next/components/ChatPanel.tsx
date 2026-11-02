@@ -30,13 +30,13 @@ import type {
 import { displayTitle } from "@/lib/titles";
 import { GamePanel } from "./GamePanel";
 import { LiveAnnouncer } from "./LiveAnnouncer";
-import { describeSources } from "@/lib/grounding";
+import { describeSources, earlierNotes } from "@/lib/grounding";
 import { MemoryOffers } from "./MemoryOffers";
 import { MessageBubble } from "./MessageBubble";
 import { MessageComposer } from "./MessageComposer";
 import { JournalSummaryCard } from "./JournalSummaryCard";
 import { PrivacyBanner, PrivacyChoice } from "./PrivacyMode";
-import { PlayGameButton, ReplyControls } from "./ReplyControls";
+import { isAdviceReply, PlayGameButton, ReplyControls } from "./ReplyControls";
 import { PurposeChoice } from "./SessionStart";
 import { BackLink } from "./BackLink";
 
@@ -177,13 +177,20 @@ export function ChatPanel({
   }, [detail.error]);
 
   // Focus the heading once per switch; announce which conversation opened.
+  // A conversation just started here by sending is not a switch: the user is
+  // mid-conversation, so the message box keeps focus and nothing is announced.
   const announcedOpen = useRef(false);
   useEffect(() => {
     if (!data || announcedOpen.current) return;
     announcedOpen.current = true;
+    if (conversationId && qc.getQueryData(keys.justStarted(conversationId))) {
+      qc.removeQueries({ queryKey: keys.justStarted(conversationId) });
+      (document.getElementById("composer-input") ?? heading.current)?.focus();
+      return;
+    }
     heading.current?.focus();
     setAnnouncement(`Opened conversation: ${displayTitle(data)}`);
-  }, [data]);
+  }, [data, conversationId, qc]);
 
   // --- announce replies (never history) --------------------------------------
   useEffect(() => {
@@ -196,7 +203,9 @@ export function ChatPanel({
     }
     if (lastAssistant && lastAssistant.id !== lastAssistantId.current) {
       lastAssistantId.current = lastAssistant.id;
-      const sources = describeSources(lastAssistant.metadata);
+      // Read out as shown: a caution given in full before comes out short.
+      const shown = earlierNotes(data.messages)[data.messages.indexOf(lastAssistant)];
+      const sources = describeSources(lastAssistant.metadata, shown);
       if (spokenReplies) {
         // Read aloud instead of announced, so the two do not talk over each other.
         readAloud(lastAssistant);
@@ -220,10 +229,31 @@ export function ChatPanel({
   const streamingReply = data?.messages.find((m) => m.metadata?.streaming);
   const streamedLength = streamingReply?.content.length ?? 0;
   const prepending = useRef(false);
+  // Set from sending until the reply has been placed in view.
+  const followingReply = useRef(false);
   useLayoutEffect(() => {
     if (prepending.current) return; // keep position while older messages load
     // Scrolled up to read: stay put; the "Latest" button brings the reply into view.
-    if (nearBottom.current) scrollToBottom();
+    if (!nearBottom.current) return;
+    if (sending) followingReply.current = true;
+    const el = scroller.current;
+    if (el && followingReply.current) {
+      // A reply taller than the view is read from its start: stop following
+      // the end once the reply's first line would scroll away.
+      const bubbles = el.querySelectorAll<HTMLElement>(":scope > .bubble");
+      const reply = bubbles[bubbles.length - 1];
+      if (reply?.classList.contains("assistant")) {
+        const replyTop = reply.offsetTop - 12;
+        if (el.scrollHeight - el.clientHeight > replyTop) {
+          followingReply.current = false;
+          el.scrollTop = replyTop;
+          nearBottom.current = false;
+          return;
+        }
+      }
+      if (!sending) followingReply.current = false;
+    }
+    scrollToBottom();
   }, [messageCount, sending, streamedLength, scrollToBottom]);
 
   const onScroll = () => {
@@ -279,7 +309,7 @@ export function ChatPanel({
   );
 
   // Lazy creation: the row exists only once there is a first message (or game).
-  const createConversation = async () => {
+  const createConversation = async ({ fromSend = false } = {}) => {
     const created = await api.createConversation(
       chosenMode ?? "saved",
       chosenPurpose ?? "talk",
@@ -294,6 +324,7 @@ export function ChatPanel({
       has_older_messages: false,
     });
     qc.invalidateQueries({ queryKey: keys.lists }); // show it in the sidebar right away
+    if (fromSend) qc.setQueryData(keys.justStarted(created.id), true); // keep typing focus after the route change
     router.replace(`/chat/${created.id}`);
     return created.id;
   };
@@ -370,7 +401,7 @@ export function ChatPanel({
     let id = conversationId;
     if (id === null) {
       try {
-        id = await createConversation();
+        id = await createConversation({ fromSend: true });
       } catch (err) {
         writeDraft("new", text); // nothing is lost if creation fails
         setComposerKey((k) => k + 1);
@@ -406,6 +437,7 @@ export function ChatPanel({
   const replyWith = (interaction: ChatInteraction, label: string) => {
     if (!conversationId) return;
     setNotice(null);
+    document.getElementById("composer-input")?.focus(); // the pressed button hides while the reply comes
     send.mutate(
       { conversationId, text: label, interaction, tempId: tempId() },
       { onError: handleSendError },
@@ -483,6 +515,25 @@ export function ChatPanel({
     !lastMessage.metadata?.greeting && // nothing to continue yet
     (lastMessage.metadata?.safety_level ?? "none") === "none";
   const justPaused = lastMessage?.role === "assistant" && lastMessage.metadata?.interaction === "pause";
+  const visibleMessages = data?.messages.filter((m) => m.role !== "system") ?? [];
+  // Each source caution in full once, then short (lib/grounding.ts).
+  const notesBefore = earlierNotes(visibleMessages);
+  const adviceGiven = lastMessage?.role === "assistant" && isAdviceReply(lastMessage.metadata);
+  // "Save summary" and "Play a game" wait behind "More", opened afresh for each reply.
+  const [moreFor, setMoreFor] = useState<string | null>(null);
+  const moreOpen = lastMessage !== undefined && moreFor === lastMessage.id;
+  const moreToggle = (
+    <button
+      type="button"
+      className="btn"
+      aria-expanded={moreOpen}
+      aria-controls="reply-extras"
+      disabled={sending}
+      onClick={() => setMoreFor(moreOpen ? null : (lastMessage?.id ?? null))}
+    >
+      {moreOpen ? "Fewer options" : "More…"}
+    </button>
+  );
 
   return (
     <>
@@ -619,22 +670,21 @@ export function ChatPanel({
             </button>
           )}
 
-          {data?.messages
-            .filter((m) => m.role !== "system")
-            .map((m) => (
-              <MessageBubble
-                key={m.id}
-                message={m}
-                assistantName={assistantName}
-                avatarUrl={avatarUrl}
-                onRetry={retry}
-                onRemove={dropMessage}
-                onEdit={m.id === editableId && !game ? setEditing : undefined}
-                editing={editing?.id === m.id}
-                conversationId={conversationId ?? undefined}
-                speech={speechFor(m)}
-              />
-            ))}
+          {visibleMessages.map((m, i) => (
+            <MessageBubble
+              key={m.id}
+              message={m}
+              notesShownBefore={notesBefore[i]}
+              assistantName={assistantName}
+              avatarUrl={avatarUrl}
+              onRetry={retry}
+              onRemove={dropMessage}
+              onEdit={m.id === editableId && !game ? setEditing : undefined}
+              editing={editing?.id === m.id}
+              conversationId={conversationId ?? undefined}
+              speech={speechFor(m)}
+            />
+          ))}
 
           {conversationId !== null && <MemoryOffers conversationId={conversationId} />}
 
@@ -642,15 +692,20 @@ export function ChatPanel({
             <ReplyControls
               sessionType={sessionType}
               pausedOnly={justPaused}
+              adviceGiven={adviceGiven}
               disabled={sending}
               onChoose={replyWith}
-            />
+            >
+              {moreToggle}
+            </ReplyControls>
           )}
 
           {/* Second row, things to do besides answering: keep a summary, or take a break with a game.
+              Its buttons show after "More" (above, or here when there are no reply buttons).
               Hidden, not removed, while a reply is coming: it belongs to the reply, like the controls above. */}
           {conversationId !== null && !game && data?.messages.some((m) => m.role === "assistant" && !m.metadata?.greeting) && (
-            <div className="reply-extras" hidden={sending}>
+            <div className="reply-extras" id="reply-extras" hidden={sending} data-collapsed={moreOpen ? undefined : ""}>
+              {!showReplyControls && moreToggle}
               <JournalSummaryCard
                 key={conversationId}
                 conversationId={conversationId}

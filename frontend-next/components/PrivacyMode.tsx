@@ -97,7 +97,9 @@ export function PrivacyBanner({
       <div className="privacy-banner" role="note">
         <p>
           {purpose}
-          <strong>Saved conversation:</strong> this conversation is added to your history.
+          <strong>Saved conversation</strong>
+          {/* Shortened on a phone (styles/layout.css), where the conversation needs the room. */}
+          <span className="banner-detail">: this conversation is added to your history.</span>
         </p>
         {journalNote}
       </div>
@@ -108,7 +110,8 @@ export function PrivacyBanner({
     <div className="privacy-banner private" role="note" aria-label="Private session">
       <p>
         {purpose}
-        <strong>Private session:</strong> This conversation will not be added to your history.
+        <strong>Private session</strong>
+        <span className="banner-detail">: This conversation will not be added to your history.</span>
       </p>
       {journalNote}
       <details>

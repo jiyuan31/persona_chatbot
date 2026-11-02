@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replyControlsFor } from "@/components/ReplyControls";
+import { isAdviceReply, replyControlsFor } from "@/components/ReplyControls";
 
 const labels = (...args: Parameters<typeof replyControlsFor>) => replyControlsFor(...args).map((c) => c.label);
 
@@ -12,6 +12,14 @@ describe("reply controls", () => {
     const controls = replyControlsFor("journal", { pausedOnly: false });
     expect(controls.map((c) => c.label)).toEqual(["Keep reflecting", "Pause here"]);
     expect(controls.map((c) => c.interaction)).toEqual(["keep_talking", "pause"]);
+  });
+
+  it("does not offer advice again right after advice", () => {
+    expect(labels("talk", { pausedOnly: false, adviceGiven: true })).toEqual(["Keep talking", "Pause here"]);
+    expect(isAdviceReply({ gmmar_stage: "recommend" })).toBe(true);
+    expect(isAdviceReply({ interaction: "suggestions" })).toBe(true);
+    expect(isAdviceReply({ gmmar_stage: "ask" })).toBe(false);
+    expect(isAdviceReply(undefined)).toBe(false);
   });
 
   it("only offers to carry on after a pause", () => {

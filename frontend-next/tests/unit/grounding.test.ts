@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { PERSONAL_NOTE, UNSOURCED_NOTE, describeSources, formatReviewed } from "@/lib/grounding";
+import {
+  PERSONAL_NOTE,
+  PERSONAL_SHORT,
+  UNSOURCED_NOTE,
+  UNSOURCED_SHORT,
+  describeSources,
+  earlierNotes,
+  formatReviewed,
+} from "@/lib/grounding";
 import type { KnowledgeCitation } from "@/lib/types";
 
 const cdc: KnowledgeCitation = {
@@ -76,5 +84,36 @@ describe("personal note with a safety notice", () => {
   it("is left out when the reply already carries the safety notice", () => {
     expect(describeSources({ safety_level: "caution", personal_health_question: true })).toBeNull();
     expect(describeSources({ safety_level: "none", personal_health_question: true })?.notes).toEqual([PERSONAL_NOTE]);
+  });
+});
+
+describe("repeated cautions", () => {
+  const unsourced = { role: "assistant" as const, metadata: { grounding: "unsourced" as const, personal_health_question: true } };
+  const user = { role: "user" as const, metadata: {} };
+
+  it("are shown in full once per conversation, then short", () => {
+    const messages = [user, unsourced, user, unsourced];
+    const before = earlierNotes(messages);
+    expect(describeSources(messages[1].metadata, before[1])?.notes).toEqual([UNSOURCED_NOTE, PERSONAL_NOTE]);
+    const second = describeSources(messages[3].metadata, before[3]);
+    expect(second?.summary).toBe(UNSOURCED_SHORT);
+    expect(second?.notes).toEqual([PERSONAL_SHORT]);
+    expect(second?.announcement).toBe(`${UNSOURCED_SHORT}. ${PERSONAL_SHORT}`);
+  });
+
+  it("are shown in full the first time each one comes up", () => {
+    const personalOnly = { role: "assistant" as const, metadata: { personal_health_question: true } };
+    const messages = [personalOnly, user, unsourced];
+    const before = earlierNotes(messages);
+    expect(describeSources(messages[2].metadata, before[2])?.notes).toEqual([UNSOURCED_NOTE, PERSONAL_SHORT]);
+  });
+
+  it("never shorten what the sources do not cover", () => {
+    const partial = {
+      role: "assistant" as const,
+      metadata: { grounding: "partial" as const, citations: [cdc], not_covered: "These sources do not cover knees." },
+    };
+    const before = earlierNotes([partial, partial]);
+    expect(describeSources(partial.metadata, before[1])?.notes).toEqual(["These sources do not cover knees."]);
   });
 });

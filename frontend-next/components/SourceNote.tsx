@@ -4,8 +4,15 @@ import { describeSources, formatReviewed } from "@/lib/grounding";
 import type { MessageMetadata } from "@/lib/types";
 
 /** Sources and limits under an assistant reply. Icons are decorative; the words carry the meaning. */
-export function SourceNote({ metadata }: { metadata: MessageMetadata | undefined }) {
-  const note = describeSources(metadata);
+export function SourceNote({
+  metadata,
+  shownBefore,
+}: {
+  metadata: MessageMetadata | undefined;
+  /** Notes earlier replies showed in full: shown short here. */
+  shownBefore?: ReadonlySet<string>;
+}) {
+  const note = describeSources(metadata, shownBefore);
   if (!note) return null;
   const icon = note.status === "sourced" || note.status === "partial" ? "✓" : "ⓘ";
 

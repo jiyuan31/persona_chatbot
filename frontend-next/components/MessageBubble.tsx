@@ -24,6 +24,8 @@ type Props = {
   conversationId?: string;
   /** Set when replies can be read aloud: a Listen / Stop button on each reply. */
   speech?: { speaking: boolean; onToggle: (m: ChatMessage) => void };
+  /** Cautions earlier replies showed in full (lib/grounding.ts `earlierNotes`): shown short here. */
+  notesShownBefore?: ReadonlySet<string>;
 };
 
 export function MessageBubble({
@@ -36,6 +38,7 @@ export function MessageBubble({
   editing,
   conversationId,
   speech,
+  notesShownBefore,
 }: Props) {
   const isUser = m.role === "user";
   const caution = !isUser && m.metadata?.safety_level && m.metadata.safety_level !== "none";
@@ -55,7 +58,7 @@ export function MessageBubble({
       </div>
       {/* Raw HTML stays disabled (react-markdown default). */}
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-      {!isUser && <SourceNote metadata={m.metadata} />}
+      {!isUser && <SourceNote metadata={m.metadata} shownBefore={notesShownBefore} />}
       {speech && !isUser && !m.metadata?.streaming && m.content.trim() && (
         <div className="message-actions">
           <button

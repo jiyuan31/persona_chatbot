@@ -171,7 +171,12 @@ export function JournalSummaryCard({
           If you like, you can keep a short summary of what you shared today. Nothing is saved unless you choose.
         </p>
       )}
-      <button className={afterPause ? "btn btn-primary" : "btn"} disabled={!canSummarize || open} onClick={summarize}>
+      {/* Kept in view after a pause; otherwise one of the "More" actions (ChatPanel). */}
+      <button
+        className={afterPause ? "btn btn-primary" : "btn extra-action"}
+        disabled={!canSummarize || open}
+        onClick={summarize}
+      >
         Save summary
       </button>
       {state.step === "error" && (

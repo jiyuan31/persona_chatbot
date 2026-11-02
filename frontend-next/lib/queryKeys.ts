@@ -23,4 +23,6 @@ export const keys = {
   savedMemories: (conversationId: string) => ["saved-memories", conversationId] as const,
   /** One-shot flag: open the game menu once this (just created) conversation mounts. */
   openGame: (conversationId: string) => ["open-game", conversationId] as const,
+  /** One-shot flag: this conversation was just created by sending from "New conversation". Client-only. */
+  justStarted: (conversationId: string) => ["just-started", conversationId] as const,
 };
