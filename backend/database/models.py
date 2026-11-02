@@ -1344,6 +1344,9 @@ class ReminderDelivery(Base):
         DateTime(timezone=True), nullable=True
     )
     follow_ups: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Web pushes considered for this delivery: 1 once it was shown, 2 once its
+    # follow-up was. Never more than ``1 + follow_ups`` (reminders/push.py).
+    pushes: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
     __table_args__ = (
         CheckConstraint(
@@ -1351,4 +1354,25 @@ class ReminderDelivery(Base):
             name="valid_reminder_response",
         ),
         Index("ix_reminder_deliveries_response_due", "response", "due_at"),
+    )
+
+
+class PushSubscription(Base):
+    """A browser's Web Push subscription (Reminders page switch), so due
+    reminders reach the device while the app is closed. ``endpoint`` is the
+    push service URL; ``p256dh`` and ``auth`` encrypt the payload."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    endpoint: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    p256dh: Mapped[str] = mapped_column(String(255), nullable=False)
+    auth: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )

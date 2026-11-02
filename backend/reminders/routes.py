@@ -14,11 +14,15 @@ from .models import (
     DeliveryResult,
     DueReminder,
     DueReminderList,
+    PushConfig,
+    PushSubscriptionIn,
+    PushSubscriptionRemove,
     ReminderCreate,
     ReminderList,
     ReminderOut,
     ReminderUpdate,
 )
+from .push import delete_subscription, save_subscription, vapid_config
 from .repository import MAXIMUM_REMINDERS_PER_USER, ReminderRepository, reminder_dict
 from .schedule import as_utc
 
@@ -38,6 +42,10 @@ PROPOSAL_ANSWERED = {
 PRIVATE_SESSION = {
     "code": "PRIVATE_SESSION",
     "message": "Reminders cannot be set from a private session.",
+}
+PUSH_UNAVAILABLE = {
+    "code": "PUSH_UNAVAILABLE",
+    "message": "This server does not send notifications.",
 }
 DELIVERY_CLOSED = {
     "code": "REMINDER_ALREADY_ANSWERED",
@@ -255,4 +263,46 @@ async def delete_reminder(
         if row is None:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
         await repository.delete(session=session, row=row, now=datetime.now(UTC))
+    return Response(status_code=204)
+
+
+@router.get("/users/me/push", response_model=PushConfig)
+async def push_config(user_id: str = Depends(get_current_user_id)) -> PushConfig:
+    """The VAPID public key for ``pushManager.subscribe``; ``available`` is
+    false when the server has no VAPID keys (reminders then show in the app only)."""
+    config = vapid_config()
+    return PushConfig(available=config is not None, public_key=config.public_key if config else None)
+
+
+@router.put("/users/me/push/subscription", status_code=204)
+async def save_push_subscription(
+    payload: PushSubscriptionIn,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    """"Notifications on this device" turned on: due reminders are pushed here."""
+    if vapid_config() is None:
+        raise HTTPException(status_code=503, detail=PUSH_UNAVAILABLE)
+    async with session.begin():
+        await conversations.ensure_user(session=session, user_id=user_id)
+        await save_subscription(
+            session,
+            user_id=user_id,
+            endpoint=payload.endpoint,
+            p256dh=payload.keys.p256dh,
+            auth=payload.keys.auth,
+        )
+    return Response(status_code=204)
+
+
+@router.delete("/users/me/push/subscription", status_code=204)
+async def delete_push_subscription(
+    payload: PushSubscriptionRemove,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    """Turned off on this device. Only the user's own subscription is removed;
+    an unknown endpoint is not an error."""
+    async with session.begin():
+        await delete_subscription(session, user_id=user_id, endpoint=payload.endpoint)
     return Response(status_code=204)

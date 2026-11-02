@@ -214,6 +214,12 @@ export interface DueReminder {
   follow_up: boolean;
 }
 
+/** Whether the server sends Web Push, and the key to subscribe with. */
+export interface PushConfig {
+  available: boolean;
+  public_key: string | null;
+}
+
 export interface ConversationDetail extends ConversationSummary {
   messages: ChatMessage[];
   has_older_messages: boolean;

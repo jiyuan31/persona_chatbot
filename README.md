@@ -894,7 +894,8 @@ per reply in the browser only. Tests: `tests/test_community_groups.py`.
 *Reminders* (sidebar, `/chat/reminders`) lists the user's appointment,
 medicine, activity and other reminders, with *Change*, *Pause*/*Resume* and
 *Delete*, an opt-in **daily check-in** at a time the user picks, and an
-opt-in switch for browser notifications on that device. There is one
+opt-in switch for notifications on that device, which also
+reach the phone while the app is closed (Web Push, below). There is one
 daily check-in per user, and it always repeats every day: the form has no
 "Daily check-in" kind, asking for a check-in again (on the page or in chat)
 turns the existing one on at the new time, and only its time, time zone and
@@ -931,6 +932,83 @@ missed a dose, should I take two?" goes through the safety check
 (medication category) with no reminder offer. Reminders are never offered
 in, or confirmed from, a private session, and they move to the account
 when a guest signs in. Tests: `tests/test_reminders.py`.
+
+**Notifications when PersonaBot is closed (Web Push).** Turning on
+*Notifications on this device* asks the browser for permission, registers
+the service worker `frontend-next/public/sw.js` and subscribes the device
+with the server's VAPID public key (`GET /users/me/push`); the subscription
+is saved with `PUT /users/me/push/subscription` and removed with `DELETE`
+(table `push_subscriptions`, migration `20261101_24`; at most 10 devices per
+user, and a device that signs in to another account moves with it). Each
+dispatcher tick then pushes, through `pywebpush`, every delivery that has
+just been shown and, 30 minutes later, its single follow-up
+(`backend/reminders/push.py`): `reminder_deliveries.pushes` records what was
+already considered, claimed with a conditional `UPDATE`, so a delivery is
+pushed at most twice and never late after a restart. The notification shows
+only "Reminder" (or "Just checking in") and the reminder's title, never its
+notes; the follow-up replaces the first one (same tag), and tapping it
+focuses an open PersonaBot tab or opens `/chat`, where the card is. A user
+who is in a private session (a private conversation with a message in the
+last 30 minutes) gets no push; the card still shows in the app. A
+subscription the push service reports gone (404/410) is deleted. The in-app
+card and its polling are unchanged, and nothing is pushed while the VAPID
+keys are unset.
+
+Setup: generate keys once, put them in `.env`, run `alembic upgrade head`
+and restart the backend:
+
+```powershell
+..\.venv313\Scripts\python.exe -m scripts.generate_vapid_keys
+```
+
+```
+VAPID_PUBLIC_KEY=<base64url public key>
+VAPID_PRIVATE_KEY=<base64url private key, keep secret>
+VAPID_SUBJECT=mailto:<an address the push services can contact>
+```
+
+Changing the keys invalidates every saved subscription (each device turns
+the switch on again). The backend needs outbound HTTPS to the push services
+(for Android Chrome, `fcm.googleapis.com`).
+
+**Testing on a phone.** Service workers and push need a secure context, so
+over plain `http://<LAN IP>:3000` the switch says notifications need a
+secure address, and reminders show only in the app. Any of these works:
+
+- **USB (simplest).** Turn on USB debugging on the phone, connect it and run
+  `adb reverse tcp:3000 tcp:3000`; open `http://localhost:3000` in Chrome on
+  the phone. `localhost` counts as secure.
+- **HTTPS on the LAN with a trusted local certificate.** Install
+  [mkcert](https://github.com/FiloSottile/mkcert), then from
+  `frontend-next`:
+
+  ```powershell
+  mkcert -install
+  mkcert -key-file certs/lan-key.pem -cert-file certs/lan.pem 10.188.194.35 localhost
+  npx next dev -H 0.0.0.0 --experimental-https --experimental-https-key certs/lan-key.pem --experimental-https-cert certs/lan.pem
+  ```
+
+  Copy `rootCA.pem` from the folder `mkcert -CAROOT` prints to the phone and
+  install it (Settings → Security → Encryption & credentials → Install a
+  certificate → CA certificate), then open `https://10.188.194.35:3000`.
+  Remove that CA from the phone when you are done testing, and never share
+  `rootCA-key.pem`. (`next dev --experimental-https` on its own makes a
+  certificate for `localhost` only, which the phone will not accept for the
+  LAN address.)
+- **A tunnel.** `cloudflared tunnel --url http://localhost:3000` (or
+  `ngrok http 3000`) gives a public `https://` address with a trusted
+  certificate. Anyone with the link can reach the app while it runs, so stop
+  the tunnel afterwards.
+
+Then, on the phone, open *Reminders*, turn on *Notifications on this
+device* and allow notifications; add a reminder two minutes ahead; close
+the tab (or switch to another app). The notification arrives within a
+minute of the reminder's time (the dispatcher runs every 60 seconds), and
+tapping it opens PersonaBot with the reminder card. Leave it unanswered to
+see the single "Just checking in" follow-up 30 minutes later. If nothing
+arrives, check that Chrome may show notifications and is not restricted by
+battery optimization. Tests: `tests/test_reminder_push.py` (web push
+mocked), `frontend-next/tests/unit/push.test.ts`.
 
 ## Model routing
 

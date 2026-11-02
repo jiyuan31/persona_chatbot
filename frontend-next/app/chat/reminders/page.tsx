@@ -6,6 +6,7 @@ import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { Switch } from "@/components/Switch";
 import { api, ApiError } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
+import { currentPushSubscription, pushSupported, subscribeToPush, unsubscribeFromPush } from "@/lib/push";
 import { keys } from "@/lib/queryKeys";
 import {
   browserTimeZone,
@@ -284,26 +285,65 @@ function CheckInSetting({
   );
 }
 
-/** Browser notifications are off until the user turns them on here (and the browser allows them). */
+/**
+ * Notifications are off until the user turns them on here (and the browser
+ * allows them). On a secure origin with push set up on the server, this
+ * device is subscribed (public/sw.js), so reminders arrive even when the app
+ * is closed; otherwise the browser notifies only while the page is open.
+ */
 function NotificationSetting() {
   const supported = typeof window !== "undefined" && "Notification" in window;
+  const secure = typeof window !== "undefined" && window.isSecureContext;
   const [on, setOn] = useState(false);
+  const [pushing, setPushing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  useEffect(() => setOn(supported && Notification.permission === "granted" && notificationsWanted()), [supported]);
+  useEffect(() => {
+    const wanted = supported && secure && Notification.permission === "granted" && notificationsWanted();
+    setOn(wanted);
+    if (wanted) currentPushSubscription().then((s) => setPushing(s !== null));
+  }, [supported, secure]);
+
+  const subscribe = async (): Promise<boolean> => {
+    if (!pushSupported()) return false;
+    try {
+      const config = await api.pushConfig();
+      if (!config.available || !config.public_key) return false;
+      const subscription = await subscribeToPush(config.public_key);
+      if (!subscription) return false;
+      await api.savePushSubscription(subscription);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   const toggle = async (checked: boolean) => {
     setMessage(null);
-    if (!checked) {
-      setNotificationsWanted(false);
-      setOn(false);
-      return;
-    }
-    const permission = await Notification.requestPermission();
-    if (permission === "granted") {
+    setBusy(true);
+    try {
+      if (!checked) {
+        setNotificationsWanted(false);
+        setOn(false);
+        setPushing(false);
+        const endpoint = await unsubscribeFromPush().catch(() => null);
+        if (endpoint) await api.deletePushSubscription(endpoint).catch(() => undefined);
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setMessage("Your browser did not allow notifications. Reminders still show here in the app.");
+        return;
+      }
       setNotificationsWanted(true);
       setOn(true);
-    } else {
-      setMessage("Your browser did not allow notifications. Reminders still show here in the app.");
+      const pushed = await subscribe();
+      setPushing(pushed);
+      if (!pushed && pushSupported()) {
+        setMessage("Notifications could not be set up for when PersonaBot is closed. They still show while it is open.");
+      }
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -317,15 +357,19 @@ function NotificationSetting() {
             onChange={toggle}
             labelledBy="notify-title"
             describedBy="notify-text"
-            disabled={!supported}
+            disabled={!supported || !secure || busy}
           />
         </div>
         <p id="notify-text">
           {!supported
             ? "This browser cannot show notifications. Reminders still show here in the app."
-            : on
-              ? "When this page is open in the background, your browser shows a notification for each reminder."
-              : "Off. Reminders show here in the app while it is open."}
+            : !secure
+              ? "Notifications need a secure (https) address for PersonaBot. Reminders still show here in the app."
+              : on && pushing
+                ? "Your device shows a notification for each reminder, even when PersonaBot is closed."
+                : on
+                  ? "When this page is open in the background, your browser shows a notification for each reminder."
+                  : "Off. Reminders show here in the app while it is open."}
         </p>
         {message && <p role="status">{message}</p>}
       </div>

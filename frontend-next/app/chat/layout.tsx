@@ -8,6 +8,7 @@ import { DueReminders } from "@/components/DueReminders";
 import { ScrollButtons } from "@/components/ScrollButtons";
 import { useApplyAccessibility } from "@/hooks/useAccessibility";
 import { useEndPrivateSessionOnLeave } from "@/hooks/usePrivateSession";
+import { useReminderPush } from "@/hooks/useReminderPush";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/queryKeys";
 
@@ -44,6 +45,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
 
   useApplyAccessibility(gate.isSuccess);
   useEndPrivateSessionOnLeave();
+  useReminderPush(gate.isSuccess);
 
   useEffect(() => {
     if (gate.data && !gate.data.completed) router.replace("/setup");

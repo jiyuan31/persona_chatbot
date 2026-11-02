@@ -165,6 +165,38 @@ class DeliveryResult(BaseModel):
     snoozed_until: datetime | None = None
 
 
+class PushConfig(BaseModel):
+    """Whether this server sends Web Push, and the key a browser subscribes with."""
+
+    available: bool
+    public_key: str | None = None
+
+
+def _check_endpoint(value: str) -> str:
+    # Push services are always HTTPS; anything else is not a subscription.
+    if not value.startswith("https://"):
+        raise ValueError("Not a push subscription endpoint.")
+    return value
+
+
+class PushSubscriptionKeys(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=255)
+    auth: str = Field(min_length=1, max_length=255)
+
+
+class PushSubscriptionIn(BaseModel):
+    """``PushSubscription.toJSON()`` from the browser."""
+
+    endpoint: str = Field(min_length=1, max_length=2048)
+    keys: PushSubscriptionKeys
+
+    _endpoint = field_validator("endpoint")(_check_endpoint)
+
+
+class PushSubscriptionRemove(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=2048)
+
+
 class ReminderExtraction(BaseModel):
     """What the model read from "Remind me to take my pills at 8 every morning".
 

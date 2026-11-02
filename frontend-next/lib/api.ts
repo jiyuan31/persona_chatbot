@@ -14,6 +14,7 @@ import type {
   DueReminder,
   Reminder,
   ReminderInput,
+  PushConfig,
   GreetingOptions,
   GameAction,
   GameDefinition,
@@ -290,6 +291,11 @@ export const api = {
       `/users/me/reminders/deliveries/${enc(deliveryId)}/response`,
       { method: "POST", body: JSON.stringify({ action, minutes }) },
     ),
+  pushConfig: () => request<PushConfig>("/users/me/push"),
+  savePushSubscription: (subscription: PushSubscriptionJSON) =>
+    request<void>("/users/me/push/subscription", { method: "PUT", body: JSON.stringify(subscription) }),
+  deletePushSubscription: (endpoint: string) =>
+    request<void>("/users/me/push/subscription", { method: "DELETE", body: JSON.stringify({ endpoint }) }),
   accessibilitySchema: () => request<AccessibilitySchema>("/accessibility/schema"),
   saveAccessibility: (values: AccessibilityValues) =>
     request<{ values: AccessibilityValues }>("/users/me/accessibility", {

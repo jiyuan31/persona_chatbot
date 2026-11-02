@@ -14,3 +14,5 @@ aiosqlite
 tzdata
 greenlet
 PyJWT[crypto]
+# Web Push for reminders (backend/reminders/push.py).
+pywebpush

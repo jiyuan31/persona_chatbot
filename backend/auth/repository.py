@@ -16,6 +16,7 @@ from ..database.models import (
     GameSessionRecord,
     Message,
     MessageFeedback,
+    PushSubscription,
     Reminder,
     SafetyEvent,
     User,
@@ -242,6 +243,12 @@ class AuthRepository:
         await session.execute(
             update(Reminder)
             .where(Reminder.user_id == guest_user_id)
+            .values(user_id=account_user_id)
+        )
+        # The same device keeps getting the moved reminders' notifications.
+        await session.execute(
+            update(PushSubscription)
+            .where(PushSubscription.user_id == guest_user_id)
             .values(user_id=account_user_id)
         )
         await session.execute(
