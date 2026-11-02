@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from backend.community.ingestion import load_group_files
+from backend.community.ingestion import ingest_groups, load_group_files
 from backend.community.models import CommunityGroupInput
 from backend.community.offer import (
     LONELY_OFFER_COOLDOWN,
@@ -137,6 +137,41 @@ def test_only_approved_current_groups_for_the_locale_are_shown():
             async with sessions() as session:
                 shown = await repository.list_shown(session=session, locale="en-US", now=NOW)
                 assert [item.name for item in shown] == ["Friendly Calls (renamed)"]
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_a_group_whose_file_is_gone_is_retired():
+    async def run():
+        engine, sessions = await _sessions()
+        try:
+            dropped = group(external_id="dropped", name="Dropped Calls")
+
+            async def load(*groups):
+                async with sessions() as session:
+                    async with session.begin():
+                        return await ingest_groups(session=session, groups=list(groups))
+
+            async def shown_ids():
+                async with sessions() as session:
+                    shown = await CommunityGroupRepository().list_shown(session=session, locale="en-US", now=NOW)
+                    return [item.id for item in shown]
+
+            assert await load(group(), dropped) == []
+            # Its file was deleted: the next load has only the other one.
+            assert await load(group()) == ["Dropped Calls"]
+            assert await shown_ids() == ["friendly-calls-en-us"]
+            # Already retired: not reported again.
+            assert await load(group()) == []
+            # Its file comes back: shown again.
+            assert await load(group(), dropped) == []
+            assert sorted(await shown_ids()) == ["dropped", "friendly-calls-en-us"]
+            # A wrong or empty folder retires nothing.
+            with pytest.raises(ValueError):
+                await load()
+            assert len(await shown_ids()) == 2
         finally:
             await engine.dispose()
 

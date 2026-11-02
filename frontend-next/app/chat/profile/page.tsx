@@ -12,6 +12,8 @@ import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { ProfileFieldValue, ProfileSchema, UserProfile } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { UnsavedChanges } from "@/components/UnsavedChanges";
+import { hasUnsavedChanges } from "@/lib/unsaved";
 
 /** "About you": who the support is for, language, country and so on (/users/me/profile). */
 export default function ProfilePage() {
@@ -53,7 +55,8 @@ export default function ProfilePage() {
 
 function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: UserProfile | null }) {
   const qc = useQueryClient();
-  const [values, setValues] = useState(() => initialProfileValues(schema, profile?.values));
+  const [savedValues, setSavedValues] = useState(() => initialProfileValues(schema, profile?.values));
+  const [values, setValues] = useState(savedValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -74,12 +77,16 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
     else forgetDialog.current?.close();
   }, [careMemoryCount]);
 
+  /** How many memories the question is about; 0 when it is not asked. */
   const offerToForgetCareMemories = async () => {
     try {
       const list = await qc.fetchQuery({ queryKey: keys.memories, queryFn: api.memories, staleTime: 0 });
-      setCareMemoryCount(splitMemoriesBySubject(list.memories).careRecipient.length);
+      const count = splitMemoriesBySubject(list.memories).careRecipient.length;
+      setCareMemoryCount(count);
+      return count;
     } catch {
       // Not being asked is safe: the memories stay listed on the memories page.
+      return 0;
     }
   };
 
@@ -105,36 +112,47 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
   const setValue = (key: string, value: ProfileFieldValue) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors(({ [key]: _, ...rest }) => rest);
+    setAnnouncement(""); // "were saved" is no longer true
   };
 
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
+  const undo = () => {
+    setValues(savedValues);
+    setErrors({});
+    setFormError(null);
+  };
+
+  const save = async (): Promise<boolean> => {
     setFormError(null);
     const found = checkProfileValues(schema.fields, values);
     setErrors(found);
     if (Object.keys(found).length) {
       setFormError("Please check the highlighted questions.");
-      return;
+      return false;
     }
     return saveValues();
   };
 
-  const saveValues = async (confirmPlace = false) => {
+  /** True when saved with nothing left to answer here (so leaving is fine). */
+  const saveValues = async (confirmPlace = false): Promise<boolean> => {
     setSaving(true);
     try {
       const saved = await api.saveProfile(profileValuesToSave(schema.fields, values), { confirmPlace });
       setPlaceQuestion(null);
       qc.setQueryData(keys.profile, saved);
-      setValues(initialProfileValues(schema, saved.values));
+      const savedNow = initialProfileValues(schema, saved.values);
+      setSavedValues(savedNow);
+      setValues(savedNow);
       setAnnouncement("Your answers were saved.");
       const switchedOff = stoppedBeingCaregiver(savedRole.current, saved.values.caregiver_role);
       savedRole.current = saved.values.caregiver_role;
-      if (switchedOff) await offerToForgetCareMemories();
+      // Stay for "Also forget what I saved about the person you care for?".
+      if (switchedOff && (await offerToForgetCareMemories()) > 0) return false;
+      return true;
     } catch (err) {
       const mismatch = placeMismatchMessage(err);
       if (mismatch) {
         setPlaceQuestion(mismatch);
-        return;
+        return false;
       }
       setPlaceQuestion(null);
       const fieldErrors = ((err as ApiError).detail as { errors?: Record<string, string> } | undefined)?.errors;
@@ -142,6 +160,7 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
       setFormError(
         fieldErrors ? "Please check the highlighted questions." : "We could not save your answers. Please try again.",
       );
+      return false;
     } finally {
       setSaving(false);
     }
@@ -155,7 +174,14 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
   };
 
   return (
-    <form className="setup settings-form" onSubmit={save} noValidate>
+    <form
+      className="setup settings-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      noValidate
+    >
       <p>{schema.introduction}</p>
       <ProfileFields fields={schema.fields} values={values} errors={errors} onChange={setValue} />
       {formError && (
@@ -163,11 +189,13 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
           {formError}
         </p>
       )}
-      <div>
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? "Saving…" : "Save answers"}
-        </button>
-      </div>
+      <UnsavedChanges
+        dirty={hasUnsavedChanges(values, savedValues)}
+        saving={saving}
+        saveLabel="Save answers"
+        onSave={save}
+        onUndo={undo}
+      />
       {announcement && !saving && (
         <p className="memory-confirmation" role="status">
           {announcement}

@@ -9,6 +9,8 @@ import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { OnboardingStatus, PersonaFieldValue, PersonaSchema } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { UnsavedChanges } from "@/components/UnsavedChanges";
+import { hasUnsavedChanges } from "@/lib/unsaved";
 
 /** Change how the assistant talks, including how often it asks questions. */
 export default function AssistantSettingsPage() {
@@ -50,11 +52,12 @@ export default function AssistantSettingsPage() {
 
 function SettingsForm({ schema, status }: { schema: PersonaSchema; status: OnboardingStatus }) {
   const qc = useQueryClient();
-  const [values, setValues] = useState<Record<string, PersonaFieldValue>>(() => ({
+  const [savedValues, setSavedValues] = useState<Record<string, PersonaFieldValue>>(() => ({
     // Settings added after setup (like follow-up questions) show their default.
     ...schema.defaults,
     ...(status.persona?.values as Record<string, PersonaFieldValue> | undefined),
   }));
+  const [values, setValues] = useState(savedValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -63,16 +66,22 @@ function SettingsForm({ schema, status }: { schema: PersonaSchema; status: Onboa
   const setValue = (key: string, value: PersonaFieldValue) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors(({ [key]: _, ...rest }) => rest);
+    setAnnouncement(""); // "were saved" is no longer true
   };
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const undo = () => {
+    setValues(savedValues);
+    setErrors({});
+    setFormError(null);
+  };
+
+  const save = async (): Promise<boolean> => {
     setFormError(null);
     const found = checkPersonaValues(schema.fields, values);
     setErrors(found);
     if (Object.keys(found).length) {
       setFormError("Please check the highlighted questions.");
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -81,31 +90,43 @@ function SettingsForm({ schema, status }: { schema: PersonaSchema; status: Onboa
       qc.setQueryData<OnboardingStatus>(keys.onboarding, (s) =>
         s && { ...s, persona: { ...(s.persona ?? {}), values: saved.values } },
       );
+      setSavedValues(values);
       setAnnouncement("Your assistant settings were saved.");
+      return true;
     } catch (err) {
       const fieldErrors = ((err as ApiError).detail as { errors?: Record<string, string> } | undefined)?.errors;
       if (fieldErrors) setErrors(fieldErrors);
       setFormError(
         fieldErrors ? "Please check the highlighted questions." : "We could not save your settings. Please try again.",
       );
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form className="setup settings-form" onSubmit={save} noValidate>
+    <form
+      className="setup settings-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      noValidate
+    >
       <PersonaFields fields={schema.fields} values={values} errors={errors} onChange={setValue} />
       {formError && (
         <p className="notice error" role="alert">
           {formError}
         </p>
       )}
-      <div>
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? "Saving…" : "Save settings"}
-        </button>
-      </div>
+      <UnsavedChanges
+        dirty={hasUnsavedChanges(values, savedValues)}
+        saving={saving}
+        saveLabel="Save settings"
+        onSave={save}
+        onUndo={undo}
+      />
       {announcement && !saving && (
         <p className="memory-confirmation" role="status">
           {announcement}

@@ -66,6 +66,29 @@ class CommunityGroupRepository:
         )
         return found is not None
 
+    async def retire_missing(
+        self,
+        *,
+        session: AsyncSession,
+        keep_external_ids: set[str],
+    ) -> list[str]:
+        """Retire (hide) every group not in ``keep_external_ids``; return their names.
+
+        Retired, not deleted, so there is still a record of what was shown.
+        """
+        result = await session.execute(
+            select(CommunityGroup).where(
+                CommunityGroup.external_id.not_in(keep_external_ids),
+                CommunityGroup.status != "retired",
+            )
+        )
+        retired = []
+        for group in result.scalars():
+            group.status = "retired"
+            retired.append(group.name)
+        await session.flush()
+        return sorted(retired)
+
     async def upsert(
         self,
         *,

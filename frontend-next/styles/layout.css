@@ -956,6 +956,41 @@ dialog.add-memory .actions .btn {
 .memories .section-head h3 {
   margin: 0;
 }
+/* Settings forms' Save button (UnsavedChanges). With unsaved changes it
+   sticks to the bottom of the page, edge to edge, so it is always in sight. */
+.save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.save-bar.unsaved {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 -20px;
+  padding: 14px 20px 18px;
+  border-top: 2px solid var(--accent);
+  background: var(--selected-bg);
+}
+/* Sticky stops at the page's bottom padding, which here is the room kept
+   for the scroll buttons: reach past it to the real bottom edge. */
+.messages[data-scroll-buttons] .save-bar.unsaved {
+  bottom: calc(-2 * var(--scroll-button-size) - 28px);
+}
+@media (max-width: 480px) {
+  .messages[data-scroll-buttons] .save-bar.unsaved {
+    bottom: calc(-1 * var(--scroll-button-size) - 24px);
+  }
+}
+.save-bar-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+}
+dialog[aria-labelledby="unsaved-title"] .actions {
+  flex-wrap: wrap;
+}
 .memory-confirmation {
   align-self: flex-start;
   margin: 0;
@@ -1101,6 +1136,29 @@ dialog.add-memory .actions .btn {
   width: 1.3em;
   height: 1.3em;
   flex: none;
+}
+/* Takes a menu icon's place while its page loads (LinkPending). */
+.link-spinner {
+  display: inline-block;
+  box-sizing: border-box;
+  border: 0.18em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: link-spin 0.8s linear infinite;
+}
+@keyframes link-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* No spinning: the gap in the ring still marks it as "working". */
+@media (prefers-reduced-motion: reduce) {
+  .link-spinner {
+    animation: none;
+  }
+}
+a:has(.link-spinner) {
+  cursor: progress;
 }
 .game-resume,
 .context-entry {

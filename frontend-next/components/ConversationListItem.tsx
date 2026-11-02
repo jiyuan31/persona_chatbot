@@ -7,6 +7,7 @@ import { formatWhen } from "@/lib/dates";
 import { displayTitle } from "@/lib/titles";
 import type { ConversationSummary } from "@/lib/types";
 import { ConversationMenu } from "./ConversationMenu";
+import { LinkPending } from "./LinkPending";
 
 type Props = {
   conversation: ConversationSummary;
@@ -73,7 +74,9 @@ export function ConversationListItem({ conversation: c, selected, onRename, onDe
         {/* Number and word stay on one line: "31 October", never "31" then "October". */}
         <span className="row-title">{title.replace(/(\d) (?=\p{L})|(\p{L}) (?=\d)/gu, "$1$2 ")}</span>
         {/* No message text here: anyone near the screen can read the sidebar. */}
-        <span className="row-when">{formatWhen(c.last_message_at ?? c.updated_at)}</span>
+        <span className="row-when">
+          <LinkPending whilePending="Opening…">{formatWhen(c.last_message_at ?? c.updated_at)}</LinkPending>
+        </span>
       </Link>
       <ConversationMenu
         title={title}

@@ -14,6 +14,7 @@ import { keys } from "@/lib/queryKeys";
 import { foundMessage } from "@/lib/search";
 import type { ConversationList, ConversationSummary } from "@/lib/types";
 import { ConversationListItem } from "./ConversationListItem";
+import { LinkPending, LinkSpinner } from "./LinkPending";
 import { MenuIcon, type MenuIconName } from "./MenuIcons";
 
 /** The other pages, under the conversation list. Labels are short enough to
@@ -117,7 +118,7 @@ export function ConversationSidebar({
       <div className="sidebar-header">
         <h1>Conversations</h1>
         <Link className="btn btn-primary" href="/chat/new" style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
-          New conversation
+          <LinkPending whilePending="Opening…">New conversation</LinkPending>
         </Link>
       </div>
 
@@ -210,7 +211,9 @@ export function ConversationSidebar({
             {...prefetch(item.href)}
             aria-current={pathname === item.href ? "page" : undefined}
           >
-            <MenuIcon name={item.icon} />
+            <LinkPending whilePending={<LinkSpinner />}>
+              <MenuIcon name={item.icon} />
+            </LinkPending>
             {item.label}
           </Link>
         ))}

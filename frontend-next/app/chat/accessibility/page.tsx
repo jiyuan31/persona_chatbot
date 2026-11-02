@@ -12,6 +12,8 @@ import { keys } from "@/lib/queryKeys";
 import { profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import type { AccessibilitySchema, AccessibilityValues, PersonaFieldValue } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { UnsavedChanges } from "@/components/UnsavedChanges";
+import { hasUnsavedChanges } from "@/lib/unsaved";
 
 const SAMPLE = {
   "en-US": "Hello. This is how your replies will sound.",
@@ -60,10 +62,11 @@ export default function TextAndVoicePage() {
 
 function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; saved: AccessibilityValues }) {
   const qc = useQueryClient();
-  const [values, setValues] = useState<Record<string, PersonaFieldValue>>(() => ({
+  const [savedValues, setSavedValues] = useState<Record<string, PersonaFieldValue>>(() => ({
     ...(schema.defaults as Record<string, PersonaFieldValue>),
     ...(saved as Record<string, PersonaFieldValue>),
   }));
+  const [values, setValues] = useState(savedValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -82,6 +85,13 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
   const setValue = (key: string, value: PersonaFieldValue) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors(({ [key]: _, ...rest }) => rest);
+    setAnnouncement(""); // "were saved" is no longer true
+  };
+
+  const undo = () => {
+    setValues(savedValues);
+    setErrors({});
+    setFormError(null);
   };
 
   const trySpeech = () => {
@@ -92,8 +102,7 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
     });
   };
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const save = async (): Promise<boolean> => {
     setFormError(null);
     setSaving(true);
     try {
@@ -101,20 +110,30 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
       // Text size and contrast follow this cache (useApplyAccessibility), so they change at once.
       qc.setQueryData(keys.accessibility, result.values);
       if (!result.values.spoken_responses_enabled) stopSpeaking();
+      setSavedValues(values);
       setAnnouncement("Your text and voice settings were saved.");
+      return true;
     } catch (err) {
       const fieldErrors = ((err as ApiError).detail as { errors?: Record<string, string> } | undefined)?.errors;
       if (fieldErrors) setErrors(fieldErrors);
       setFormError(
         fieldErrors ? "Please check the highlighted questions." : "We could not save your settings. Please try again.",
       );
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <form className="setup settings-form" onSubmit={save} noValidate>
+    <form
+      className="setup settings-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      noValidate
+    >
       {schema.introduction && <p className="hint">{schema.introduction}</p>}
       <PersonaFields fields={fields} values={values} errors={errors} onChange={setValue} />
       {spoken && (
@@ -145,11 +164,13 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
           {formError}
         </p>
       )}
-      <div>
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? "Saving…" : "Save settings"}
-        </button>
-      </div>
+      <UnsavedChanges
+        dirty={hasUnsavedChanges(values, savedValues)}
+        saving={saving}
+        saveLabel="Save settings"
+        onSave={save}
+        onUndo={undo}
+      />
       {announcement && !saving && (
         <p className="memory-confirmation" role="status">
           {announcement}

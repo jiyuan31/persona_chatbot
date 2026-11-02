@@ -854,7 +854,11 @@ python -m backend.community.ingestion resources/groups
 ```
 
 Run it after `alembic upgrade head` (migration `20261028_18` adds
-`community_groups`). Re-running it updates groups by `external_id`. The
+`community_groups`). Re-running it updates groups by `external_id`. To drop
+a group, delete its file and run it again: any group with no file in the
+folder is set to `retired` (hidden, but kept as a record), and the command
+prints its name. Always pass the whole `resources/groups` folder; an empty
+folder is refused rather than retiring everything. The
 files in the repo are `under_review`: their details were checked against
 each organization's website on 2026-10-28 (see each file's
 `metadata.notes`), but a person must confirm them and set them to
