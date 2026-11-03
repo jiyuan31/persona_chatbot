@@ -1,9 +1,13 @@
 import asyncio
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from backend.database.models import JournalEntry
+from backend.auth.repository import AuthRepository
+from backend.database.base import Base
+from backend.database.models import JournalEntry, User
 from backend.gmmar.models import (
     Affect,
     ConversationState,
@@ -254,5 +258,41 @@ def test_journal_session_chat_summary_and_entries(monkeypatch):
             assert len((await client.get("/users/me/summaries")).json()["entries"]) == 1
         finally:
             await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+def test_signing_in_moves_a_guests_saved_summaries():
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        try:
+            async with sessions() as session, session.begin():
+                session.add_all([
+                    User(id="guest", account_type="guest"),
+                    User(id="account", account_type="account"),
+                ])
+                await session.flush()
+                session.add(
+                    JournalEntry(
+                        id="entry-1",
+                        user_id="guest",
+                        kind="summary",
+                        title="Reflection",
+                        summary="A quiet day in the garden.",
+                        created_at=datetime.now(UTC),
+                    )
+                )
+            async with sessions() as session, session.begin():
+                await AuthRepository().merge_guest_into_account(
+                    session=session, guest_user_id="guest", account_user_id="account"
+                )
+            async with sessions() as session:
+                owners = (await session.execute(select(JournalEntry.user_id))).scalars().all()
+            assert owners == ["account"]
+        finally:
+            await engine.dispose()
 
     asyncio.run(run())

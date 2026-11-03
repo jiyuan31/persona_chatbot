@@ -14,6 +14,7 @@ from ..database.models import (
     ConversationSummary,
     ExternalIdentity,
     GameSessionRecord,
+    JournalEntry,
     Message,
     MessageFeedback,
     PushSubscription,
@@ -223,6 +224,12 @@ class AuthRepository:
         await session.execute(
             update(ConversationSummary)
             .where(ConversationSummary.user_id == guest_user_id)
+            .values(user_id=account_user_id)
+        )
+        # Saved summaries outlive their conversations, so they move on their own.
+        await session.execute(
+            update(JournalEntry)
+            .where(JournalEntry.user_id == guest_user_id)
             .values(user_id=account_user_id)
         )
         await session.execute(

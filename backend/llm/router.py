@@ -31,6 +31,9 @@ R = TypeVar("R")
 RouteCall = Callable[[LLMProvider, ModelRoute], Awaitable[R]]
 # How long a model that answered 404 is skipped (for the task that hit it).
 MISSING_MODEL_COOLDOWN_SECONDS = 600.0
+# A key's own quota or rate limit: the same model may still answer on another
+# API key. Any other retryable failure (overload, timeout) is the model's.
+KEY_LIMIT_STATUS_CODES = {429}
 
 
 class AllModelsUnavailableError(RuntimeError):
@@ -225,6 +228,9 @@ class ModelRouter:
                                 model=route.model,
                                 cooldown_override=exc.retry_after_seconds,
                                 task=task.value,
+                                whole_model=(
+                                    exc.status_code not in KEY_LIMIT_STATUS_CODES
+                                ),
                             )
                             logger.warning(
                                 "Retryable model failure: task=%s provider=%s model=%s status=%s latency_ms=%d",

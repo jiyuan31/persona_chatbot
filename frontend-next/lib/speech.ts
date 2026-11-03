@@ -3,6 +3,8 @@
  * audio is made on the server and nothing more leaves the device.
  */
 
+import { labelBoldHeadings } from "./replyText";
+
 /** speech_rate setting -> SpeechSynthesisUtterance.rate (1 is the voice's normal speed). */
 export const SPEECH_RATES: Record<string, number> = {
   very_slow: 0.7,
@@ -20,7 +22,8 @@ export function speechRate(setting: string | undefined): number {
  */
 export function plainText(markdown: string): string {
   return (
-    markdown
+    // "Shorter walks: You might…", with a pause, not "Shorter walks You might…".
+    labelBoldHeadings(markdown)
       // Images keep their description; links keep their text.
       .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
       .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")

@@ -24,11 +24,50 @@ CIRCUIT_SHARED_ACROSS_TASKS = True
 STREAMING_TIMEOUT_SECONDS = 35.0
 
 
+# A task takes at most this many models; each is tried on every API key.
+MAXIMUM_MODELS_PER_TASK = 3
+
+
+def load_gemini_api_keys() -> list[str]:
+    """GEMINI_API_KEY first, then the comma-separated GEMINI_API_KEYS
+    (duplicates and blanks dropped)."""
+    keys = [os.getenv("GEMINI_API_KEY", "")]
+    keys.extend(os.getenv("GEMINI_API_KEYS", "").split(","))
+    return list(dict.fromkeys(key.strip() for key in keys if key.strip()))
+
+
+def gemini_provider_name(index: int) -> str:
+    """The first key keeps the name "gemini", so routes that name it still
+    work; the others are "gemini_2", "gemini_3", ..."""
+    return "gemini" if index == 0 else f"gemini_{index + 1}"
+
+
+def _across_providers(
+    routes: list[ModelRoute],
+    providers: list[str],
+) -> list[ModelRoute]:
+    """Each route once per provider, model by model: a 429 on one key moves
+    to the same model on the next key before the next model is tried."""
+    expanded = [
+        route.model_copy(update={"provider": provider}, deep=True)
+        for route in sorted(routes, key=lambda route: route.priority)
+        for provider in providers
+    ]
+    for priority, route in enumerate(expanded, start=1):
+        route.priority = priority
+    return expanded
+
+
 def load_model_routes(
     *,
     default_model: str,
+    providers: list[str] | None = None,
 ) -> dict[LLMTask, list[ModelRoute]]:
-    """Load task-specific routes, defaulting to the existing Gemini model."""
+    """Load task-specific routes, defaulting to the existing Gemini model.
+
+    ``providers`` are the registered Gemini providers, one per API key. A
+    route that does not name its provider is repeated for each of them."""
+    providers = providers or [gemini_provider_name(0)]
     routes: dict[LLMTask, list[ModelRoute]] = {}
     task_timeouts = {
         LLMTask.SAFETY_CLASSIFICATION: 6.0,
@@ -63,19 +102,22 @@ def load_model_routes(
             raise ValueError(
                 f"At least one model must be configured for {task.value}."
             )
-        if len(model_names) > 3:
+        if len(model_names) > MAXIMUM_MODELS_PER_TASK:
             raise ValueError(
                 f"No more than three models may be configured for {task.value}."
             )
-        routes[task] = [
-            ModelRoute(
-                model=model,
-                priority=priority,
-                timeout_seconds=task_timeouts[task],
-                capabilities=capabilities,
-            )
-            for priority, model in enumerate(model_names, start=1)
-        ]
+        routes[task] = _across_providers(
+            [
+                ModelRoute(
+                    model=model,
+                    priority=priority,
+                    timeout_seconds=task_timeouts[task],
+                    capabilities=capabilities,
+                )
+                for priority, model in enumerate(model_names, start=1)
+            ],
+            providers,
+        )
 
     configured_routes = os.getenv("LLM_ROUTES_JSON")
     if not configured_routes:
@@ -91,13 +133,26 @@ def load_model_routes(
             raise ValueError(
                 f"Routes for {task.value} must be a non-empty list."
             )
-        if len(task_routes) > 3:
-            raise ValueError(
-                f"No more than three routes may be configured for {task.value}."
-            )
-        routes[task] = [
-            ModelRoute.model_validate(route)
+        expand = all(
+            isinstance(route, dict) and "provider" not in route
             for route in task_routes
-        ]
+        )
+        # Three models, or three per key when the routes name their keys.
+        limit = MAXIMUM_MODELS_PER_TASK * (1 if expand else len(providers))
+        if len(task_routes) > limit:
+            raise ValueError(
+                f"No more than {limit} routes may be configured for {task.value}."
+            )
+        if expand:
+            routes[task] = _across_providers(
+                [ModelRoute.model_validate(route) for route in task_routes],
+                providers,
+            )
+        else:
+            # Routes that name their providers are used as written.
+            routes[task] = [
+                ModelRoute.model_validate(route)
+                for route in task_routes
+            ]
 
     return routes

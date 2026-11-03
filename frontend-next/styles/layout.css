@@ -976,12 +976,7 @@ dialog.add-memory .actions .btn {
 /* Sticky stops at the page's bottom padding, which here is the room kept
    for the scroll buttons: reach past it to the real bottom edge. */
 .messages[data-scroll-buttons] .save-bar.unsaved {
-  bottom: calc(-2 * var(--scroll-button-size) - 28px);
-}
-@media (max-width: 480px) {
-  .messages[data-scroll-buttons] .save-bar.unsaved {
-    bottom: calc(-1 * var(--scroll-button-size) - 24px);
-  }
+  bottom: calc(-1 * var(--scroll-button-size) - 24px);
 }
 .save-bar-note {
   flex-basis: 100%;
@@ -1534,25 +1529,18 @@ a:has(.link-spinner) {
 :root {
   --scroll-button-size: 44px;
 }
-/* While the buttons show, the end of the page can scroll up clear of them. */
+/* While the buttons show, the end of the page can scroll up clear of them.
+   Side by side, so the room kept for them is one button high: stacked, at
+   the end of the page (only ↑ showing) it left a large empty band. */
 .messages[data-scroll-buttons] {
-  padding-bottom: calc(2 * var(--scroll-button-size) + 28px);
+  padding-bottom: calc(var(--scroll-button-size) + 24px);
 }
 .scroll-buttons {
   position: absolute;
   z-index: 5;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 8px;
-}
-/* Side by side on a phone, so the room kept for them is one button high. */
-@media (max-width: 480px) {
-  .scroll-buttons {
-    flex-direction: row;
-  }
-  .messages[data-scroll-buttons] {
-    padding-bottom: calc(var(--scroll-button-size) + 24px);
-  }
 }
 .scroll-buttons .round-button {
   display: inline-flex;

@@ -1,6 +1,27 @@
 # persona_chatbot
 An AI assistant with user-defined persona.
 
+## Running it
+
+From `persona_chatbot/`, with Python and Node.js installed:
+
+```powershell
+pip install -r requirements.txt
+copy .env.example .env      # then set GEMINI_API_KEY and SESSION_TOKEN_PEPPER
+docker compose up -d        # PostgreSQL, matching DATABASE_URL in .env.example
+alembic upgrade head
+python -m backend.knowledge.ingestion resources
+python -m backend.community.ingestion resources/groups
+uvicorn backend.main:app --reload --proxy-headers --forwarded-allow-ips="127.0.0.1"
+```
+
+To use SQLite instead, remove `DATABASE_URL` and `TEST_DATABASE_URL` from
+`.env`; the backend then uses `persona_chatbot.db`. The main interface is the
+Next.js app in `frontend-next/` (see [its README](frontend-next/README.md):
+`npm install`, `npm run dev`, http://localhost:3000). The legacy Chainlit app
+runs with `chainlit run frontend/chainlit_app.py --port 8001` and talks to
+`BACKEND_URL` (default `http://localhost:8000`).
+
 ## Authentication
 
 The API no longer accepts `X-User-ID`. Chainlit creates a server-issued guest
@@ -25,7 +46,9 @@ validation remain handled by the backend flow; Chainlit's generic OAuth
 callback is not used.
 
 Signing in from a guest session explicitly confirms transferring its
-conversations, memories, safety/activity/game history, and available settings.
+conversations, saved summaries, memories, safety/activity/game history,
+reply feedback, reminders, push subscriptions, and available settings
+(`merge_guest_into_account` in `backend/auth/repository.py`).
 Existing account persona, avatar, accessibility, and memory settings take
 precedence. The transfer is transactional and revokes the guest session.
 User-profile settings are stored in the `user_profiles` table (migration
@@ -42,12 +65,14 @@ Chat turns are persisted separately from long-term memory. Conversation
 summaries are generated after 16 new messages and are combined with recent
 messages to provide continuity. The assistant may propose at most one
 long-term memory per turn; a proposal is pending and is not used until the
-user confirms it. Expired, rejected, superseded, or deleted memories are
+user confirms it. (A message that asks to be remembered can save up to three
+at once; see below.) Expired, rejected, superseded, or deleted memories are
 never retrieved.
 
 An offer is shown only in the conversation it came from. Reply buttons
 (*Keep talking*, *Give advice*, *Pause here*) say nothing new about
-the user, so they are not sent to memory extraction, and their label skips
+the user, so a message with any `interaction` set is not sent to memory
+extraction, and their label skips
 the AI safety classifier (the keyword rules still run). The turn analysis
 also says whether a message states anything lasting (`states_lasting_fact`);
 when it does not, the extraction call is skipped. A candidate whose value
@@ -85,7 +110,7 @@ The chat shows "Saved to your memories" with *Undo*
 `subject`). The text is kept as typed, under a key of its own so it never
 replaces another memory (`source_type` `user_added`). The same never-stored
 rules apply (422 `MEMORY_NOT_ALLOWED`); with memory off it returns 409
-`MEMORY_OFF`, and the form is hidden.
+`MEMORY_OFF`, and the *Add a memory* button stays in place but is disabled.
 
 In Chainlit, users can ask **“What do you remember about me?”**, say
 **“Forget [saved detail]”**, say **“Change memory [saved detail] to [new
@@ -99,32 +124,44 @@ detail]”**, or turn memory on/off. Memory can also be managed through:
 
 **Caregivers.** When the profile says the user cares for someone, a memory
 can also be about that person (`subject: "care_recipient"`, migration
-`20261024_12`). Only practical routines and preferences the user stated
-are allowed: no names, conditions, medicines or incidents
-(`backend/memory/policy.py`). They are stored as at least medium
-sensitivity, still need the user's confirmation, are labelled in the
-prompt, are used only while the user is a caregiver, and appear in their
-own section of the memories page.
+`20261024_12`). Only practical, care-relevant facts are allowed:
+preferences, routines, interests, accessibility needs, topics to avoid and
+temporary context (`CARE_RECIPIENT_MEMORY_TYPES` in
+`backend/memory/policy.py`), never goals or rejected suggestions. In code,
+`care_recipient_value_is_allowed` blocks condition and incident words
+(dementia, diabetes, fell, hospital, aggressive…) on every path, and the
+usual never-stored rules (health details, medicines, ID numbers) still
+apply. Names and inferred facts are ruled out only by the extractor prompt
+(`backend/memory/extractor.py`), so a memory the user types in by hand can
+contain a name. Model offers need the user's confirmation; a memory the
+user asked for, or added by hand, is saved as active at once, as for their
+own memories. They are stored as at least medium sensitivity, are labelled
+in the prompt, are used only while the user is a caregiver, and appear in
+their own section of the memories page.
 
 `PUT /users/me/memory-settings` takes `memory_enabled` and/or
 `mood_tracking_enabled`; a setting left out is unchanged.
 
 **Mood tracking.** Each reply in a saved conversation records the user's
-mood that turn (`affect` in the assistant message metadata), and `low_mood`
-when any user (caregiver or not) sounds worried, sad, frustrated, tired or
-angry about themselves (`is_low_mood_turn` in `backend/gmmar/caregiving.py`;
-a turn only about someone else does not count). A run of low turns across
+mood that turn (`affect` in the assistant message metadata). Outside
+journaling, and only when the safety level is none or caution, it also
+records `low_mood` when any user (caregiver or not) sounds worried, sad,
+frustrated, tired or angry about themselves (`is_low_mood_turn` in
+`backend/gmmar/caregiving.py`; a turn only about someone else does not
+count). A run of low turns across
 saved conversations gets the same gentle support offer as caregiver strain,
 with the same thresholds and a shared cooldown, but general wording:
 someone they trust, something they usually enjoy, and their doctor only if
 it has gone on for a while; never a diagnosis, and never "I noticed your
 mood" (`SupportKind.WELLBEING`; `support_kind` in the metadata). Caregiver
 strain comes first and keeps its caregiver wording and sources; journaling
-and safety-flagged turns are never redirected. *Track my mood* on the
-Memories page (`mood_tracking_enabled`, on by default) turns this off: no
-`affect`, `low_mood`, `caregiver_strain`, `support_nudge` or `support_form`
-is recorded and both checks are skipped. Private sessions never record mood. Saved journal sessions show
-the user that mood may be noted. Migration `20261025_14` adds the column.
+and safety-flagged turns are never redirected. The *Mood tracking* switch
+under *What I keep* on the Memories page (`mood_tracking_enabled`, on by
+default) turns this off: no `affect`, `low_mood`, `caregiver_strain`,
+`support_nudge` or `support_form` is recorded and both checks are skipped.
+Private sessions never record mood. Saved journal sessions show the user
+that mood may be noted; they record `affect` only. Migration `20261025_14`
+adds the column.
 
 Every memory API operation is scoped to the authenticated user. Disabling
 memory prevents future extraction and retrieval but preserves saved entries
@@ -141,15 +178,20 @@ remain visible in the current Chainlit view after switching, while new replies
 are saved to the selected conversation.
 
 - `GET /conversations` lists the current user's conversations 10 at a time.
-- `GET /conversations/{conversation_id}` returns that user's saved transcript.
+- `GET /conversations/{conversation_id}` returns that user's saved
+  transcript: the newest 50 messages and `has_older_messages`. Older ones
+  come from `GET /conversations/{conversation_id}/messages`.
 
 ## Opening greeting
 
 The assistant speaks first. After the user picks what to do and saved or
 private, the Next.js app shows a greeting from
-`GET /conversations/greeting?session_type=…&local_hour=…&variant=…`, and
-sends the same options as `greeting` in `POST /conversations`, which saves
-that text as the first assistant message (metadata `greeting: true`).
+`GET /conversations/greeting?session_type=…&focus=…&local_hour=…&variant=…`
+(`focus=care` uses the caregiver wording), and sends the same options to
+`POST /conversations` (`session_type` and `focus` as top-level fields,
+`local_hour` and `variant` in `greeting`), which saves that text as the
+first assistant message (metadata `greeting: true`, `gmmar_stage:
+"greeting"`).
 Conversations are still created on the first message or game, so an
 unused greeting leaves nothing in the history.
 
@@ -175,7 +217,7 @@ Caregivers also see **Help caring for someone** when starting (see
 | Mode | Behaviour |
 |---|---|
 | `talk` | Unchanged. |
-| `journal` | Listen, reflect, help make meaning. Never reaches Recommend unless the user explicitly asks for advice; the advice-permission Ask stage becomes Mirror. No memories read or created, no knowledge sources, no activity suggestions. Mood is still noted unless the user turns off *Track my mood* (see below). |
+| `journal` | Listen, reflect, help make meaning. Never reaches Recommend unless the user explicitly asks for advice; the advice-permission Ask stage becomes Mirror. No memories read or created, no knowledge sources, no activity suggestions. Mood (`affect`) is still noted unless the user turns off *Mood tracking* (see below). |
 | `information` | Answers directly; no advice-permission question. |
 | `plan` | At most one suggestion at a time. |
 
@@ -224,7 +266,8 @@ whose conversation was deleted is never offered for replacing.
 summarizer's suggested title, or with the earlier entry's name when
 replacing it (so a name the user chose is not lost); it follows the
 Replace/Keep choice until the user types their own. An empty name gets the
-default ("Conversation summary" or "Reflection"). A user can pick a
+conversation's own title if the user renamed it, otherwise the default
+("Conversation summary" or "Reflection"). A user can pick a
 discreet name, since titles are visible on screen.
 
 **Rewriting summaries.** In the pop-up, *Get a new summary* has the
@@ -309,8 +352,9 @@ or uncertain, from the turn analysis) in the assistant message metadata. For
 caregivers, a turn where they sound worried, sad, frustrated, tired or
 angry about caregiving is also marked `caregiver_strain`, as is any turn the
 safety check rates `caution / caregiver_strain` (burnout is rated CAUTION, so
-those turns count too). This needs *Track
-my mood* to be on (see [Conversation memory](#conversation-memory)).
+those turns count too). Neither is recorded in journaling or on turns
+rated above CAUTION. This needs *Mood tracking* to be on (see
+[Conversation memory](#conversation-memory)).
 
 **Safety cautions.** For every user, caregiver or not, a CAUTION turn still
 gets the normal reply: the turn analysis's `possible_safety_concern` does not
@@ -325,10 +369,13 @@ safety check did not raise; it names the user's region's emergency number
 U.S.; no number without a country), in Mandarin for Mandarin users
 (`possible_concern_response` in `backend/safety/responses.py`). For every user, a notice already shown in an earlier reply of the
 conversation is not shown again: later caution turns keep the caution
-constraint, and the reply is told the user has seen the notice. Instead, if support has not come up yet in that conversation, the
-reply ends with the same one-sentence statement (`support_form:
-"statement"`), even below the nudge thresholds; this is not a nudge and
-starts no cooldown. URGENT and EMERGENCY turns are unchanged.
+constraint, and the reply is told the user has seen the notice. For a
+caregiver, a `caution / caregiver_strain` turn (which shows no notice)
+instead ends with the one-sentence support statement (`support_form:
+"statement"`) if support has not come up yet in that conversation, even
+below the nudge thresholds (`strain_flagged` in `plan_support`,
+`backend/gmmar/caregiving.py`); this is not a nudge and starts no cooldown.
+URGENT and EMERGENCY turns are unchanged.
 
 **Suggesting support.** When a caregiver has sounded strained on 3 turns in
 a row, or on 6 turns within 7 days (across their saved conversations;
@@ -375,16 +422,21 @@ one question, then enforces that on the draft in code (not only in the prompt):
 
 - never more than one question per reply (`MAXIMUM_QUESTIONS_PER_TURN = 1`);
 - *Sometimes*: no question if either of the last two replies asked one;
-  *Often*: never three in a row; *Only when needed*: only to clarify;
+  *Often*: never three in a row; *Only when needed*: only to clarify, or
+  to ask permission at the Ask stage ("Would you like some ideas?");
 - never when the user says they want to vent, says “not now”, “stop”,
   “no thanks” or similar, or the analyzer classifies the turn as a refusal;
 - a needed clarification is not held back by the recency rule.
 
-Under the latest reply the chat shows **Keep talking**, **Give me
-suggestions** and **Pause here** (sent as `ChatRequest.interaction`). *Keep
-talking* lets the assistant carry on with one optional question; *Give me
-suggestions* counts as asking for advice; *Pause here* gets a fixed,
-question-free reply with no model call (typing “pause here” works too).
+Under the latest reply the chat shows **Keep talking**, **Give advice**
+and **Pause here** (sent as `ChatRequest.interaction`;
+`frontend-next/components/ReplyControls.tsx`). *Keep talking* lets the
+assistant carry on with one optional question; *Give advice* counts as
+asking for advice; *Pause here* gets a fixed, question-free reply with no
+model call (typing “pause here” works too). Journaling shows **Keep
+reflecting** and **Pause here** only. *Give advice* is hidden when the
+latest reply was already advice, and after a pause only *Keep talking*
+(or *Keep reflecting*) is shown.
 Each assistant message records `question_policy` (for example
 `allowed`, `blocked:venting`, `blocked:recent_question`) and any
 `interaction` in its metadata, for evaluation.
@@ -395,7 +447,8 @@ driving me mad" often got sympathy only, with no way forward. A calm user
 hits the same wall when Ask ("Would you like some ideas?") is turned into
 Match because no question is allowed (usually `blocked:recent_question`).
 If the user is stuck on a practical problem (`has_practical_problem`, a
-turn analysis field for any concrete problem, or `could_use_suggestions`),
+turn analysis field for any concrete problem, or `could_use_suggestions`)
+and the stage is Mirror, or Ask with no question allowed,
 the reply now offers help without giving it yet: as its one question when
 a question is allowed ("Would you like some help with it?"; a "yes" then
 leads to Recommend), otherwise as one closing sentence ("I'm glad to help
@@ -405,11 +458,12 @@ user is venting, said "not now", paused or pressed *Keep talking*, in
 journaling, when they asked for advice, or when the reply already ends with
 a caregiver check-in or support.
 
-**Offers and a "yes".** A reply at any stage that ends by offering ideas,
-tips, routines, stretches, recipes and the like (`offers_suggestions`)
-makes the next "yes" a Recommend turn. When the turn analysis is
-unavailable, a message that is only a yes ("Yes please", "Why not?") still
-counts as accepting a pending offer (`is_plain_yes`).
+**Offers and a "yes".** A reply at any stage other than Recommend that
+ends by offering ideas, tips, routines, stretches, recipes and the like
+(`offers_suggestions`) makes the next "yes" a Recommend turn. While an
+offer is pending, a message that is only a yes ("Yes please", "Why not?")
+counts as accepting it (`is_plain_yes`), even when the turn analysis
+worked and read it otherwise.
 
 **Advice outside Recommend (measured, not enforced yet).**
 `backend/gmmar/advice.py` finds advice sentences: instructions, "… can help",
@@ -435,8 +489,10 @@ rotate between several wordings.
 
 Each checked reply stores `repetition_adjustments` in its metadata: `[]`
 when fresh, otherwise what the first draft repeated, plus `unresolved` if
-the retry still repeated. Safety, pause and game replies are not checked
-and have no entry. To see how often replies repeat:
+the retry still repeated or broke the journaling limits.
+`repeated_within_reply` means the reply repeated itself; it is noted
+without a retry. Safety, pause and game replies are not checked and have
+no entry. To see how often replies repeat:
 
 ```bash
 python -m backend.gmmar.repetition_report --days 7 --json report.json
@@ -444,7 +500,9 @@ python -m backend.gmmar.repetition_report --days 7 --json report.json
 
 It prints the repetition rate overall, by session type, by problem and by
 day, how many repeats the retry fixed, and how many extra model calls that
-cost. It is read-only. Private sessions count only until they are deleted.
+cost. It is read-only. It counts any non-empty `repetition_adjustments` as
+a repeat and one extra call, so a reply with only `repeated_within_reply`
+inflates "repeated", "fixed" and the extra calls. Private sessions count only until they are deleted.
 
 ## Reply feedback
 
@@ -645,12 +703,15 @@ by the live region after the reply.
 Search uses PostgreSQL full-text search (`to_tsvector`) on PostgreSQL and a
 term-matching search on SQLite. Both only return resources that are
 `approved`, match the locale, and are not past `review_due_at`. The locale
-comes from the user's profile country (United States → `en-US`, Singapore
-→ `en-SG`, `backend/user_profile/country.py`); otherwise from
-`KNOWLEDGE_LOCALE` (default `ACTIVITY_LOCALE` or `en-SG`). The same country
-answer picks the emergency and crisis numbers in safety replies (U.S.: 911
-and 988; Singapore: 995, 999 and Samaritans of Singapore 1767; anyone else:
-`DEPLOYMENT_REGION`, which gives no numbers by default). On SQLite, chunks from the
+comes from the user's profile country (United States → `en-US`,
+`backend/user_profile/country.py`); for *Another country* or no answer it
+comes from `KNOWLEDGE_LOCALE` (default `ACTIVITY_LOCALE`, then `en-US`).
+The profile offers only the United States for now; Singapore's option was
+removed, and its settings (`en-SG`, region `SG`) come back in `country.py`
+if it returns. The same country answer picks the emergency and crisis
+numbers in safety replies (U.S.: 911 and 988; anyone else:
+`DEPLOYMENT_REGION`, which gives no numbers by default;
+`DEPLOYMENT_REGION=SG` gives 995, 999 and Samaritans of Singapore 1767). On SQLite, chunks from the
 detected topic are always candidates and are ranked by how many query terms
 they contain.
 
@@ -663,7 +724,8 @@ python -m backend.knowledge.ingestion resources
 ```
 
 Run it from `persona_chatbot/` after `alembic upgrade head`. It writes to the
-database in `DATABASE_URL` (default `persona_chatbot.db`), so set
+database in `DATABASE_URL` (PostgreSQL in `.env.example`; `persona_chatbot.db`
+when unset), so set
 `DATABASE_URL` to try it on a copy first. Re-running it updates resources by
 `external_id` and replaces their chunks.
 
@@ -691,17 +753,18 @@ even though its status still says `approved`. The source checker flags it as
 > `resources/{activity,local_services,nutrition,sleep}` ending in `-en-sg`
 > use a made-up publisher (“Approved health authority”) and `example.gov`
 > URLs. They are `draft`, so search never uses them, whatever the locale.
-> Singapore users therefore get no approved sources until real `en-SG`
-> resources are added. The `local_services` file's topic, `local_resource`,
+> No profile country maps to `en-SG` now, so they would be used only with
+> `KNOWLEDGE_LOCALE=en-SG`, and real `en-SG` resources would be needed
+> first. The `local_services` file's topic, `local_resource`,
 > is also not one of the topics above, so it would not be searched even if
 > approved.
 
 ### U.S. resources (`*-en-us.json`)
 
-Fourteen resources summarize U.S. sources in our own words. All are
-`"status": "approved"`, so `/chat` uses them for `en-US` users. The last
-column is the date the summary was last checked against the source page
-(`metadata.source_checked_on`):
+Twenty-seven resources summarize U.S. sources in our own words. All are
+`"status": "approved"`, so `/chat` uses them for `en-US` users (see the
+sign-off note below the table). The last column is the date the summary
+was last checked against the source page (`metadata.source_checked_on`):
 
 | Topic | File | Source | Checked |
 |---|---|---|---|
@@ -719,25 +782,25 @@ column is the date the summary was last checked against the source page
 | caregiving | `caregiving/nia-alzheimers-behavior-changes-en-us.json` | NIA, Managing Personality and Behavior Changes | 2026-10-25 |
 | caregiving | `caregiving/alzheimers-gov-everyday-care-en-us.json` | Alzheimers.gov (NIA), Tips for Caregivers and Families | 2026-10-25 |
 | caregiving | `caregiving/acl-eldercare-locator-en-us.json` | ACL, Eldercare Locator | 2026-10-25 |
-| caregiving | `caregiving/nia-alzheimers-managing-medicines-en-us.json` | NIA, Managing Medicines for a Person With Alzheimer's (**draft**, not yet reviewed) | 2026-10-31 |
+| caregiving | `caregiving/nia-alzheimers-managing-medicines-en-us.json` | NIA, Managing Medicines for a Person With Alzheimer's | 2026-10-31 |
+| falls | `falls/cdc-preventing-falls-en-us.json` | CDC, Preventing Falls and Hip Fractures | 2026-10-31 |
+| falls | `falls/cdc-falls-facts-risk-factors-en-us.json` | CDC, Facts About Older Adult Falls (risk factors, after a fall) | 2026-10-31 |
+| social_connection | `social_connection/cdc-loneliness-health-effects-en-us.json` | CDC, Health Effects of Social Isolation and Loneliness | 2026-10-31 |
+| social_connection | `social_connection/cdc-improving-social-connection-en-us.json` | CDC, Improving Social Connectedness | 2026-10-31 |
+| local_services | `local_services/acl-eldercare-locator-older-adults-en-us.json` | ACL, Eldercare Locator (worded for older adults; the caregiving copy stays as it is) | 2026-10-31 |
+| local_services | `local_services/medicare-contact-help-en-us.json` | Medicare.gov, Talk to Someone | 2026-10-31 |
+| medication_safety | `medication_safety/cdc-medication-safety-habits-en-us.json` | CDC, Medication Safety and Your Health (adult tips) | 2026-10-31 |
+| medication_safety | `medication_safety/cdc-medicines-fall-crash-risk-en-us.json` | CDC, Medicines Risk (falls and car crashes; overview only) | 2026-10-31 |
+| medication_safety | `medication_safety/fda-disposing-unused-medicines-en-us.json` | FDA, Disposal of Unused Medicines | 2026-10-31 |
+| brain_health | `brain_health/cdc-dementia-signs-vs-normal-aging-en-us.json` | CDC, Signs and Symptoms of Dementia | 2026-10-31 |
+| brain_health | `brain_health/cdc-reducing-dementia-risk-en-us.json` | CDC, Reducing Risk for Dementia | 2026-10-31 |
+| brain_health | `brain_health/cdc-memory-problems-get-checked-en-us.json` | CDC, About Dementia (treatable causes, getting checked) | 2026-10-31 |
 
-Twelve more are drafts (`"status": "under_review"`), so `/chat` does not use
-them yet. Each was checked against its source on 2026-10-31:
-
-| Topic | File | Source |
-|---|---|---|
-| falls | `falls/cdc-preventing-falls-en-us.json` | CDC, Preventing Falls and Hip Fractures |
-| falls | `falls/cdc-falls-facts-risk-factors-en-us.json` | CDC, Facts About Older Adult Falls (risk factors, after a fall) |
-| social_connection | `social_connection/cdc-loneliness-health-effects-en-us.json` | CDC, Health Effects of Social Isolation and Loneliness |
-| social_connection | `social_connection/cdc-improving-social-connection-en-us.json` | CDC, Improving Social Connectedness |
-| local_services | `local_services/acl-eldercare-locator-older-adults-en-us.json` | ACL, Eldercare Locator (worded for older adults; the caregiving copy stays as it is) |
-| local_services | `local_services/medicare-contact-help-en-us.json` | Medicare.gov, Talk to Someone |
-| medication_safety | `medication_safety/cdc-medication-safety-habits-en-us.json` | CDC, Medication Safety and Your Health (adult tips) |
-| medication_safety | `medication_safety/cdc-medicines-fall-crash-risk-en-us.json` | CDC, Medicines Risk (falls and car crashes; overview only) |
-| medication_safety | `medication_safety/fda-disposing-unused-medicines-en-us.json` | FDA, Disposal of Unused Medicines |
-| brain_health | `brain_health/cdc-dementia-signs-vs-normal-aging-en-us.json` | CDC, Signs and Symptoms of Dementia |
-| brain_health | `brain_health/cdc-reducing-dementia-risk-en-us.json` | CDC, Reducing Risk for Dementia |
-| brain_health | `brain_health/cdc-memory-problems-get-checked-en-us.json` | CDC, About Dementia (treatable causes, getting checked) |
+The last thirteen (the medicines file and the falls, social connection,
+local services, medication safety and brain health files) were written as
+drafts for review, but their files already say `approved`, so `/chat`
+serves them now. Set them to `"under_review"` and re-run the ingestion if
+they should wait for a reviewer.
 
 Points for the reviewer, also in each file's `license_notes`:
 
@@ -759,10 +822,11 @@ Points for the reviewer, also in each file's `license_notes`:
 - NIA and alzheimers.gov pages now show a human-verification check to
   scripts, so they were not used for these two topics.
 
-> **The approvals still need a person's sign-off.** Every file says
-> `"reviewed_by": "developer"` and `"reviewed_at": "2026-10-01"`, which is
-> earlier than the dates in the table, so the recorded review predates the
-> summaries as they are now. Before any study use, have a reviewer check
+> **The approvals still need a person's sign-off.** All 27 files say
+> `"reviewed_by": "developer"`, `"reviewed_at": "2026-10-01"` and
+> `"review_due_at": "2027-10-01"`. That review date is earlier than every
+> date in the table, so the recorded review predates the summaries as they
+> are now. Before any study use, have a reviewer check
 > each file (steps below) and record their own name and date. Read each
 > file's `license_notes` as part of that: for example, the respite-care file
 > asks for its Medicare statements to be confirmed on medicare.gov.
@@ -780,9 +844,9 @@ To approve a new file, or re-approve one after editing it:
 Keep the NIDDK fluid-limits file approved whenever any other hydration file
 is, so "drink more water" advice always comes with the medical-limit caveat.
 
-Set `KNOWLEDGE_LOCALE=en-US` in `.env` so `/chat` searches these files
-for users whose profile names no country (users who chose the United
-States always get them).
+`KNOWLEDGE_LOCALE` defaults to `en-US` (and `.env.example` sets it), so
+users who chose *Another country* or gave no answer get these files too;
+users who chose the United States always get them.
 
 ### Checking sources and publishers
 
@@ -798,7 +862,8 @@ attention, so it can run on a schedule. `--json report.json` saves the report.
 
 | Flag | Meaning | What to do |
 |---|---|---|
-| `SOURCE_UPDATED` | The page's date is later than `metadata.source_page_date` (the version you summarized) | Re-check the summary, then update `source_page_date` |
+| `SOURCE_UPDATED` | The page's date is later than `metadata.source_page_date` (the version you summarized), or than `reviewed_at` when that is missing | Re-check the summary, then update `source_page_date` |
+| `NO_BASELINE` | The page is dated, but the resource has neither `source_page_date` nor `reviewed_at` to compare with | Record `source_page_date` |
 | `SOURCE_CHANGED` | A PDF's contents differ from `metadata.source_sha256` | Same as above |
 | `GONE` / `MOVED` / `UNREACHABLE` | The page returns 404, redirects, or does not load | Find the new page or a replacement source |
 | `BLOCKED` | The site refused the automatic check (401/403/429) | Check the page by hand in a browser |
@@ -816,17 +881,19 @@ warning, because sites often re-save pages without changing them.
 **Publishers.** A site's mission, funding and medical review board are on
 separate "About" pages written as free text, so they cannot be checked
 reliably by a script. `resources/publishers.json` lists each allowed
-publisher's website with links to those pages (each link was confirmed to load
-on 2026-10-19; `null` means none was found). A person reads them once and fills
-in `checked_by`, `checked_at` and `check_due_at`. The checker then only
-reminds you when a check is missing or due. The ingestion command skips
-`publishers.json`. It lists the seven publishers the U.S. resources use
-(CDC, NHLBI, NIDDK, the National Academies, the Dietary Guidelines, NIA and
-ACL); none has been checked yet, so the source checker reports
+publisher's website with links to those pages (links were confirmed to load
+on 2026-10-19, and on the dates in each publisher's notes for NIA and ACL,
+2026-10-25, and Medicare.gov and FDA, 2026-10-31; `null` means none was
+found). A person reads them once and fills in `checked_by`, `checked_at`
+and `check_due_at`. The checker then only reminds you when a check is
+missing or due. The ingestion command skips `publishers.json`. It lists the
+nine publishers the U.S. resources use (CDC, NHLBI, NIDDK, the National
+Academies, the Dietary Guidelines, NIA, ACL, Medicare.gov (CMS) and FDA);
+none has been checked yet, so the source checker reports
 `PUBLISHER_UNCHECKED` for all of them.
 
 Some sites block or rate-limit scripts (nih.gov, hhs.gov and usda.gov returned
-403, and nationalacademies.org 429). The checker names itself honestly in its
+403, nia.nih.gov 405, and nationalacademies.org 429). The checker names itself honestly in its
 `User-Agent`, waits one second between requests (`--delay`), and reports a
 block as "check by hand".
 
@@ -858,12 +925,16 @@ Run it after `alembic upgrade head` (migration `20261028_18` adds
 a group, delete its file and run it again: any group with no file in the
 folder is set to `retired` (hidden, but kept as a record), and the command
 prints its name. Always pass the whole `resources/groups` folder; an empty
-folder is refused rather than retiring everything. The
-files in the repo are `under_review`: their details were checked against
-each organization's website on 2026-10-28 (see each file's
-`metadata.notes`), but a person must confirm them and set them to
-`approved` before they are shown. Until then the page says no groups have
-been checked for the user's country.
+folder is refused rather than retiring everything. The 14
+files in the repo are `approved` (`reviewed_by: "developer"`,
+`reviewed_at: 2026-10-01`, `review_due_at: 2027-10-01`), so they are shown.
+Their details were checked against each organization's website by an
+automated check on 2026-10-28 and 2026-10-29 (`metadata.details_checked_on`
+and `metadata.notes`), later than the recorded review, and each file's
+`metadata.checked_by` asks for a person to confirm before approving. Have
+a person confirm them, or set them to `under_review` to hide them; with no
+approved group for the user's locale the page says no groups have been
+checked for their country.
 
 **Message boards** (online forums, `formats: ["forum"]`, files checked on
 2026-10-29) are communities where members post and may message each other.
@@ -884,7 +955,7 @@ now*), never part of the reply text (`backend/community/offer.py`):
 | Why | When |
 |---|---|
 | `asked` | The user asked about groups or meeting people. |
-| `lonely` | The user said they feel lonely or cut off. At most once every 7 days across saved conversations, and only with *Track my mood* on (so never in private sessions). |
+| `lonely` | The user said they feel lonely or cut off. At most once every 7 days across saved conversations, and only with *Mood tracking* on (so never in private sessions). |
 
 There is no offer on a safety-flagged turn, in *Reflect on my day*
 sessions, after a fixed control phrase, when the reply is a fallback or an
@@ -902,8 +973,9 @@ opt-in switch for notifications on that device, which also
 reach the phone while the app is closed (Web Push, below). There is one
 daily check-in per user, and it always repeats every day: the form has no
 "Daily check-in" kind, asking for a check-in again (on the page or in chat)
-turns the existing one on at the new time, and only its time, time zone and
-on/off state can change. Each reminder keeps
+turns the existing one on at the new time, and its kind, title and repeat
+cannot change (the page offers only its time and on/off switch; the time
+zone is the browser's). Each reminder keeps
 wall-clock time in the browser's IANA time zone (`time_of_day` + `timezone`),
 so "8:00 every morning" stays 8:00 across daylight-saving changes; the next
 time is computed with `zoneinfo` in `backend/reminders/schedule.py` and
@@ -1027,19 +1099,22 @@ LLM_SAFETY_CLASSIFICATION_MODELS=gemini-2.5-flash,another-enabled-model
 
 The task names are `SAFETY_CLASSIFICATION`, `GMMAR_ANALYSIS`,
 `CHAT_RESPONSE`, `MEMORY_EXTRACTION`, `SUMMARIZATION`, `ACTIVITY_SELECTION`,
-and `AUDIO_TRANSCRIPTION`. These uppercase names are used in
+`AUDIO_TRANSCRIPTION` and `REMINDER_EXTRACTION` (`LLMTask` in
+`backend/llm/models.py`). These uppercase names are used in
 `LLM_<TASK>_MODELS`; `LLM_ROUTES_JSON` uses the lowercase task values shown in
 the JSON example. Models in an audio pool must support audio input.
 For route-specific capabilities, timeouts, retries, or concurrency, set
 `LLM_ROUTES_JSON` to a JSON object mapping task names to ordered route objects.
-Only the Gemini provider is currently registered. A route object uses
+Only Gemini providers are registered, one per API key (see *Several API keys*
+below). A route object uses
 `provider`, `model`, `priority`, `timeout_seconds`, `maximum_attempts`,
 `maximum_concurrency`, `enabled`, and `capabilities` fields. Audio route
 capabilities must include both `text` and `audio`. Retryable capacity/network
 errors use the next enabled compatible route; invalid requests, authorization
 errors, and invalid structured output do not trigger model cycling. Each task
-takes at most three models (or three `LLM_ROUTES_JSON` routes); a longer list
-stops the backend at startup. Routing configuration is read once when the
+takes at most three models (or three `LLM_ROUTES_JSON` routes, or three per
+key when the routes name their `provider`); a longer list stops the backend at
+startup. Routing configuration is read once when the
 backend starts, so restart the backend after changing it (`--reload` does not
 watch `.env`).
 
@@ -1055,18 +1130,37 @@ suits background work such as memory extraction better than the safety check
 or the reply.
 
 Each model has its own `timeout_seconds`, and a request also has an overall
-time limit across all its models: 55 seconds by default. The turn analysis
+time limit across all its models: 55 seconds by default
+(`ModelRouter` in `backend/llm/router.py`). The turn analysis
 (`gmmar_analysis`) has a shorter overall limit of 8 seconds
 (`TASK_TIME_BUDGETS` in `backend/llm/config.py`). When the limit is reached,
 the reply goes ahead without the analysis, as it does when every model fails,
 instead of waiting for each model in turn during an outage. A model that fails
 quickly (such as a 503) still leaves time to try the next one.
 
+**Several API keys.** Extra keys go in `GEMINI_API_KEYS`, comma-separated;
+`GEMINI_API_KEY` is still read and tried first, and a key listed twice is used
+once (`load_gemini_api_keys` in `backend/llm/config.py`). Each key gets its own
+provider, `gemini`, `gemini_2`, `gemini_3` and so on, and its own client, so the
+logs name the provider, never the key. Every model in a task's list is tried
+on each key before the next model: with two keys and
+`LLM_CHAT_RESPONSE_MODELS=primary,fallback` the order is primary on `gemini`,
+primary on `gemini_2`, fallback on `gemini`, fallback on `gemini_2`. An
+`LLM_ROUTES_JSON` list whose routes do not name a `provider` is repeated for
+each key the same way; one whose routes name their providers is used as
+written. Quotas belong to a Google Cloud project, not a key, so extra keys add
+capacity only when they come from other projects. An invalid or revoked key
+(400, 401 or 403) still stops the request instead of moving to the next key.
+
 **Skipping a failing model.** One 503, 429 or timeout skips that model for
 two minutes (longer if the provider sends Retry-After), for every task: an
 overload seen by the safety check also sends the turn analysis and the reply
-straight to the next model (`CIRCUIT_*` in `backend/llm/config.py`). A model
-that answers 404 is still skipped only for the task that hit it. A reply
+straight to the next model (`CIRCUIT_*` in `backend/llm/config.py`). A 429 is
+that key's quota, so it skips the model only on that key and the same model
+is asked on the next key; a 503 or timeout is the model's, so the model is
+skipped on every key (`KEY_LIMIT_STATUS_CODES` in `backend/llm/router.py`). A model
+that answers 404 is still skipped only for the task that hit it, for 10
+minutes (`MISSING_MODEL_COOLDOWN_SECONDS`). By default a reply
 model has 15 seconds to start (streamed) or to finish (not streamed); once a
 streamed reply has started it may run to 35 seconds
 (`STREAMING_TIMEOUT_SECONDS`). Every skip moves work to the next model in the

@@ -9,6 +9,10 @@ class CircuitState:
     open_until: float = 0.0
 
 
+# The provider part of the key a whole-model failure is counted under.
+ANY_PROVIDER = "*"
+
+
 class CircuitBreaker:
     """Skips a model after repeated failures.
 
@@ -17,6 +21,10 @@ class CircuitBreaker:
     safety check) also skips that model for the others (the turn analysis,
     the reply), so each does not have to find out on its own. A model that
     is missing (``open``) is still skipped only for the task that hit it.
+
+    A failure recorded for the ``whole_model`` (an overload or timeout, which
+    any API key would meet) skips that model on every provider; one that
+    belongs to a single key (its quota, 429) skips it only on that key.
     """
 
     def __init__(
@@ -51,13 +59,18 @@ class CircuitBreaker:
 
     async def is_available(self, *, provider: str, model: str, task: str | None = None) -> bool:
         async with self._lock:
-            keys = {(task, provider, model), self._failure_key(task, provider, model)}
+            keys = {
+                (task, provider, model),
+                self._failure_key(task, provider, model),
+                self._failure_key(task, ANY_PROVIDER, model),
+            }
             return all(self._closed(key) for key in keys)
 
     async def record_success(self, *, provider: str, model: str, task: str | None = None) -> None:
         async with self._lock:
             self._states[(task, provider, model)] = CircuitState()
             self._states[self._failure_key(task, provider, model)] = CircuitState()
+            self._states[self._failure_key(task, ANY_PROVIDER, model)] = CircuitState()
 
     async def open(
         self,
@@ -79,10 +92,15 @@ class CircuitBreaker:
         model: str,
         cooldown_override: float | None = None,
         task: str | None = None,
+        whole_model: bool = False,
     ) -> None:
         async with self._lock:
             state = self._states.setdefault(
-                self._failure_key(task, provider, model),
+                self._failure_key(
+                    task,
+                    ANY_PROVIDER if whole_model else provider,
+                    model,
+                ),
                 CircuitState(),
             )
             state.consecutive_failures += 1

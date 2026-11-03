@@ -24,6 +24,8 @@ from ..llm.config import (
     CIRCUIT_FAILURE_THRESHOLD,
     CIRCUIT_SHARED_ACROSS_TASKS,
     TASK_TIME_BUDGETS,
+    gemini_provider_name,
+    load_gemini_api_keys,
     load_model_routes,
 )
 from ..llm.models import LLMTask
@@ -98,25 +100,31 @@ class ChatbotService:
     """Service wrapper around the Gemini client that generates chat responses."""
     def __init__(self) -> None:
         """Initialize the Gemini-backed chatbot service from environment configuration."""
-        api_key = os.getenv("GEMINI_API_KEY")
-        if not api_key:
+        api_keys = load_gemini_api_keys()
+        if not api_keys:
             raise RuntimeError(
                 "GEMINI_API_KEY is not set. Add it to the project .env "
                 "file or provide it in the environment."
             )
 
-        self.client = genai.Client(
-            api_key=api_key
-        )
+        # One provider per key ("gemini", "gemini_2", ...); the router tries
+        # each model on every key before moving to the next model.
+        providers = {
+            gemini_provider_name(index): GeminiProvider(
+                client=genai.Client(api_key=api_key)
+            )
+            for index, api_key in enumerate(api_keys)
+        }
         default_model = os.getenv(
             "GEMINI_MODEL",
             "gemini-2.5-flash",
         )
         self.router = ModelRouter(
-            providers={
-                "gemini": GeminiProvider(client=self.client),
-            },
-            routes=load_model_routes(default_model=default_model),
+            providers=providers,
+            routes=load_model_routes(
+                default_model=default_model,
+                providers=list(providers),
+            ),
             circuit_breaker=CircuitBreaker(
                 failure_threshold=CIRCUIT_FAILURE_THRESHOLD,
                 cooldown_seconds=CIRCUIT_COOLDOWN_SECONDS,

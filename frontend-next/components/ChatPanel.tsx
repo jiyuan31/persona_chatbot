@@ -534,6 +534,11 @@ export function ChatPanel({
       {moreOpen ? "Fewer options" : "More…"}
     </button>
   );
+  // The options open below the button, often below the screen's edge:
+  // bring them into view so the user sees that something appeared.
+  useEffect(() => {
+    if (moreOpen) scrollToBottom();
+  }, [moreOpen, scrollToBottom]);
 
   return (
     <>

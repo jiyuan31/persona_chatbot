@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel
 
 from backend.llm.circuit_breaker import CircuitBreaker
-from backend.llm.config import load_model_routes
+from backend.llm.config import load_gemini_api_keys, load_model_routes
 from backend.llm.models import LLMTask, ModelRoute
 from backend.llm.provider import (
     InvalidModelOutputError,
@@ -656,3 +656,157 @@ def test_route_configuration_is_limited_to_three_models(
 
     with pytest.raises(ValueError, match="No more than three models"):
         load_model_routes(default_model="existing-model")
+
+
+# Several API keys: one provider per key ("gemini", "gemini_2", ...).
+
+
+def _clear_route_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LLM_ROUTES_JSON", raising=False)
+    for task in LLMTask:
+        monkeypatch.delenv(f"LLM_{task.name}_MODELS", raising=False)
+
+
+def test_api_keys_come_from_both_settings_without_duplicates(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("GEMINI_API_KEY", "key-a")
+    monkeypatch.setenv("GEMINI_API_KEYS", " key-b, ,key-a,key-c ")
+
+    assert load_gemini_api_keys() == ["key-a", "key-b", "key-c"]
+
+
+def test_api_keys_may_be_given_only_as_a_list(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEYS", "key-a,key-b")
+
+    assert load_gemini_api_keys() == ["key-a", "key-b"]
+
+
+def test_each_model_is_tried_on_every_key_before_the_next_model(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    _clear_route_env(monkeypatch)
+    monkeypatch.setenv("LLM_CHAT_RESPONSE_MODELS", "primary,fallback")
+
+    routes = load_model_routes(
+        default_model="existing-model",
+        providers=["gemini", "gemini_2"],
+    )
+
+    assert [
+        (route.provider, route.model, route.priority)
+        for route in routes[LLMTask.CHAT_RESPONSE]
+    ] == [
+        ("gemini", "primary", 1),
+        ("gemini_2", "primary", 2),
+        ("gemini", "fallback", 3),
+        ("gemini_2", "fallback", 4),
+    ]
+    # Still at most three models, however many keys.
+    monkeypatch.setenv("LLM_CHAT_RESPONSE_MODELS", "a,b,c,d")
+    with pytest.raises(ValueError, match="No more than three models"):
+        load_model_routes(default_model="m", providers=["gemini", "gemini_2"])
+
+
+def test_json_routes_without_a_provider_are_repeated_for_each_key(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    _clear_route_env(monkeypatch)
+    monkeypatch.setenv(
+        "LLM_ROUTES_JSON",
+        '{"chat_response": [{"model": "primary", "timeout_seconds": 5}]}',
+    )
+
+    routes = load_model_routes(default_model="m", providers=["gemini", "gemini_2"])
+
+    assert [
+        (route.provider, route.timeout_seconds)
+        for route in routes[LLMTask.CHAT_RESPONSE]
+    ] == [("gemini", 5.0), ("gemini_2", 5.0)]
+
+
+def test_json_routes_that_name_their_keys_are_used_as_written(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    _clear_route_env(monkeypatch)
+    routes_json = ",".join(
+        f'{{"provider": "{provider}", "model": "m{index}", "priority": {index}}}'
+        for index, provider in enumerate(["gemini_2", "gemini"] * 3, start=1)
+    )
+    # Three per key: six routes for two keys.
+    monkeypatch.setenv("LLM_ROUTES_JSON", f'{{"chat_response": [{routes_json}]}}')
+
+    routes = load_model_routes(default_model="m", providers=["gemini", "gemini_2"])
+
+    assert [route.provider for route in routes[LLMTask.CHAT_RESPONSE]] == [
+        "gemini_2", "gemini", "gemini_2", "gemini", "gemini_2", "gemini",
+    ]
+
+
+def _two_key_router(first: FakeProvider, second: FakeProvider) -> ModelRouter:
+    return ModelRouter(
+        providers={"gemini": first, "gemini_2": second},
+        routes={
+            LLMTask.CHAT_RESPONSE: [
+                ModelRoute(provider="gemini", model="primary", priority=1, timeout_seconds=1.0),
+                ModelRoute(provider="gemini_2", model="primary", priority=2, timeout_seconds=1.0),
+                ModelRoute(provider="gemini", model="fallback", priority=3, timeout_seconds=1.0),
+                ModelRoute(provider="gemini_2", model="fallback", priority=4, timeout_seconds=1.0),
+            ],
+        },
+        circuit_breaker=CircuitBreaker(
+            failure_threshold=1,
+            cooldown_seconds=120,
+            shared_across_tasks=True,
+        ),
+        total_timeout_seconds=1.0,
+    )
+
+
+def test_a_key_over_its_quota_moves_to_the_same_model_on_the_next_key():
+    first = FakeProvider({"primary": [RetryableLLMError("quota", status_code=429)]})
+    second = FakeProvider({"primary": [AnswerModel(answer="Second key")] * 2})
+    router = _two_key_router(first, second)
+
+    async def run():
+        return await generate(router), await generate(router)
+
+    result, later = asyncio.run(run())
+
+    assert (result.provider, result.model) == ("gemini_2", "primary")
+    # The first key is skipped while its quota cools down; the model is not.
+    assert (later.provider, later.model) == ("gemini_2", "primary")
+    assert first.calls == ["primary"]
+    assert second.calls == ["primary", "primary"]
+
+
+@pytest.mark.parametrize("status_code", [503, 504])
+def test_an_overloaded_model_is_skipped_on_every_key(status_code: int):
+    first = FakeProvider({
+        "primary": [RetryableLLMError("busy", status_code=status_code)],
+        "fallback": [AnswerModel(answer="Fallback")],
+    })
+    second = FakeProvider({"primary": [AnswerModel(answer="Must not be used")]})
+    router = _two_key_router(first, second)
+
+    result = asyncio.run(generate(router))
+
+    assert (result.provider, result.model) == ("gemini", "fallback")
+    assert second.calls == []
+
+
+def test_a_timed_out_model_is_skipped_on_every_key():
+    async def stall():
+        await asyncio.sleep(10)
+
+    first = FakeProvider({"primary": [stall], "fallback": [AnswerModel(answer="Fallback")]})
+    second = FakeProvider({"primary": [AnswerModel(answer="Must not be used")]})
+    router = _two_key_router(first, second)
+    for route in router.routes[LLMTask.CHAT_RESPONSE]:
+        route.timeout_seconds = 0.01 if route.model == "primary" else 1.0
+
+    result = asyncio.run(generate(router))
+
+    assert (result.provider, result.model) == ("gemini", "fallback")
+    assert second.calls == []

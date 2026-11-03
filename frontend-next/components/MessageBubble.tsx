@@ -3,6 +3,7 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { mediaUrl } from "@/lib/media";
+import { labelBoldHeadings } from "@/lib/replyText";
 import type { ChatMessage } from "@/lib/types";
 import { canRate } from "@/lib/feedback";
 import { FeedbackControls } from "./FeedbackControls";
@@ -57,7 +58,7 @@ export function MessageBubble({
         {isUser ? "You" : assistantName}
       </div>
       {/* Raw HTML stays disabled (react-markdown default). */}
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{isUser ? m.content : labelBoldHeadings(m.content)}</ReactMarkdown>
       {!isUser && <SourceNote metadata={m.metadata} shownBefore={notesShownBefore} />}
       {speech && !isUser && !m.metadata?.streaming && m.content.trim() && (
         <div className="message-actions">
