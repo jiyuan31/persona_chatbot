@@ -101,8 +101,8 @@ def test_no_title_is_made_from_messages_and_a_renamed_title_is_kept(monkeypatch)
             edited = await send(
                 main, sessions, conversation, "My sister visits every Monday.", replaces=first.user_message.id
             )
-            # Message text never becomes the title (the sidebar is visible
-            # to anyone near the screen); the interface shows a neutral label.
+            # The message text itself never becomes the title; a topic comes
+            # only from the turn analysis (test_conversation_titles.py).
             assert first.conversation_title is None
             assert edited.conversation_title is None
 

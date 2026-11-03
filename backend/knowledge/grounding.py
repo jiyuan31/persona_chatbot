@@ -51,15 +51,19 @@ def determine_grounding(
     citations: list[KnowledgeCitation],
     not_covered: str | None,
     asked: bool = True,
+    answered: bool = True,
 ) -> Grounding:
     """``health_question``: a health topic was found for the turn.
     ``asked``: the user asked something ("Thanks, that helps" after a sleep
     question did not), so a missing source is worth pointing out.
+    ``answered``: the reply gave information or suggestions. One that only
+    asks ("Would you like some ideas?") or reflects states no health facts,
+    so "Not from approved sources" would warn about nothing.
     """
     if not health_question:
         return Grounding.NONE
     if not citations:
-        return Grounding.UNSOURCED if asked else Grounding.NONE
+        return Grounding.UNSOURCED if asked and answered else Grounding.NONE
     if not_covered:
         return Grounding.PARTIAL
     return Grounding.SOURCED

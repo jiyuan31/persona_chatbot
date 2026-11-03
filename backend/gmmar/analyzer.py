@@ -92,6 +92,10 @@ Health topics (used to look up approved health sources):
 - Leave health_topics empty when a word only looks related, e.g. "watering
   the plants", "walking the dog", "dinner with my daughter", "balance my
   checkbook", or when the user is only greeting or chatting.
+- Also leave it empty for plans and wishes that are not about health:
+  "I'd like to go out", "I'm going to the shops", "we're visiting my
+  sister". Going out is "physical_activity" only when the user asks about
+  exercise or being active ("is walking every day enough exercise?").
 - Also leave it empty when the current message adds nothing about health,
   even right after a health question: "thanks, that helps", "okay",
   "good to know", "bye".
@@ -134,6 +138,23 @@ Memory:
   feeling, a question, a request, thanks or small talk, e.g. "I'm sitting
   in the garden", "I watched a documentary last night", "I feel tired
   today", "what should I eat?". When unsure, set it to true.
+"""
+
+TITLE_INSTRUCTION = """
+CONVERSATION TITLE
+This conversation has no title yet. Set conversation_title to a short
+topic for the user's conversation list, so they can find it again:
+- 2 to 5 words, at most 40 characters, sentence case, no full stop, in
+  the language the user writes in, e.g. "Knee pain on walks", "Planting
+  tomatoes", "Setting up email on my phone", "Helping Mom sleep at night";
+- name what the conversation is about, using the current message and
+  recent conversation, not how the user feels about it;
+- never include people's names (say "Mom", "my friend"), medicine names,
+  numbers, addresses or other details that identify someone;
+- for self-harm, abuse or another crisis, use a gentle general topic such
+  as "A hard day" or "Talking things through";
+- leave it empty when there is no topic yet: greetings, "hello", "how are
+  you", "thanks", or a reply-button phrase such as "Keep talking".
 """
 
 CAREGIVER_SUBJECT_INSTRUCTION = """
@@ -206,14 +227,20 @@ class TurnAnalyzer:
         state: ConversationState,
         recent_history: list[dict[str, Any]],
         caregiver_context: str | None = None,
+        wants_title: bool = False,
     ) -> TurnAnalysis:
         """Classify the current user turn and return a structured analysis payload.
 
         Only caregivers are asked who the turn is about: ``caregiver_context``
         is ``caregiver_profile_context(profile)``, rendered once per turn by
         the caller. Without it ``subject`` is always "self".
+
+        ``wants_title`` (the conversation has no title yet) also asks for
+        ``conversation_title``, in the same call; otherwise it is None.
         """
         system_instruction = ANALYSIS_SYSTEM_INSTRUCTION
+        if wants_title:
+            system_instruction += TITLE_INSTRUCTION
         if caregiver_context is not None:
             system_instruction += (
                 CAREGIVER_SUBJECT_INSTRUCTION + "\n" + caregiver_context
@@ -243,4 +270,6 @@ Classify the current user message.
         analysis = routed.value
         if caregiver_context is None and analysis.subject != Subject.SELF:
             analysis = analysis.model_copy(update={"subject": Subject.SELF})
+        if not wants_title and analysis.conversation_title is not None:
+            analysis = analysis.model_copy(update={"conversation_title": None})
         return analysis

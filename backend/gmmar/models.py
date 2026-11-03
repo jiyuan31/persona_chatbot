@@ -60,6 +60,8 @@ class HealthTopic(str, Enum):
 
 
 MAXIMUM_HEALTH_TOPICS = 3
+# Two lines of the sidebar at the largest text size.
+MAXIMUM_TITLE_LENGTH = 40
 
 
 class TurnAnalysis(BaseModel):
@@ -111,6 +113,11 @@ class TurnAnalysis(BaseModel):
     # field or a failed analysis still runs it (main.py).
     states_lasting_fact: bool = True
 
+    # A short topic for the conversation list ("Knee pain on walks"). Only
+    # asked for while the conversation has no title (analyzer.py); None
+    # when the turn says too little to name a topic yet.
+    conversation_title: str | None = None
+
     concise_reason: str = Field(
         description=(
             "A short explanation for backend logs. "
@@ -125,6 +132,15 @@ class TurnAnalysis(BaseModel):
     @classmethod
     def _limit_health_topics(cls, value: list[HealthTopic]) -> list[HealthTopic]:
         return list(dict.fromkeys(value))[:MAXIMUM_HEALTH_TOPICS]
+
+    @field_validator("conversation_title")
+    @classmethod
+    def _tidy_conversation_title(cls, value: str | None) -> str | None:
+        value = " ".join((value or "").split()).strip(" .\"'“”")
+        if len(value) > MAXIMUM_TITLE_LENGTH:
+            # Cut at a word, not mid-word ("Knee pain on wal").
+            value = value[:MAXIMUM_TITLE_LENGTH].rsplit(" ", 1)[0]
+        return value or None
 
     @field_validator("knowledge_query")
     @classmethod

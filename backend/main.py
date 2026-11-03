@@ -1758,9 +1758,9 @@ async def _chat_turn(
         if conversation.status == "archived":
             # Sending a message restores the conversation.
             conversation.status = "active"
-        # Titles are never made from the user's messages: the sidebar is
-        # visible to anyone near the screen. The interface shows a neutral
-        # label (the conversation type and date) until the user renames it.
+        # An untitled saved conversation gets a short topic from the turn
+        # analysis ("Knee pain on walks"); until then the interface shows
+        # the conversation type and date. The user can rename it any time.
         conversation_title = conversation.title
         # Private sessions: no summary, no long-term memory in or out.
         # Journaling: no long-term memory in or out either (memories are
@@ -1915,6 +1915,8 @@ async def _chat_turn(
                 requested=True,
             )
         )
+    # Private sessions are never listed, so they are never titled.
+    wants_title = conversation_title is None and not is_private
     early_analysis: asyncio.Task | None = None
     if safety_service is not None and not is_pause_request(request.message, interaction):
         # The turn analysis does not depend on the safety result, so it
@@ -1930,6 +1932,7 @@ async def _chat_turn(
                     for turn in recent_history
                 ],
                 caregiver_context=caregiver_context,
+                wants_title=wants_title,
             )
         )
 
@@ -2432,6 +2435,7 @@ async def _chat_turn(
             session_type=session_type,
             interaction=interaction,
             caregiver_context=caregiver_context,
+            wants_title=wants_title,
             support_nudge=support_nudge is not None,
             support_kind=support_kind,
             # Its notice is already in front of the reply, so the turn
@@ -2673,6 +2677,8 @@ async def _chat_turn(
         citations=result.citations,
         not_covered=result.not_covered,
         asked=asked_question,
+        # Ask, Greeting and Mirror replies state no health facts.
+        answered=result.gmmar_stage in (None, GMMARStage.MATCH, GMMARStage.RECOMMEND),
     ).value
     if not health_question:
         result.not_covered = None
@@ -2797,6 +2803,15 @@ async def _chat_turn(
             content=result.message,
             metadata=assistant_metadata,
         )
+        if wants_title and result.conversation_title and not model_unavailable:
+            # A turn with no topic yet ("hello") leaves it untitled, and the
+            # next turn tries again.
+            conversation_title = await conversation_repository.set_title_if_untitled(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                title=result.conversation_title,
+            )
         if selected_memories and not model_unavailable:
             await memory_repository.record_use(
                 session=session,

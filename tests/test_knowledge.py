@@ -448,6 +448,17 @@ def test_unsourced_is_only_shown_when_the_user_asked_something():
     ) == Grounding.SOURCED
 
 
+def test_unsourced_is_not_shown_on_a_reply_that_only_asks():
+    # Seen live: "I'd like to go out." got "Would you like some gentle ideas
+    # for going out?" with "Not from approved sources" under it.
+    assert determine_grounding(
+        health_question=True, citations=[], not_covered=None, asked=True, answered=False
+    ) == Grounding.NONE
+    assert determine_grounding(
+        health_question=True, citations=[], not_covered=None, asked=True, answered=True
+    ) == Grounding.UNSOURCED
+
+
 def test_asks_for_information_uses_the_analysis_or_the_wording():
     from backend.knowledge.grounding import asks_for_information
 

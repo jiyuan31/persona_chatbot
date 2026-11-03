@@ -583,6 +583,34 @@ class ConversationRepository:
             for message in result.scalars()
         ]
 
+    async def set_title_if_untitled(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+        title: str,
+    ) -> str | None:
+        """Give an untitled conversation its generated topic; return the title.
+
+        A title the user typed is never replaced, including one set while
+        this turn was being answered.
+        """
+        conversation = await self.get_owned(
+            session=session,
+            user_id=user_id,
+            conversation_id=conversation_id,
+        )
+        if conversation is None:
+            return None
+        await session.refresh(conversation, attribute_names=["title"])
+        if conversation.title:
+            return conversation.title
+        conversation.title = " ".join(title.split())[:200]
+        # updated_at and last_message_at are untouched, like a rename.
+        await session.flush()
+        return conversation.title
+
     async def append(
         self,
         *,

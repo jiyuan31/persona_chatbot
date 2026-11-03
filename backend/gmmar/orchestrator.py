@@ -167,6 +167,7 @@ class GMMAROrchestrator:
         user_message: str,
         recent_history: list[dict[str, Any]],
         caregiver_context: str | None = None,
+        wants_title: bool = False,
     ) -> TurnAnalysis:
         """Analyze a turn on its own, so it can run alongside the safety check."""
         state = await self.state_repository.get(
@@ -178,6 +179,7 @@ class GMMAROrchestrator:
             state=state,
             recent_history=recent_history,
             caregiver_context=caregiver_context,
+            wants_title=wants_title,
         )
 
     async def respond(
@@ -195,6 +197,7 @@ class GMMAROrchestrator:
         interaction: Interaction | None = None,
         early_analysis: Awaitable[TurnAnalysis] | None = None,
         caregiver_context: str | None = None,
+        wants_title: bool = False,
         on_text: Callable[[str], Awaitable[None]] | None = None,
         support_nudge: bool = False,
         ask_before_advice: bool = True,
@@ -242,6 +245,7 @@ class GMMAROrchestrator:
                     state=state,
                     recent_history=recent_history,
                     caregiver_context=caregiver_context,
+                    wants_title=wants_title,
                 )
         except (AllModelsUnavailableError, LLMProviderError) as exc:
             # Like the safety check falling back to its rules: the reply

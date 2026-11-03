@@ -153,6 +153,7 @@ class ChatbotService:
         user_message: str,
         recent_history: list[ChatHistoryMessage],
         caregiver_context: str | None = None,
+        wants_title: bool = False,
     ) -> TurnAnalysis:
         """Start the turn analysis early; pass the result to ``respond``."""
         return await self.gmmar_orchestrator.analyze_turn(
@@ -161,6 +162,7 @@ class ChatbotService:
             user_message=user_message,
             recent_history=[turn.model_dump(mode="json") for turn in recent_history],
             caregiver_context=caregiver_context,
+            wants_title=wants_title,
         )
 
     async def respond(
@@ -178,6 +180,7 @@ class ChatbotService:
         interaction: Interaction | None = None,
         early_analysis: Awaitable[TurnAnalysis] | None = None,
         caregiver_context: str | None = None,
+        wants_title: bool = False,
         on_text: Callable[[str], Awaitable[None]] | None = None,
         support_nudge: bool = False,
         safety_caution: bool = False,
@@ -221,6 +224,7 @@ class ChatbotService:
                 max_words=word_limit(agent_persona_values.get("response_length")),
                 interaction=interaction,
                 caregiver_context=caregiver_context,
+                wants_title=wants_title,
                 support_nudge=support_nudge,
                 safety_caution=safety_caution,
                 strain_flagged=strain_flagged,
@@ -259,6 +263,8 @@ class ChatbotService:
                 personal_health_question=(
                     result.analysis.personal_health_question
                 ),
+                # Saved by /chat only if the conversation is still untitled.
+                conversation_title=result.analysis.conversation_title,
             )
 
         agent_instruction = render_persona_instruction(

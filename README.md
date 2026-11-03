@@ -621,14 +621,29 @@ same rules.
 
 ## Conversation titles
 
-Message text never appears in the conversation list, since anyone near the
-screen can read it. A conversation has no title until the user renames it
-(`PATCH /conversations/{id} {"title": …}`); the Next.js app labels an
-untitled conversation with what the user chose to do and the day it started,
-for example "Help caring for someone · 27 October" or "Reflect on my day ·
-20 October" (`displayTitle` in `frontend-next/lib/titles.ts`). The sidebar
-shows only that title and the time of the last message. `preview` in
-`ConversationSummary` is kept for older clients but is always `null`.
+A saved conversation is titled with a short topic, such as "Knee pain on
+walks", so it can be found again. Neutral labels such as "Talk freely · 30
+October" were hard to tell apart. The topic comes from the turn analysis
+that already runs on every message, so it costs no extra model call: while
+a conversation has no title, `/chat` passes `wants_title` and the analysis
+also returns `conversation_title` (`TITLE_INSTRUCTION` in
+`backend/gmmar/analyzer.py`). The title is 2 to 5 words, at most 40
+characters, and in the user's language. It never includes people's names,
+medicine names, numbers or addresses, and a crisis turn gets a gentle
+general topic ("A hard day"). A greeting or other turn with no topic leaves
+the conversation untitled, and the next turn tries again. A turn the safety
+check flags has no analysis, so it is not titled either.
+
+The user can rename a conversation at any time from its ⋯ menu
+(`PATCH /conversations/{id} {"title": …}`). A generated title never
+replaces one the user typed, including a rename made while a reply is
+being written (`set_title_if_untitled`). Private sessions are never titled.
+Until a conversation has a title, the Next.js app labels it with what the
+user chose to do and the day it started, for example "Help caring for
+someone · 27 October" (`displayTitle` in `frontend-next/lib/titles.ts`).
+The sidebar shows only the title and the time of the last message, never
+message text. `preview` in `ConversationSummary` is kept for older clients
+but is always `null`.
 
 Titles used to be the first message, cut to 60 characters. Migration
 `20261027_15` clears those automatic titles (a title that still matches the
