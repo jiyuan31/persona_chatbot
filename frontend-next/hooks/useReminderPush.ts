@@ -21,7 +21,11 @@ export function useReminderPush(enabled: boolean) {
     registerServiceWorker().then(async () => {
       if (cancelled || !notificationsWanted() || Notification.permission !== "granted") return;
       const subscription = await currentPushSubscription();
-      if (subscription) await api.savePushSubscription(subscription).catch(() => undefined);
+      if (subscription) {
+        await api
+          .savePushSubscription(subscription)
+          .catch((err) => console.warn("Saving the push subscription failed.", err));
+      }
     });
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type === "reminder-due") qc.invalidateQueries({ queryKey: keys.dueReminders });

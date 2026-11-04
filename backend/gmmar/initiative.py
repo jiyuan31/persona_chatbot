@@ -183,6 +183,22 @@ def offers_suggestions(text: str) -> bool:
     return bool(questions) and bool(_OFFER_QUESTION.search(questions[-1]))
 
 
+# A whole message that only agrees ("I agree", "So true!"). It gives the
+# reply nothing new to answer, so without a question the conversation
+# stalls: "I agree" got "Agreement makes planning so much easier."
+_PLAIN_AGREEMENT = re.compile(
+    r"^\s*(?:i\s+(?:totally\s+|completely\s+)?agree|agreed|(?:so\s+)?true|exactly|me\s+too|indeed|"
+    r"that'?s\s+(?:so\s+)?(?:true|right)|absolutely|definitely|i\s+see|i\s+know|mm+|uh-huh)"
+    r"(?:[\s,]+(?:with\s+you|indeed|really))?\s*[.!]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def is_plain_agreement(message: str) -> bool:
+    """Whether the message is nothing but agreement."""
+    return bool(_PLAIN_AGREEMENT.match(_plain(message)))
+
+
 def is_plain_yes(message: str) -> bool:
     """Whether the message is nothing but a yes."""
     return bool(_PLAIN_YES.match(message.replace("’", "'")))
@@ -240,6 +256,10 @@ def decide_question_policy(
     # A genuinely needed clarification is not held back by recency.
     if needed and (analysis.needs_clarification or not analysis.has_enough_information):
         return QuestionPolicy(True, "allowed:needed")
+    # A bare "I agree" leaves nothing to answer: a question keeps the
+    # conversation going, even right after another one.
+    if is_plain_agreement(user_message):
+        return QuestionPolicy(True, "allowed:agreement")
 
     asked = recent_assistant_questions(recent_history, RECENT_QUESTION_WINDOW[frequency])
     if asked > RECENT_QUESTION_LIMIT[frequency]:

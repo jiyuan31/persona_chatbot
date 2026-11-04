@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { AccountHint } from "@/components/AccountHint";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { Switch } from "@/components/Switch";
 import { api, ApiError } from "@/lib/api";
@@ -29,6 +30,7 @@ export default function RemindersPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [editing, setEditing] = useState<Reminder | "new" | null>(null);
+  const [added, setAdded] = useState(false);
 
   useEffect(() => heading.current?.focus(), []);
 
@@ -94,6 +96,7 @@ export default function RemindersPage() {
                 Reminders repeat your own schedule. For questions about medicines or doses, please ask your doctor or
                 pharmacist. You can also ask me in a conversation, for example “Remind me to call Ann on Friday at 10”.
               </p>
+              <AccountHint when={added} />
               {others.length === 0 ? (
                 <p>You don’t have any reminders yet.</p>
               ) : (
@@ -135,6 +138,7 @@ export default function RemindersPage() {
           onSaved={(title, isNew) => {
             setEditing(null);
             setAnnouncement(isNew ? `Reminder added: ${title}.` : `Reminder updated: ${title}.`);
+            if (isNew) setAdded(true);
             refresh();
           }}
         />
@@ -326,8 +330,15 @@ function NotificationSetting() {
         setNotificationsWanted(false);
         setOn(false);
         setPushing(false);
-        const endpoint = await unsubscribeFromPush().catch(() => null);
-        if (endpoint) await api.deletePushSubscription(endpoint).catch(() => undefined);
+        const endpoint = await unsubscribeFromPush().catch((err) => {
+          console.warn("Unsubscribing from push failed.", err);
+          return null;
+        });
+        if (endpoint) {
+          await api
+            .deletePushSubscription(endpoint)
+            .catch((err) => console.warn("Deleting the push subscription failed.", err));
+        }
         return;
       }
       const permission = await Notification.requestPermission();

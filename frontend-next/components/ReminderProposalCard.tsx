@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { keys } from "@/lib/queryKeys";
 import { describeSchedule } from "@/lib/reminders";
 import type { ConversationDetail, ReminderProposal } from "@/lib/types";
+import { AccountHint } from "./AccountHint";
 
 /**
  * "Set this reminder?" under a reply that offered one. Nothing is saved
@@ -24,6 +25,8 @@ export function ReminderProposalCard({
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set here, not just shown again from the saved conversation.
+  const [setNow, setSetNow] = useState(false);
 
   const setState = (state: ReminderProposal["state"]) => {
     if (!conversationId) return;
@@ -57,6 +60,7 @@ export function ReminderProposalCard({
           messageId,
         );
         qc.invalidateQueries({ queryKey: keys.reminders });
+        setSetNow(true);
       } else {
         await api.dismissReminderProposal(messageId);
       }
@@ -74,9 +78,12 @@ export function ReminderProposalCard({
 
   if (proposal.state === "accepted") {
     return (
-      <p className="reminder-proposal-done" role="status">
-        Reminder set: {proposal.title}. You can change it in <Link href="/chat/reminders">Reminders</Link>.
-      </p>
+      <>
+        <p className="reminder-proposal-done" role="status">
+          Reminder set: {proposal.title}. You can change it in <Link href="/chat/reminders">Reminders</Link>.
+        </p>
+        <AccountHint when={setNow} />
+      </>
     );
   }
   if (proposal.state !== "pending") return null;

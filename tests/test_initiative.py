@@ -101,6 +101,17 @@ def test_ordinary_answers_are_not_refusals():
     assert wants_no_questions("I stopped by the shop") is None
 
 
+def test_a_bare_agreement_may_get_a_question_even_after_one():
+    # Seen live: "I agree" got "Agreement makes planning so much easier." and
+    # nothing to go on from.
+    recent = [USER, ASKED, USER, TOLD]
+    for message in ["I agree", "I agree.", "So true!", "Me too", "That's right", "Exactly", "I totally agree with you"]:
+        assert policy(FollowUpFrequency.SOMETIMES, recent, message=message).reason == "allowed:agreement", message
+    # More than agreement is decided as usual; "Only when needed" still holds.
+    assert policy(FollowUpFrequency.SOMETIMES, recent, message="I agree, the trees were lovely").reason == "blocked:recent_question"
+    assert not policy(FollowUpFrequency.ONLY_WHEN_NEEDED, recent, message="I agree").allowed
+
+
 def test_reply_controls():
     assert policy(FollowUpFrequency.ONLY_WHEN_NEEDED, [USER, ASKED], interaction=Interaction.KEEP_TALKING).allowed
     assert policy(FollowUpFrequency.OFTEN, [], interaction=Interaction.PAUSE).reason == "blocked:pause"

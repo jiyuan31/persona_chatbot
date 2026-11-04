@@ -1,7 +1,7 @@
 "use client";
 
 import type { InfiniteData } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import { useConversations } from "@/hooks/useConversations";
 import { usePrefetchPage } from "@/hooks/usePrefetchPage";
 import { api } from "@/lib/api";
 import { groupByDate } from "@/lib/dates";
+import { pageQueries } from "@/lib/pageQueries";
 import { getLastOpened, setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
 import { foundMessage } from "@/lib/search";
@@ -57,6 +58,10 @@ export function ConversationSidebar({
     return () => clearTimeout(timer);
   }, [query]);
   const list = useConversations("active", search);
+  // "Account  Guest" until they sign in, so the option to keep their data is in view.
+  const me = useQuery(pageQueries.me);
+  const authConfig = useQuery(pageQueries.authConfig);
+  const isGuest = me.data?.user?.account_type === "guest" && authConfig.data?.account_login_enabled === true;
   const [pendingDelete, setPendingDelete] = useState<ConversationSummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -215,6 +220,7 @@ export function ConversationSidebar({
               <MenuIcon name={item.icon} />
             </LinkPending>
             {item.label}
+            {item.href === "/chat/account" && isGuest && <span className="menu-badge">Guest</span>}
           </Link>
         ))}
       </div>

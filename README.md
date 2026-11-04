@@ -22,6 +22,13 @@ Next.js app in `frontend-next/` (see [its README](frontend-next/README.md):
 runs with `chainlit run frontend/chainlit_app.py --port 8001` and talks to
 `BACKEND_URL` (default `http://localhost:8000`).
 
+Backend logs go to the uvicorn console as `time LEVEL module: message`, at
+`LOG_LEVEL` (default `INFO`); set `LOG_FILE` to also write them to a file,
+rotated at 5 MB with five old files kept (`backend/logging_setup.py`). Only the
+backend's own modules are configured, so third-party libraries stay at their
+defaults. When the backend cannot be reached, the Next.js server logs the
+failed request and the app gets a 502.
+
 ## Authentication
 
 The API no longer accepts `X-User-ID`. Chainlit creates a server-issued guest
@@ -44,6 +51,24 @@ Configure `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and
 backend callback URL with the provider. OIDC state, nonce, PKCE, and ID-token
 validation remain handled by the backend flow; Chainlit's generic OAuth
 callback is not used.
+
+**Google sign-in.** In Google Cloud Console create an OAuth client of type
+*Web application* with the authorized redirect URI
+`http://localhost:3000/auth/oidc/callback`, then set
+`OIDC_ISSUER=https://accounts.google.com` and the client ID and secret.
+While the consent screen is in *Testing*, only the test users listed there
+can sign in.
+
+The redirect URI is on the Next.js app, not the backend: Google sends the
+browser to `app/auth/oidc/callback/route.ts`, which passes the code to the
+backend and returns the same tab to the Account page, where polling finishes
+the sign-in. Sign-in no longer opens a second tab. Google accepts only HTTPS
+or `localhost` redirect URIs and no raw IP addresses, so a phone on
+`http://<LAN IP>:3000` cannot sign in. Use USB (`adb reverse tcp:3000
+tcp:3000`, then `http://localhost:3000` on the phone, as for reminders), or a
+tunnel with an HTTPS address: register `https://<tunnel host>/auth/oidc/callback`
+in Google and set it as `OIDC_REDIRECT_URI`. Google's ID tokens may give the issuer as `accounts.google.com`;
+both forms are accepted (`_accepted_issuers` in `backend/auth/oidc.py`).
 
 Signing in from a guest session explicitly confirms transferring its
 conversations, saved summaries, memories, safety/activity/game history,

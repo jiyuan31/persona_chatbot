@@ -7,11 +7,13 @@ import { api } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
 import type { LoginPollStatus } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { MenuIcon } from "@/components/MenuIcons";
 
 const POLL_MS = 2_000;
 // The backend expires a sign-in after 10 minutes.
 const POLL_LIMIT_MS = 10 * 60_000;
-// Survives a reload or visiting another page, so a sign-in in progress is not lost.
+// Survives the trip to the provider and back in this tab, a reload, or
+// visiting another page, so a sign-in in progress is not lost.
 const FLOW_KEY = "pendingLoginFlow";
 
 type Flow = { id: string; url: string; startedAt: number };
@@ -50,12 +52,8 @@ export default function AccountPage() {
   const [flow, setFlow] = useState<Flow | null>(null);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tabBlocked, setTabBlocked] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => heading.current?.focus(), []);
-  useEffect(() => setFlow(readFlow()), []);
 
   const finish = useCallback((next: Flow | null, text: string, error = false) => {
     writeFlow(next);
@@ -63,6 +61,21 @@ export default function AccountPage() {
     setNotice({ text, error });
     setAnnouncement(text);
   }, []);
+
+  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => {
+    // Back from the provider (app/auth/oidc/callback): "signin=failed" when
+    // the backend could not finish; otherwise polling completes the sign-in.
+    const url = new URL(window.location.href);
+    const failed = url.searchParams.get("signin") === "failed";
+    if (failed) {
+      url.searchParams.delete("signin");
+      window.history.replaceState(null, "", url);
+    }
+    const pending = readFlow();
+    if (failed && pending) finish(null, FAILED.failed!, true);
+    else setFlow(pending);
+  }, [finish]);
 
   // Poll the BFF; on completion it merges the guest data and swaps the session cookie.
   useEffect(() => {
@@ -88,7 +101,8 @@ export default function AccountPage() {
       }
       timer = setTimeout(tick, POLL_MS);
     };
-    let timer = setTimeout(tick, POLL_MS);
+    // Right away: coming back from the provider, the sign-in is usually done.
+    let timer = setTimeout(tick, 0);
     return () => {
       stopped = true;
       clearTimeout(timer);
@@ -98,25 +112,14 @@ export default function AccountPage() {
   const signIn = async () => {
     setNotice(null);
     setBusy(true);
-    // Open the tab inside the click handler so pop-up blockers allow it.
-    const tab = window.open("", "_blank");
     try {
       const started = await api.startLogin();
-      const next = { id: started.flow_id, url: started.authorization_url, startedAt: Date.now() };
-      if (tab) {
-        tab.opener = null; // the provider's page must not control this one
-        tab.location.href = started.authorization_url;
-      }
-      writeFlow(next);
-      setFlow(next);
-      setTabBlocked(!tab);
-      setAnnouncement(
-        tab ? "Sign-in opened in a new tab." : "Your browser blocked the new tab. Use the link to open the sign-in page.",
-      );
+      writeFlow({ id: started.flow_id, url: started.authorization_url, startedAt: Date.now() });
+      // In this tab: a second tab was left showing the backend's page, and
+      // phones handle new tabs poorly. The provider sends the browser back here.
+      window.location.assign(started.authorization_url);
     } catch {
-      tab?.close();
       setNotice({ text: "Account sign-in could not be started. You can keep using the guest session.", error: true });
-    } finally {
       setBusy(false);
     }
   };
@@ -139,6 +142,8 @@ export default function AccountPage() {
 
   const user = me.data?.user;
   const loginEnabled = config.data?.account_login_enabled;
+  const provider = config.data?.account_login_provider;
+  const signInLabel = provider ? `Sign in with ${provider}` : "Sign in";
 
   return (
     <>
@@ -176,7 +181,8 @@ export default function AccountPage() {
           <section className="account-card" aria-labelledby="account-title">
             <h3 id="account-title">You are signed in{user.display_name ? ` as ${user.display_name}` : ""}</h3>
             <p>Your conversations, memories and settings are saved to your account.</p>
-            <button className="btn" disabled={busy} onClick={signOut}>
+            <button className="btn btn-primary btn-with-icon" disabled={busy} onClick={signOut}>
+              <MenuIcon name="signout" />
               {busy ? "Signing out…" : "Sign out"}
             </button>
             <p className="hint">After signing out you start a new guest session. Sign in again to get back to your data.</p>
@@ -195,17 +201,9 @@ export default function AccountPage() {
               <p>Account sign-in is not set up on this server.</p>
             ) : flow ? (
               <div role="status">
+                <p>Finishing sign-in… This page updates by itself.</p>
                 <p>
-                  {tabBlocked
-                    ? "Your browser blocked the new tab. Open the sign-in page with the link below, finish signing in, then come back here."
-                    : "Finish signing in in the new tab, then come back here."}{" "}
-                  This page updates by itself.
-                </p>
-                <p>
-                  {tabBlocked ? "" : "Tab did not open? "}
-                  <a href={flow.url} target="_blank" rel="noopener noreferrer">
-                    Open the sign-in page
-                  </a>
+                  Left the sign-in page before the end? <a href={flow.url}>Continue signing in</a>
                 </p>
                 <button className="btn" onClick={cancel}>
                   Cancel sign-in
@@ -214,13 +212,13 @@ export default function AccountPage() {
             ) : (
               <>
                 <p>
-                  If you choose <strong>Save guest data to an account</strong>, your conversations and memories will be
-                  moved to that account. If the account already has a persona, picture, accessibility or memory
-                  settings, those are kept.
+                  Sign in to keep your conversations and memories in an account. What you did as a guest moves to that
+                  account. If the account already has a persona, picture, accessibility or memory settings, those are
+                  kept.
                 </p>
                 <p>Nothing moves until sign-in succeeds.</p>
                 <button className="btn btn-primary" disabled={busy} onClick={signIn}>
-                  {busy ? "Starting…" : "Save guest data to an account"}
+                  {busy ? "Starting…" : signInLabel}
                 </button>
               </>
             )}

@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { memoryOfferQuestion } from "@/lib/memories";
 import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate } from "@/lib/types";
+import { AccountHint } from "./AccountHint";
 
 /**
  * "Would you like me to remember this?" cards for candidates returned by
@@ -31,6 +32,7 @@ export function MemoryOffers({ conversationId }: { conversationId: string }) {
     gcTime: Infinity,
   });
   const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
 
   const remove = (id: string) =>
     qc.setQueryData<MemoryCandidate[]>(key, (list = []) => list.filter((o) => o.id !== id));
@@ -54,7 +56,10 @@ export function MemoryOffers({ conversationId }: { conversationId: string }) {
           offer={offer}
           onDecided={(decision) => {
             remove(offer.id);
-            if (decision === "confirm") qc.invalidateQueries({ queryKey: keys.memories });
+            if (decision === "confirm") {
+              qc.invalidateQueries({ queryKey: keys.memories });
+              setConfirmed(true);
+            }
             setConfirmation(
               decision === "confirm"
                 ? "I’ll remember that. You can change or forget it in Memories."
@@ -68,6 +73,8 @@ export function MemoryOffers({ conversationId }: { conversationId: string }) {
           {confirmation}
         </p>
       )}
+      {/* Saved memories here were saved during this visit ("Can you remember...?"). */}
+      <AccountHint when={confirmed || (saved.data?.length ?? 0) > 0} />
     </>
   );
 }

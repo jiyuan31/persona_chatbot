@@ -336,6 +336,18 @@ def test_oidc_authorization_request_uses_pkce_and_state():
     assert query["nonce"] == ["nonce"]
     assert query["code_challenge_method"] == ["S256"]
     assert query["code_challenge"] == [expected_challenge]
+    # The provider lists its accounts instead of signing in the last one.
+    assert query["prompt"] == ["select_account"]
+
+    no_prompt = create_authorization_url(
+        settings=OIDCSettings(**{**settings.__dict__, "prompt": ""}),
+        configuration={"authorization_endpoint": "https://issuer.example/authorize"},
+        redirect_uri=settings.redirect_uri,
+        state="flow-id.random",
+        nonce="nonce",
+        code_verifier=verifier,
+    )
+    assert "prompt" not in parse_qs(urlparse(no_prompt).query)
 
 
 def test_external_identity_uses_issuer_and_subject_not_email(monkeypatch):
@@ -473,6 +485,62 @@ def test_oidc_id_token_signature_issuer_audience_and_expiry(monkeypatch):
             )
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("token_issuer", ["https://accounts.google.com", "accounts.google.com"])
+def test_google_id_tokens_are_accepted_with_either_issuer_form(monkeypatch, token_issuer):
+    import backend.auth.oidc as oidc
+
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwk = jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key(), as_dict=True)
+    jwk.update({"kid": "google-key", "use": "sig", "alg": "RS256"})
+
+    class FakeAsyncClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def get(self, _url):
+            return type("Response", (), {
+                "json": lambda _self: {"keys": [jwk]},
+                "raise_for_status": lambda _self: None,
+            })()
+
+    monkeypatch.setattr(oidc, "httpx", type("HttpxStub", (), {"AsyncClient": FakeAsyncClient}))
+    settings = OIDCSettings(
+        issuer="https://accounts.google.com",
+        client_id="client-id.apps.googleusercontent.com",
+        client_secret="client-secret",
+        redirect_uri="http://localhost:8000/auth/oidc/callback",
+        scopes="openid profile email",
+    )
+    token = jwt.encode(
+        {
+            "iss": token_issuer,
+            "aud": settings.client_id,
+            "azp": settings.client_id,
+            "sub": "google-subject",
+            "exp": int(time.time()) + 300,
+            "iat": int(time.time()),
+            "nonce": "nonce-value",
+        },
+        private_key,
+        algorithm="RS256",
+        headers={"kid": "google-key"},
+    )
+
+    claims = asyncio.run(validate_id_token(
+        settings=settings,
+        configuration={"jwks_uri": "https://www.googleapis.com/oauth2/v3/certs"},
+        id_token=token,
+    ))
+
+    assert claims["sub"] == "google-subject"
 
 
 def test_api_requires_a_server_issued_bearer_not_x_user_id(monkeypatch):

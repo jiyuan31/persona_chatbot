@@ -32,11 +32,21 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   const contentType = req.headers.get("content-type");
   if (contentType) headers["content-type"] = contentType; // keeps multipart boundary for voice
   const hasBody = !["GET", "HEAD"].includes(req.method);
-  const upstream = await backendFetch(
-    `/${path}${req.nextUrl.search}`,
-    { method: req.method, headers, ...(hasBody ? { body: req.body, duplex: "half" as const } : {}) },
-    req,
-  );
+  let upstream: Response;
+  try {
+    upstream = await backendFetch(
+      `/${path}${req.nextUrl.search}`,
+      { method: req.method, headers, ...(hasBody ? { body: req.body, duplex: "half" as const } : {}) },
+      req,
+    );
+  } catch (err) {
+    // Backend down or too slow: log it here, give the client JSON it can read.
+    console.error(`Backend request failed: ${req.method} /${path}`, err);
+    return NextResponse.json(
+      { detail: "The server could not be reached. Please try again in a moment." },
+      { status: 502 },
+    );
+  }
   const responseHeaders: Record<string, string> = {
     "content-type": upstream.headers.get("content-type") ?? "application/json",
   };

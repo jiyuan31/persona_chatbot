@@ -17,6 +17,7 @@ from ..auth.oidc import (
     create_authorization_url,
     exchange_code,
     get_oidc_configuration,
+    provider_label,
     validate_id_token,
 )
 from ..auth.repository import AuthRepository
@@ -115,6 +116,9 @@ async def get_authentication_config() -> dict[str, object]:
         login_error = str(exc)
     return {
         "account_login_enabled": settings is not None,
+        "account_login_provider": (
+            provider_label(settings.issuer) if settings is not None else None
+        ),
         "account_login_error": login_error,
         "guest_session_days": _positive_days("GUEST_SESSION_DAYS", 7),
         "guest_data_retention_days": _positive_days(

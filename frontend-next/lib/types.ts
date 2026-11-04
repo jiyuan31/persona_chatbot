@@ -61,6 +61,8 @@ export type PrivacyMode = "saved" | "ephemeral";
 export interface AuthConfig {
   account_login_enabled: boolean;
   account_login_error?: string | null;
+  /** The sign-in provider's name ("Google"), when the server knows it. */
+  account_login_provider?: string | null;
   guest_session_days?: number;
   guest_data_retention_days: number;
   private_session_retention_hours?: number;

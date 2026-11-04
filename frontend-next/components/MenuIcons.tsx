@@ -1,6 +1,16 @@
 import { GameControllerIcon } from "./GameControllerIcon";
 
-export type MenuIconName = "memories" | "reminders" | "games" | "groups" | "summaries" | "profile" | "settings" | "text" | "account";
+export type MenuIconName =
+  | "memories"
+  | "reminders"
+  | "games"
+  | "groups"
+  | "summaries"
+  | "profile"
+  | "settings"
+  | "text"
+  | "account"
+  | "signout";
 
 const STROKE = {
   fill: "none",
@@ -64,6 +74,13 @@ const PATHS: Record<Exclude<MenuIconName, "games">, React.ReactNode> = {
     <>
       <rect x="5" y="10.5" width="14" height="10" rx="2" {...STROKE} />
       <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" {...STROKE} />
+    </>
+  ),
+  // An arrow leaving a door frame.
+  signout: (
+    <>
+      <path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" {...STROKE} />
+      <path d="M14 8l4 4-4 4M18 12H9" {...STROKE} />
     </>
   ),
 };

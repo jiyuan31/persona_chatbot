@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { formatDay } from "@/lib/dates";
 import { keys } from "@/lib/queryKeys";
 import type { JournalEntry } from "@/lib/types";
+import { AccountHint } from "./AccountHint";
 
 /**
  * `earlier`: the latest summary already saved from this conversation, if any;
@@ -61,6 +62,13 @@ export function JournalSummaryCard({
 }) {
   const qc = useQueryClient();
   const [state, setState] = useState<State>({ step: "idle" });
+
+  // "The summary was saved" belongs to the moment of saving: once the
+  // conversation moves on (a new message is sent), clear it, or it stays
+  // under every later reply. The card itself lasts for the conversation.
+  useEffect(() => {
+    if (!canSummarize) setState((s) => (s.step === "done" || s.step === "error" ? { step: "idle" } : s));
+  }, [canSummarize]);
 
   // Closing the pop-up while the summary is being written abandons that
   // request: its late answer must not reopen the pop-up.
@@ -196,6 +204,7 @@ export function JournalSummaryCard({
             {state.message}
           </p>
         ))}
+      <AccountHint when={saved} />
 
       <SummaryDialog
         open={open}

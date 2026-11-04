@@ -23,6 +23,9 @@ class OIDCSettings:
     client_secret: str
     redirect_uri: str
     scopes: str
+    # "select_account" lists the provider's accounts every time, so a shared
+    # device or a second account is not signed in silently. Blank: no prompt.
+    prompt: str = "select_account"
 
     @classmethod
     def from_environment(cls) -> "OIDCSettings | None":
@@ -46,6 +49,7 @@ class OIDCSettings:
             client_secret=values["OIDC_CLIENT_SECRET"],
             redirect_uri=values["OIDC_REDIRECT_URI"],
             scopes=os.getenv("OIDC_SCOPES", "openid profile email"),
+            prompt=os.getenv("OIDC_PROMPT", "select_account").strip(),
         )
         issuer = httpx.URL(settings.issuer)
         redirect = httpx.URL(settings.redirect_uri)
@@ -70,6 +74,20 @@ class OIDCSettings:
 
 
 _discovery_cache: tuple[str, float, dict[str, Any]] | None = None
+
+# Google's ID tokens may name their issuer without the scheme.
+GOOGLE_ISSUER = "https://accounts.google.com"
+
+
+def provider_label(issuer: str) -> str | None:
+    """The provider's name for the sign-in button, when it is known."""
+    return "Google" if issuer == GOOGLE_ISSUER else None
+
+
+def _accepted_issuers(issuer: str) -> list[str]:
+    if issuer == GOOGLE_ISSUER:
+        return [GOOGLE_ISSUER, "accounts.google.com"]
+    return [issuer]
 
 
 def _validate_endpoint(url: str) -> None:
@@ -138,18 +156,19 @@ def create_authorization_url(
     challenge = base64.urlsafe_b64encode(
         hashlib.sha256(code_verifier.encode("ascii")).digest()
     ).rstrip(b"=").decode("ascii")
-    query = urlencode(
-        {
-            "client_id": settings.client_id,
-            "response_type": "code",
-            "redirect_uri": redirect_uri,
-            "scope": settings.scopes,
-            "state": state,
-            "nonce": nonce,
-            "code_challenge": challenge,
-            "code_challenge_method": "S256",
-        }
-    )
+    parameters = {
+        "client_id": settings.client_id,
+        "response_type": "code",
+        "redirect_uri": redirect_uri,
+        "scope": settings.scopes,
+        "state": state,
+        "nonce": nonce,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+    }
+    if settings.prompt:
+        parameters["prompt"] = settings.prompt
+    query = urlencode(parameters)
     separator = "&" if "?" in configuration["authorization_endpoint"] else "?"
     return f'{configuration["authorization_endpoint"]}{separator}{query}'
 
@@ -231,7 +250,7 @@ async def validate_id_token(
             id_token,
             signing_key.key,
             algorithms=[algorithm],
-            issuer=settings.issuer,
+            issuer=_accepted_issuers(settings.issuer),
             audience=settings.client_id,
             leeway=60,
             options={

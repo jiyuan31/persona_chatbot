@@ -279,10 +279,13 @@ from .speech.policy import voice_transcript_requires_confirmation
 from .speech.transcription import GeminiSpeechToText
 # Serving avatar and other static media files.
 from fastapi.staticfiles import StaticFiles
+# Log format, level and optional log file for the backend's loggers.
+from .logging_setup import configure_logging
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
+configure_logging()
 logger = logging.getLogger(__name__)
 
 # Keep all onboarding and session state in memory for the current server process.
@@ -973,11 +976,11 @@ async def transcribe_speech(
     mime_type = resolve_audio_mime_type(declared_mime_type, content)
     if mime_type is None:
         header_signature = content[:8].hex()
-        print(
-            "Unsupported speech upload:",
-            f"content_type={declared_mime_type!r}",
-            f"bytes={len(content)}",
-            f"header={header_signature}",
+        logger.warning(
+            "Unsupported speech upload: content_type=%r bytes=%d header=%s",
+            declared_mime_type,
+            len(content),
+            header_signature,
         )
         raise HTTPException(
             status_code=415,
@@ -1013,8 +1016,8 @@ async def transcribe_speech(
         ) from exc
     except Exception as exc:
         error_detail = " ".join(str(exc).split())[:500]
-        print(
-            "Speech transcription failed:",
+        logger.error(
+            "Speech transcription failed: %s %s",
             type(exc).__name__,
             error_detail,
         )
