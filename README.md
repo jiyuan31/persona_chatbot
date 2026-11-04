@@ -982,7 +982,18 @@ The page calls them *Message boards* and `online` groups *Online meetings*
 (at set times, by video), so the two are not confused. It lists them in
 their own *Message boards* section, with one note above them (posts come from other members, who may
 message the user); the advice on money and moving to another app is in
-*Staying safe* at the bottom of the page. Their files also record in `metadata` whether the forum is
+*Staying safe*, right under that note (or at the end of the list when no
+message boards are shown). Communities on reddit.com (any
+group whose `website` is on reddit.com) are listed together in one last card
+in the section, *Message boards on Reddit*. The card always shows one note
+on how Reddit
+works (public posts, reading without an account, a free account to post,
+private messages from other users), so their files only describe the
+community itself; their cards leave out the facts line, *Run by* and *How to
+join*, which would be the same on every one (the note says volunteer
+moderators run each community). Under the note, *Show n communities* opens
+the list in place: closed by default to keep the page short, opened by
+itself when a *Show* option is picked. Their files also record in `metadata` whether the forum is
 moderated, allows private messages and needs an account. Prefer moderated
 forums run by charities. Each card is tagged with its formats and, for the
 `caregivers` topic, *For caregivers*; the *Show* list filters by these tags.

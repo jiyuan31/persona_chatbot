@@ -2178,10 +2178,62 @@ dialog.summary-dialog .actions {
 .group-section > p {
   margin: 0 0 10px;
 }
-.group-section > .group-forum-note {
-  padding: 8px 12px;
-  border-left: 4px solid var(--accent);
-  background: var(--surface-alt);
+/* Long lines are hard to follow: keep the page to a comfortable reading width. */
+.messages.groups > * {
+  max-width: 44rem;
+}
+/* "Message boards on Reddit": the last card in Message boards, holding the Reddit
+   communities. Same box as the other cards, so it is neither a third section nor
+   a bare line. */
+.group-subsection {
+  margin-top: 10px;
+  padding: 12px 16px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.group-subsection > .group-reddit-title {
+  margin: 0;
+  font-size: var(--font-sidebar-title);
+  font-weight: 700;
+}
+/* The list toggle, styled like "More details" (with the same ▸/▾ cue). */
+.group-reddit > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  list-style: none;
+}
+.group-reddit > summary::-webkit-details-marker {
+  display: none;
+}
+.group-reddit .when-open,
+.group-reddit[open] .when-closed {
+  display: none;
+}
+.group-reddit[open] .when-open {
+  display: inline;
+}
+.group-reddit[open] > summary .group-more-arrow::before {
+  content: "▾";
+}
+.group-subsection > p {
+  margin: 4px 0 10px;
+}
+/* Inside that card the communities are separated by lines, not boxed again. */
+.group-reddit .group-list {
+  gap: 0;
+}
+.group-reddit .group-card {
+  padding: 12px 0;
+  border: 0;
+  border-top: var(--border-width) solid var(--border);
+  border-radius: 0;
+  background: none;
 }
 .group-card h4 {
   margin: 0;
@@ -2190,24 +2242,46 @@ dialog.summary-dialog .actions {
 .group-card p {
   margin: 6px 0;
 }
-.group-org,
-.group-checked {
-  color: var(--text-muted);
-  font-size: var(--font-small);
+/* "By phone · Free · California": plain text, so it never looks like a button. */
+.group-facts-line {
+  font-weight: 600;
 }
-.group-tags {
-  display: flex;
-  flex-wrap: wrap;
+/* The one main action on a card: large and easy to tap. */
+.group-card .group-actions {
+  margin: 10px 0 4px;
+}
+.group-card .group-actions .btn-primary {
+  min-height: 52px;
+  padding: 0 22px;
+  font-size: 1.1em;
+}
+.group-more {
+  margin-top: 4px;
+}
+.group-more summary {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  margin: 8px 0;
-  padding: 0;
-  list-style: none;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
 }
-.group-tags li {
-  padding: 2px 10px;
-  border: var(--border-width) solid var(--border);
-  border-radius: 999px;
-  font-size: var(--font-small);
+/* display:inline-flex hides the browser's marker; this arrow replaces it. */
+.group-more summary::-webkit-details-marker {
+  display: none;
+}
+.group-more-arrow::before {
+  content: "▸";
+}
+.group-more[open] .group-more-arrow::before {
+  content: "▾";
+}
+.group-more[open] summary {
+  margin-bottom: 4px;
+}
+.group-more > .btn {
+  margin-bottom: 8px;
 }
 .group-facts {
   display: grid;
@@ -2229,8 +2303,25 @@ dialog.summary-dialog .actions {
     margin-bottom: 6px;
   }
 }
-.group-safety {
+/* Advice, not a group: shaded with a bar like the notes, never outlined like a card. */
+.memory-setting.group-safety {
   margin-top: 16px;
+  padding: 12px 16px;
+  border: 0;
+  border-left: 4px solid var(--accent);
+  border-radius: 0;
+  background: var(--surface-alt);
+}
+/* Under the Message boards note, before the cards. */
+.group-section > .group-safety {
+  margin: 0 0 12px;
+}
+.group-safety h4 {
+  margin: 0 0 8px;
+  font-size: var(--font-sidebar-title);
+}
+.group-safety p {
+  margin: 0;
 }
 
 /* Reminders (app/chat/reminders, components/DueReminders.tsx). The due card

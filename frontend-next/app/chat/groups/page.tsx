@@ -6,12 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { formatReviewed } from "@/lib/grounding";
 import {
-  COST_LABELS,
   FILTER_OPTIONS,
   FORUM_NOTE,
-  TAG_LABELS,
-  cardTags,
+  REDDIT_NOTE,
+  cardFacts,
   filterGroups,
+  isReddit,
+  splitReddit,
+  shortArea,
   safeWebsite,
   splitForums,
   telHref,
@@ -32,6 +34,7 @@ export default function GroupsPage() {
 
   const shown = groups.data ? filterGroups(groups.data.groups, filter) : [];
   const { led, forums } = splitForums(shown);
+  const { boards, reddit } = splitReddit(forums);
 
   const choose = (value: GroupFilter) => {
     setFilter(value);
@@ -39,7 +42,7 @@ export default function GroupsPage() {
       const count = filterGroups(groups.data.groups, value).length;
       const groupsWord = `${count} ${count === 1 ? "group" : "groups"}`;
       const label = FILTER_OPTIONS.find((option) => option.value === value)?.label;
-      setAnnouncement(value === "all" ? `Showing all ${groupsWord}.` : `${label}: ${groupsWord}.`);
+      setAnnouncement(value === "all" ? `Showing everything: ${groupsWord}.` : `${label}: ${groupsWord}.`);
     }
   };
 
@@ -54,9 +57,8 @@ export default function GroupsPage() {
 
       <div className="messages memories groups">
         <p>
-          Groups, friendly phone lines and message boards where you can meet or talk with other people, including
-          other caregivers. They are run by other organizations, not by this app, and we don&apos;t tell them
-          anything about you.
+          Places to meet or talk with other people, including other caregivers. They are run by other organizations,
+          and we don&apos;t tell them anything about you.
         </p>
 
         {groups.isPending && <p className="empty">Loading groups…</p>}
@@ -105,23 +107,46 @@ export default function GroupsPage() {
             {forums.length > 0 && (
               <section aria-labelledby="forums" className="group-section">
                 <h3 id="forums">Message boards</h3>
-                <p>Places to post and read messages from other people, at any time. Most need an account.</p>
-                <p className="group-forum-note">{FORUM_NOTE}</p>
-                <ul className="memory-list group-list">
-                  {forums.map((group) => (
-                    <GroupCard key={group.id} group={group} />
-                  ))}
-                </ul>
+                <p>
+                  Places to post and read messages from other people, at any time. Most need an account. {FORUM_NOTE}
+                </p>
+                {/* Next to the message boards, where strangers can message the user. */}
+                <StayingSafe headingLevel={4} />
+                {boards.length > 0 && (
+                  <ul className="memory-list group-list">
+                    {boards.map((group) => (
+                      <GroupCard key={group.id} group={group} />
+                    ))}
+                  </ul>
+                )}
+                {reddit.length > 0 && (
+                  // Laid out like a card: a title, the note on how Reddit works (always
+                  // shown), then a link-style toggle like "More details" for the list.
+                  <div className="group-subsection">
+                    <p className="group-reddit-title">Message boards on Reddit</p>
+                    <p>{REDDIT_NOTE}</p>
+                    {/* Closed by default to keep the page short; opened by itself once the
+                        user picks a Show option, so filtered results are never hidden.
+                        key: a new choice starts it open or closed again. */}
+                    <details key={filter} className="group-reddit" open={filter !== "all"}>
+                      <summary>
+                        {/* Visible cue only; screen readers already announce expanded/collapsed. */}
+                        <span aria-hidden="true" className="group-more-arrow" />
+                        <span className="when-closed">Show {reddit.length} communities</span>
+                        <span className="when-open">Hide them</span>
+                      </summary>
+                      <ul className="memory-list group-list">
+                        {reddit.map((group) => (
+                          <GroupCard key={group.id} group={group} />
+                        ))}
+                      </ul>
+                    </details>
+                  </div>
+                )}
               </section>
             )}
-            <section className="memory-setting group-safety">
-              <h3>Staying safe</h3>
-              <p>
-                A real group will never ask you to send money, buy gift cards or give your bank details. On a message board,
-                be careful with anyone who asks to chat privately or on another app, or who quickly becomes very
-                friendly. If anyone asks for money, stop and talk to someone you trust.
-              </p>
-            </section>
+            {/* With no message boards shown, the advice still applies to every group. */}
+            {forums.length === 0 && shown.length > 0 && <StayingSafe headingLevel={3} />}
           </>
         )}
       </div>
@@ -130,52 +155,91 @@ export default function GroupsPage() {
   );
 }
 
+function StayingSafe({ headingLevel }: { headingLevel: 3 | 4 }) {
+  const Heading = headingLevel === 4 ? "h4" : "h3";
+  return (
+    <section className="memory-setting group-safety">
+      <Heading>Staying safe</Heading>
+      <p>
+        A real group will never ask you to send money, buy gift cards or give your bank details. On a message board,
+        be careful with anyone who asks to chat privately or on another app, or who quickly becomes very friendly. If
+        anyone asks for money, stop and talk to someone you trust.
+      </p>
+    </section>
+  );
+}
+
+/** Short by default: what it is, one line of facts and one main button. The rest is under "More details". */
 function GroupCard({ group }: { group: CommunityGroup }) {
   const tel = telHref(group.phone);
   const website = safeWebsite(group.website);
   const checked = formatReviewed(group.reviewed_at);
+  // Reddit cards leave out what is the same for every one of them (facts line,
+  // who runs it, how to join): the note above them says it once.
+  const reddit = isReddit(group);
+  const websiteLink = (className: string) =>
+    website && (
+      <a className={className} href={website} target="_blank" rel="noopener noreferrer">
+        {reddit ? "Open on Reddit" : "Visit their website"}
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    );
   return (
     <li className="memory-row group-card">
       <h4>{group.name}</h4>
-      <p className="group-org">{group.organization}</p>
       <p>{group.description}</p>
-      <ul className="group-tags" aria-label="Tags">
-        {cardTags(group).map((tag) => (
-          <li key={tag}>{TAG_LABELS[tag]}</li>
-        ))}
-        <li>{COST_LABELS[group.cost] ?? group.cost}</li>
-      </ul>
-      <dl className="group-facts">
-        <dt>Where</dt>
-        <dd>{group.area}</dd>
-        {group.eligibility && (
-          <>
-            <dt>Who can join</dt>
-            <dd>{group.eligibility}</dd>
-          </>
-        )}
-        {group.hours && (
-          <>
-            <dt>When</dt>
-            <dd>{group.hours}</dd>
-          </>
-        )}
-        <dt>How to join</dt>
-        <dd>{group.how_to_join}</dd>
-      </dl>
+      {!reddit && <p className="group-facts-line">{cardFacts(group).join(" · ")}</p>}
+      {/* One main action: call when there is a number, otherwise the website. */}
       <div className="group-actions">
-        {tel && (
+        {tel ? (
           <a className="btn btn-primary" href={tel}>
             Call {group.phone}
           </a>
-        )}
-        {website && (
-          <a className="btn" href={website} target="_blank" rel="noopener noreferrer">
-            Visit their website<span className="sr-only"> (opens in a new tab)</span>
-          </a>
+        ) : (
+          websiteLink("btn btn-primary")
         )}
       </div>
-      {checked && <p className="group-checked">Details checked {checked}. Please check with them before you go.</p>}
+      <details className="group-more">
+        <summary>
+          {/* Visible cue only; screen readers already announce expanded/collapsed. */}
+          <span aria-hidden="true" className="group-more-arrow" />
+          More details
+        </summary>
+        <dl className="group-facts">
+          {!reddit && (
+            <>
+              <dt>Run by</dt>
+              <dd>{group.organization}</dd>
+            </>
+          )}
+          {shortArea(group.area) !== group.area && (
+            <>
+              <dt>Where</dt>
+              <dd>{group.area}</dd>
+            </>
+          )}
+          {group.eligibility && (
+            <>
+              <dt>Who can join</dt>
+              <dd>{group.eligibility}</dd>
+            </>
+          )}
+          {group.hours && (
+            <>
+              <dt>When</dt>
+              <dd>{group.hours}</dd>
+            </>
+          )}
+          {!reddit && (
+            <>
+              <dt>How to join</dt>
+              <dd>{group.how_to_join}</dd>
+            </>
+          )}
+        </dl>
+        {tel && websiteLink("btn")}
+        {checked && <p>Details checked {checked}. Please check with them before you go.</p>}
+      </details>
     </li>
   );
 }

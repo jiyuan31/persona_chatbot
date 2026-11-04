@@ -1,0 +1,34 @@
+{
+  "external_id": "reddit-agingparents-en-us",
+  "name": "r/AgingParents",
+  "organization": "Reddit (run by volunteer moderators)",
+  "description": "Adult children caring for, or worried about, their aging parents share advice and support.",
+  "formats": [
+    "forum"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "free",
+  "how_to_join": "Open the community on Reddit and start reading.",
+  "phone": null,
+  "website": "https://www.reddit.com/r/AgingParents/",
+  "area": "Online, open to anyone",
+  "hours": null,
+  "eligibility": "Adult children caring for aging parents",
+  "locale": "en-US",
+  "source_url": "https://www.reddit.com/r/AgingParents/",
+  "status": "approved",
+  "version": 2,
+  "reviewed_at": "2026-11-01",
+  "review_due_at": "2027-11-01",
+  "reviewed_by": "developer",
+  "metadata": {
+    "details_checked_on": "2026-11-03",
+    "checked_by": "web search only; Reddit blocks automated access, so a person must open the subreddit before approving",
+    "moderated": "not checked (volunteer moderators; open /about/rules and /about/moderators)",
+    "private_messages": "yes (Reddit lets any user send private messages and chat requests)",
+    "account_needed": "none to read; free Reddit account to post",
+    "notes": "Existence and size (about 90k members) come from a third-party directory listing, not from Reddit itself. Its own description, rules, moderator count, NSFW status and recent activity were NOT checked: Reddit refuses the automated fetch tool and the built-in browser. Before approving, open https://www.reddit.com/r/AgingParents/about/rules and check for rules against spam, selling or asking for money, and medical advice, that moderators are listed, and that posts are recent. Description and eligibility are wording for this directory, not quoted from the subreddit."
+  }
+}

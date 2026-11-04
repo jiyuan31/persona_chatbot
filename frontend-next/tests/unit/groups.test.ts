@@ -4,12 +4,16 @@ import {
   filterGroups,
   FILTER_OPTIONS,
   TAG_LABELS,
+  cardFacts,
   cardTags,
   groupOfferText,
   groupTags,
   isForum,
   isOfferDismissed,
+  isReddit,
+  splitReddit,
   safeWebsite,
+  shortArea,
   splitForums,
   telHref,
 } from "@/lib/groups";
@@ -64,13 +68,20 @@ describe("find a group", () => {
   it("leaves Message board off the card, since its section says so", () => {
     const forum: CommunityGroup = { ...calls, formats: ["forum"], topics: ["caregivers"] };
     expect(cardTags(forum)).toEqual(["caregivers"]);
+    // The one line of facts on a short card: how, cost, where.
+    expect(cardFacts({ ...calls, area: "California" })).toEqual(["By phone", "Free", "California"]);
+    expect(cardFacts(forum)).toEqual(["For caregivers", "Free", "Anywhere in the U.S."]);
+    // A note in brackets is left for "More details".
+    expect(shortArea("Across the U.S. (groups are local; online groups also offered)")).toBe("Across the U.S.");
+    expect(shortArea("Online (Facebook), open to anyone")).toBe("Online (Facebook), open to anyone");
+    expect(shortArea("California")).toBe("California");
     // Still filterable.
     expect(groupTags(forum)).toEqual(["forum", "caregivers"]);
   });
 
   it("offers one Show list: everything, each section, then every tag", () => {
     expect(FILTER_OPTIONS.slice(0, 3).map((o) => o.label)).toEqual([
-      "All groups",
+      "Everything",
       "Groups and phone lines",
       "Message boards",
     ]);
@@ -82,6 +93,16 @@ describe("find a group", () => {
     const forum: CommunityGroup = { ...calls, id: "forum", formats: ["forum"] };
     expect(filterGroups([calls, forum, centre], "led")).toEqual([calls, centre]);
     expect(filterGroups([calls, forum, centre], "forum")).toEqual([forum]);
+  });
+
+  it("lists Reddit communities together, by their web address", () => {
+    const board: CommunityGroup = { ...calls, id: "board", formats: ["forum"], website: "https://www.alzconnected.org/" };
+    const sub: CommunityGroup = { ...board, id: "sub", website: "https://www.reddit.com/r/dementia/" };
+    const old: CommunityGroup = { ...board, id: "old", website: "https://old.reddit.com/r/AgingParents/" };
+    expect(splitReddit([sub, board, old])).toEqual({ boards: [board], reddit: [sub, old] });
+    // Only reddit.com itself, not a look-alike address.
+    expect(isReddit({ ...board, website: "https://notreddit.com/r/x" })).toBe(false);
+    expect(isReddit({ ...board, website: "not a url" })).toBe(false);
   });
 
   it("makes a phone link from a number however it is written", () => {

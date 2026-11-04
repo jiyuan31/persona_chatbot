@@ -8,7 +8,8 @@ export type GroupFilter = GroupTag | "all" | "led";
 
 /** The "Show" list, in order: everything, each section, then each tag. */
 export const FILTER_OPTIONS: { value: GroupFilter; label: string }[] = [
-  { value: "all", label: "All groups" },
+  // Not "All groups": that read as "all of Groups and phone lines", not the whole page.
+  { value: "all", label: "Everything" },
   { value: "led", label: "Groups and phone lines" },
   { value: "forum", label: "Message boards" },
   { value: "in_person", label: "In person" },
@@ -41,9 +42,20 @@ export function cardTags(group: CommunityGroup): GroupTag[] {
   return groupTags(group).filter((tag) => tag !== "forum");
 }
 
+/** The one line of facts on a card, e.g. "By phone · Free · California": how, cost and where. */
+export function cardFacts(group: CommunityGroup): string[] {
+  return [...cardTags(group).map((tag) => TAG_LABELS[tag]), COST_LABELS[group.cost] ?? group.cost, shortArea(group.area)];
+}
+
+/** The area without a note in brackets ("Across the U.S. (groups are local; …)" → "Across the U.S."),
+ * so the facts line stays short; the whole text is under "More details". */
+export function shortArea(area: string): string {
+  return area.replace(/\s*\([^)]*\)\s*$/, "").trim() || area;
+}
+
 /** Shown once above the message boards: there, strangers can message the user. The advice is in "Staying safe". */
 export const FORUM_NOTE =
-  "Posts come from other members, not from staff, and other members may message you. See Staying safe below.";
+  "Posts come from other members, not from staff, and other members may message you.";
 
 export function isForum(group: CommunityGroup): boolean {
   return group.formats.includes("forum");
@@ -65,6 +77,25 @@ export function filterGroups(groups: CommunityGroup[], filter: GroupFilter): Com
 export function splitForums(groups: CommunityGroup[]): { led: CommunityGroup[]; forums: CommunityGroup[] } {
   return { led: groups.filter((g) => !isForum(g)), forums: groups.filter(isForum) };
 }
+
+/** A community on reddit.com: they all work the same way, so they are listed together under one note. */
+export function isReddit(group: CommunityGroup): boolean {
+  try {
+    const host = new URL(group.website).hostname.toLowerCase();
+    return host === "reddit.com" || host.endsWith(".reddit.com");
+  } catch {
+    return false;
+  }
+}
+
+/** Message boards, with the Reddit communities apart (shown after the others). */
+export function splitReddit(forums: CommunityGroup[]): { boards: CommunityGroup[]; reddit: CommunityGroup[] } {
+  return { boards: forums.filter((g) => !isReddit(g)), reddit: forums.filter(isReddit) };
+}
+
+/** Said once above the Reddit communities instead of on every card. */
+export const REDDIT_NOTE =
+  "Reddit is a public website, and each community is run by volunteer moderators. You can read without an account; to post, make a free account with a name that isn't your real one. Anyone can read what you post, and other users can message you.";
 
 /** A `tel:` link for a number as the organization writes it ("888.670.1360", "1800 375 8600"). */
 export function telHref(phone: string | null | undefined): string | null {
