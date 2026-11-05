@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.models import (
     ActivityInteraction,
+    AppFeedback,
     AuthSession,
     Conversation,
     ConversationStateRecord,
@@ -245,6 +246,11 @@ class AuthRepository:
         await session.execute(
             update(MessageFeedback)
             .where(MessageFeedback.user_id == guest_user_id)
+            .values(user_id=account_user_id)
+        )
+        await session.execute(
+            update(AppFeedback)
+            .where(AppFeedback.user_id == guest_user_id)
             .values(user_id=account_user_id)
         )
         await session.execute(

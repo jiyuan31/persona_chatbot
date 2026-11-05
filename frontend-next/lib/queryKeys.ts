@@ -15,6 +15,8 @@ export const keys = {
   profile: ["profile"] as const,
   profileSchema: ["profile-schema"] as const,
   reminders: ["reminders"] as const,
+  /** What the user sent from Send feedback. */
+  appFeedback: ["app-feedback"] as const,
   /** Reminders waiting for an answer; polled every minute. */
   dueReminders: ["reminders", "due"] as const,
   /** "Remember this?" offers from replies, per conversation. Client-only (never fetched). */

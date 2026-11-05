@@ -30,6 +30,7 @@ const MENU: { href: string; label: string; icon: MenuIconName }[] = [
   { href: "/chat/profile", label: "About you", icon: "profile" },
   { href: "/chat/settings", label: "Settings", icon: "settings" },
   { href: "/chat/accessibility", label: "Text and voice", icon: "text" },
+  { href: "/chat/feedback", label: "Send feedback", icon: "feedback" },
   { href: "/chat/account", label: "Account", icon: "account" },
 ];
 

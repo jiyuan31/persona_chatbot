@@ -126,6 +126,7 @@ class GMMAROrchestrator:
         streamed, so the length limit does not remove it."""
         history = recent_history or []
         repeated_itself = False
+        answered_by = draft.answered_by
         try:
             if disclosure == Disclosure.NONE:
                 # No repeat introductions or "As an AI, I don't ..." caveats.
@@ -147,6 +148,8 @@ class GMMAROrchestrator:
                 stage=stage,
                 draft=normalized,
             )
+            # Still the model's reply; a fallback below has no model.
+            normalized._answered_by = answered_by
         except InvalidGMMARResponse:
             # compose_message can also reject a draft (e.g. an empty body),
             # so fall back for both steps instead of returning a 500.
@@ -548,4 +551,6 @@ class GMMAROrchestrator:
             ),
             support_accepted=caregiving.support_accepted,
             analysis_unavailable=analysis_unavailable,
+            # The kept draft's model (set by _compose); None for a fallback.
+            answered_by=normalized.answered_by,
         )

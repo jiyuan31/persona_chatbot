@@ -3,11 +3,11 @@ import logging
 import os
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, exists, or_
+from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..database.models import AuthSession, LoginFlow, User
+from ..database.models import AppFeedback, AuthSession, LoginFlow, User
 from ..database.session import async_session_factory
 
 
@@ -41,14 +41,20 @@ async def clean_expired_auth_data(
         AuthSession.revoked_at.is_(None),
         AuthSession.expires_at > now,
     )
-    await session.execute(
-        delete(User).where(
-            User.account_type == "guest",
-            User.updated_at < retention_cutoff,
-            has_auth_session,
-            ~has_live_auth_session,
-        )
+    expired_guest = (
+        User.account_type == "guest",
+        User.updated_at < retention_cutoff,
+        has_auth_session,
+        ~has_live_auth_session,
     )
+    # Problems and suggestions they sent are kept, without who sent them
+    # (done here too: SQLite applies ON DELETE SET NULL only with foreign keys on).
+    await session.execute(
+        update(AppFeedback)
+        .where(AppFeedback.user_id.in_(select(User.id).where(*expired_guest)))
+        .values(user_id=None)
+    )
+    await session.execute(delete(User).where(*expired_guest))
     await session.execute(
         delete(LoginFlow).where(
             LoginFlow.expires_at < now - timedelta(days=1)

@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -1375,4 +1376,67 @@ class PushSubscription(Base):
     auth: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class AppFeedback(Base):
+    """A problem or suggestion the user sent from the Send feedback page
+    (backend/feedback), for the people who build the app.
+
+    Kept when a guest's data is cleaned up or a user is deleted: ``user_id``
+    becomes NULL, so the report stays readable without saying who sent it.
+    """
+
+    __tablename__ = "app_feedback"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    # "problem" or "suggestion".
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Which part of the app it is about (APP_FEEDBACK_AREAS); NULL: not said.
+    area: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    # The browser's User-Agent, for reproducing a problem.
+    user_agent: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('problem', 'suggestion')", name="valid_app_feedback_kind"),
+        Index("ix_app_feedback_created", "created_at"),
+    )
+
+
+class AppFeedbackImage(Base):
+    """A picture or screenshot sent with an AppFeedback report.
+
+    The browser redraws each picture before sending it (frontend-next/lib/images.ts),
+    which drops its metadata (camera, location) and shrinks large ones; the
+    server accepts only PNG and JPEG and checks the file's own signature.
+    """
+
+    __tablename__ = "app_feedback_images"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    feedback_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("app_feedback.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # Order the user added them in, from 0.
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    content_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint(
+            "content_type IN ('image/png', 'image/jpeg')",
+            name="valid_app_feedback_image_type",
+        ),
     )

@@ -1,6 +1,7 @@
 import type {
   AccessibilitySchema,
   AccessibilityValues,
+  AppFeedback,
   AuthConfig,
   CommunityGroupList,
   AvatarCatalog,
@@ -215,6 +216,17 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(feedback),
     }),
+  /** `images`: already redrawn by lib/images.ts (PNG or JPEG). */
+  sendFeedback: (feedback: Pick<AppFeedback, "kind" | "area" | "message">, images: Blob[] = []) => {
+    const form = new FormData();
+    form.append("kind", feedback.kind);
+    if (feedback.area) form.append("area", feedback.area);
+    form.append("message", feedback.message);
+    images.forEach((image, n) => form.append("images", image, `picture-${n + 1}.${image.type === "image/png" ? "png" : "jpg"}`));
+    return request<AppFeedback>("/users/me/feedback", { method: "POST", body: form });
+  },
+  myFeedback: () => request<{ items: AppFeedback[] }>("/users/me/feedback"),
+  feedbackImageUrl: (imageId: string) => `/api/users/me/feedback/images/${enc(imageId)}`,
   removeRating: (messageId: string) =>
     request<void>(`/messages/${enc(messageId)}/feedback`, { method: "DELETE" }),
   olderMessages: (id: string, before: string) =>

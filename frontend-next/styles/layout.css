@@ -2425,3 +2425,85 @@ dialog.summary-dialog .actions {
   width: 22px;
   height: 22px;
 }
+
+/* ---------- Send feedback ---------- */
+.app-feedback .notice.feedback-urgent {
+  margin: 0 0 16px;
+}
+.feedback-form fieldset {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.feedback-form legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+.feedback-form .hint {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.feedback-form .hint:empty:not([role="status"]) {
+  display: none;
+}
+/* Live regions stay in the page when empty, or a screen reader may miss what they say next. */
+.feedback-thanks:empty,
+.feedback-picture-status:empty {
+  margin: 0;
+}
+.feedback-pictures {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.feedback-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feedback-thumbs li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.feedback-thumbs img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+.feedback-sent-message + .feedback-thumbs {
+  margin-top: 10px;
+}
+.feedback-form textarea.text-input {
+  margin-bottom: 4px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.feedback-thanks {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+.app-feedback section + section {
+  margin-top: 24px;
+}
+.feedback-sent-head {
+  margin: 0 0 4px;
+}
+.feedback-sent-when {
+  color: var(--text-muted);
+}
+/* Kept as written: line breaks are steps to reproduce a problem. */
+.feedback-sent-message {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

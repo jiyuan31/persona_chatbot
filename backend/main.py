@@ -149,6 +149,7 @@ from .gmmar.state_repository import conversation_state_repository
 from .gmmar.repetition import pick_unused
 # GMMAR stages for activity recommendation gating.
 from .gmmar.models import GMMARStage, Subject, TurnAnalysis
+from .gmmar.generator import PROMPT_VERSION
 from .gmmar.analyzer import caregiver_profile_context
 # The profile's country picks health sources and emergency numbers.
 from .user_profile.country import knowledge_locale_for, safety_region_for
@@ -2772,6 +2773,14 @@ async def _chat_turn(
     if result.analysis_unavailable:
         # For evaluating how often replies ran without a turn analysis.
         assistant_metadata["analysis_unavailable"] = True
+    if result.answered_by and not activity_handled:
+        # Which model wrote it, with which reply instructions and settings,
+        # so ratings can be compared across them (feedback/report.py). Not
+        # when the activity flow replaced the model's answer.
+        assistant_metadata["answered_by"] = result.answered_by
+        assistant_metadata["prompt_version"] = PROMPT_VERSION
+        if result.reply_settings:
+            assistant_metadata["reply_settings"] = result.reply_settings
     if interaction is not None:
         assistant_metadata["interaction"] = interaction.value
     if streamed and not " ".join(result.message.split()).startswith(

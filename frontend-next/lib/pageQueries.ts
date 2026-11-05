@@ -33,6 +33,11 @@ export const pageQueries = {
     queryFn: async () => (await api.reminders()).reminders,
     staleTime: 10_000,
   }),
+  appFeedback: queryOptions({
+    queryKey: keys.appFeedback,
+    queryFn: async () => (await api.myFeedback()).items,
+    staleTime: 60_000,
+  }),
   conversation: (id: string) =>
     queryOptions({
       queryKey: keys.detail(id),
@@ -64,6 +69,8 @@ export function queriesFor(href: string) {
       return [pageQueries.games];
     case "/chat/reminders":
       return [pageQueries.reminders];
+    case "/chat/feedback":
+      return [pageQueries.appFeedback];
   }
   const conversation = /^\/chat\/([^/]+)$/.exec(href);
   if (conversation && conversation[1] !== "new") return [pageQueries.conversation(conversation[1])];

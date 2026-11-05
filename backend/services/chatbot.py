@@ -96,6 +96,17 @@ Use the GMMAR approach:
 """
 
 
+def reply_settings(agent_persona_values: dict) -> dict[str, Any]:
+    """The assistant settings a reply was written with, as respond() reads
+    them, kept with the reply so its rating can be grouped by them."""
+    response_length = agent_persona_values.get("response_length")
+    return {
+        "response_length": response_length if word_limit(response_length) is not None else "unknown",
+        "ask_before_advice": agent_persona_values.get("ask_before_advice", True) is not False,
+        "follow_up_frequency": normalize_frequency(agent_persona_values.get("follow_up_frequency")).value,
+    }
+
+
 class ChatbotService:
     """Service wrapper around the Gemini client that generates chat responses."""
     def __init__(self) -> None:
@@ -265,6 +276,8 @@ class ChatbotService:
                 ),
                 # Saved by /chat only if the conversation is still untitled.
                 conversation_title=result.analysis.conversation_title,
+                answered_by=result.answered_by,
+                reply_settings=reply_settings(agent_persona_values),
             )
 
         agent_instruction = render_persona_instruction(
@@ -305,6 +318,8 @@ class ChatbotService:
         # This path never shows the model approved sources, so any
         # citations in its output are unverifiable.
         routed.value.citations = []
+        routed.value.answered_by = routed.model
+        routed.value.reply_settings = reply_settings(agent_persona_values)
         return routed.value
 
 

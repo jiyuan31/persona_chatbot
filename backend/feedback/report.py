@@ -76,6 +76,15 @@ BREAKDOWNS: dict[str, Callable[[dict[str, Any]], str]] = {
         "unchecked" if "repetition_adjusted" not in context else str(context["repetition_adjusted"]).lower()
     ),
     "focus": lambda context: str(context.get("focus") or "self"),
+    # Recorded from 2026-11-04; older ratings show as "unrecorded". A reply
+    # no model wrote (safety notices, the fallback reply) has no model.
+    "answered_by": lambda context: str(context.get("answered_by") or "unrecorded"),
+    "prompt_version": lambda context: str(context.get("prompt_version") or "unrecorded"),
+    "response_length": lambda context: str(context.get("response_length") or "unrecorded"),
+    "ask_before_advice": lambda context: (
+        "unrecorded" if "ask_before_advice" not in context else str(context["ask_before_advice"]).lower()
+    ),
+    "follow_up_frequency": lambda context: str(context.get("follow_up_frequency") or "unrecorded"),
 }
 
 

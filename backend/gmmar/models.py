@@ -1,6 +1,6 @@
 from enum import Enum
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 
 class GMMARStage(str, Enum):
@@ -213,6 +213,13 @@ class ResponseDraft(BaseModel):
     # One short sentence on what the cited sources do not cover; empty when
     # they answer the whole question or no source was used.
     not_covered: str | None = None
+    # The model that wrote this draft, set by ResponseGenerator; not part of
+    # the schema the model fills in.
+    _answered_by: str | None = PrivateAttr(default=None)
+
+    @property
+    def answered_by(self) -> str | None:
+        return self._answered_by
 
     # Trimmed rather than rejected, like TurnAnalysis.knowledge_query.
     @field_validator("not_covered")
@@ -256,3 +263,6 @@ class GMMARResult(BaseModel):
     support_accepted: bool = False
     # The turn analysis failed and a neutral default was used.
     analysis_unavailable: bool = False
+    # The model that wrote the reply that was kept (a retry's, if it was
+    # kept); None when no model wrote it (the fallback reply). For evaluation.
+    answered_by: str | None = None

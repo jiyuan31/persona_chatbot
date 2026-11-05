@@ -116,6 +116,30 @@ export interface MessageFeedback {
   updated_at?: string | null;
 }
 
+/** A problem or suggestion about the app, from Send feedback (backend/feedback/schemas.py). */
+export type AppFeedbackKind = "problem" | "suggestion";
+export type AppFeedbackArea =
+  | "conversations"
+  | "memories"
+  | "reminders"
+  | "games"
+  | "groups"
+  | "summaries"
+  | "settings"
+  | "text_and_voice"
+  | "account"
+  | "other";
+
+export interface AppFeedback {
+  id: string;
+  kind: AppFeedbackKind;
+  area: AppFeedbackArea | null;
+  message: string;
+  /** Pictures sent with it, shown from /users/me/feedback/images/{id}. */
+  images: { id: string }[];
+  created_at: string;
+}
+
 /** Reply controls under the assistant's message (backend/gmmar/initiative.py). */
 export type ChatInteraction = "keep_talking" | "suggestions" | "pause";
 

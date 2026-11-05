@@ -547,7 +547,23 @@ Ratings are stored in `message_feedback` (migration `20261030_20`) with a
 `context` copied from the reply's metadata: GMMAR stage, question policy,
 safety level, grounding and citation count, whether repetition or journaling
 limits stepped in, session type, privacy mode, focus and reply length. No
-message text is copied. When a conversation is deleted (including private
+message text is copied.
+
+From 2026-11-04 each reply a model wrote also records, in its metadata,
+`answered_by` (the model that wrote the reply that was kept; with failover
+this may be a fallback model, and a kept retry counts as the retry's model),
+`prompt_version` (`PROMPT_VERSION` in `gmmar/generator.py`, the first 8 hex
+digits of a SHA-256 of the reply instructions, so it changes whenever they
+do), and `reply_settings` (the user's `response_length`, `ask_before_advice`
+and `follow_up_frequency` as the reply read them). A rating copies these into
+its `context`, the settings as top-level keys. Replies no model wrote (safety
+notices, the "assistant is busy" reply, the fixed fallback, activity-flow
+replies) record none of them. None of it is sent to the browser. To see the
+current prompt version:
+
+```bash
+python -c "from backend.gmmar.generator import PROMPT_VERSION; print(PROMPT_VERSION)"
+``` When a conversation is deleted (including private
 sessions) or a turn is edited, the rating is kept but detached from the
 message, and its comment is cleared. Ratings move with a guest's data on
 sign-in. To see the results:
@@ -558,8 +574,59 @@ python -m backend.feedback.report --days 7 --json report.json
 
 It prints the helpful rate overall, how many replies were rated, why replies
 were not helpful, and the helpful rate by session type, GMMAR stage, question
-policy, grounding, safety level, repetition check, focus and day. It is
+policy, grounding, safety level, repetition check, focus, answering model,
+prompt version, answer length, ask-before-advice, follow-up frequency and day.
+Ratings from before these were recorded show as `unrecorded`. Prompt versions
+follow one another in time, so a difference between two of them may also come
+from who was using the app and what they talked about in each period. It is
 read-only. `--comments` adds the written comments to the JSON.
+
+## Send feedback (problems and suggestions)
+
+*Send feedback* in the sidebar (`/chat/feedback`) lets users tell the team
+about a problem they ran into or suggest an idea, apart from rating a single
+reply. They choose *Something went wrong* or *An idea or suggestion*,
+optionally the part of the app it is about (Conversations, Memories,
+Reminders, …), write up to 2,000 characters, and may add up to 3 pictures or
+screenshots (*+ Add a picture*, or paste a screenshot into the message box).
+The page says these messages are not read right away and to call 911 or the
+local emergency number for urgent help, and that a screenshot may show their
+conversations. Below the form, the user sees what they have sent, pictures
+included.
+
+The browser redraws each picture on a canvas before sending it
+(`frontend-next/lib/images.ts`): that drops its metadata (camera, the place a
+photo was taken), shrinks the longest side to 2,000 pixels, and sends PNG, or
+JPEG when the PNG would be over 1.5 MB. A picture the browser can't read (an
+iPhone HEIC photo in Chrome, for example) is refused on the page.
+
+- `POST /users/me/feedback` is a multipart form: `kind` (`problem` | `suggestion`),
+  `area` (optional), `message`, and up to 3 `images` files. It returns the
+  report (201) with its `images: [{"id": …}]`. Spaces are tidied and blank
+  lines dropped; line breaks are kept. At most 10 reports per user in 24 hours
+  (then 429 `TOO_MUCH_FEEDBACK`). Pictures: more than 3 is 422
+  `TOO_MANY_IMAGES`, one over 3 MB is 413 `IMAGE_TOO_LARGE`, and anything that
+  is not PNG or JPEG by its own first bytes (the declared type is ignored) is
+  415 `NOT_AN_IMAGE`; nothing is saved then.
+- `GET /users/me/feedback` lists the user's own, newest first (up to 20).
+- `GET /users/me/feedback/images/{id}` returns one of the user's own pictures
+  (`cache-control: private`); another user's is 404.
+
+Stored in `app_feedback` (migration `20261104_25`) with the browser's
+User-Agent (forwarded by the Next.js proxy for this path only) to help
+reproduce problems; pictures are in `app_feedback_images` (migration
+`20261104_26`) and are deleted with their report. Reports move with a guest's
+data on sign-in. When a guest's data is cleaned up, their reports and pictures
+are kept without saying who sent them (`user_id` becomes NULL). To read them:
+
+```bash
+python -m backend.feedback.inbox --days 7 --save-images feedback-images
+```
+
+It counts each report's pictures, and `--save-images` writes them to that
+folder as `<date>_<report id>_<n>.png|jpg`. `--kind problem|suggestion`,
+`--limit N` and `--json feedback.json` are also available. It is read-only and
+does not print who sent each one.
 
 ## Text and voice (accessibility)
 

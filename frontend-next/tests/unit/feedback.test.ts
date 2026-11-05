@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FEEDBACK_REASONS, canRate } from "@/lib/feedback";
+import {
+  APP_FEEDBACK_AREAS,
+  APP_FEEDBACK_KINDS,
+  FEEDBACK_REASONS,
+  appFeedbackAreaLabel,
+  appFeedbackLabel,
+  canRate,
+} from "@/lib/feedback";
 import type { ChatMessage } from "@/lib/types";
 
 const SAVED = "3f2b8c1e-6a4d-4e9b-9c1a-2d7e5f8a9b0c";
@@ -37,4 +44,19 @@ it("offers the same reason codes as the backend", () => {
     "health_info_wrong",
     "other",
   ]);
+});
+
+describe("Send feedback labels", () => {
+  it("has the backend's kinds and areas, each once", () => {
+    expect(APP_FEEDBACK_KINDS.map((k) => k.code)).toEqual(["problem", "suggestion"]);
+    const areas = APP_FEEDBACK_AREAS.map((a) => a.code);
+    expect(new Set(areas).size).toBe(areas.length);
+    expect(areas).toContain("other");
+  });
+
+  it("names a kind and an area, and nothing for no area", () => {
+    expect(appFeedbackLabel("problem")).toBe("Something went wrong");
+    expect(appFeedbackAreaLabel("groups")).toBe("Find a group");
+    expect(appFeedbackAreaLabel(null)).toBeNull();
+  });
 });

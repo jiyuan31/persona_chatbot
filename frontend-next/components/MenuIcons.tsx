@@ -9,6 +9,7 @@ export type MenuIconName =
   | "profile"
   | "settings"
   | "text"
+  | "feedback"
   | "account"
   | "signout";
 
@@ -67,6 +68,13 @@ const PATHS: Record<Exclude<MenuIconName, "games">, React.ReactNode> = {
     <>
       <path d="M3 20 8.5 5 14 20M5.2 14.5h6.6" {...STROKE} />
       <path d="M14.5 20l3.25-8 3.25 8M15.7 17h4.1" {...STROKE} />
+    </>
+  ),
+  // A speech bubble with lines of text: a message to the team.
+  feedback: (
+    <>
+      <path d="M4 5h16v11H10l-4 4v-4H4Z" {...STROKE} />
+      <path d="M8 9h8M8 12.5h5" {...STROKE} />
     </>
   ),
   // A padlock.

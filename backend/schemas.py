@@ -232,6 +232,11 @@ class ChatResponse(BaseModel):
     # The turn analysis failed and a neutral default was used (see
     # GMMAROrchestrator.respond). Stored in the message metadata.
     analysis_unavailable: bool = False
+    # The model that wrote the reply and the settings it was written with
+    # (services/chatbot.py reply_settings), stored in the message metadata
+    # for rating breakdowns. Never sent to the browser.
+    answered_by: str | None = Field(default=None, exclude=True)
+    reply_settings: dict[str, Any] | None = Field(default=None, exclude=True)
     # Additive fields so the client does not need to refetch the conversation.
     conversation_id: str | None = None
     conversation_title: str | None = None

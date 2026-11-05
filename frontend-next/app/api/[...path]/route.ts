@@ -31,6 +31,9 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   const headers: Record<string, string> = { ...bearer(token) };
   const contentType = req.headers.get("content-type");
   if (contentType) headers["content-type"] = contentType; // keeps multipart boundary for voice
+  // A problem report keeps the browser it came from (backend/feedback); nothing else needs it.
+  const userAgent = req.headers.get("user-agent");
+  if (path === "users/me/feedback" && userAgent) headers["user-agent"] = userAgent;
   const hasBody = !["GET", "HEAD"].includes(req.method);
   let upstream: Response;
   try {

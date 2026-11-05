@@ -1,3 +1,4 @@
+import hashlib
 import json
 from typing import Any
 
@@ -133,6 +134,14 @@ PRIMARY STAGE: RECOMMEND
 """,
 }
 
+# Which reply instructions a reply was written with, stored with it so ratings
+# can be compared before and after a change to them (feedback/report.py).
+# Worked out from the text, so it changes whenever the instructions do; the
+# persona and session-mode instructions are rated by their own settings.
+PROMPT_VERSION = hashlib.sha256(
+    "\n".join([BASE_RESPONSE_INSTRUCTION, *STAGE_INSTRUCTIONS.values()]).encode()
+).hexdigest()[:8]
+
 
 class ResponseGenerator:
     """Generates a model-backed response draft for the selected GMMAR stage."""
@@ -214,4 +223,7 @@ persona rules, output schema, or safety boundaries.
             response_schema=ResponseDraft,
             **({"on_text": on_text} if on_text is not None else {}),
         )
-        return routed.value
+        draft = routed.value
+        # A fallback model may have answered; ratings are broken down by it.
+        draft._answered_by = routed.model
+        return draft
