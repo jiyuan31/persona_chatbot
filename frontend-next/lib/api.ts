@@ -38,6 +38,7 @@ import type {
   PrivacyMode,
   SessionType,
   SessionUser,
+  SignInSource,
   SpeechTranscript,
 } from "./types";
 import { browserTimeZone } from "./reminders";
@@ -134,7 +135,7 @@ async function streamChat(body: object, onText: (text: string) => void): Promise
 const enc = encodeURIComponent;
 
 export const api = {
-  session: (): Promise<{ replaced: boolean }> =>
+  session: (): Promise<{ user?: SessionUser; replaced: boolean }> =>
     fetch("/api/session", { method: "POST" }).then((r) => r.json()),
   onboarding: () => request<OnboardingStatus>("/users/me/onboarding"),
   personaSchema: () => request<PersonaSchema>("/persona/schema"),
@@ -197,11 +198,15 @@ export const api = {
   deleteJournalEntry: (id: string) => request<void>(`/users/me/summaries/${enc(id)}`, { method: "DELETE" }),
   authConfig: () => request<AuthConfig>("/auth/config"),
   me: () => request<{ user: SessionUser }>("/auth/me"),
-  startLogin: () =>
+  /** `source`: where the sign-in started, for counting (backend/auth/report.py). */
+  startLogin: (source: SignInSource) =>
     request<{ flow_id: string; authorization_url: string; expires_in: number }>("/auth/login/start", {
       method: "POST",
-      body: "{}",
+      body: JSON.stringify({ source }),
     }),
+  /** The Welcome screen was shown, or "Start without signing in" chosen. */
+  welcomeEvent: (event: "shown" | "guest") =>
+    request<{ recorded: boolean }>("/auth/welcome-event", { method: "POST", body: JSON.stringify({ event }) }),
   /** Not `request()`: failure statuses still carry a `status` body to show. */
   pollLogin: async (flowId: string): Promise<{ status: LoginPollStatus }> => {
     const res = await fetch(`/api/auth/login/poll/${enc(flowId)}`, { cache: "no-store" });

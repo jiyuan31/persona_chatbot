@@ -7,7 +7,7 @@ from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..database.models import AppFeedback, AuthSession, LoginFlow, User
+from ..database.models import AppFeedback, AuthSession, LoginFlow, ModelCall, User
 from ..database.session import async_session_factory
 
 
@@ -26,6 +26,15 @@ def guest_data_retention_days() -> int:
             "GUEST_DATA_RETENTION_DAYS must be between 1 and 3650."
         )
     return days
+
+
+def model_call_retention_days() -> int:
+    """How long model call counts are kept: MODEL_CALL_RETENTION_DAYS, 90 by default."""
+    try:
+        days = int(os.getenv("MODEL_CALL_RETENTION_DAYS", "90"))
+    except ValueError:
+        return 90
+    return min(max(days, 1), 3650)
 
 
 async def clean_expired_auth_data(
@@ -58,6 +67,12 @@ async def clean_expired_auth_data(
     await session.execute(
         delete(LoginFlow).where(
             LoginFlow.expires_at < now - timedelta(days=1)
+        )
+    )
+    # Model call counts (backend/llm/report.py) are kept for a while only.
+    await session.execute(
+        delete(ModelCall).where(
+            ModelCall.created_at < now - timedelta(days=model_call_retention_days())
         )
     )
     await session.execute(

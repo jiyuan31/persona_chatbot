@@ -15,7 +15,7 @@ const ALLOWED = [
   /^speech\/transcribe$/,
   /^community\/groups$/,
   /^messages\/[0-9a-f-]{36}\/feedback$/,
-  /^auth\/(me|config|logout|login\/start)$/,
+  /^auth\/(me|config|logout|login\/start|welcome-event)$/,
 ];
 
 async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {

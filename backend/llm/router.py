@@ -2,6 +2,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import TypeVar
 
 from pydantic import BaseModel
@@ -36,6 +37,28 @@ MISSING_MODEL_COOLDOWN_SECONDS = 600.0
 KEY_LIMIT_STATUS_CODES = {429}
 
 
+@dataclass(frozen=True)
+class ModelCallSummary:
+    """How one routed request went, for counting (backend/llm/usage.py).
+
+    ``first_route``: answered by the task's first route. ``key_switch``: the
+    first route's model, on another API key. ``model_switch``: another model.
+    """
+
+    task: str
+    # "ok", "failed" (no model answered in time), "rejected" (a request the
+    # provider refused), "invalid_output" or "cancelled".
+    outcome: str
+    provider: str | None
+    model: str | None
+    first_route: bool
+    key_switch: bool
+    model_switch: bool
+    attempts: int
+    error_code: int | None
+    latency_ms: int
+
+
 class AllModelsUnavailableError(RuntimeError):
     def __init__(
         self,
@@ -58,7 +81,9 @@ class ModelRouter:
         circuit_breaker: CircuitBreaker,
         total_timeout_seconds: float = 55.0,
         task_time_budgets: dict[LLMTask, float] | None = None,
+        on_call: Callable[[ModelCallSummary], None] | None = None,
     ) -> None:
+        """``on_call`` hears how each request went (it must not block)."""
         if total_timeout_seconds <= 0:
             raise ValueError("total_timeout_seconds must be positive.")
         if any(budget <= 0 for budget in (task_time_budgets or {}).values()):
@@ -71,6 +96,7 @@ class ModelRouter:
         self.circuit_breaker = circuit_breaker
         self.total_timeout_seconds = total_timeout_seconds
         self.task_time_budgets = dict(task_time_budgets or {})
+        self.on_call = on_call
 
         concurrency: dict[tuple[str, str], int] = {}
         for task_routes in self.routes.values():
@@ -184,6 +210,88 @@ class ModelRouter:
             )
 
         attempts: list[RoutingAttempt] = []
+        started_at = time.monotonic()
+        outcome = "failed"
+        try:
+            result = await self._try_routes(
+                task=task,
+                task_routes=task_routes,
+                call=call,
+                bypass_circuit=bypass_circuit,
+                attempts=attempts,
+            )
+            outcome = "ok"
+            return result
+        except NonRetryableLLMError:
+            outcome = "rejected"
+            raise
+        except InvalidModelOutputError:
+            outcome = "invalid_output"
+            raise
+        except asyncio.CancelledError:
+            outcome = "cancelled"
+            raise
+        finally:
+            self._report(
+                task=task,
+                outcome=outcome,
+                primary_route=task_routes[0],
+                attempts=attempts,
+                latency_ms=int((time.monotonic() - started_at) * 1000),
+            )
+
+    def _report(
+        self,
+        *,
+        task: LLMTask,
+        outcome: str,
+        primary_route: ModelRoute,
+        attempts: list[RoutingAttempt],
+        latency_ms: int,
+    ) -> None:
+        if self.on_call is None:
+            return
+        served = attempts[-1] if attempts and outcome == "ok" else None
+        last = attempts[-1] if attempts else None
+        summary = ModelCallSummary(
+            task=task.value,
+            outcome=outcome,
+            provider=last.provider if last else None,
+            model=last.model if last else None,
+            first_route=bool(
+                served
+                and served.provider == primary_route.provider
+                and served.model == primary_route.model
+            ),
+            key_switch=bool(
+                served
+                and served.model == primary_route.model
+                and served.provider != primary_route.provider
+            ),
+            model_switch=bool(served and served.model != primary_route.model),
+            attempts=len(attempts),
+            error_code=next(
+                (attempt.error_code for attempt in attempts if not attempt.succeeded),
+                None,
+            ),
+            latency_ms=latency_ms,
+        )
+        try:
+            self.on_call(summary)
+        except Exception:
+            # Counting must never break a reply.
+            logger.exception("Could not record a model call.")
+
+    async def _try_routes(
+        self,
+        *,
+        task: LLMTask,
+        task_routes: list[ModelRoute],
+        call: RouteCall[R],
+        bypass_circuit: bool,
+        attempts: list[RoutingAttempt],
+    ) -> RoutedResult[R]:
+        """The routes in order; every attempt is added to ``attempts``."""
         time_limit = min(
             self.total_timeout_seconds,
             self.task_time_budgets.get(task, self.total_timeout_seconds),

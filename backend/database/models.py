@@ -210,6 +210,10 @@ class LoginFlow(Base, TimestampMixin):
         DateTime(timezone=True),
         nullable=True,
     )
+    # Where the sign-in was started: "welcome" (before setup), "account", or
+    # "hint" (the Account page, reached from the note after a first save).
+    # NULL for flows started before this was recorded.
+    source: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     __table_args__ = (
         CheckConstraint(
@@ -1439,4 +1443,84 @@ class AppFeedbackImage(Base):
             "content_type IN ('image/png', 'image/jpeg')",
             name="valid_app_feedback_image_type",
         ),
+    )
+
+
+class SignInEvent(Base):
+    """One step of a sign-in choice, for counting how people start
+    (python -m backend.auth.report): the Welcome screen shown, "Start without
+    signing in" chosen, a sign-in started or finished.
+
+    Holds no user id, email or name, so it outlives guest cleanup and the
+    login flow itself (deleted a day after it expires) and says nothing about
+    who. ``flow_id`` ties a finished sign-in to its start.
+    """
+
+    __tablename__ = "sign_in_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    # SIGN_IN_EVENTS in backend/auth/events.py.
+    event: Mapped[str] = mapped_column(String(30), nullable=False)
+    # "welcome" (before setup), "account" (the Account page) or "hint" (Account,
+    # reached from the note after a guest's first save; components/AccountHint).
+    source: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    flow_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    # For a finished sign-in: whether the account existed already.
+    returning_account: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "event IN ('welcome_shown', 'welcome_guest', 'sign_in_started', 'sign_in_completed')",
+            name="valid_sign_in_event",
+        ),
+        CheckConstraint(
+            "source IS NULL OR source IN ('welcome', 'account', 'hint')",
+            name="valid_sign_in_event_source",
+        ),
+        Index("ix_sign_in_events_created", "created_at"),
+    )
+
+
+class ModelCall(Base):
+    """How one model request went (backend/llm/router.py ModelCallSummary),
+    for python -m backend.llm.report: which model and API key answered,
+    after how many tries, and how long it took.
+
+    No prompt, reply or user: only the task ("chat_response", ...), the
+    outcome and timings. Kept for MODEL_CALL_RETENTION_DAYS (auth/cleanup.py).
+    """
+
+    __tablename__ = "model_calls"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    task: Mapped[str] = mapped_column(String(40), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(20), nullable=False)
+    # The provider ("gemini", "gemini_2": one per API key) and model that
+    # answered, or the last one tried; NULL when none was tried.
+    provider: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    first_route: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    key_switch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    model_switch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # The first failed try's HTTP status (429, 503, 504 for a timeout).
+    error_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "outcome IN ('ok', 'failed', 'rejected', 'invalid_output', 'cancelled')",
+            name="valid_model_call_outcome",
+        ),
+        Index("ix_model_calls_created", "created_at"),
     )

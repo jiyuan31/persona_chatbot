@@ -218,8 +218,8 @@ a.btn-primary {
   color: var(--accent);
 }
 /* "Guest" on the Account tile: in its corner, so the tile keeps the size of
-   the others. */
-.sidebar-footer .menu-link:has(.menu-badge) {
+   the others. (Every tile is the badge's frame: :has() is missing on some phones.) */
+.sidebar-footer .menu-link {
   position: relative;
 }
 .menu-badge {
@@ -766,13 +766,209 @@ dialog .actions {
 .setup .notice {
   margin: 0;
 }
-.setup-progress {
-  margin: 0 0 4px;
+/* The step's title on the Welcome screen's warm background, under the steps. */
+.setup-header {
+  margin-bottom: 28px;
+  padding: 20px 24px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--warm-bg);
+}
+.setup-header h1 {
+  margin: 0 0 8px;
+}
+.setup-header p {
+  margin: 0;
+}
+/* Two named steps, each looking different at a glance: a finished one is a
+   green tick in an open circle, the current one a filled number on a
+   highlighted pill, a later one an open grey number. */
+.setup-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
   color: var(--text-muted);
+}
+.setup-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* The line joining the steps. */
+.setup-steps li + li::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: var(--border);
+}
+.setup-step-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px 4px 4px;
+  border-radius: 999px;
+}
+.setup-step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.8em;
+  height: 1.8em;
+  flex: none;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
   font-weight: 600;
+}
+.setup-steps .done .setup-step-number {
+  border-color: var(--switch-on);
+  color: var(--switch-on);
+  font-weight: 700;
+}
+.setup-steps .current .setup-step-pill {
+  background: var(--selected-bg);
+  color: var(--text);
+  font-weight: 700;
+}
+.setup-steps .current .setup-step-number {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+/* A step's questions in groups ("Who they are", "How they reply"). */
+.setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 22px 24px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.setup-card h2 {
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: var(--border-width) solid var(--border);
+}
+@media (max-width: 560px) {
+  .setup-header,
+  .setup-card {
+    padding: 18px 16px;
+  }
 }
 .setup h1:focus {
   outline: none;
+}
+/* ---------- Welcome (before setup) ---------- */
+/* Warm, like the game artwork: who they will talk to, and what it does. */
+.welcome-hero {
+  margin-bottom: 28px;
+  padding: 28px 24px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--warm-bg);
+  text-align: center;
+}
+.welcome-pictures {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+/* Overlapping circles, each ringed so it stands apart from the next. */
+.welcome-pictures img {
+  width: 88px;
+  height: 88px;
+  border: 3px solid var(--warm-bg);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface);
+}
+.welcome-pictures img + img {
+  margin-left: -18px;
+}
+.welcome-hero h1 {
+  margin: 0 0 4px;
+}
+.welcome-lead {
+  margin: 0 0 20px;
+  font-size: var(--font-sidebar-title);
+  color: var(--text-muted);
+}
+.welcome-features {
+  display: inline-grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.welcome-features li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.welcome-features .btn-icon {
+  color: var(--accent);
+}
+.welcome-question {
+  margin: 0 0 12px;
+  font-size: var(--font-sidebar-title);
+}
+/* The two ways in: the same size and look, side by side; stacked on a phone. */
+.welcome-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.welcome-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.welcome-choice:hover:not(:disabled) {
+  background: var(--selected-bg);
+}
+.welcome-choice:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.welcome-choice-title {
+  display: flex;
+  /* A title that wraps keeps its icon and arrow by the first line. */
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: var(--font-sidebar-title);
+}
+.welcome-choice-title .btn-icon {
+  margin-top: 0.1em;
+}
+.welcome-choice-arrow {
+  margin-left: auto;
+}
+.welcome-choice-text {
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+@media (max-width: 560px) {
+  .welcome-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .welcome-hero {
+    padding: 22px 16px;
+  }
 }
 .setup-actions {
   display: flex;
@@ -855,11 +1051,58 @@ select.text-input {
   color: var(--text-muted);
   font-size: var(--font-small);
 }
+/* Round photos, as on the Welcome screen: the chosen one is ringed and
+   ticked. The radio is still there for the keyboard and screen readers. */
 .avatar-choice {
+  position: relative;
   grid-template-columns: auto;
   justify-items: center;
   text-align: center;
-  row-gap: 6px;
+  row-gap: 8px;
+  cursor: pointer;
+}
+.avatar-choice input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+/* No :has() here: browsers without it would show no choice at all. The
+   chosen card gets .is-checked (app/setup), and the focus ring is drawn
+   round the photo that follows the radio. */
+.avatar-choice.is-checked {
+  border-color: var(--accent);
+  background: var(--selected-bg);
+}
+.avatar-choice input:focus-visible + .avatar-frame {
+  outline: 3px solid var(--focus);
+  outline-offset: 6px;
+}
+.avatar-frame {
+  position: relative;
+  display: block;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px transparent;
+}
+.avatar-choice.is-checked .avatar-frame {
+  box-shadow: 0 0 0 4px var(--accent);
+}
+.avatar-check {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  display: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.avatar-choice.is-checked .avatar-check {
+  display: grid;
 }
 .avatar-choice .choice-description {
   grid-column: auto;
@@ -870,6 +1113,35 @@ select.text-input {
   height: 120px;
   border-radius: 50%;
   object-fit: cover;
+}
+/* A phone fits the three pictures on one row, so they can be compared
+   (one per row made each card a screen tall). */
+@media (max-width: 560px) {
+  .avatar-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .avatar-choice {
+    padding: 10px 4px;
+  }
+  .avatar-frame {
+    width: 100%;
+    max-width: 120px;
+  }
+  .avatar-choice img,
+  .avatar-none {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .avatar-check {
+    width: 26px;
+    height: 26px;
+    bottom: 0;
+  }
+  .avatar-choice .choice-label {
+    overflow-wrap: anywhere;
+  }
 }
 .avatar-none {
   display: grid;

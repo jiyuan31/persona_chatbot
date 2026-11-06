@@ -10,7 +10,11 @@ def after_reply_work_runs_inline(request, monkeypatch):
     The API tests share one in-memory SQLite connection, so a background
     task writing while the next request runs would collide on it. Tests
     marked ``background_work`` keep the real background scheduling.
+
+    Model calls are not recorded (backend/llm/usage.py): that would write
+    to the app's own database from a background task.
     """
+    monkeypatch.setenv("MODEL_CALL_LOG", "off")
     if request.node.get_closest_marker("background_work"):
         yield
         return

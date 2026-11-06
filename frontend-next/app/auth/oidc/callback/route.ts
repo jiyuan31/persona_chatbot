@@ -4,8 +4,8 @@ import { backendFetch } from "@/lib/server/backend";
 /**
  * The provider sends the browser back here (OIDC_REDIRECT_URI), on the app's
  * own address, so it works wherever the app is opened. The backend finishes
- * the sign-in; the browser goes back to the Account page in the same tab,
- * which completes it with the flow it kept in sessionStorage.
+ * the sign-in; app/signin then returns the same tab to the page it started
+ * from, which completes it with the flow it kept in sessionStorage.
  */
 export async function GET(req: NextRequest) {
   let ok = false;
@@ -16,6 +16,6 @@ export async function GET(req: NextRequest) {
     console.error("Sign-in callback could not reach the backend", err);
   }
   // Relative, so a tunnel or proxy in front of the app keeps its own address.
-  const location = ok ? "/chat/account" : "/chat/account?signin=failed";
+  const location = ok ? "/signin" : "/signin?signin=failed";
   return new NextResponse(null, { status: 303, headers: { location } });
 }

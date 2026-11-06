@@ -105,6 +105,22 @@ class AuthRepository:
         await session.flush()
         return auth_session, raw_token
 
+    async def account_exists(
+        self,
+        *,
+        session: AsyncSession,
+        issuer: str,
+        subject: str,
+    ) -> bool:
+        """Whether this provider identity already has an account (a returning user)."""
+        result = await session.execute(
+            select(ExternalIdentity.id).where(
+                ExternalIdentity.issuer == issuer,
+                ExternalIdentity.subject == subject,
+            )
+        )
+        return result.first() is not None
+
     async def find_or_create_account_user(
         self,
         *,

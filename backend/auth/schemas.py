@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -17,6 +19,16 @@ class SessionResponse(BaseModel):
 class CurrentSessionResponse(BaseModel):
     user: SessionUserResponse
     session_id: str
+
+
+class LoginStartRequest(BaseModel):
+    # Where the sign-in was started, for counting (backend/auth/report.py).
+    source: Literal["welcome", "account", "hint"] = "account"
+
+
+class WelcomeEventRequest(BaseModel):
+    # "shown": the Welcome screen was seen; "guest": "Start without signing in".
+    event: Literal["shown", "guest"]
 
 
 class LoginStartResponse(BaseModel):

@@ -6,8 +6,12 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { checkPersonaValues, PersonaFields, personaValuesToSave } from "@/components/PersonaFields";
 import { focusCountryQuestion, PlaceConfirm, placeMismatchMessage } from "@/components/PlaceConfirm";
 import { ProfileFields } from "@/components/ProfileFields";
+import { MenuIcon } from "@/components/MenuIcons";
+import { useSignInFlow } from "@/hooks/useSignInFlow";
 import { api, ApiError } from "@/lib/api";
 import { mediaUrl } from "@/lib/media";
+import { pageQueries } from "@/lib/pageQueries";
+import { SIGN_IN_NOT_STARTED, startSignIn } from "@/lib/signIn";
 import { checkProfileValues, initialProfileValues, profileValuesToSave } from "@/lib/profile";
 import { keys } from "@/lib/queryKeys";
 import type {
@@ -17,13 +21,19 @@ import type {
   PersonaSchema,
   ProfileFieldValue,
   ProfileSchema,
+  SessionUser,
   UserProfile,
 } from "@/lib/types";
 
 const NO_PICTURE = "none";
+// The chosen picture is marked by a class, not by CSS :has(): its radio is
+// hidden, and phone browsers without :has() showed no choice at all.
+const avatarChoiceClass = (checked: boolean) => `choice avatar-choice${checked ? " is-checked" : ""}`;
 const STYLE_KEY = "speaking_style";
+const NAME_KEY = "display_name";
 
 type SetupData = {
+  user?: SessionUser;
   status: OnboardingStatus;
   schema: PersonaSchema;
   catalog: AvatarCatalog;
@@ -44,7 +54,7 @@ export default function SetupPage() {
   const setup = useQuery({
     queryKey: ["setup"],
     queryFn: async (): Promise<SetupData> => {
-      await api.session(); // /setup can be the first page a visitor opens
+      const { user } = await api.session(); // /setup can be the first page a visitor opens
       const [status, schema, catalog, profileSchema, profile] = await Promise.all([
         api.onboarding(),
         api.personaSchema(),
@@ -52,17 +62,30 @@ export default function SetupPage() {
         api.profileSchema(),
         api.profile(),
       ]);
-      return { status, schema, catalog, profileSchema, profile };
+      return { user, status, schema, catalog, profileSchema, profile };
     },
     staleTime: Infinity,
     retry: 1,
   });
+  const config = useQuery(pageQueries.authConfig);
+
+  // The welcome: sign in, or start as a guest. Asked once; null until read.
+  const [welcomeAnswered, setWelcomeAnswered] = useState<boolean | null>(null);
+  useEffect(() => setWelcomeAnswered(readWelcomeAnswered()), []);
+  const [signInNotice, setSignInNotice] = useState<{ text: string; error: boolean } | null>(null);
+  // A returning user's account has finished setup: the effect below then
+  // goes to /chat. A new account carries on here.
+  const { flow, cancel } = useSignInFlow(({ text, error, completed }) =>
+    setSignInNotice({ text: completed ? "You are signed in. Now set up your assistant." : text, error }),
+  );
 
   useEffect(() => {
     if (setup.data?.status.completed) router.replace("/chat");
   }, [setup.data, router]);
 
-  if (setup.isPending) return <p className="page">Getting things ready…</p>;
+  if (setup.isPending || config.isPending || welcomeAnswered === null) {
+    return <p className="page">Getting things ready…</p>;
+  }
   if (setup.isError) {
     return (
       <main className="page" id="main">
@@ -77,10 +100,30 @@ export default function SetupPage() {
   }
   if (setup.data.status.completed) return null;
 
+  const guest = setup.data.user?.account_type === "guest";
+  if (guest && flow) return <SignInPending url={flow.url} onCancel={cancel} />;
+  if (guest && config.data?.account_login_enabled && !welcomeAnswered) {
+    return (
+      <Welcome
+        pictures={setup.data.catalog.avatars.filter((a) => a.enabled && a.thumbnail_url).slice(0, 3)}
+        provider={config.data.account_login_provider}
+        notice={signInNotice}
+        onGuest={() => {
+          // Only counted; setup goes on whether or not it reaches the server.
+          api.welcomeEvent("guest").catch(() => {});
+          writeWelcomeAnswered();
+          setSignInNotice(null);
+          setWelcomeAnswered(true);
+        }}
+      />
+    );
+  }
+
   return (
     // useSearchParams (the step) needs a Suspense boundary.
     <Suspense>
       <SetupForm
+        notice={signInNotice}
         data={setup.data}
         onDone={(status) => {
           // The /chat gate caches onboarding; update it or it sends us straight back here.
@@ -96,9 +139,177 @@ export default function SetupPage() {
 // answers stay in this component across both, and everything is saved at the
 // end, so a setup left halfway is never marked complete.
 type Step = "assistant" | "you";
+const STEPS: Step[] = ["assistant", "you"];
 const STEP_TITLES: Record<Step, string> = { assistant: "Your assistant", you: "About you" };
 
-function SetupForm({ data, onDone }: { data: SetupData; onDone: (s: OnboardingStatus) => void }) {
+// Set once a visitor chose "Start without signing in", so the welcome is not
+// asked again (a reload, or setup left halfway).
+const WELCOME_KEY = "pb.welcomeAnswered";
+
+function readWelcomeAnswered() {
+  try {
+    return localStorage.getItem(WELCOME_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeWelcomeAnswered() {
+  try {
+    localStorage.setItem(WELCOME_KEY, "1");
+  } catch {
+    /* asked again next time; nothing is lost */
+  }
+}
+
+// Set once the Welcome screen was counted as shown (backend/auth/report.py).
+const WELCOME_COUNTED_KEY = "pb.welcomeCounted";
+
+/** True the first time only. Without storage: false, so it is not counted twice. */
+function claimOnce(key: string) {
+  try {
+    if (localStorage.getItem(key)) return false;
+    localStorage.setItem(key, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The first screen: sign in (a returning user gets their data back, on any
+ * device) or start as a guest. Both choices look the same, so neither seems
+ * to be the only way in; the guest one is not called "Skip".
+ */
+function Welcome({
+  pictures,
+  provider,
+  notice,
+  onGuest,
+}: {
+  /** A few of the assistant's pictures, to show who they will talk to. */
+  pictures: AvatarCatalog["avatars"];
+  provider?: string | null;
+  notice: { text: string; error: boolean } | null;
+  onGuest: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => heading.current?.focus(), []);
+  // Counted once per browser, so a reload or a failed sign-in is not a new visitor.
+  useEffect(() => {
+    if (claimOnce(WELCOME_COUNTED_KEY)) api.welcomeEvent("shown").catch(() => {});
+  }, []);
+
+  const signIn = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await startSignIn("/setup", "welcome");
+    } catch {
+      setError(SIGN_IN_NOT_STARTED);
+      setBusy(false);
+    }
+  };
+
+  const shown = error ? { text: error, error: true } : notice;
+  return (
+    <main id="main" className="page setup welcome">
+      <section className="welcome-hero">
+        {pictures.length > 0 && (
+          <div className="welcome-pictures" aria-hidden="true">
+            {pictures.map((a) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={a.id} src={mediaUrl(a.thumbnail_url) ?? undefined} alt="" width={88} height={88} />
+            ))}
+          </div>
+        )}
+        <h1 ref={heading} tabIndex={-1}>
+          Welcome
+        </h1>
+        <p className="welcome-lead">Someone to talk to, any time.</p>
+        <ul className="welcome-features">
+          <li>
+            <MenuIcon name="memories" />
+            Remembers what matters to you
+          </li>
+          <li>
+            <MenuIcon name="reminders" />
+            Reminds you of medicines and plans
+          </li>
+          <li>
+            <MenuIcon name="games" />
+            Games and groups to stay connected
+          </li>
+        </ul>
+      </section>
+
+      {shown && (
+        <p className={shown.error ? "notice error" : "notice"} role={shown.error ? "alert" : "status"}>
+          {shown.text}
+        </p>
+      )}
+
+      <h2 className="welcome-question">How would you like to start?</h2>
+      <div className="welcome-choices">
+        <button className="welcome-choice" disabled={busy} onClick={signIn}>
+          <span className="welcome-choice-title">
+            <MenuIcon name="account" />
+            {busy ? "Starting…" : provider ? `Sign in with ${provider}` : "Sign in"}
+            <span className="welcome-choice-arrow" aria-hidden="true">
+              →
+            </span>
+          </span>
+          <span className="welcome-choice-text">
+            Keep your conversations, memories and reminders on all your devices. Used the app before? This brings
+            them back.
+          </span>
+        </button>
+        <button className="welcome-choice" disabled={busy} onClick={onGuest}>
+          <span className="welcome-choice-title">
+            <MenuIcon name="profile" />
+            Start without signing in
+            <span className="welcome-choice-arrow" aria-hidden="true">
+              →
+            </span>
+          </span>
+          <span className="welcome-choice-text">
+            Start chatting right away. Everything stays in this browser only. You can sign in later from Account.
+          </span>
+        </button>
+      </div>
+    </main>
+  );
+}
+
+/** Back from the provider while the sign-in finishes, or back before the end. */
+function SignInPending({ url, onCancel }: { url: string; onCancel: () => void }) {
+  return (
+    <main id="main" className="page setup welcome">
+      <h1>Welcome</h1>
+      <div role="status">
+        <p>Finishing sign-in… This page updates by itself.</p>
+        <p>
+          Left the sign-in page before the end? <a href={url}>Continue signing in</a>
+        </p>
+      </div>
+      <button className="btn" onClick={onCancel}>
+        Cancel sign-in
+      </button>
+    </main>
+  );
+}
+
+function SetupForm({
+  data,
+  notice,
+  onDone,
+}: {
+  data: SetupData;
+  notice: { text: string; error: boolean } | null;
+  onDone: (s: OnboardingStatus) => void;
+}) {
   const { status, schema, catalog, profileSchema } = data;
   const qc = useQueryClient();
   const router = useRouter();
@@ -141,6 +352,9 @@ function SetupForm({ data, onDone }: { data: SetupData; onDone: (s: OnboardingSt
   // a catalog with none for this style, are always shown.
   const styleField = schema.fields.find((f) => f.key === STYLE_KEY);
   const otherFields = schema.fields.filter((f) => f.key !== STYLE_KEY);
+  // "Who they are" ends with the name; every other answer is about replies.
+  const nameField = otherFields.find((f) => f.key === NAME_KEY);
+  const replyFields = otherFields.filter((f) => f.key !== NAME_KEY);
   const pictureStyle = (a: (typeof avatars)[number]) => a.persona_defaults?.[STYLE_KEY];
   const forStyle = avatars.filter((a) => pictureStyle(a) === undefined || pictureStyle(a) === values[STYLE_KEY]);
   const shownAvatars = styleField && forStyle.length ? forStyle : avatars;
@@ -248,78 +462,131 @@ function SetupForm({ data, onDone }: { data: SetupData; onDone: (s: OnboardingSt
 
   return (
     <main id="main" className="page setup">
-      <p className="setup-progress">
-        Step {step === "assistant" ? 1 : 2} of 2
-      </p>
-      <h1 ref={heading} tabIndex={-1}>
-        {STEP_TITLES[step]}
-      </h1>
-      <p>{step === "assistant" ? schema.introduction : profileSchema.introduction}</p>
+      {notice && (
+        <p className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>
+          {notice.text}
+        </p>
+      )}
+      <header className="setup-header">
+        <ol className="setup-steps" aria-label="Setup steps">
+          {STEPS.map((s, index) => {
+            const current = s === step;
+            const done = STEPS.indexOf(step) > index;
+            return (
+              <li
+                key={s}
+                className={current ? "current" : done ? "done" : undefined}
+                aria-current={current ? "step" : undefined}
+              >
+                <span className="setup-step-pill">
+                  <span className="setup-step-number" aria-hidden="true">
+                    {done ? "✓" : index + 1}
+                  </span>
+                  <span>
+                    <span className="sr-only">
+                      Step {index + 1} of {STEPS.length}
+                      {done ? ", done" : ""}:{" "}
+                    </span>
+                    {STEP_TITLES[s]}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <h1 ref={heading} tabIndex={-1}>
+          {STEP_TITLES[step]}
+        </h1>
+        <p>{step === "assistant" ? schema.introduction : profileSchema.introduction}</p>
+      </header>
 
       <form onSubmit={submit} noValidate>
         {step === "assistant" && (
           <>
-            {/* 1. How the assistant talks (the persona). */}
-            {styleField && (
-              <PersonaFields fields={[styleField]} values={values} errors={errors} onChange={setValue} />
-            )}
+            <section className="setup-card" aria-labelledby="setup-who">
+              <h2 id="setup-who">Who they are</h2>
+              {/* 1. How the assistant talks (the persona). */}
+              {styleField && (
+                <PersonaFields fields={[styleField]} values={values} errors={errors} onChange={setValue} />
+              )}
 
-            {/* 2. A picture for that persona: two to choose from, or none. */}
-            <fieldset className="setup-step" aria-describedby={errors.avatar ? "avatar-error" : undefined}>
-              <legend>{catalog.title}</legend>
-              <p className="hint">{catalog.instruction}</p>
-              <div className="avatar-grid">
-                {shownAvatars.map((a) => {
-                  const src = mediaUrl(a.thumbnail_url);
-                  return (
-                    <label key={a.id} className="choice avatar-choice">
+              {/* 2. A picture for that persona: two to choose from, or none. */}
+              <fieldset className="setup-step" aria-describedby={errors.avatar ? "avatar-error" : undefined}>
+                <legend>{catalog.title}</legend>
+                <p className="hint">{catalog.instruction}</p>
+                <div className="avatar-grid">
+                  {shownAvatars.map((a) => {
+                    const src = mediaUrl(a.thumbnail_url);
+                    return (
+                      <label key={a.id} className={avatarChoiceClass(avatarId === a.id)}>
+                        <input
+                          type="radio"
+                          name="avatar"
+                          value={a.id}
+                          checked={avatarId === a.id}
+                          onChange={() => chooseAvatar(a.id)}
+                        />
+                        <span className="avatar-frame">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {src && <img src={src} alt={a.alt_text} width={120} height={120} />}
+                          <span className="avatar-check" aria-hidden="true">
+                            ✓
+                          </span>
+                        </span>
+                        <span className="choice-label">{a.label}</span>
+                      </label>
+                    );
+                  })}
+                  {catalog.allow_no_avatar && (
+                    <label className={avatarChoiceClass(avatarId === NO_PICTURE)}>
                       <input
                         type="radio"
                         name="avatar"
-                        value={a.id}
-                        checked={avatarId === a.id}
-                        onChange={() => chooseAvatar(a.id)}
+                        value={NO_PICTURE}
+                        checked={avatarId === NO_PICTURE}
+                        onChange={() => chooseAvatar(NO_PICTURE)}
                       />
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {src && <img src={src} alt={a.alt_text} width={120} height={120} />}
-                      <span className="choice-label">{a.label}</span>
+                      <span className="avatar-frame">
+                        <span className="avatar-none" aria-hidden="true">
+                          —
+                        </span>
+                        <span className="avatar-check" aria-hidden="true">
+                          ✓
+                        </span>
+                      </span>
+                      <span className="choice-label">No picture</span>
                     </label>
-                  );
-                })}
-                {catalog.allow_no_avatar && (
-                  <label className="choice avatar-choice">
-                    <input
-                      type="radio"
-                      name="avatar"
-                      value={NO_PICTURE}
-                      checked={avatarId === NO_PICTURE}
-                      onChange={() => chooseAvatar(NO_PICTURE)}
-                    />
-                    <span className="avatar-none" aria-hidden="true">
-                      —
-                    </span>
-                    <span className="choice-label">No picture</span>
-                  </label>
+                  )}
+                </div>
+                {errors.avatar && (
+                  <p id="avatar-error" className="field-error">
+                    {errors.avatar}
+                  </p>
                 )}
-              </div>
-              {errors.avatar && (
-                <p id="avatar-error" className="field-error">
-                  {errors.avatar}
-                </p>
-              )}
-            </fieldset>
+              </fieldset>
 
-            <PersonaFields fields={otherFields} values={values} errors={errors} onChange={setValue} />
+              {/* 3. Its name. */}
+              {nameField && <PersonaFields fields={[nameField]} values={values} errors={errors} onChange={setValue} />}
+            </section>
+
+            {replyFields.length > 0 && (
+              <section className="setup-card" aria-labelledby="setup-replies">
+                <h2 id="setup-replies">How they reply</h2>
+                <PersonaFields fields={replyFields} values={values} errors={errors} onChange={setValue} />
+              </section>
+            )}
           </>
         )}
 
         {step === "you" && (
-          <ProfileFields
-            fields={profileSchema.fields}
-            values={profileValues}
-            errors={errors}
-            onChange={setProfileValue}
-          />
+          <section className="setup-card" aria-label={STEP_TITLES.you}>
+            <ProfileFields
+              fields={profileSchema.fields}
+              values={profileValues}
+              errors={errors}
+              onChange={setProfileValue}
+            />
+          </section>
         )}
 
         {formError && (

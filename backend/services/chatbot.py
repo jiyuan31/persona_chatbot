@@ -31,6 +31,7 @@ from ..llm.config import (
 from ..llm.models import LLMTask
 from ..llm.provider import GeminiProvider
 from ..llm.router import ModelRouter
+from ..llm.usage import record_model_call
 from ..memory.extractor import MemoryExtractor
 from ..persona.renderer import render_persona_instruction
 from ..schemas import ChatHistoryMessage, ChatResponse
@@ -142,6 +143,8 @@ class ChatbotService:
                 shared_across_tasks=CIRCUIT_SHARED_ACROSS_TASKS,
             ),
             task_time_budgets=TASK_TIME_BUDGETS,
+            # How each request went, for python -m backend.llm.report.
+            on_call=record_model_call,
         )
         self.memory_extractor = MemoryExtractor(
             router=self.router,

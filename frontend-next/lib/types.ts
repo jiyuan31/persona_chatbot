@@ -74,6 +74,11 @@ export interface SessionUser {
   display_name: string | null;
 }
 
+/** Where a sign-in was started, for counting (backend/auth/report.py): the
+    Welcome screen, the Account page, or Account reached from the note after a
+    guest's first save (components/AccountHint). */
+export type SignInSource = "welcome" | "account" | "hint";
+
 /** From the BFF poll route; the account token itself never reaches the browser. */
 export type LoginPollStatus =
   | "pending"

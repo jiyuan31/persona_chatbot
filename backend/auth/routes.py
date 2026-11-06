@@ -22,13 +22,16 @@ from ..auth.oidc import (
 )
 from ..auth.repository import AuthRepository
 from ..auth.rate_limit import enforce_request_rate_limit
+from ..auth.events import record_sign_in_event
 from ..auth.schemas import (
     CurrentSessionResponse,
     LoginCompleteRequest,
+    LoginStartRequest,
     LoginStartResponse,
     LoginStatusResponse,
     SessionResponse,
     SessionUserResponse,
+    WelcomeEventRequest,
 )
 from ..auth.tokens import (
     AuthenticationConfigurationError,
@@ -192,8 +195,24 @@ async def logout(
     return {"logged_out": True}
 
 
+@router.post("/welcome-event")
+async def record_welcome_event(
+    request: WelcomeEventRequest,
+    principal: CurrentPrincipal = Depends(get_current_principal),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, bool]:
+    """The Welcome screen before setup was shown, or "Start without signing
+    in" was chosen (a sign-in started there is counted by /login/start)."""
+    if not principal.is_guest:
+        raise HTTPException(status_code=409, detail="The Welcome screen is only for guests.")
+    async with session.begin():
+        record_sign_in_event(session, event=f"welcome_{request.event}", source="welcome")
+    return {"recorded": True}
+
+
 @router.post("/login/start", response_model=LoginStartResponse)
 async def start_login(
+    request: LoginStartRequest = LoginStartRequest(),
     principal: CurrentPrincipal = Depends(get_current_principal),
     session: AsyncSession = Depends(get_db_session),
 ) -> LoginStartResponse:
@@ -225,8 +244,15 @@ async def start_login(
                 code_verifier_encrypted=encrypt_flow_secret(code_verifier),
                 status="pending",
                 expires_at=datetime.now(UTC) + timedelta(minutes=10),
+                source=request.source,
             )
             session.add(flow)
+            record_sign_in_event(
+                session,
+                event="sign_in_started",
+                source=request.source,
+                flow_id=flow_id,
+            )
             await session.flush()
     except (OIDCConfigurationError, AuthenticationConfigurationError) as exc:
         raise HTTPException(
@@ -322,6 +348,11 @@ async def oidc_callback(
                     status_code=400,
                     detail="Login flow is invalid or already used.",
                 )
+            returning_account = await auth_repository.account_exists(
+                session=session,
+                issuer=settings.issuer,
+                subject=claims["sub"],
+            )
             user = await auth_repository.find_or_create_account_user(
                 session=session,
                 issuer=settings.issuer,
@@ -331,6 +362,13 @@ async def oidc_callback(
             flow.account_user_id = user.id
             flow.status = "completed"
             flow.completed_at = datetime.now(UTC)
+            record_sign_in_event(
+                session,
+                event="sign_in_completed",
+                source=flow.source,
+                flow_id=flow.id,
+                returning_account=returning_account,
+            )
     except HTTPException:
         if flow_reserved:
             await _mark_login_flow_failed(session=session, flow_id=flow_id)

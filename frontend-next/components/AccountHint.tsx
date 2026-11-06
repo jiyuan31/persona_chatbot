@@ -38,7 +38,8 @@ export function AccountHint({ when }: { when: boolean }) {
         {days ? `, and deleted after ${days} days without use` : ""}. Sign in to keep it on all your devices.
       </p>
       <div className="actions">
-        <Link className="btn btn-primary" href="/chat/account">
+        {/* "from=hint": a sign-in started there is counted as coming from this note. */}
+        <Link className="btn btn-primary" href="/chat/account?from=hint">
           Sign in to keep it
         </Link>
         <button className="btn" onClick={() => setShown(false)}>
