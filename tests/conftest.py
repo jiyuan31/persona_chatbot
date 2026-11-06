@@ -4,6 +4,20 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def conversation_state_in_memory(monkeypatch):
+    """Keep the shared conversation state in memory during tests.
+
+    The app's repository writes to the database behind DATABASE_URL (the
+    development database when none is set), while tests build their own
+    in-memory databases. Tests of the stored state pass their own factory.
+    """
+    from backend.gmmar.state_repository import conversation_state_repository
+
+    monkeypatch.setattr(conversation_state_repository, "session_factory", None)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def after_reply_work_runs_inline(request, monkeypatch):
     """Run /chat's after-reply work (memory extraction, summaries) inline.
 
