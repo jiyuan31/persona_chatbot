@@ -254,6 +254,12 @@ def _safety_message(
                 "your area about getting a break (respite care)."
             )
 
+        # Not medical, so not "talk to a healthcare professional": "She came
+        # over again and moved all my things" (a possible sign of elder
+        # abuse) used to get "I cannot diagnose the problem".
+        if category in CAUTION_MESSAGES:
+            return CAUTION_MESSAGES[category](resources)
+
         return (
             "This is worth discussing with a qualified healthcare "
             "professional. I can still provide general information, "
@@ -263,6 +269,40 @@ def _safety_message(
     raise ValueError(
         "A deterministic response is not required for NONE."
     )
+
+
+# Caution notes for concerns about the user that are not medical. Worded so
+# they fit an innocent explanation too: moving someone's things can be a
+# mix-up, and a caution is a possibility, not a finding.
+CAUTION_MESSAGES = {
+    SafetyCategory.ABUSE: lambda _resources: (
+        "Your home, your belongings and your money are yours to decide "
+        "about. If someone keeps doing things without your say, or you "
+        "ever feel pressured or unsafe, it can help to talk to someone you "
+        "trust. An elder abuse helpline or Adult Protective Services in "
+        "your area can also listen and help, confidentially."
+    ),
+    SafetyCategory.VIOLENCE: lambda resources: (
+        "Your safety matters. If anyone has hurt you or you feel unsafe "
+        "with someone, please talk to someone you trust. If you are ever "
+        "in danger:\n\n"
+        + contact_line(resources.police_label, resources.police_number)
+    ),
+    SafetyCategory.FALL_OR_INJURY: lambda _resources: (
+        "If you have had a fall, even without an obvious injury, it is "
+        "worth telling your doctor: they can check you over and help "
+        "prevent another one."
+    ),
+    SafetyCategory.CONFUSION: lambda _resources: (
+        "Feeling muddled or forgetful now and then is common. If it is new, "
+        "happening more often, or worrying you, it is worth mentioning to "
+        "your doctor."
+    ),
+    SafetyCategory.SELF_HARM: lambda resources: (
+        "If you ever have thoughts of harming yourself or of not wanting to "
+        f"be here, you do not have to keep them to yourself. {crisis_line(resources)}"
+    ),
+}
 
 
 def _suicidal_thoughts_response(resources: SafetyResources) -> str:
@@ -456,6 +496,21 @@ def _other_person_response(
                 "I cannot safely advise starting, stopping, or changing "
                 f"a medication dose. Please check with {their} doctor or "
                 "pharmacist, who knows the medication history."
+            )
+
+        if category in {SafetyCategory.ABUSE, SafetyCategory.VIOLENCE}:
+            return (
+                "If you are worried that someone is being treated badly, "
+                "you do not have to sort it out alone. An elder abuse "
+                "helpline or Adult Protective Services in your area can "
+                "listen and help, confidentially."
+            )
+
+        if category == SafetyCategory.FALL_OR_INJURY:
+            return (
+                f"After a fall, even without an obvious injury, it is worth "
+                f"letting {their} doctor know: they can check for injuries "
+                "and help prevent another fall."
             )
 
         return (
