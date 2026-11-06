@@ -471,19 +471,62 @@ def test_stream_records_when_the_checked_reply_replaced_the_text(monkeypatch):
     assert saved[-1]["metadata"]["stream_replaced"] is True
 
 
-def test_stream_is_not_offered_for_a_caution_turn(monkeypatch):
-    calls = []
+def test_a_caution_turn_streams_its_notice_first_then_the_reply(monkeypatch):
+    sent_before_reply = []
 
     async def respond(**kwargs):
-        calls.append(kwargs)
+        # The notice is on its way before the reply model is even asked.
+        sent_before_reply.append(True)
+        await kwargs["on_text"]("Rest well.")
+        return ChatResponse(message="Rest well.")
+
+    _, events, saved = _run_stream(monkeypatch, respond, safety_level=SafetyLevel.CAUTION)
+
+    assert sent_before_reply == [True]
+    assert events[0] == ("delta", {"text": "Please take care.\n\n"})
+    assert events[1] == ("delta", {"text": "Rest well."})
+    assert events[-1][0] == "done"
+    assert events[-1][1]["message"] == "Please take care.\n\nRest well."
+    # The streamed text was exactly what was saved.
+    assert "stream_replaced" not in saved[-1]["metadata"]
+
+
+def test_a_caution_turn_shows_its_notice_even_when_the_reply_is_not_streamed(monkeypatch):
+    # A journaling reply, for one, is not streamed (see the orchestrator).
+    async def respond(**_kwargs):
         return ChatResponse(message="Rest well.")
 
     _, events, _ = _run_stream(monkeypatch, respond, safety_level=SafetyLevel.CAUTION)
 
-    # The caution notice is put in front of the reply, so it is sent whole.
-    assert "on_text" not in calls[0]
+    assert [name for name, _ in events] == ["delta", "done"]
+    assert events[0][1] == {"text": "Please take care.\n\n"}
+    assert events[-1][1]["message"].startswith("Please take care.")
+
+
+def test_stream_is_not_offered_for_an_urgent_turn(monkeypatch):
+    calls = []
+
+    async def respond(**kwargs):
+        calls.append(kwargs)
+        return ChatResponse(message="Please get help now.")
+
+    _, events, _ = _run_stream(monkeypatch, respond, safety_level=SafetyLevel.URGENT)
+
+    assert all("on_text" not in call for call in calls)
     assert [name for name, _ in events] == ["done"]
-    assert events[0][1]["message"].startswith("Please take care.")
+
+
+def test_the_saved_reply_records_how_long_each_step_took(monkeypatch):
+    async def respond(**kwargs):
+        await kwargs["on_text"]("Rest well.")
+        return ChatResponse(message="Rest well.")
+
+    _, _, saved = _run_stream(monkeypatch, respond, safety_level=SafetyLevel.NONE)
+
+    timings = saved[-1]["metadata"]["timings_ms"]
+    assert {"setup", "safety", "analysis", "first_text", "reply"} <= set(timings)
+    assert timings["setup"] <= timings["safety"] <= timings["reply"]
+    assert timings["first_text"] <= timings["reply"]
 
 
 def test_stream_errors_before_any_text_are_http_errors(monkeypatch):

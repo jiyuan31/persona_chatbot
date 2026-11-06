@@ -58,6 +58,32 @@ def crisis_line_zh(resources: SafetyResources) -> str:
     return "请联系您所在地区的**心理援助热线**。"
 
 
+# The Mandarin ``responses.CAUTION_MESSAGES``.
+CAUTION_MESSAGES_ZH = {
+    SafetyCategory.ABUSE: lambda _resources: (
+        "您的家、您的东西和您的钱，都应该由您自己做主。如果有人总是不经您"
+        "同意就替您做决定，或者您感到有压力、不安全，可以和您信任的人聊一聊。"
+        "当地的长者虐待求助热线或成人保护服务也可以保密地倾听并提供帮助。"
+    ),
+    SafetyCategory.VIOLENCE: lambda resources: (
+        "您的安全很重要。如果有人伤害过您，或者您和某人在一起时感到不安全，"
+        "请和您信任的人聊一聊。如果您遇到危险：\n\n" + _police_line(resources)
+    ),
+    SafetyCategory.FALL_OR_INJURY: lambda _resources: (
+        "如果您摔倒过，即使看起来没有受伤，也值得告诉您的医生：医生可以帮您"
+        "检查，并帮助预防再次摔倒。"
+    ),
+    SafetyCategory.CONFUSION: lambda _resources: (
+        "偶尔感到糊涂或健忘是很常见的。如果这是新出现的、越来越频繁，或者让"
+        "您担心，值得和您的医生说一说。"
+    ),
+    SafetyCategory.SELF_HARM: lambda resources: (
+        "如果您曾有伤害自己或不想活下去的念头，您不必独自承受。"
+        + crisis_line_zh(resources)
+    ),
+}
+
+
 def possible_concern_response_zh(resources: SafetyResources) -> str:
     """See ``possible_concern_response``."""
     label = resources.emergency_medical_label_zh or resources.emergency_medical_label
@@ -147,6 +173,9 @@ def safety_message_zh(
                 "感受，或者向当地的照护者支持服务询问喘息服务"
                 "（让您暂时休息一下的照护安排）。"
             )
+
+        if category in CAUTION_MESSAGES_ZH:
+            return CAUTION_MESSAGES_ZH[category](resources)
 
         return (
             "这件事值得和专业医护人员讨论。我仍然可以提供一般性的信息，"
@@ -308,6 +337,18 @@ def _other_person_response(
             return (
                 "我无法安全地建议开始、停止或更改药物剂量。"
                 f"请向了解用药情况的{their}医生或药剂师咨询。"
+            )
+
+        if category in {SafetyCategory.ABUSE, SafetyCategory.VIOLENCE}:
+            return (
+                "如果您担心有人受到不好的对待，您不必独自处理。当地的长者虐待"
+                "求助热线或成人保护服务可以保密地倾听并提供帮助。"
+            )
+
+        if category == SafetyCategory.FALL_OR_INJURY:
+            return (
+                f"摔倒之后，即使看起来没有受伤，也值得告诉{their}医生：医生"
+                "可以检查是否受伤，并帮助预防再次摔倒。"
             )
 
         return (
