@@ -186,6 +186,58 @@ def test_a_failed_classification_is_retried_past_open_circuits():
     assert classifier.calls[1]["bypass_circuit"] is True
 
 
+class StalledClassifier:
+    def __init__(self):
+        self.calls = 0
+
+    async def classify(self, **_kwargs):
+        self.calls += 1
+        await asyncio.sleep(60)
+
+
+def test_a_stalled_classifier_is_given_up_on_within_the_budget():
+    # Two full attempts used to hold the reply for twice the timeout.
+    classifier = StalledClassifier()
+    service = SafetyService(
+        classifier=classifier,
+        resources=SAFETY_RESOURCES_BY_REGION["default"],
+        classifier_timeout_seconds=30.0,
+        classifier_budget_seconds=0.3,
+    )
+
+    async def run():
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        assessment = await service.assess(
+            user_message="Can I take my tablets with grapefruit juice?",
+            recent_history=[],
+        )
+        return assessment, loop.time() - started
+
+    assessment, elapsed = asyncio.run(run())
+
+    assert elapsed < 2.0
+    # No retry with less than a second left; the outage rules decided.
+    assert classifier.calls == 1
+    assert assessment.level == SafetyLevel.CAUTION
+    assert assessment.category == SafetyCategory.MEDICATION
+
+
+def test_a_fast_failure_still_leaves_time_for_the_retry_within_the_budget():
+    classifier = FailingClassifier(failures=1)
+    service = SafetyService(
+        classifier=classifier,
+        resources=SAFETY_RESOURCES_BY_REGION["default"],
+        classifier_budget_seconds=12.0,
+    )
+    assessment = asyncio.run(
+        service.assess(user_message="Everything feels pointless lately", recent_history=[])
+    )
+
+    assert assessment.level == SafetyLevel.URGENT
+    assert len(classifier.calls) == 2
+
+
 @pytest.mark.parametrize(
     ("message", "category"),
     [

@@ -272,6 +272,7 @@ from .onboarding.schemas import (
 
 # Chat orchestration and model-backed response generation.
 from .services.chatbot import chatbot_service
+from .timing import TurnTimings
 from .llm.router import AllModelsUnavailableError
 # Audio-to-text service; output is routed back through the regular chat handler.
 from .speech.models import SpeechTranscript
@@ -355,6 +356,11 @@ conversation_summarizer = ConversationSummarizer(
 safety_service = SafetyService(
     classifier=SafetyClassifier(router=chatbot_service.router),
     classifier_timeout_seconds=18.0,
+    # Both attempts together: the reply cannot start before the safety
+    # check, and two full attempts could hold it for 36 seconds. 12 seconds
+    # still lets one attempt move past a stalled model (6 seconds each, see
+    # llm/config.py) to the next.
+    classifier_budget_seconds=12.0,
     resources=SAFETY_RESOURCES_BY_REGION.get(
         os.getenv("DEPLOYMENT_REGION", "default"),
         SAFETY_RESOURCES_BY_REGION["default"],
@@ -1710,6 +1716,7 @@ async def _chat_turn(
     on_text: Callable[[str], Awaitable[None]] | None = None,
 ) -> ChatResponse:
     """One chat turn for /chat and /chat/stream; ``on_text`` streams the reply."""
+    timings = TurnTimings()
     persona = await _get_persona(user_id)
 
     avatar = await _get_avatar(user_id)
@@ -1939,6 +1946,8 @@ async def _chat_turn(
                 wants_title=wants_title,
             )
         )
+        timings.mark_when_done(early_analysis, "analysis")
+    timings.mark("setup")
 
     if safety_service is not None:
         safety_history = [
@@ -1975,6 +1984,7 @@ async def _chat_turn(
             _discard_task(requested_memory)
             _discard_task(requested_reminder)
             raise
+        timings.mark("safety")
 
     if safety is None or safety.level != SafetyLevel.NONE:
         activity_state = await gmmar_state_repository.get(
@@ -2014,6 +2024,12 @@ async def _chat_turn(
         _discard_task(early_analysis)
         _discard_task(requested_memory)
         _discard_task(requested_reminder)
+        timings.mark("total")
+        logger.info(
+            "Turn timings: %s safety_level=%s bypass=true",
+            timings.summary(),
+            safety.level.value,
+        )
         return ChatResponse(
             message=response_message,
             gmmar_stage=None,
@@ -2340,6 +2356,7 @@ async def _chat_turn(
                     session=session,
                     plan=knowledge_plan,
                 )
+            timings.mark("knowledge")
         except Exception:
             logger.warning(
                 "Knowledge retrieval failed; continuing without sources.",
@@ -2398,13 +2415,22 @@ async def _chat_turn(
         )
 
     # Stream only when the model's reply is what will be saved, apart from
-    # the checks in gmmar/streaming.py: a caution notice is put in front of
-    # it, and the activity flow below can replace it.
+    # the checks in gmmar/streaming.py: the activity flow below can replace
+    # it. A caution turn is streamed too, with its fixed notice sent first:
+    # it is ready now, and these turns (often a caregiver's) were the ones
+    # the user waited longest on with nothing on screen. The final reply
+    # (notice merged with merge_safety_and_response) replaces the stream.
     streamed: list[str] = []
     stream_text = None
-    if on_text is not None and (safety is None or safety.level == SafetyLevel.NONE):
+    if on_text is not None and (
+        safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION)
+    ):
         activity_may_replace = False
-        if safety is not None and session_type in (SessionType.TALK, SessionType.PLAN):
+        if (
+            safety is not None
+            and safety.level == SafetyLevel.NONE
+            and session_type in (SessionType.TALK, SessionType.PLAN)
+        ):
             stream_state = await gmmar_state_repository.get(
                 user_id=user_id,
                 conversation_id=request.conversation_id,
@@ -2415,8 +2441,13 @@ async def _chat_turn(
             )
         if not activity_may_replace:
             async def stream_text(delta: str) -> None:
+                if not streamed:
+                    timings.mark("first_text")
                 streamed.append(delta)
                 await on_text(delta)
+
+            if caution_notice:
+                await stream_text(f"{caution_notice.strip()}\n\n")
 
     model_unavailable = False
     try:
@@ -2493,6 +2524,7 @@ async def _chat_turn(
         # Normally already awaited by respond(); this only cleans up when
         # respond() failed before using it.
         _discard_task(early_analysis)
+    timings.mark("reply")
 
     activity_handled = False
     if (
@@ -2713,10 +2745,13 @@ async def _chat_turn(
     if group_offer is not None:
         result.group_offer = group_offer.value
 
+    timings.mark("before_save")
     assistant_metadata = {
         "safety_level": (
             safety.level.value if safety is not None else "none"
         ),
+        # Milliseconds from the start of the turn (backend/timing.py).
+        "timings_ms": dict(timings.marks),
         "gmmar_stage": (
             getattr(result.gmmar_stage, "value", result.gmmar_stage)
             if result.gmmar_stage
@@ -2961,6 +2996,13 @@ async def _chat_turn(
                 messages=messages_to_summarize,
             )
         )
+    timings.mark("total")
+    logger.info(
+        "Turn timings: %s safety_level=%s streamed=%s",
+        timings.summary(),
+        safety.level.value if safety is not None else "none",
+        "true" if streamed else "false",
+    )
     return result
 
 

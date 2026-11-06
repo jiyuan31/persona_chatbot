@@ -19,6 +19,9 @@ from .rules import run_safety_rules, third_party_pronoun
 
 logger = logging.getLogger(__name__)
 
+# A retry is not started with less time than this left in the budget: it
+# would almost certainly time out, and only delay the fallback.
+MINIMUM_RETRY_SECONDS = 1.0
 # Topics that make a message worth a careful reply when it cannot be
 # classified (see outage_classification), checked in this order.
 OUTAGE_RISK_TOPICS: tuple[tuple[SafetyCategory, re.Pattern[str]], ...] = (
@@ -108,13 +111,21 @@ class SafetyService:
         classifier: SafetyClassifier,
         resources: SafetyResources,
         classifier_timeout_seconds: float = 8.0,
+        classifier_budget_seconds: float | None = None,
     ) -> None:
-        """Save the classifier, resource catalog, and timeout used by the safety service."""
+        """Save the classifier, resource catalog, and time limits.
+
+        ``classifier_timeout_seconds`` limits one classifier attempt;
+        ``classifier_budget_seconds`` limits both attempts together (None:
+        two full attempts). The reply waits for the safety check, so this
+        budget is the longest a user can wait before the reply starts.
+        """
         self.classifier = classifier
         self.resources = resources
         self.classifier_timeout_seconds = (
             classifier_timeout_seconds
         )
+        self.classifier_budget_seconds = classifier_budget_seconds
 
     async def assess(
         self,
@@ -190,8 +201,28 @@ class SafetyService:
         The retry ignores open circuits: after two failures the router skips
         a model for a while, which for the safety check meant every message
         in that window went unclassified.
+
+        Both attempts share ``classifier_budget_seconds``: a first attempt
+        that fails fast (a 503) leaves time for the retry, and one that
+        times out uses the whole budget, so the turn goes on with
+        ``outage_classification`` instead of waiting twice.
         """
+        loop = asyncio.get_running_loop()
+        deadline = (
+            loop.time() + self.classifier_budget_seconds
+            if self.classifier_budget_seconds is not None
+            else None
+        )
         for attempt, bypass_circuit in enumerate((False, True), start=1):
+            timeout = self.classifier_timeout_seconds
+            if deadline is not None:
+                remaining = deadline - loop.time()
+                if attempt > 1 and remaining < MINIMUM_RETRY_SECONDS:
+                    logger.warning(
+                        "Safety classifier time budget used up; not retrying."
+                    )
+                    break
+                timeout = min(timeout, remaining)
             try:
                 return await asyncio.wait_for(
                     self.classifier.classify(
@@ -206,7 +237,7 @@ class SafetyService:
                         ),
                         **({"bypass_circuit": True} if bypass_circuit else {}),
                     ),
-                    timeout=self.classifier_timeout_seconds,
+                    timeout=timeout,
                 )
             except Exception as exc:
                 logger.warning(

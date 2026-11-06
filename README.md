@@ -29,6 +29,14 @@ backend's own modules are configured, so third-party libraries stay at their
 defaults. When the backend cannot be reached, the Next.js server logs the
 failed request and the app gets a 502.
 
+Each chat turn logs one `Turn timings:` line with the milliseconds from the
+start of the turn to the end of each step (`setup`, `safety`, `analysis`,
+`knowledge`, `first_text` when streamed, `reply`, `total`), and saves the
+same numbers as `timings_ms` in the reply's metadata (`backend/timing.py`).
+The safety classifier has 12 seconds for both of its attempts together
+(`classifier_budget_seconds` in `backend/main.py`); when that runs out the
+reply goes ahead with the rule-based outage result.
+
 ## Authentication
 
 The API no longer accepts `X-User-ID`. Chainlit creates a server-issued guest
