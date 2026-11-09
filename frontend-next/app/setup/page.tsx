@@ -75,8 +75,11 @@ export default function SetupPage() {
   const [signInNotice, setSignInNotice] = useState<{ text: string; error: boolean } | null>(null);
   // A returning user's account has finished setup: the effect below then
   // goes to /chat. A new account carries on here.
-  const { flow, cancel } = useSignInFlow(({ text, error, completed }) =>
-    setSignInNotice({ text: completed ? "You are signed in. Now set up your assistant." : text, error }),
+  const { flow, cancel } = useSignInFlow(
+    ({ text, error, completed }) =>
+      setSignInNotice({ text: completed ? "You are signed in. Now set up your assistant." : text, error }),
+    // Only once this page's data (and so the guest session) has loaded: see the hook.
+    { ready: setup.isSuccess },
   );
 
   useEffect(() => {

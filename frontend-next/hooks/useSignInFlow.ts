@@ -20,8 +20,13 @@ export type SignInResult = { text: string; error: boolean; completed: boolean };
  * Finishes a sign-in started with startSignIn, on the page it returns to:
  * polls the BFF, which merges the guest data and swaps the session cookie.
  * `onResult` hears how it ended.
+ *
+ * `ready`: wait until the page's own data has loaded. A query still loading
+ * when the sign-in completes is not fetched again by the refresh below (it
+ * joins the load already running, started as the guest), so the page showed
+ * the guest's data after signing in (the Welcome screen, app/setup).
  */
-export function useSignInFlow(onResult: (result: SignInResult) => void) {
+export function useSignInFlow(onResult: (result: SignInResult) => void, { ready = true }: { ready?: boolean } = {}) {
   const qc = useQueryClient();
   const [flow, setFlow] = useState<SignInFlow | null>(null);
   const report = useRef(onResult);
@@ -50,7 +55,7 @@ export function useSignInFlow(onResult: (result: SignInResult) => void) {
   }, [finish]);
 
   useEffect(() => {
-    if (!flow) return;
+    if (!flow || !ready) return;
     let stopped = false;
     const tick = async () => {
       if (stopped) return;
@@ -78,7 +83,7 @@ export function useSignInFlow(onResult: (result: SignInResult) => void) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [flow, finish, qc]);
+  }, [flow, ready, finish, qc]);
 
   const cancel = useCallback(() => finish(SIGN_IN_CANCELLED), [finish]);
   return { flow, cancel };
