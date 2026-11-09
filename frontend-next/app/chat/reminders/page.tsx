@@ -19,6 +19,7 @@ import {
 } from "@/lib/reminders";
 import type { Reminder, ReminderInput, ReminderKind, ReminderRepeat } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { ReportProblem } from "@/components/ReportProblem";
 
 const CHECK_IN_TITLE = "Daily check-in";
 
@@ -63,7 +64,7 @@ export default function RemindersPage() {
 
       {notice && (
         <p className="notice error" role="alert">
-          {notice}
+          {notice} <ReportProblem area="reminders" />
         </p>
       )}
 
@@ -71,7 +72,7 @@ export default function RemindersPage() {
         {reminders.isPending && <p className="empty">Loading your reminders…</p>}
         {reminders.isError && (
           <div className="empty" role="alert">
-            <p>We could not load your reminders.</p>
+            <p>We could not load your reminders. <ReportProblem area="reminders" /></p>
             <button className="btn btn-primary" onClick={() => reminders.refetch()}>
               Try again
             </button>

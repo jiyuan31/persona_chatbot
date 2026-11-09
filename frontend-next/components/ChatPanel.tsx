@@ -39,6 +39,7 @@ import { PrivacyBanner, PrivacyChoice } from "./PrivacyMode";
 import { isAdviceReply, PlayGameButton, ReplyControls } from "./ReplyControls";
 import { PurposeChoice } from "./SessionStart";
 import { BackLink } from "./BackLink";
+import { ReportProblem } from "./ReportProblem";
 
 const NEAR_BOTTOM_PX = 120;
 
@@ -575,7 +576,7 @@ export function ChatPanel({
 
       {notice && (
         <p className="notice error" role="alert">
-          {notice}
+          {notice} <ReportProblem area="conversations" />
         </p>
       )}
 
@@ -602,7 +603,7 @@ export function ChatPanel({
       ) : detail.isError ? (
         <div className="messages">
           <div className="empty" role="alert">
-            <p>We could not open this conversation.</p>
+            <p>We could not open this conversation. <ReportProblem area="conversations" /></p>
             <button className="btn btn-primary" onClick={() => detail.refetch()}>
               Try again
             </button>

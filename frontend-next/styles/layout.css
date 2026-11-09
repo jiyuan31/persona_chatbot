@@ -128,11 +128,61 @@ a.btn-primary {
   padding: 16px;
 }
 .sidebar-header h1 {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: var(--font-sidebar-title);
 }
 .sidebar-header .btn {
   width: 100%;
+}
+/* "Conversations" and Text size side by side; at large text, where they do
+   not fit, Text size goes under the title instead of squeezing it. */
+.sidebar-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.sidebar-header .text-size-link {
+  width: auto;
+  padding: 0 14px;
+  font-weight: 700;
+}
+.text-size-link:hover,
+.text-size-link[aria-current="page"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* Under the menu tiles (ConversationSidebar): one line, still a full-size
+   target. */
+.sidebar-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 12px 10px;
+  font-size: var(--font-small);
+  text-align: center;
+}
+.sidebar-feedback .btn-icon {
+  color: var(--accent);
+}
+.sidebar-feedback[aria-current="page"] {
+  font-weight: 700;
+}
+/* "Report a problem" beside an error (components/ReportProblem.tsx): kept
+   on one line so it reads as one link. */
+.report-problem {
+  white-space: nowrap;
+}
+/* "Aa": the sign people know for text size. In em, so it grows with it. */
+.text-size-glyph {
+  color: var(--accent);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.3em;
+  line-height: 1;
 }
 .conversation-search {
   padding: 0 16px 12px;
@@ -217,15 +267,15 @@ a.btn-primary {
 .sidebar-footer .menu-link .btn-icon {
   color: var(--accent);
 }
-/* "Guest" on the Account tile: in its corner, so the tile keeps the size of
-   the others. (Every tile is the badge's frame: :has() is missing on some phones.) */
+/* "Guest" on the Settings tile. With the icon above the label it is a third
+   line under the label: in the corner it covered the icon. It costs no
+   height there, since "Find a group" in the same row takes two lines.
+   Where the icon is beside the label (below), it goes in the corner.
+   (Every tile is the badge's frame: :has() is missing on some phones.) */
 .sidebar-footer .menu-link {
   position: relative;
 }
 .menu-badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--accent);
@@ -236,7 +286,8 @@ a.btn-primary {
 }
 /* Extra-large text: a third of the sidebar is too narrow for "Reminders"
    at 21px, so two columns with the icon beside the label; an odd last
-   tile ("Account") takes the whole row rather than sitting alone. */
+   tile, should the menu grow to one, takes the whole row rather than
+   sitting alone. */
 :root[data-font-size="extra_large"] .sidebar-footer {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -249,6 +300,11 @@ a.btn-primary {
 }
 :root[data-font-size="extra_large"] .sidebar-footer .menu-link:last-child:nth-child(odd) {
   grid-column: 1 / -1;
+}
+:root[data-font-size="extra_large"] .menu-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
 }
 /* Narrow phones (360px) with a wide font: large text needs two columns
    too (icon beside label, as extra-large above), and extra-large labels
@@ -267,6 +323,11 @@ a.btn-primary {
   :root[data-font-size="large"] .sidebar-footer .menu-link:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
+  :root[data-font-size="large"] .menu-badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+  }
   :root[data-font-size="extra_large"] .sidebar-footer .menu-link {
     flex-direction: column;
     justify-content: center;
@@ -274,8 +335,12 @@ a.btn-primary {
     padding: 4px;
     text-align: center;
   }
+  :root[data-font-size="extra_large"] .menu-badge {
+    position: static;
+  }
 }
-.sidebar-footer [aria-current="page"] {
+/* "page" on the tile's own page, "true" on Settings while a page it opens is shown. */
+.sidebar-footer [aria-current] {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
   font-weight: 700;
@@ -2778,4 +2843,82 @@ dialog.summary-dialog .actions {
   margin: 0;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+/* ---------- Settings (app/chat/all-settings, lib/settingsHub.ts) ---------- */
+/* One row per page, like the game list: icon, title, a line on what is
+   there, and the whole row opens it. */
+.settings-hub {
+  gap: 20px;
+}
+.settings-hub section {
+  max-width: 640px;
+}
+.settings-hub-heading {
+  margin: 0 0 8px;
+  font-size: var(--font-sidebar-title);
+}
+.settings-hub-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-hub-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 12px 14px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+.settings-hub-row:hover {
+  border-color: var(--accent);
+}
+.settings-hub-row .btn-icon {
+  flex: none;
+  color: var(--accent);
+}
+.settings-hub-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.settings-hub-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: var(--font-sidebar-title);
+}
+.settings-hub-description {
+  font-size: var(--font-small);
+  line-height: 1.35;
+}
+.settings-hub-badge {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: var(--font-small);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.settings-hub-arrow {
+  flex: none;
+  color: var(--accent);
+  font-size: 1.6em;
+  line-height: 1;
+}
+@media (max-width: 480px) {
+  .settings-hub-row {
+    gap: 10px;
+    padding: 10px 12px;
+  }
 }

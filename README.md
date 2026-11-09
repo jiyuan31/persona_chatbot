@@ -447,7 +447,7 @@ caregiver.
 
 The persona setting `follow_up_frequency` answers “How often should your
 assistant ask follow-up questions?”: `only_when_needed`, `sometimes`
-(default) or `often`. It appears in setup and in *Assistant settings*;
+(default) or `often`. It appears in setup and in *Your assistant* (Settings);
 personas saved before it existed get `sometimes`. No migration is needed.
 
 Each turn, `backend/gmmar/initiative.py` decides whether the reply may ask
@@ -591,7 +591,7 @@ read-only. `--comments` adds the written comments to the JSON.
 
 ## Send feedback (problems and suggestions)
 
-*Send feedback* in the sidebar (`/chat/feedback`) lets users tell the team
+*Send feedback* (sidebar → Settings, `/chat/feedback`) lets users tell the team
 about a problem they ran into or suggest an idea, apart from rating a single
 reply. They choose *Something went wrong* or *An idea or suggestion*,
 optionally the part of the app it is about (Conversations, Memories,
@@ -644,7 +644,7 @@ stored in `user_accessibility_preferences` (`GET` and `PUT
 defined in `backend/accessibility/definition.py`). Without saved settings a
 user gets large text, high contrast, voice messages on, transcripts to
 confirm, and spoken replies off. In the Next.js app they are on *Text and
-voice* (sidebar).
+voice* (sidebar → Settings).
 
 **Spoken replies.** With *Read replies aloud?* on, each new reply is read
 aloud and every reply gets a *Listen* / *Stop* button. Opening a conversation

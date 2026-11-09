@@ -14,6 +14,7 @@ import type { AccessibilitySchema, AccessibilityValues, PersonaFieldValue } from
 import { BackLink } from "@/components/BackLink";
 import { UnsavedChanges } from "@/components/UnsavedChanges";
 import { hasUnsavedChanges } from "@/lib/unsaved";
+import { ReportProblem } from "@/components/ReportProblem";
 
 const SAMPLE = {
   "en-US": "Hello. This is how your replies will sound.",
@@ -33,7 +34,7 @@ export default function TextAndVoicePage() {
   return (
     <>
       <header className="panel-header">
-        <BackLink />
+        <BackLink toSettings />
         <h2 ref={heading} tabIndex={-1}>
           Text and voice
         </h2>
@@ -42,7 +43,7 @@ export default function TextAndVoicePage() {
         {(schema.isPending || saved.isPending) && <p className="empty">Loading your settings…</p>}
         {(schema.isError || saved.isError) && (
           <div className="empty" role="alert">
-            <p>We could not load your settings.</p>
+            <p>We could not load your settings. <ReportProblem area="text_and_voice" /></p>
             <button
               className="btn btn-primary"
               onClick={() => {

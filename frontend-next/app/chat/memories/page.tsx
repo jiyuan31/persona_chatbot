@@ -11,6 +11,7 @@ import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate, MemoryList, MemorySubject } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { ReportProblem } from "@/components/ReportProblem";
 
 /** What a user can add by hand (mirrors ADDABLE_MEMORY_TYPES in the backend). */
 const ADD_TYPES = [
@@ -132,7 +133,7 @@ export default function MemoriesPage() {
 
       {notice && (
         <p className="notice error" role="alert">
-          {notice}
+          {notice} <ReportProblem area="memories" />
         </p>
       )}
 
@@ -140,7 +141,7 @@ export default function MemoriesPage() {
         {memories.isPending && <p className="empty">Loading your memories…</p>}
         {memories.isError && (
           <div className="empty" role="alert">
-            <p>We could not load your memories.</p>
+            <p>We could not load your memories. <ReportProblem area="memories" /></p>
             <button className="btn btn-primary" onClick={() => memories.refetch()}>
               Try again
             </button>

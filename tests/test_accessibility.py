@@ -187,14 +187,21 @@ def test_a_saved_singapore_voice_language_still_loads():
 
 
 def test_a_saved_option_that_was_withdrawn_reads_as_the_default():
-    # Spoken replies were saved "on" before that option was withdrawn; every
-    # GET /users/me/accessibility for that user failed with a 500.
-    saved = {"font_size": "large", "spoken_responses_enabled": True, "language": "zh-CN"}
+    # A value saved before its option was withdrawn (as spoken replies once
+    # were) made every GET /users/me/accessibility for that user fail with a
+    # 500. Here: a speech rate and a contrast value that are not offered.
+    saved = {
+        "font_size": "extra_large",
+        "speech_rate": "very_fast",
+        "high_contrast": "no",
+        "language": "zh-CN",
+    }
     values = validate_accessibility_values(
         saved, reject_unknown_fields=False, invalid_as_default=True
     )
-    assert values["spoken_responses_enabled"] is False
-    assert values["font_size"] == "large" and values["language"] == "zh-CN"
+    assert values["speech_rate"] == "slow"
+    assert values["high_contrast"] is True
+    assert values["font_size"] == "extra_large" and values["language"] == "zh-CN"
     # Saving it again is still refused.
     with pytest.raises(AccessibilityValidationError):
         validate_accessibility_values(saved)

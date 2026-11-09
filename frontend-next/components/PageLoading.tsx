@@ -5,11 +5,20 @@ import { BackLink } from "./BackLink";
  * changes the screen at once instead of leaving the old page up. It matches
  * the page's own header, so nothing jumps when the page arrives.
  */
-export function PageLoading({ title, message = "Loading…" }: { title: string; message?: string }) {
+export function PageLoading({
+  title,
+  message = "Loading…",
+  toSettings = false,
+}: {
+  title: string;
+  message?: string;
+  /** A page opened from Settings: its Back goes there (BackLink). */
+  toSettings?: boolean;
+}) {
   return (
     <>
       <header className="panel-header">
-        <BackLink />
+        <BackLink toSettings={toSettings} />
         <h2>{title}</h2>
       </header>
       <div className="messages" aria-busy="true">

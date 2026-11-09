@@ -52,3 +52,19 @@ export function appFeedbackLabel(kind: AppFeedbackKind): string {
 export function appFeedbackAreaLabel(area: AppFeedbackArea | null): string | null {
   return area ? (APP_FEEDBACK_AREAS.find((a) => a.code === area)?.label ?? null) : null;
 }
+
+/** Send feedback opened at "Something went wrong", with the part of the app
+    already chosen: the "Report a problem" link beside an error
+    (components/ReportProblem.tsx). */
+export function reportProblemHref(area: AppFeedbackArea): string {
+  return `/chat/feedback?kind=problem&area=${area}`;
+}
+
+/** What a link to Send feedback chose (reportProblemHref). Anything the
+    form does not offer is left out, so the form keeps its own default. */
+export function feedbackChoicesFrom(search: string): { kind?: AppFeedbackKind; area?: AppFeedbackArea } {
+  const params = new URLSearchParams(search);
+  const kind = APP_FEEDBACK_KINDS.find((k) => k.code === params.get("kind"))?.code;
+  const area = APP_FEEDBACK_AREAS.find((a) => a.code === params.get("area"))?.code;
+  return { ...(kind && { kind }), ...(area && { area }) };
+}

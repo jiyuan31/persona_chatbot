@@ -11,6 +11,7 @@ import { keys } from "@/lib/queryKeys";
 import { foundMessage, matchingSummaries } from "@/lib/search";
 import type { JournalEntry } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { ReportProblem } from "@/components/ReportProblem";
 
 /** Reflections and conversation summaries the user chose to keep. Nothing appears here automatically. */
 export default function JournalPage() {
@@ -63,7 +64,7 @@ export default function JournalPage() {
 
       {notice && (
         <p className="notice error" role="alert">
-          {notice}
+          {notice} <ReportProblem area="summaries" />
         </p>
       )}
 
@@ -75,7 +76,7 @@ export default function JournalPage() {
         {journal.isPending && <p className="empty">Loading your saved summaries…</p>}
         {journal.isError && (
           <div className="empty" role="alert">
-            <p>We could not load your saved summaries.</p>
+            <p>We could not load your saved summaries. <ReportProblem area="summaries" /></p>
             <button className="btn btn-primary" onClick={() => journal.refetch()}>
               Try again
             </button>

@@ -6,6 +6,8 @@ import {
   appFeedbackAreaLabel,
   appFeedbackLabel,
   canRate,
+  feedbackChoicesFrom,
+  reportProblemHref,
 } from "@/lib/feedback";
 import type { ChatMessage } from "@/lib/types";
 
@@ -58,5 +60,19 @@ describe("Send feedback labels", () => {
     expect(appFeedbackLabel("problem")).toBe("Something went wrong");
     expect(appFeedbackAreaLabel("groups")).toBe("Find a group");
     expect(appFeedbackAreaLabel(null)).toBeNull();
+  });
+});
+
+describe("Report a problem", () => {
+  it("opens Send feedback at Something went wrong, with the part of the app chosen", () => {
+    const href = reportProblemHref("reminders");
+    expect(href.startsWith("/chat/feedback?")).toBe(true);
+    expect(feedbackChoicesFrom(href.slice(href.indexOf("?")))).toEqual({ kind: "problem", area: "reminders" });
+  });
+
+  it("leaves out choices the form does not offer", () => {
+    expect(feedbackChoicesFrom("?kind=complaint&area=billing")).toEqual({});
+    expect(feedbackChoicesFrom("?area=games")).toEqual({ area: "games" });
+    expect(feedbackChoicesFrom("")).toEqual({});
   });
 });

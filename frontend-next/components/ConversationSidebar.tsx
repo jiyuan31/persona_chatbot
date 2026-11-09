@@ -13,26 +13,35 @@ import { pageQueries } from "@/lib/pageQueries";
 import { getLastOpened, setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
 import { foundMessage } from "@/lib/search";
+import { isSettingsPath, SETTINGS_HUB } from "@/lib/settingsHub";
 import type { ConversationList, ConversationSummary } from "@/lib/types";
 import { ConversationListItem } from "./ConversationListItem";
 import { LinkPending, LinkSpinner } from "./LinkPending";
 import { MenuIcon, type MenuIconName } from "./MenuIcons";
+import { ReportProblem } from "./ReportProblem";
 
 /** The other pages, under the conversation list. Labels are short enough to
     sit beside an icon on one line; the pages keep their full names
-    ("Saved summaries", "Assistant settings") as headings. */
+    ("Saved summaries") as headings. Six tiles: two full rows, so the list
+    above keeps its room. The pages set up once (About you, Your
+    assistant, Text and voice, Account, Send feedback) are on Settings
+    (lib/settingsHub.ts). */
 const MENU: { href: string; label: string; icon: MenuIconName }[] = [
   { href: "/chat/memories", label: "Memories", icon: "memories" },
   { href: "/chat/reminders", label: "Reminders", icon: "reminders" },
   { href: "/chat/games", label: "Games", icon: "games" },
   { href: "/chat/groups", label: "Find a group", icon: "groups" },
   { href: "/chat/summaries", label: "Summaries", icon: "summaries" },
-  { href: "/chat/profile", label: "About you", icon: "profile" },
-  { href: "/chat/settings", label: "Settings", icon: "settings" },
-  { href: "/chat/accessibility", label: "Text and voice", icon: "text" },
-  { href: "/chat/feedback", label: "Send feedback", icon: "feedback" },
-  { href: "/chat/account", label: "Account", icon: "account" },
+  { href: SETTINGS_HUB, label: "Settings", icon: "settings" },
 ];
+
+/** "page" on the tile's own page; "true" on Settings while one of the pages
+    it opens is shown, so the menu still says where the user is. */
+function currentFor(href: string, pathname: string): "page" | "true" | undefined {
+  if (pathname === href) return "page";
+  if (href === SETTINGS_HUB && isSettingsPath(pathname)) return "true";
+  return undefined;
+}
 
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DELAY_MS = 300;
@@ -59,7 +68,7 @@ export function ConversationSidebar({
     return () => clearTimeout(timer);
   }, [query]);
   const list = useConversations("active", search);
-  // "Account  Guest" until they sign in, so the option to keep their data is in view.
+  // "Settings  Guest" until they sign in, so the option to keep their data is in view.
   const me = useQuery(pageQueries.me);
   const authConfig = useQuery(pageQueries.authConfig);
   const isGuest = me.data?.user?.account_type === "guest" && authConfig.data?.account_login_enabled === true;
@@ -122,7 +131,24 @@ export function ConversationSidebar({
     <nav className="sidebar" aria-label="Conversations">
       {reminderSlot && <div ref={reminderSlot} />}
       <div className="sidebar-header">
-        <h1>Conversations</h1>
+        <div className="sidebar-title-row">
+          <h1>Conversations</h1>
+          {/* Text and voice is on Settings, but this one is one tap away: it
+              is what someone who finds the text hard to read needs first. */}
+          <Link
+            className="btn btn-with-icon text-size-link"
+            href="/chat/accessibility"
+            {...prefetch("/chat/accessibility")}
+            aria-current={pathname === "/chat/accessibility" ? "page" : undefined}
+          >
+            <LinkPending whilePending={<LinkSpinner />}>
+              <span className="text-size-glyph" aria-hidden="true">
+                Aa
+              </span>
+            </LinkPending>
+            Text size
+          </Link>
+        </div>
         <Link className="btn btn-primary" href="/chat/new" style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
           <LinkPending whilePending="Opening…">New conversation</LinkPending>
         </Link>
@@ -130,7 +156,7 @@ export function ConversationSidebar({
 
       {actionError && (
         <p className="notice error" role="alert">
-          {actionError}
+          {actionError} <ReportProblem area="conversations" />
         </p>
       )}
 
@@ -140,7 +166,8 @@ export function ConversationSidebar({
           We could not load your conversations.{" "}
           <button className="btn-link" onClick={() => list.refetch()}>
             Try again
-          </button>
+          </button>{" "}
+          <ReportProblem area="conversations" />
         </p>
       )}
       <div className="conversation-search" role="search">
@@ -215,16 +242,30 @@ export function ConversationSidebar({
             className="btn-link menu-link"
             href={item.href}
             {...prefetch(item.href)}
-            aria-current={pathname === item.href ? "page" : undefined}
+            aria-current={currentFor(item.href, pathname)}
           >
             <LinkPending whilePending={<LinkSpinner />}>
               <MenuIcon name={item.icon} />
             </LinkPending>
             {item.label}
-            {item.href === "/chat/account" && isGuest && <span className="menu-badge">Guest</span>}
+            {item.href === SETTINGS_HUB && isGuest && <span className="menu-badge">Guest</span>}
           </Link>
         ))}
       </div>
+      {/* Send feedback is on Settings too, but a problem is easier to report
+          when the way to do it is always in view. A line, not a seventh tile,
+          so the tiles keep their two full rows. */}
+      <Link
+        className="btn-link sidebar-feedback"
+        href="/chat/feedback"
+        {...prefetch("/chat/feedback")}
+        aria-current={pathname === "/chat/feedback" ? "page" : undefined}
+      >
+        <LinkPending whilePending={<LinkSpinner />}>
+          <MenuIcon name="feedback" />
+        </LinkPending>
+        Send feedback
+      </Link>
 
       <dialog ref={dialog} aria-labelledby="delete-title" onClose={() => setPendingDelete(null)}>
         <h2 id="delete-title">Delete this conversation?</h2>

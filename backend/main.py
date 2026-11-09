@@ -1246,7 +1246,7 @@ async def get_persona_schema():
         "title": "Set up your assistant",
         "introduction": (
             "Choose how your assistant talks with you, and a picture. "
-            "You can change this any time in Assistant settings."
+            "You can change this any time in Settings → Your assistant."
         ),
         "fields": get_public_persona_schema(),
         "defaults": get_persona_defaults(),

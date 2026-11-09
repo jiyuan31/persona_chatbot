@@ -1,6 +1,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { keys } from "./queryKeys";
+import { SETTINGS_HUB } from "./settingsHub";
 
 /**
  * The queries each page loads, shared by the page and by `prefetchPage`, so
@@ -64,6 +65,7 @@ export function queriesFor(href: string) {
     case "/chat/accessibility":
       return [pageQueries.accessibilitySchema, pageQueries.accessibility];
     case "/chat/account":
+    case SETTINGS_HUB: // for "Guest" on Account
       return [pageQueries.me, pageQueries.authConfig];
     case "/chat/games": // not a conversation id
       return [pageQueries.games];

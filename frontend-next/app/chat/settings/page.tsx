@@ -11,6 +11,7 @@ import type { OnboardingStatus, PersonaFieldValue, PersonaSchema } from "@/lib/t
 import { BackLink } from "@/components/BackLink";
 import { UnsavedChanges } from "@/components/UnsavedChanges";
 import { hasUnsavedChanges } from "@/lib/unsaved";
+import { ReportProblem } from "@/components/ReportProblem";
 
 /** Change how the assistant talks, including how often it asks questions. */
 export default function AssistantSettingsPage() {
@@ -23,16 +24,16 @@ export default function AssistantSettingsPage() {
   return (
     <>
       <header className="panel-header">
-        <BackLink />
+        <BackLink toSettings />
         <h2 ref={heading} tabIndex={-1}>
-          Assistant settings
+          Your assistant
         </h2>
       </header>
       <div className="messages settings">
         {(schema.isPending || onboarding.isPending) && <p className="empty">Loading your settings…</p>}
         {(schema.isError || onboarding.isError) && (
           <div className="empty" role="alert">
-            <p>We could not load your settings.</p>
+            <p>We could not load your settings. <ReportProblem area="settings" /></p>
             <button
               className="btn btn-primary"
               onClick={() => {

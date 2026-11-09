@@ -8,6 +8,7 @@ import { api, ApiError } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
 import { mediaUrl } from "@/lib/media";
 import type { GameAction, GameDefinition, GameLevel, GameOption, GameSession, GameView } from "@/lib/types";
+import { ReportProblem } from "./ReportProblem";
 
 type Props = {
   /** null on the Games page: the game belongs to no conversation. */
@@ -155,7 +156,7 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
       )}
       {notice && (
         <p className="notice error game-notice" role="alert">
-          {notice}
+          {notice} <ReportProblem area="games" />
         </p>
       )}
 
@@ -194,7 +195,7 @@ function GameMenu({
   if (games.isError) {
     return (
       <div className="empty" role="alert">
-        <p>Games are unavailable right now.</p>
+        <p>Games are unavailable right now. <ReportProblem area="games" /></p>
         <button className="btn btn-primary" onClick={() => games.refetch()}>
           Try again
         </button>

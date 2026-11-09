@@ -10,6 +10,7 @@ import {
   APP_FEEDBACK_KINDS,
   appFeedbackAreaLabel,
   appFeedbackLabel,
+  feedbackChoicesFrom,
   MAXIMUM_APP_FEEDBACK_LENGTH,
 } from "@/lib/feedback";
 import { MAXIMUM_IMAGES, pickImages, prepareImage } from "@/lib/images";
@@ -47,6 +48,12 @@ export default function FeedbackPage() {
   shown.current = pictures;
 
   useEffect(() => heading.current?.focus(), []);
+  // From "Report a problem" beside an error: that part of the app is chosen already.
+  useEffect(() => {
+    const chosen = feedbackChoicesFrom(window.location.search);
+    if (chosen.kind) setKind(chosen.kind);
+    if (chosen.area) setArea(chosen.area);
+  }, []);
   useEffect(() => () => shown.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
 
   const addPictures = async (files: Iterable<File>) => {
@@ -129,7 +136,7 @@ export default function FeedbackPage() {
   return (
     <>
       <header className="panel-header">
-        <BackLink />
+        <BackLink toSettings />
         <h2 ref={heading} tabIndex={-1}>
           Send feedback
         </h2>

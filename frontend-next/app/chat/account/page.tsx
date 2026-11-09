@@ -9,6 +9,7 @@ import { pageQueries } from "@/lib/pageQueries";
 import { SIGN_IN_NOT_STARTED, startSignIn } from "@/lib/signIn";
 import { BackLink } from "@/components/BackLink";
 import { MenuIcon } from "@/components/MenuIcons";
+import { ReportProblem } from "@/components/ReportProblem";
 
 /** Optional account sign-in. Guests can keep using the app without it. */
 export default function AccountPage() {
@@ -61,7 +62,7 @@ export default function AccountPage() {
   return (
     <>
       <header className="panel-header">
-        <BackLink />
+        <BackLink toSettings />
         <h2 ref={heading} tabIndex={-1}>
           Account
         </h2>
@@ -77,7 +78,7 @@ export default function AccountPage() {
         {(me.isPending || config.isPending) && <p className="empty">Loading…</p>}
         {(me.isError || config.isError) && (
           <div className="empty" role="alert">
-            <p>We could not load your account details.</p>
+            <p>We could not load your account details. <ReportProblem area="account" /></p>
             <button
               className="btn btn-primary"
               onClick={() => {

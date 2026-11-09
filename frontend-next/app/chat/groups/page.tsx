@@ -22,6 +22,7 @@ import {
 import { pageQueries } from "@/lib/pageQueries";
 import type { CommunityGroup } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { ReportProblem } from "@/components/ReportProblem";
 
 /** Real groups run by other organizations, checked by a person (backend/community). Nothing is shared with them. */
 export default function GroupsPage() {
@@ -64,7 +65,7 @@ export default function GroupsPage() {
         {groups.isPending && <p className="empty">Loading groups…</p>}
         {groups.isError && (
           <div className="empty" role="alert">
-            <p>We could not load the groups.</p>
+            <p>We could not load the groups. <ReportProblem area="groups" /></p>
             <button className="btn btn-primary" onClick={() => groups.refetch()}>
               Try again
             </button>

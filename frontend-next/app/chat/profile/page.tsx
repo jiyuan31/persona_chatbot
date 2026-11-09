@@ -14,6 +14,7 @@ import type { ProfileFieldValue, ProfileSchema, UserProfile } from "@/lib/types"
 import { BackLink } from "@/components/BackLink";
 import { UnsavedChanges } from "@/components/UnsavedChanges";
 import { hasUnsavedChanges } from "@/lib/unsaved";
+import { ReportProblem } from "@/components/ReportProblem";
 
 /** "About you": who the support is for, language, country and so on (/users/me/profile). */
 export default function ProfilePage() {
@@ -26,7 +27,7 @@ export default function ProfilePage() {
   return (
     <>
       <header className="panel-header">
-        <BackLink />
+        <BackLink toSettings />
         <h2 ref={heading} tabIndex={-1}>
           About you
         </h2>
@@ -35,7 +36,7 @@ export default function ProfilePage() {
         {(schema.isPending || profile.isPending) && <p className="empty">Loading your answers…</p>}
         {(schema.isError || profile.isError) && (
           <div className="empty" role="alert">
-            <p>We could not load your answers.</p>
+            <p>We could not load your answers. <ReportProblem area="settings" /></p>
             <button
               className="btn btn-primary"
               onClick={() => {
