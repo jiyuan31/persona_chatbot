@@ -11,6 +11,8 @@ from sqlalchemy import select
 
 from backend.database.models import Conversation, PushSubscription
 from backend.reminders import push as push_module
+from backend.conversation import cleanup as conversation_cleanup
+from backend.reminders import dispatch as dispatch_module
 from backend.reminders.dispatch import dispatch_tick
 from test_conversation_api import _setup, _teardown
 from test_reminders import _due, reminder_body
@@ -338,3 +340,104 @@ def test_without_vapid_keys_nothing_is_pushed(monkeypatch):
             await _teardown(main, engine, client)
 
     asyncio.run(run())
+
+
+# --- Errors that must not stop reminders ----------------------------------
+
+
+def test_a_subject_the_push_library_refuses_turns_push_off_with_one_error(monkeypatch, caplog):
+    # On mercy, "https://personabot.cse.lehigh.edu:8010" (a port) made every
+    # push raise, which ended the dispatcher (November 2026).
+    _vapid(monkeypatch)
+    monkeypatch.setattr(push_module, "_reported_subjects", set())
+    monkeypatch.setenv("VAPID_SUBJECT", "https://personabot.example.edu:8010")
+    with caplog.at_level("ERROR", logger=push_module.logger.name):
+        assert push_module.vapid_config() is None
+        assert push_module.vapid_config() is None
+    errors = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert len(errors) == 1  # once, not every minute
+    assert "VAPID_SUBJECT" in errors[0].getMessage()
+
+
+def test_the_subjects_the_push_library_accepts():
+    for subject in ("mailto:admin@example.org", "https://personabot.example.edu", "https://localhost"):
+        assert push_module.subject_is_valid(subject), subject
+    for subject in ("https://personabot.example.edu:8010", "https://example.org/contact", "admin@example.org", "http://example.org"):
+        assert not push_module.subject_is_valid(subject), subject
+
+
+def test_an_unexpected_error_in_one_push_still_sends_the_others(monkeypatch):
+    async def run():
+        main, engine, sessions, client, current = await _setup(monkeypatch)
+        _vapid(monkeypatch)
+        sent = []
+
+        def flaky_webpush(*, subscription_info, data, **kwargs):
+            if subscription_info["endpoint"] == ENDPOINT:
+                raise ValueError("not a push-service error")
+            sent.append(subscription_info["endpoint"])
+
+        monkeypatch.setattr(push_module, "webpush", flaky_webpush)
+        try:
+            other = {**SUBSCRIPTION, "endpoint": "https://fcm.googleapis.com/fcm/send/device-b"}
+            await client.put("/users/me/push/subscription", json=SUBSCRIPTION)
+            await client.put("/users/me/push/subscription", json=other)
+            due = await _due_reminder(client, sessions)
+            assert await dispatch_tick(sessions, due) == 1
+            assert sent == [other["endpoint"]]
+            # The failing device keeps its subscription (it was not "gone").
+            assert len(await _subscriptions(sessions)) == 2
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+def _stop_after(calls: int):
+    """An asyncio.sleep stand-in that ends the loop after ``calls`` sleeps."""
+    slept = []
+
+    async def fake_sleep(seconds):
+        slept.append(seconds)
+        if len(slept) >= calls:
+            raise asyncio.CancelledError
+
+    return slept, fake_sleep
+
+
+def test_the_reminder_loop_keeps_running_after_an_unexpected_error(monkeypatch):
+    ticks = []
+
+    async def tick():
+        ticks.append(1)
+        if len(ticks) == 1:
+            raise RuntimeError("anything but a database error")
+        return 0
+
+    slept, fake_sleep = _stop_after(3)
+    monkeypatch.setattr(dispatch_module, "dispatch_tick", tick)
+    monkeypatch.setattr(dispatch_module.asyncio, "sleep", fake_sleep)
+    try:
+        asyncio.run(dispatch_module.run_reminder_dispatch())
+    except asyncio.CancelledError:
+        pass
+    assert len(ticks) == 3  # it ran again after the error
+
+
+def test_the_private_session_cleanup_keeps_running_after_an_unexpected_error(monkeypatch):
+    sweeps = []
+
+    async def sweep():
+        sweeps.append(1)
+        if len(sweeps) == 1:
+            raise RuntimeError("anything but a database error")
+        return 0
+
+    slept, fake_sleep = _stop_after(2)
+    monkeypatch.setattr(conversation_cleanup, "purge_expired_private_sessions", sweep)
+    monkeypatch.setattr(conversation_cleanup.asyncio, "sleep", fake_sleep)
+    try:
+        asyncio.run(conversation_cleanup.run_private_session_cleanup())
+    except asyncio.CancelledError:
+        pass
+    assert len(sweeps) == 2

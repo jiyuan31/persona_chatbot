@@ -4,7 +4,6 @@ import os
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, exists, or_, select, update
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.models import AppFeedback, AuthSession, LoginFlow, ModelCall, User
@@ -97,5 +96,7 @@ async def run_auth_cleanup_daily() -> None:
             async with async_session_factory() as session:
                 async with session.begin():
                     await clean_expired_auth_data(session, retention_days)
-        except SQLAlchemyError:
+        # Any error: log it and try again tomorrow. Nothing awaits this
+        # task, so an error let through would end the daily cleanup silently.
+        except Exception:
             logger.exception("Daily expired-auth cleanup failed.")

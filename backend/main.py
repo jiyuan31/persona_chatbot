@@ -135,6 +135,7 @@ from .feedback.routes import router as feedback_router
 from .journal.summary import JournalSummarizer
 # Reminders: the API, the dispatcher, and "Remind me ..." in chat.
 from .reminders.dispatch import run_reminder_dispatch
+from .reminders.push import log_push_status
 from .reminders.extractor import ReminderExtractor
 from .reminders.policy import (
     asks_for_reminder,
@@ -823,6 +824,9 @@ async def lifespan(app: FastAPI):
     """Initialize application-wide resources when the FastAPI app starts."""
     register_games()
     await init_db()
+    # Says whether reminders are pushed; a VAPID_SUBJECT the push library
+    # would refuse is reported here instead of failing at the first push.
+    log_push_status()
     cleanup_tasks = [
         asyncio.create_task(run_auth_cleanup_daily()),
         asyncio.create_task(run_private_session_cleanup()),

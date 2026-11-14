@@ -1,7 +1,6 @@
 import asyncio
 import logging
 
-from sqlalchemy.exc import SQLAlchemyError
 
 from ..database.session import async_session_factory
 from ..gmmar.state_repository import conversation_state_repository
@@ -43,6 +42,9 @@ async def run_private_session_cleanup() -> None:
             if count:
                 # Counts only: never log conversation ids or content.
                 logger.info("Deleted %d expired private session(s).", count)
-        except SQLAlchemyError:
+        # Any error: log it and sweep again next hour. Nothing awaits this
+        # task, so an error let through would stop private sessions from
+        # being deleted at all.
+        except Exception:
             logger.exception("Private-session cleanup failed.")
         await asyncio.sleep(SWEEP_INTERVAL_SECONDS)

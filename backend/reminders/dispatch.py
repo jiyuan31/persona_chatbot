@@ -3,7 +3,6 @@ import logging
 from datetime import UTC, datetime
 from typing import Callable
 
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.session import async_session_factory
@@ -41,6 +40,11 @@ async def run_reminder_dispatch() -> None:
     GET /users/me/reminders/due, and a Web Push reaches a subscribed device
     while the app is closed (push.py). Safe to run in several workers at
     once: each reminder is claimed with a conditional UPDATE (repository.py).
+
+    Any error is logged and the next tick runs as usual. Nothing awaits this
+    task, so an error let through would end it silently: no reminder would
+    fire for anyone until the next restart (this happened in November 2026,
+    when the push library rejected VAPID_SUBJECT).
     """
     while True:
         try:
@@ -48,6 +52,6 @@ async def run_reminder_dispatch() -> None:
             if count:
                 # Counts only: never log reminder titles.
                 logger.info("Fired %d reminder(s).", count)
-        except SQLAlchemyError:
-            logger.exception("Reminder dispatch failed.")
+        except Exception:
+            logger.exception("Reminder dispatch failed; trying again in a minute.")
         await asyncio.sleep(TICK_SECONDS)

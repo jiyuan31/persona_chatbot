@@ -7,7 +7,13 @@ import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { Switch } from "@/components/Switch";
 import { api, ApiError } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
-import { currentPushSubscription, pushSupported, subscribeToPush, unsubscribeFromPush } from "@/lib/push";
+import {
+  currentPushSubscription,
+  notificationRefusedMessage,
+  pushSupported,
+  subscribeToPush,
+  unsubscribeFromPush,
+} from "@/lib/push";
 import { keys } from "@/lib/queryKeys";
 import {
   browserTimeZone,
@@ -344,7 +350,7 @@ function NotificationSetting() {
       }
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
-        setMessage("Your browser did not allow notifications. Reminders still show here in the app.");
+        setMessage(notificationRefusedMessage(permission, navigator.userAgent));
         return;
       }
       setNotificationsWanted(true);

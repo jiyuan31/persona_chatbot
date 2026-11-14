@@ -16,6 +16,34 @@ export function pushSupported(): boolean {
   );
 }
 
+const STILL_IN_APP = "Reminders still show here in the app.";
+
+/**
+ * What to tell the user when the browser does not allow notifications, so they
+ * can change it. "denied" means the browser has blocked this site, so it no
+ * longer asks. "default" means the prompt was closed without choosing, or the
+ * browser showed only its small bell in the address bar instead of asking.
+ * Permission is kept per site, so an address that is new to the browser
+ * starts out not allowed, even if another address of the app was allowed.
+ */
+export function notificationRefusedMessage(permission: NotificationPermission, userAgent: string): string {
+  const apple = /iPhone|iPad|iPod/.test(userAgent);
+  const safari = /Safari\//.test(userAgent) && !/Chrome|Chromium|CriOS|Edg|FxiOS|Firefox/.test(userAgent);
+  if (permission === "denied") {
+    const howTo = apple
+      ? "To allow them, open your device's Settings, tap Notifications, choose PersonaBot and turn on Allow Notifications. Then open PersonaBot again and turn this on."
+      : safari
+        ? "To allow them, open the Safari menu, choose Settings, then Websites, then Notifications, and set this site to Allow. Then reload this page and turn this on again."
+        : "To allow them, click the icon just left of the web address, open the site settings, and set Notifications to Allow. Then reload this page and turn this on again.";
+    return `Notifications are blocked for PersonaBot in this browser. ${howTo} ${STILL_IN_APP}`;
+  }
+  const retry =
+    apple || safari
+      ? "Turn this on again and choose Allow when your browser asks."
+      : "If a small bell appears at the right end of the address bar, click it and choose Allow. Or turn this on again and choose Allow when your browser asks.";
+  return `Your browser did not turn notifications on. ${retry} ${STILL_IN_APP}`;
+}
+
 /** The VAPID public key (base64url) as ``pushManager.subscribe`` wants it. */
 export function applicationServerKey(base64Url: string): Uint8Array {
   const padded = base64Url.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (base64Url.length % 4)) % 4);

@@ -12,6 +12,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -19,6 +20,12 @@ from typing import Any, Callable
 
 import requests
 from pywebpush import WebPushException, webpush
+
+try:
+    # The push library's own rule for VAPID_SUBJECT, so the two cannot disagree.
+    from py_vapid import _check_sub as _library_accepts_subject
+except ImportError:  # pragma: no cover - a py_vapid without it
+    _library_accepts_subject = None
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,15 +54,49 @@ class VapidConfig:
     subject: str
 
 
+# Subjects already reported as unusable, so the minute-by-minute dispatcher
+# logs each one once rather than every tick.
+_reported_subjects: set[str] = set()
+
+
+def subject_is_valid(subject: str) -> bool:
+    """Whether the push library will sign with this VAPID_SUBJECT: a mailto:
+    address, or an https:// address with no port or path. It raises when
+    signing on anything else, so a bad value is caught here instead."""
+    if _library_accepts_subject is not None:
+        return _library_accepts_subject(subject)
+    return re.match(r"^(mailto:[^@\s]+@[\w.-]+|https://[\w-]+(\.[\w-]+)+)$", subject, re.I) is not None
+
+
 def vapid_config() -> VapidConfig | None:
     """VAPID keys from the environment, or None: push is then off and
-    reminders show only in the app."""
+    reminders show only in the app. A subject the push library would refuse
+    also turns push off, with an error in the log."""
     public_key = os.getenv("VAPID_PUBLIC_KEY", "").strip()
     private_key = os.getenv("VAPID_PRIVATE_KEY", "").strip()
     subject = os.getenv("VAPID_SUBJECT", "").strip()
     if not (public_key and private_key and subject):
         return None
+    if not subject_is_valid(subject):
+        if subject not in _reported_subjects:
+            _reported_subjects.add(subject)
+            logger.error(
+                "Push reminders are off: VAPID_SUBJECT %r is not accepted by the push "
+                "library. Use mailto:you@example.org, or an https:// address with no "
+                "port (such as https://example.org). Reminders still show in the app.",
+                subject,
+            )
+        return None
     return VapidConfig(public_key=public_key, private_key=private_key, subject=subject)
+
+
+def log_push_status() -> None:
+    """One line at startup saying whether reminders are pushed."""
+    if vapid_config() is not None:
+        logger.info("Push reminders are on.")
+    elif not os.getenv("VAPID_PUBLIC_KEY", "").strip():
+        logger.info("Push reminders are off (no VAPID keys); reminders show in the app.")
+    # A bad subject has already been logged as an error by vapid_config().
 
 
 @dataclass(frozen=True)
@@ -198,6 +239,12 @@ def send_push(push: Push, config: VapidConfig) -> int | None:
     except WebPushException as exc:
         return exc.response.status_code if exc.response is not None else 0
     except requests.RequestException:
+        return 0
+    except Exception as exc:
+        # Anything else (a key or claim the library refuses, say) fails this
+        # push only, never the other pushes or the dispatcher. The type only:
+        # a message could include the endpoint.
+        logger.error("A reminder push could not be sent (%s).", type(exc).__name__)
         return 0
     return None
 
