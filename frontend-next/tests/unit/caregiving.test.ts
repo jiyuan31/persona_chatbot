@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
+import {
+  asksHowCaregiverIs,
+  CHECK_IN_MOOD_OPTIONS,
+  conversationAboutLabel,
+  isCaregiver,
+  moodNoteKind,
+} from "@/lib/caregiving";
 import type { ChatMessage, MessageMetadata } from "@/lib/types";
 
 const reply = (metadata: MessageMetadata): ChatMessage =>
@@ -12,6 +18,33 @@ describe("caregiver mode interface", () => {
     expect(isCaregiver({ caregiver_role: "both" })).toBe(true);
     expect(isCaregiver({ caregiver_role: "self" })).toBe(false);
     expect(isCaregiver(null)).toBe(false);
+  });
+
+  it("offers mood buttons only after a check-in question", () => {
+    expect(asksHowCaregiverIs(reply({ caregiver_check_in: "question" }))).toBe(true);
+    // A warm statement asks nothing, so there is nothing to answer.
+    expect(asksHowCaregiverIs(reply({ caregiver_check_in: "statement" }))).toBe(false);
+    expect(asksHowCaregiverIs(reply({}))).toBe(false);
+    expect(asksHowCaregiverIs(user())).toBe(false);
+    expect(asksHowCaregiverIs(undefined)).toBe(false);
+    // The moods match the backend's CHECK_IN_MOODS.
+    expect(CHECK_IN_MOOD_OPTIONS.map((o) => o.mood)).toEqual(["okay", "tired", "struggling"]);
+    // Each chip shows an emoji, but the sent sentence is plain words.
+    for (const o of CHECK_IN_MOOD_OPTIONS) {
+      expect(o.emoji).toBeTruthy();
+      expect(o.text).not.toContain(o.emoji);
+    }
+  });
+
+  it("says what is recorded in every saved conversation", () => {
+    expect(moodNoteKind("saved", "journal", "self")).toBe("journal");
+    expect(moodNoteKind("saved", "talk", "care")).toBe("care");
+    expect(moodNoteKind("saved", "talk", "self")).toBe("general");
+    expect(moodNoteKind("saved", "information", "self")).toBe("general");
+    expect(moodNoteKind("saved", "plan", "self")).toBe("general");
+    // Private sessions never note mood.
+    expect(moodNoteKind("ephemeral", "talk", "care")).toBeNull();
+    expect(moodNoteKind("ephemeral", "journal", "self")).toBeNull();
   });
 
   it("labels a Help caring for someone conversation", () => {

@@ -6,7 +6,8 @@ import { useState } from "react";
 import { usePrivateRetentionHours } from "@/hooks/usePrivateSession";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/queryKeys";
-import type { PrivacyMode, SessionType } from "@/lib/types";
+import { moodNoteKind } from "@/lib/caregiving";
+import type { ConversationFocus, PrivacyMode, SessionType } from "@/lib/types";
 import { SESSION_LABELS } from "./SessionStart";
 
 const hoursText = (hours: number | null) =>
@@ -60,19 +61,24 @@ export function PrivacyChoice({
 export function PrivacyBanner({
   mode,
   sessionType = "talk",
+  focus = "self",
   onEnd,
 }: {
   mode: PrivacyMode;
   sessionType?: SessionType;
+  /** "care" for a "Help caring for someone" conversation. */
+  focus?: ConversationFocus;
   /** Present once a private conversation exists on the server. */
   onEnd?: () => Promise<void>;
 }) {
   const hours = usePrivateRetentionHours();
-  // Private sessions never record mood, so only saved journals need the line.
+  // Private sessions never record mood, so only saved conversations need a
+  // line about it.
+  const moodNote = moodNoteKind(mode, sessionType, focus);
   const settings = useQuery({
     queryKey: keys.memories,
     queryFn: api.memories,
-    enabled: mode === "saved" && sessionType === "journal",
+    enabled: moodNote !== null,
   });
   const [confirming, setConfirming] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -91,6 +97,21 @@ export function PrivacyBanner({
       )}
     </p>
   );
+  // Caregivers should know what is recorded before they talk (CareMirror,
+  // Shi et al. 2026, §7.2.1: not knowing makes people hold back).
+  const careNote = moodNote === "care" && settings.data?.mood_tracking_enabled && (
+    <p className="journal-note">
+      Mood may be noted to offer support. Change in <Link href="/chat/memories">Memories</Link>.
+    </p>
+  );
+
+  // Everyone else's saved conversations note mood too, and a long low run can
+  // lead to a gentle support offer (backend/gmmar/caregiving.py, low mood).
+  const generalNote = moodNote === "general" && settings.data?.mood_tracking_enabled && (
+    <p className="journal-note">
+      Mood may be noted to offer support. Change in <Link href="/chat/memories">Memories</Link>.
+    </p>
+  );
 
   if (mode === "saved") {
     return (
@@ -102,6 +123,8 @@ export function PrivacyBanner({
           <span className="banner-detail">: this conversation is added to your history.</span>
         </p>
         {journalNote}
+        {careNote}
+        {generalNote}
       </div>
     );
   }

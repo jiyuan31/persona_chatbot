@@ -14,7 +14,7 @@ export function editableMessageId(messages: ChatMessage[], { busy }: { busy: boo
   const saved = !last.id.startsWith("temp-") && !last.metadata?.pending && !last.metadata?.failed;
   // Messages saved before the press itself was marked: its reply is.
   const reply = messages.slice(index + 1).find((m) => m.role === "assistant");
-  const pressed = Boolean(last.metadata?.interaction || reply?.metadata?.interaction);
+  const pressed = Boolean(last.metadata?.interaction || last.metadata?.check_in_mood || reply?.metadata?.interaction);
   return saved && !pressed ? last.id : null;
 }
 

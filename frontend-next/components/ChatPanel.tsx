@@ -17,13 +17,16 @@ import { editableMessageId } from "@/lib/editing";
 import { setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
 import { plainText, profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
-import { conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
+import { asksHowCaregiverIs, conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
+import { markMoodGreetingShown, moodGreetingDue } from "@/lib/moodGreeting";
 import type {
   ChatInteraction,
   ChatMessage,
+  CheckInMood,
   ConversationDetail,
   ConversationFocus,
   GreetingOptions,
+  MoodSource,
   PrivacyMode,
   SessionType,
 } from "@/lib/types";
@@ -36,7 +39,7 @@ import { MessageBubble } from "./MessageBubble";
 import { MessageComposer } from "./MessageComposer";
 import { JournalSummaryCard } from "./JournalSummaryCard";
 import { PrivacyBanner, PrivacyChoice } from "./PrivacyMode";
-import { isAdviceReply, PlayGameButton, ReplyControls } from "./ReplyControls";
+import { isAdviceReply, MoodChips, PlayGameButton, ReplyControls } from "./ReplyControls";
 import { PurposeChoice } from "./SessionStart";
 import { BackLink } from "./BackLink";
 import { ReportProblem } from "./ReportProblem";
@@ -110,6 +113,9 @@ export function ChatPanel({
   const [greetingOptions] = useState<GreetingOptions>(() => ({
     local_hour: new Date().getHours(),
     variant: Math.floor(Math.random() * 1000),
+    // The first new conversation of the day asks how the user is, with mood
+    // buttons; the server only does so for "Talk freely" (greeting.py).
+    ask_mood: moodGreetingDue(),
   }));
 
   // Voice input: allowed by the user's settings and possible in this browser.
@@ -429,6 +435,8 @@ export function ChatPanel({
         conversationId,
         text: m.content,
         interaction: m.metadata?.interaction,
+        checkInMood: m.metadata?.check_in_mood,
+        moodSource: m.metadata?.mood_source,
         tempId: tempId(),
       },
       { onError: handleSendError },
@@ -441,6 +449,26 @@ export function ChatPanel({
     document.getElementById("composer-input")?.focus(); // the pressed button hides while the reply comes
     send.mutate(
       { conversationId, text: label, interaction, tempId: tempId() },
+      { onError: handleSendError },
+    );
+  };
+
+  // A mood button: sends its sentence and the chosen mood. Under the greeting
+  // the conversation does not exist yet, so it is created first, as for typing.
+  const replyWithMood = async (mood: CheckInMood, text: string, source: MoodSource) => {
+    setNotice(null);
+    let id = conversationId;
+    if (id === null) {
+      try {
+        id = await createConversation({ fromSend: true });
+      } catch (err) {
+        handleSendError(err);
+        return;
+      }
+    }
+    document.getElementById("composer-input")?.focus();
+    send.mutate(
+      { conversationId: id, text, checkInMood: mood, moodSource: source, tempId: tempId() },
       { onError: handleSendError },
     );
   };
@@ -496,7 +524,13 @@ export function ChatPanel({
   );
   const choosing = conversationId === null && (chosenPurpose === null || chosenMode === null);
   const greetingPreview = useQuery({
-    queryKey: keys.greeting(sessionType, greetingOptions.local_hour, greetingOptions.variant, focus),
+    queryKey: keys.greeting(
+      sessionType,
+      greetingOptions.local_hour,
+      greetingOptions.variant,
+      focus,
+      greetingOptions.ask_mood,
+    ),
     queryFn: () => api.greetingPreview(sessionType, greetingOptions, focus),
     enabled: conversationId === null && !choosing,
     staleTime: Infinity,
@@ -507,6 +541,11 @@ export function ChatPanel({
     if (!greetingText) return;
     setAnnouncement(`${isPrivate ? "Private session. " : ""}${assistantName} says: ${greetingText}`);
   }, [greetingText, assistantName, isPrivate]);
+  // The mood greeting was shown: not again today (lib/moodGreeting.ts).
+  const greetingAsksMood = conversationId === null && Boolean(greetingPreview.data?.asks_mood);
+  useEffect(() => {
+    if (greetingAsksMood) markMoodGreetingShown();
+  }, [greetingAsksMood]);
   // Reply controls follow the latest reply, never a safety message.
   const lastMessage = data?.messages.filter((m) => m.role !== "system").at(-1);
   const showReplyControls =
@@ -516,6 +555,9 @@ export function ChatPanel({
     !lastMessage.metadata?.greeting && // nothing to continue yet
     (lastMessage.metadata?.safety_level ?? "none") === "none";
   const justPaused = lastMessage?.role === "assistant" && lastMessage.metadata?.interaction === "pause";
+  // The reply asked a caregiver how they are: mood chips answer it, and the
+  // reply buttons shrink to "Pause here" so the row is not crowded.
+  const answeringCheckIn = showReplyControls && caregiver && asksHowCaregiverIs(lastMessage);
   const visibleMessages = data?.messages.filter((m) => m.role !== "system") ?? [];
   // Each source caution in full once, then short (lib/grounding.ts).
   const notesBefore = earlierNotes(visibleMessages);
@@ -559,6 +601,7 @@ export function ChatPanel({
         <PrivacyBanner
           mode={mode}
           sessionType={sessionType}
+          focus={focus}
           onEnd={isPrivate && conversationId !== null ? endSession : undefined}
         />
       )}
@@ -649,7 +692,12 @@ export function ChatPanel({
                 onRetry={() => {}}
                 onRemove={() => {}}
               />
-              <p className="greeting-hint">Type your message below to begin.</p>
+              {/* "How are you doing today?" (at most once a day): one tap answers it, for anyone. */}
+              {greetingAsksMood ? (
+                <MoodChips disabled={sending} onChoose={(mood, text) => replyWithMood(mood, text, "greeting")} />
+              ) : (
+                <p className="greeting-hint">Type your message below to begin.</p>
+              )}
             </>
           )}
 
@@ -694,11 +742,18 @@ export function ChatPanel({
 
           {conversationId !== null && <MemoryOffers conversationId={conversationId} />}
 
+          {/* After a caregiver check-in question: one tap answers with a mood the user
+              chose (CareMirror, Shi et al. 2026, §3.2). Typing still works as usual. */}
+          {answeringCheckIn && (
+            <MoodChips disabled={sending} onChoose={(mood, text) => replyWithMood(mood, text, "check_in")} />
+          )}
+
           {showReplyControls && (
             <ReplyControls
               sessionType={sessionType}
               pausedOnly={justPaused}
               adviceGiven={adviceGiven}
+              answeringCheckIn={answeringCheckIn}
               disabled={sending}
               onChoose={replyWith}
             >

@@ -26,4 +26,8 @@ describe("reply controls", () => {
     expect(labels("talk", { pausedOnly: true })).toEqual(["Keep talking"]);
     expect(labels("journal", { pausedOnly: true })).toEqual(["Keep reflecting"]);
   });
+
+  it("keeps only the way out when mood chips answer a caregiver check-in", () => {
+    expect(labels("talk", { pausedOnly: false, answeringCheckIn: true })).toEqual(["Pause here"]);
+  });
 });

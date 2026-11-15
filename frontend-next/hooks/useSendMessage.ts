@@ -4,10 +4,12 @@ import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-q
 import { api } from "@/lib/api";
 import { withoutEditedTurn } from "@/lib/editing";
 import { keys } from "@/lib/queryKeys";
-import type { ChatInteraction, ConversationDetail, MemoryCandidate } from "@/lib/types";
+import type { ChatInteraction, CheckInMood, ConversationDetail, MemoryCandidate, MoodSource } from "@/lib/types";
 
 /**
  * `interaction` is set when a reply control was pressed; `text` is its label.
+ * `checkInMood` is set when a caregiver check-in mood button was pressed;
+ * `text` is the sentence it sends.
  * `replaces` is the id of the last user message when the user edited it: that
  * message and its reply are replaced by this one.
  */
@@ -16,6 +18,9 @@ export type SendVars = {
   text: string;
   tempId: string;
   interaction?: ChatInteraction;
+  checkInMood?: CheckInMood;
+  /** Where that mood button was ("check_in" when not set). */
+  moodSource?: MoodSource;
   replaces?: string;
 };
 
@@ -52,7 +57,7 @@ export function useSendMessage() {
 
   return useMutation({
     mutationKey: ["send"],
-    mutationFn: ({ conversationId, text, interaction, tempId, replaces }: SendVars) => {
+    mutationFn: ({ conversationId, text, interaction, checkInMood, moodSource, tempId, replaces }: SendVars) => {
       let written = "";
       return api.streamMessage(
         conversationId,
@@ -63,9 +68,11 @@ export function useSendMessage() {
           showStreamed(conversationId, tempId, written);
         },
         replaces,
+        checkInMood,
+        moodSource,
       );
     },
-    onMutate: async ({ conversationId, text, tempId, interaction, replaces }) => {
+    onMutate: async ({ conversationId, text, tempId, interaction, checkInMood, moodSource, replaces }) => {
       await qc.cancelQueries({ queryKey: keys.detail(conversationId) });
       qc.setQueryData<ConversationDetail>(keys.detail(conversationId), (d) => {
         if (!d) return d;
@@ -79,7 +86,7 @@ export function useSendMessage() {
               role: "user",
               content: text,
               created_at: new Date().toISOString(),
-              metadata: { pending: true, interaction },
+              metadata: { pending: true, interaction, check_in_mood: checkInMood, mood_source: moodSource },
             },
           ],
         };
@@ -137,8 +144,18 @@ export function useSendMessage() {
               // A reply cut off part-way is not kept.
               .filter((m) => m.id !== streamingReplyId(tempId))
               .map((m) =>
-                // Keep the interaction so "Try again" repeats the same control.
-                m.id === tempId ? { ...m, metadata: { failed: true, interaction: m.metadata.interaction } } : m,
+                // Keep the interaction (or mood) so "Try again" repeats the same button.
+                m.id === tempId
+                  ? {
+                      ...m,
+                      metadata: {
+                        failed: true,
+                        interaction: m.metadata.interaction,
+                        check_in_mood: m.metadata.check_in_mood,
+                        mood_source: m.metadata.mood_source,
+                      },
+                    }
+                  : m,
               ),
           },
       );

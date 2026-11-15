@@ -323,8 +323,12 @@ function SetupForm({
     status.avatar?.source === "none" ? NO_PICTURE : status.avatar?.configuration?.catalog_avatar_id;
 
   const [avatarId, setAvatarId] = useState<string | undefined>(savedAvatarId);
+  // The name starts empty: the schema's default ("Mei") is one picture's
+  // name, and showed up even when no picture, or another one, was chosen.
+  // A picture suggests its own name; otherwise the user types one.
   const [values, setValues] = useState<Record<string, PersonaFieldValue>>(() => ({
     ...schema.defaults,
+    [NAME_KEY]: "",
     ...(status.persona?.values as Record<string, PersonaFieldValue> | undefined),
   }));
   const [profileValues, setProfileValues] = useState(() =>
@@ -345,7 +349,8 @@ function SetupForm({
   const chooseAvatar = (id: string) => {
     setAvatarId(id);
     setErrors(({ avatar: _, ...rest }) => rest);
-    const defaults = avatars.find((a) => a.id === id)?.persona_defaults ?? {};
+    // No picture suggests no name, so a name suggested by an earlier picture is cleared.
+    const defaults = { [NAME_KEY]: "", ...avatars.find((a) => a.id === id)?.persona_defaults };
     const suggested = Object.fromEntries(Object.entries(defaults).filter(([key]) => !edited.has(key)));
     setValues((v) => ({ ...v, ...suggested }));
   };
@@ -366,7 +371,11 @@ function SetupForm({
     if (key === STYLE_KEY) {
       // A picture chosen for another style is no longer on screen: unchoose it.
       const picked = avatars.find((a) => a.id === avatarId);
-      if (picked && pictureStyle(picked) !== undefined && pictureStyle(picked) !== value) setAvatarId(undefined);
+      if (picked && pictureStyle(picked) !== undefined && pictureStyle(picked) !== value) {
+        setAvatarId(undefined);
+        // Its suggested name goes with it, unless the user typed the name.
+        if (!edited.has(NAME_KEY)) setValues((v) => ({ ...v, [NAME_KEY]: "" }));
+      }
     }
     setEdited((keys) => new Set(keys).add(key));
     setValues((v) => ({ ...v, [key]: value }));

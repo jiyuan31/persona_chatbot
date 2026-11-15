@@ -2318,6 +2318,165 @@ dialog.summary-dialog .actions {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Answers to a caregiver check-in question: rounded chips tinted with the
+   accent, under a short prompt, so they read as answers to the question
+   rather than as more reply buttons. Still 44px tall to tap. */
+.check-in-moods {
+  align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.check-in-moods-label {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.mood-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  border: var(--border-width) solid var(--accent);
+  border-radius: 999px;
+  background: var(--selected-bg);
+  color: var(--text);
+  font-size: var(--font-small);
+  cursor: pointer;
+}
+/* Each mood its own tint and border (styles/tokens.css). */
+.mood-chip-okay {
+  background: var(--mood-okay-bg);
+  border-color: var(--mood-okay-border);
+}
+.mood-chip-tired {
+  background: var(--mood-tired-bg);
+  border-color: var(--mood-tired-border);
+}
+.mood-chip-struggling {
+  background: var(--mood-struggling-bg);
+  border-color: var(--mood-struggling-border);
+}
+.mood-emoji {
+  font-size: 1.25em;
+  line-height: 1;
+}
+.mood-chip:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+.mood-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* The mood page (app/chat/mood): tints come from the mood chips above. */
+.mood-page {
+  gap: 20px;
+}
+.mood-intro {
+  margin: 0;
+  color: var(--text-muted);
+}
+.mood-next-step p {
+  margin: 0;
+}
+.mood-days {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.mood-day-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.mood-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 44px;
+  aspect-ratio: 1;
+  border: var(--border-width) solid var(--border);
+  border-radius: 10px;
+  font-size: 1.2em;
+}
+.mood-day-empty {
+  background: var(--surface);
+  color: var(--text-muted);
+}
+.mood-day-label,
+.mood-legend {
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.mood-legend {
+  margin: 0;
+}
+.mood-filter {
+  display: flex;
+  gap: 8px;
+}
+.mood-filter .btn[aria-pressed="true"] {
+  background: var(--selected-bg);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.mood-day-group h4 {
+  margin: 16px 0 8px;
+}
+.mood-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mood-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.mood-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.mood-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px;
+  /* The colour comes from the mood's own tint (.mood-chip-okay and so on). */
+  border-width: var(--border-width);
+  border-style: solid;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.mood-entry-meta {
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.mood-words {
+  margin: 0;
+}
+.mood-entry-actions {
+  display: flex;
+  gap: 16px;
+}
 /* The row under the reply buttons: "Save summary" and "Play a game". When the
    summary opens (or a sentence replaces the button) it takes the whole row. */
 .reply-extras {

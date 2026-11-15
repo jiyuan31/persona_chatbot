@@ -6,8 +6,9 @@ export const keys = {
   onboarding: ["onboarding"] as const,
   accessibility: ["accessibility"] as const,
   memories: ["memories"] as const,
-  greeting: (sessionType: string, localHour: number, variant: number, focus = "self") =>
-    ["greeting", sessionType, localHour, variant, focus] as const,
+  mood: ["mood"] as const,
+  greeting: (sessionType: string, localHour: number, variant: number, focus = "self", askMood = false) =>
+    ["greeting", sessionType, localHour, variant, focus, askMood] as const,
   journal: ["journal"] as const,
   groups: ["community-groups"] as const,
   authConfig: ["auth-config"] as const,

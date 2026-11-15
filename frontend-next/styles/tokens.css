@@ -26,6 +26,15 @@
   --focus: #b45309;
   /* A switch that is on: bright, but at least 3:1 against white (3.5). */
   --switch-on: #1f9d4f;
+  /* Check-in mood chips: green, amber and rose tints that also get darker
+     from "okay" to "struggling", so they differ in lightness, not hue alone.
+     Body text stays dark on all three (over 10:1). */
+  --mood-okay-bg: #e7f5ec;
+  --mood-okay-border: #2f7d4a;
+  --mood-tired-bg: #fcebcd;
+  --mood-tired-border: #9a5b12;
+  --mood-struggling-bg: #f6d4d4;
+  --mood-struggling-border: #a12622;
 }
 
 :root[data-font-size="large"] {

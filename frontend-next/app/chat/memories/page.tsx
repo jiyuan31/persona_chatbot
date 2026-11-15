@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { Switch } from "@/components/Switch";
@@ -186,6 +187,10 @@ export default function MemoriesPage() {
                   {data.mood_tracking_enabled
                     ? "I note how you seem to feel in saved conversations, and may gently check in if you’ve seemed low for a while. Private sessions are never tracked."
                     : "I won’t note how you feel. Earlier notes aren’t used."}
+                </p>
+                {/* Opened only when the user chooses to look (CareMirror, §7.3.2). */}
+                <p>
+                  <Link href="/chat/mood">See your mood over time</Link>, and correct or forget what was noted.
                 </p>
               </div>
             </section>

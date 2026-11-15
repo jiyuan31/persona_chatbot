@@ -7,6 +7,10 @@ import type {
   AvatarCatalog,
   ChatInteraction,
   ChatResponse,
+  CheckInMood,
+  MoodEntry,
+  MoodHistory,
+  MoodSource,
   ConversationDetail,
   ConversationFocus,
   ConversationList,
@@ -173,8 +177,8 @@ export const api = {
     }),
   /** The greeting for the empty new-conversation screen; the same options save it on create. */
   greetingPreview: (sessionType: SessionType, greeting: GreetingOptions, focus: ConversationFocus = "self") =>
-    request<{ message: string }>(
-      `/conversations/greeting?session_type=${sessionType}&local_hour=${greeting.local_hour}&variant=${greeting.variant}&focus=${focus}`,
+    request<{ message: string; asks_mood?: boolean }>(
+      `/conversations/greeting?session_type=${sessionType}&local_hour=${greeting.local_hour}&variant=${greeting.variant}&focus=${focus}${greeting.ask_mood ? "&ask_mood=true" : ""}`,
     ),
   /** A private summary for the user to read; the server does not store it. */
   journalSummary: (conversationId: string) =>
@@ -265,6 +269,11 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ memory_enabled: enabled }),
     }),
+  /** Moods noted in saved conversations, newest first (backend/mood/routes.py). */
+  moodHistory: (days = 30) => request<MoodHistory>(`/users/me/mood?days=${days}`),
+  correctMood: (id: string, mood: CheckInMood) =>
+    request<MoodEntry>(`/users/me/mood/${enc(id)}`, { method: "PATCH", body: JSON.stringify({ mood }) }),
+  forgetMood: (id: string) => request<void>(`/users/me/mood/${enc(id)}`, { method: "DELETE" }),
   setMoodTracking: (enabled: boolean) =>
     request<MemorySettings>("/users/me/memory-settings", {
       method: "PUT",
@@ -327,7 +336,7 @@ export const api = {
     return request<SpeechTranscript>("/speech/transcribe", { method: "POST", body: form });
   },
   // recent_history is intentionally not sent: the backend reads stored history.
-  sendMessage: (conversationId: string, message: string, interaction?: ChatInteraction) =>
+  sendMessage: (conversationId: string, message: string, interaction?: ChatInteraction, checkInMood?: CheckInMood) =>
     request<ChatResponse>("/chat", {
       method: "POST",
       body: JSON.stringify({
@@ -335,6 +344,7 @@ export const api = {
         message,
         timezone: browserTimeZone(),
         ...(interaction ? { interaction } : {}),
+        ...(checkInMood ? { check_in_mood: checkInMood } : {}),
       }),
     }),
   streamMessage: (
@@ -344,6 +354,9 @@ export const api = {
     onText: (text: string) => void,
     /** Editing the last message: the saved message (and its reply) this one replaces. */
     replacesMessageId?: string,
+    /** A mood button was pressed, under a caregiver check-in or under the greeting. */
+    checkInMood?: CheckInMood,
+    moodSource?: MoodSource,
   ) =>
     streamChat(
       {
@@ -353,6 +366,8 @@ export const api = {
         timezone: browserTimeZone(),
         ...(interaction ? { interaction } : {}),
         ...(replacesMessageId ? { replaces_message_id: replacesMessageId } : {}),
+        ...(checkInMood ? { check_in_mood: checkInMood } : {}),
+        ...(checkInMood && moodSource ? { mood_source: moodSource } : {}),
       },
       onText,
     ),

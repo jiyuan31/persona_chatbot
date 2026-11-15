@@ -1,4 +1,38 @@
-import type { ChatMessage, ConversationFocus } from "./types";
+import type { ChatMessage, CheckInMood, ConversationFocus, PrivacyMode, SessionType } from "./types";
+
+/**
+ * One-tap answers to a caregiver check-in question. `text` is the message
+ * sent, so the conversation reads naturally; `mood` tells the backend this
+ * is a mood the user chose (backend/gmmar/caregiving.py, CHECK_IN_MOODS).
+ */
+export const CHECK_IN_MOOD_OPTIONS: { mood: CheckInMood; label: string; emoji: string; text: string }[] = [
+  { mood: "okay", label: "Doing okay", emoji: "🙂", text: "I’m doing okay." },
+  { mood: "tired", label: "Tired", emoji: "😴", text: "I’m tired." },
+  { mood: "struggling", label: "Struggling", emoji: "😞", text: "I’m struggling." },
+];
+
+/** Whether a reply asked the caregiver how they are, so the mood buttons follow it. */
+export function asksHowCaregiverIs(message: ChatMessage | undefined): boolean {
+  return message?.role === "assistant" && message.metadata?.caregiver_check_in === "question";
+}
+
+/**
+ * Which note the conversation banner adds about mood tracking, if any.
+ * Every saved conversation notes mood, so each says so: journals in their
+ * own note, "Help caring for someone" conversations with the caregiver
+ * support offer, and the rest with the general one. Private sessions never
+ * note mood, so they get none.
+ */
+export function moodNoteKind(
+  mode: PrivacyMode,
+  sessionType: SessionType,
+  focus: ConversationFocus,
+): "journal" | "care" | "general" | null {
+  if (mode !== "saved") return null;
+  if (sessionType === "journal") return "journal";
+  if (focus === "care") return "care";
+  return "general";
+}
 
 const CAREGIVER_ROLES = new Set(["caregiver", "both"]);
 

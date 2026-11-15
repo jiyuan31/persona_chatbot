@@ -35,6 +35,28 @@ export interface CreatedConversation extends ConversationSummary {
 export interface GreetingOptions {
   local_hour: number;
   variant: number;
+  /** Ask "How are you doing today?" with mood buttons under it (at most once a day, lib/moodGreeting.ts). */
+  ask_mood?: boolean;
+}
+
+/** Where a mood button was: under a caregiver check-in, or under the greeting. */
+export type MoodSource = "check_in" | "greeting";
+
+/** One noted mood (backend/mood/routes.py): what the user chose, and what was guessed. */
+export interface MoodEntry {
+  id: string;
+  conversation_id: string;
+  conversation_title: string | null;
+  created_at: string;
+  chosen: CheckInMood | null;
+  chosen_source: "check_in" | "greeting" | "correction" | null;
+  /** The assistant's guess (positive, neutral, worried, sad, frustrated, tired, angry, uncertain). */
+  guessed: string | null;
+  user_words: string | null;
+}
+
+export interface MoodHistory {
+  entries: MoodEntry[];
 }
 
 /** What the user chose to do: talk freely, reflect (journal), ask, or plan a small step. */
@@ -148,6 +170,9 @@ export interface AppFeedback {
 /** Reply controls under the assistant's message (backend/gmmar/initiative.py). */
 export type ChatInteraction = "keep_talking" | "suggestions" | "pause";
 
+/** A mood button under a caregiver check-in question (backend/gmmar/caregiving.py, CHECK_IN_MOODS). */
+export type CheckInMood = "okay" | "tired" | "struggling";
+
 /** An approved source a reply relied on (backend/knowledge/models.py). */
 export interface KnowledgeCitation {
   source_id: string;
@@ -178,6 +203,16 @@ export interface MessageMetadata {
   streaming?: boolean;
   /** Caregiver mode: who the turn was about. */
   subject?: "self" | "care_recipient" | "both" | "unclear";
+  /** Caregiver mode: the reply asked ("question") or noted ("statement") how the user is doing. */
+  caregiver_check_in?: "question" | "statement";
+  /** On a user message: the check-in mood button pressed. */
+  check_in_mood?: CheckInMood;
+  /** On a user message: "greeting" when that button was under the greeting. */
+  mood_source?: MoodSource;
+  /** On a greeting: it asked how the user is, with mood buttons under it. */
+  asks_mood?: boolean;
+  /** On the reply to it: that mood, kept while mood tracking is on. */
+  self_reported_mood?: CheckInMood;
   /** A "Find a group" card under the reply (backend/community/offer.py). */
   group_offer?: GroupOfferKind;
   /** "Set this reminder?" card under the reply (backend/reminders/policy.py). */
