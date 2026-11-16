@@ -183,7 +183,7 @@ export function ConversationSidebar({
             type="search"
             value={query}
             maxLength={100}
-            placeholder="A word or a date, e.g. 3 November"
+            placeholder="Word or date, e.g. 3 November"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           />

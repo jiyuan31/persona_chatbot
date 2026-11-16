@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A brown onion">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M120 40 Q130 72 162 90 Q198 116 188 156 Q176 198 120 198 Q64 198 52 156 Q42 116 78 90 Q110 72 120 40 Z" fill="#d9a25a" stroke="#a8722f" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M120 62 Q88 110 104 196 M120 62 Q152 110 136 196 M118 60 Q66 120 80 186 M122 60 Q174 120 160 186" stroke="#b9823f" stroke-width="4" fill="none"/>
+  <path d="M106 198 L98 214 M120 198 V218 M134 198 L142 214" stroke="#c9b48a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M120 44 Q116 30 124 20" stroke="#6fb35a" stroke-width="6" fill="none" stroke-linecap="round"/>
+</svg>

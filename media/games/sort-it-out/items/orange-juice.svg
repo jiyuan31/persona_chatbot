@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A glass of orange juice with a straw">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M112 204 L138 24" stroke="#d94a5a" stroke-width="9" stroke-linecap="round"/>
+  <path d="M68 58 H172 L160 204 Q158 212 150 212 H90 Q82 212 80 204 Z" fill="#eaf4fb" stroke="#9cc3dc" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M73 90 H167 L157 202 Q156 206 150 206 H90 Q84 206 83 202 Z" fill="#f5a02a"/>
+  <path d="M120 200 L134 102" stroke="#d94a5a" stroke-width="9" stroke-linecap="round" opacity="0.5"/>
+  <circle cx="168" cy="62" r="28" fill="#f08a2c"/>
+  <circle cx="168" cy="62" r="21" fill="#fbc56b"/>
+  <path d="M168 41 V83 M147 62 H189 M153 47 L183 77 M183 47 L153 77" stroke="#f08a2c" stroke-width="3"/>
+  <path d="M88 108 V180" stroke="#fbd38a" stroke-width="7" stroke-linecap="round"/>
+</svg>

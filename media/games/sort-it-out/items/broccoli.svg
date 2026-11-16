@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A head of green broccoli">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M98 128 L92 204 Q120 214 148 204 L142 128 Z" fill="#a8d88a" stroke="#7fb35f" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M108 150 L102 136 M132 150 L140 134" stroke="#7fb35f" stroke-width="6" stroke-linecap="round"/>
+  <g fill="#3f8a3a" stroke="#2f6e2c" stroke-width="4">
+    <circle cx="76" cy="112" r="32"/><circle cx="164" cy="112" r="32"/>
+    <circle cx="104" cy="80" r="34"/><circle cx="140" cy="78" r="34"/>
+    <circle cx="120" cy="118" r="30"/>
+  </g>
+  <g fill="#2f6e2c">
+    <circle cx="70" cy="104" r="5"/><circle cx="96" cy="72" r="5"/><circle cx="146" cy="70" r="5"/>
+    <circle cx="168" cy="106" r="5"/><circle cx="120" cy="112" r="5"/><circle cx="84" cy="124" r="4"/><circle cx="154" cy="124" r="4"/>
+  </g>
+</svg>

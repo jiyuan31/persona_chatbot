@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A green grasshopper">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M188 106 Q200 62 162 38 M182 104 Q178 60 140 46" stroke="#4f8a41" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M150 140 L148 172 L158 176 M168 138 L176 168 L186 170 M112 146 L104 172 L94 176" stroke="#4f8a41" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M36 134 Q36 114 68 110 L150 102 Q188 100 198 118 Q202 136 180 140 L68 150 Q36 152 36 134 Z" fill="#6fb35a" stroke="#4f8a41" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M60 116 Q100 100 156 104 Q110 120 60 126 Z" fill="#5f9a59"/>
+  <path d="M88 132 L132 70 L150 78 L110 142 Z" fill="#7fc36a" stroke="#4f8a41" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M142 74 L76 182 L60 184" stroke="#4f8a41" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="184" cy="114" r="7" fill="#1f2933"/>
+</svg>

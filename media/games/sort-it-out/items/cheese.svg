@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A wedge of yellow cheese with holes">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M28 118 L186 64 L212 118 Z" fill="#fae07a" stroke="#c9962a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M28 118 H212 V182 H28 Z" fill="#f2c94c" stroke="#c9962a" stroke-width="4" stroke-linejoin="round"/>
+  <g fill="#d9a92e">
+    <ellipse cx="70" cy="146" rx="14" ry="11"/><ellipse cx="118" cy="160" rx="10" ry="8"/><ellipse cx="160" cy="138" rx="16" ry="12"/>
+    <ellipse cx="190" cy="166" rx="8" ry="7"/><ellipse cx="146" cy="96" rx="12" ry="5"/><ellipse cx="98" cy="108" rx="9" ry="4"/>
+  </g>
+</svg>

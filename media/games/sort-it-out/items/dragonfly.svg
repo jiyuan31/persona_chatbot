@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A blue dragonfly with four wings">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<g fill="#d6ecf8" stroke="#7fb8d8" stroke-width="3">
+    <ellipse cx="72" cy="74" rx="50" ry="15" transform="rotate(-12 72 74)"/>
+    <ellipse cx="168" cy="74" rx="50" ry="15" transform="rotate(12 168 74)"/>
+    <ellipse cx="76" cy="104" rx="46" ry="14" transform="rotate(14 76 104)"/>
+    <ellipse cx="164" cy="104" rx="46" ry="14" transform="rotate(-14 164 104)"/>
+  </g>
+  <rect x="113" y="96" width="14" height="118" rx="7" fill="#2f8ab5"/>
+  <path d="M113 120 H127 M113 140 H127 M113 160 H127 M113 180 H127 M113 200 H127" stroke="#22668a" stroke-width="3"/>
+  <ellipse cx="120" cy="86" rx="14" ry="22" fill="#2f8ab5"/>
+  <circle cx="110" cy="54" r="11" fill="#22668a"/><circle cx="130" cy="54" r="11" fill="#22668a"/>
+</svg>

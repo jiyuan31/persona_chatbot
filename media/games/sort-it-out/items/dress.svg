@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pink dress with white spots">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M96 34 Q120 50 144 34 L166 44 L184 76 L162 88 L150 72 L146 108 L188 204 Q120 220 52 204 L94 108 L90 72 L78 88 L56 76 L74 44 Z" fill="#c0507a" stroke="#8a3050" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="92" y="102" width="56" height="12" rx="4" fill="#8a3050"/>
+  <g fill="#ffffff">
+    <circle cx="100" cy="136" r="5"/><circle cx="130" cy="130" r="5"/><circle cx="148" cy="156" r="5"/><circle cx="86" cy="168" r="5"/>
+    <circle cx="118" cy="160" r="5"/><circle cx="160" cy="186" r="5"/><circle cx="104" cy="194" r="5"/><circle cx="136" cy="196" r="5"/><circle cx="72" cy="196" r="5"/>
+    <circle cx="112" cy="70" r="4"/><circle cx="132" cy="84" r="4"/><circle cx="106" cy="92" r="4"/>
+  </g>
+</svg>

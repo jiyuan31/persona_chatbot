@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red strawberry with green leaves">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M120 206 C78 186 46 140 50 104 C54 76 84 70 120 78 C156 70 186 76 190 104 C194 140 162 186 120 206 Z" fill="#e04848" stroke="#b83232" stroke-width="4"/>
+  <g fill="#f6e27a">
+    <ellipse cx="92" cy="110" rx="3.5" ry="5"/><ellipse cx="120" cy="106" rx="3.5" ry="5"/><ellipse cx="148" cy="110" rx="3.5" ry="5"/>
+    <ellipse cx="76" cy="136" rx="3.5" ry="5"/><ellipse cx="104" cy="134" rx="3.5" ry="5"/><ellipse cx="136" cy="134" rx="3.5" ry="5"/><ellipse cx="164" cy="136" rx="3.5" ry="5"/>
+    <ellipse cx="92" cy="160" rx="3.5" ry="5"/><ellipse cx="120" cy="160" rx="3.5" ry="5"/><ellipse cx="148" cy="160" rx="3.5" ry="5"/>
+    <ellipse cx="108" cy="182" rx="3.5" ry="5"/><ellipse cx="132" cy="182" rx="3.5" ry="5"/>
+  </g>
+  <path d="M68 86 Q90 58 120 78 Q150 58 172 86 Q146 96 132 88 L120 102 L108 88 Q94 96 68 86 Z" fill="#4f9a45"/>
+  <path d="M120 82 Q118 58 128 42" stroke="#4f9a45" stroke-width="8" fill="none" stroke-linecap="round"/>
+</svg>

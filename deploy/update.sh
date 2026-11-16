@@ -9,7 +9,8 @@
 # Only committed code is deployed: uncommitted edits are left out. The server
 # keeps its own .env files; this never copies settings or the database.
 # What runs there is deploy/remote_update.sh: build, back up the database,
-# migrate, switch, check that the app answers, and go back if it does not.
+# migrate, load the health source and Support group files, switch, check that
+# the app answers, and go back if it does not.
 # Set DEPLOY_HOST to use another server (default mercy.cse.lehigh.edu).
 set -euo pipefail
 

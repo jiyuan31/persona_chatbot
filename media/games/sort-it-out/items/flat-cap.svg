@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A brown tweed flat cap">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M120 150 Q170 140 212 160 Q222 170 206 176 Q160 182 120 172 Z" fill="#6f603f" stroke="#55482f" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M26 156 Q22 112 78 94 Q140 76 178 110 Q196 126 194 150 Q150 166 92 166 Q44 166 26 156 Z" fill="#8f7d5c" stroke="#55482f" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M40 150 Q110 160 186 144" stroke="#6b5c40" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <g stroke="#b9a67e" stroke-width="3" stroke-linecap="round"><path d="M56 128 L66 124"/><path d="M92 106 L102 104"/><path d="M128 100 L138 102"/><path d="M80 140 L90 138"/><path d="M118 126 L128 126"/><path d="M158 118 L166 124"/><path d="M150 140 L160 140"/></g>
+  <circle cx="118" cy="88" r="6" fill="#55482f"/>
+</svg>

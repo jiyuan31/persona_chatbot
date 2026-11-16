@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red helicopter">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="26" y="62" width="180" height="9" rx="4" fill="#3d4650"/>
+  <rect x="110" y="68" width="12" height="24" fill="#3d4650"/>
+  <path d="M160 116 H204 V128 H160 Z" fill="#d94a5a"/>
+  <path d="M198 94 H212 V132 H198 Z" fill="#d94a5a"/>
+  <circle cx="205" cy="110" r="14" fill="none" stroke="#3d4650" stroke-width="4"/>
+  <path d="M56 130 Q56 90 106 90 H136 Q168 92 168 130 Q168 162 132 162 H94 Q56 162 56 130 Z" fill="#d94a5a" stroke="#a8343f" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M64 128 Q66 100 102 98 V128 Z" fill="#d9ecf7"/>
+  <path d="M68 188 H170 Q178 188 180 180 M92 162 V188 M144 162 V188" stroke="#3d4650" stroke-width="7" stroke-linecap="round" fill="none"/>
+</svg>

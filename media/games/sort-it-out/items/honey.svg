@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A jar of honey with a bee on it">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M64 92 Q56 100 56 120 V188 Q56 208 76 208 H164 Q184 208 184 188 V120 Q184 100 176 92 Z" fill="#e8a23a" stroke="#b8781e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M54 70 H186 L194 96 Q120 108 46 96 Z" fill="#d94a5a" stroke="#a8343f" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M52 90 Q120 100 188 90" stroke="#f3efe6" stroke-width="5" fill="none"/>
+  <path d="M70 104 Q70 124 76 124 Q82 124 82 104 Z M150 104 Q150 132 157 132 Q164 132 164 104 Z" fill="#c8801e"/>
+  <ellipse cx="120" cy="156" rx="44" ry="30" fill="#fff5d8"/>
+  <ellipse cx="112" cy="142" rx="10" ry="14" fill="#ffffff" stroke="#9aa3ad" stroke-width="2" transform="rotate(-25 112 142)"/>
+  <ellipse cx="128" cy="142" rx="10" ry="14" fill="#ffffff" stroke="#9aa3ad" stroke-width="2" transform="rotate(25 128 142)"/>
+  <ellipse cx="120" cy="160" rx="20" ry="13" fill="#f2c14e"/>
+  <path d="M112 149 V171 M124 148 V172" stroke="#1f2933" stroke-width="5"/>
+  <circle cx="142" cy="160" r="6" fill="#1f2933"/>
+</svg>

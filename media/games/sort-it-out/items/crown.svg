@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A golden crown with jewels">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M44 176 L36 76 L82 118 L120 58 L158 118 L204 76 L196 176 Z" fill="#f2c14e" stroke="#c9962a" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="42" y="150" width="156" height="30" rx="5" fill="#e0a82e" stroke="#c9962a" stroke-width="4"/>
+  <circle cx="36" cy="72" r="10" fill="#f2c14e" stroke="#c9962a" stroke-width="4"/>
+  <circle cx="120" cy="54" r="10" fill="#f2c14e" stroke="#c9962a" stroke-width="4"/>
+  <circle cx="204" cy="72" r="10" fill="#f2c14e" stroke="#c9962a" stroke-width="4"/>
+  <circle cx="80" cy="165" r="8" fill="#4a90c2"/><circle cx="120" cy="165" r="10" fill="#d94a5a"/><circle cx="160" cy="165" r="8" fill="#5f9e4f"/>
+  <circle cx="120" cy="116" r="8" fill="#d94a5a"/>
+</svg>

@@ -30,19 +30,20 @@ const ICONS: Record<SessionType, MenuIconName> = {
 /**
  * A card laid out like the rows on Settings and Games: the icon in its own
  * column, the title with its description beside it, the arrow at the far end.
+ * Without an icon (a game's levels) the text starts at the edge.
  */
 export function OptionBody({
   icon,
   title,
   description,
 }: {
-  icon: MenuIconName;
+  icon?: MenuIconName;
   title: React.ReactNode;
   description: string;
 }) {
   return (
     <>
-      <MenuIcon name={icon} />
+      {icon && <MenuIcon name={icon} />}
       <span className="privacy-option-text">
         <span className="choice-label">{title}</span>
         <span className="choice-description">{description}</span>

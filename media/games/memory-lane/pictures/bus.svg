@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A yellow bus with windows and a door">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="20" y="70" width="200" height="110" rx="18" fill="#f2b233"/>
+  <g fill="#a9d6e5"><rect x="34" y="84" width="30" height="36" rx="4"/><rect x="72" y="84" width="30" height="36" rx="4"/>
+  <rect x="110" y="84" width="30" height="36" rx="4"/><rect x="148" y="84" width="30" height="36" rx="4"/>
+  <rect x="186" y="84" width="24" height="80" rx="4"/></g>
+  <path d="M198 84V164" stroke="#f2b233" stroke-width="3"/>
+  <rect x="20" y="132" width="164" height="10" fill="#c0392b"/>
+  <circle cx="212" cy="168" r="5" fill="#fff3c4"/>
+  <g fill="#2f3b45"><circle cx="62" cy="180" r="20"/><circle cx="166" cy="180" r="20"/></g>
+  <g fill="#c9ced3"><circle cx="62" cy="180" r="8"/><circle cx="166" cy="180" r="8"/></g>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A snowman with a hat and a scarf">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<circle cx="120" cy="164" r="52" fill="#ffffff" stroke="#b8c4ce" stroke-width="4"/>
+  <circle cx="120" cy="92" r="36" fill="#ffffff" stroke="#b8c4ce" stroke-width="4"/>
+  <rect x="96" y="22" width="48" height="36" rx="4" fill="#1f2933"/>
+  <rect x="82" y="54" width="76" height="10" rx="4" fill="#1f2933"/>
+  <circle cx="108" cy="84" r="5" fill="#1f2933"/><circle cx="132" cy="84" r="5" fill="#1f2933"/>
+  <path d="M120 94 L150 100 L120 104 Z" fill="#f08a2c"/>
+  <path d="M88 120 Q120 134 152 120 L152 132 Q120 146 88 132 Z" fill="#d94a5a"/>
+  <path d="M138 130 L146 164 L132 164 L128 134 Z" fill="#d94a5a"/>
+  <circle cx="120" cy="156" r="5" fill="#1f2933"/><circle cx="120" cy="178" r="5" fill="#1f2933"/>
+  <path d="M72 150 L40 126 M48 132 L36 134 M168 150 L200 126 M192 132 L204 134" stroke="#8a5530" stroke-width="5" stroke-linecap="round"/>
+</svg>

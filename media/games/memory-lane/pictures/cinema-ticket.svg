@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A cinema ticket and a box of popcorn">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<g transform="rotate(-10 86 132)">
+    <rect x="22" y="98" width="130" height="68" rx="8" fill="#f2c14e"/>
+    <circle cx="22" cy="132" r="10" fill="#fff5e8"/><circle cx="152" cy="132" r="10" fill="#fff5e8"/>
+    <path d="M118 104V160" stroke="#c99a26" stroke-width="4" stroke-dasharray="6 6"/>
+    <path d="M70 114l6 12 13 2-10 9 3 13-12-7-12 7 3-13-10-9 13-2Z" fill="#e65353"/>
+  </g>
+  <g fill="#fff3c4" stroke="#e0b84c" stroke-width="3">
+    <circle cx="160" cy="112" r="14"/><circle cx="182" cy="104" r="15"/><circle cx="204" cy="114" r="13"/>
+    <circle cx="170" cy="96" r="12"/><circle cx="194" cy="92" r="12"/>
+  </g>
+  <path d="M146 118H216L204 206H158Z" fill="#fffdf8"/>
+  <path d="M160 118H172L174 206H164ZM190 118H202L196 206H186Z" fill="#e65353"/>
+  <path d="M146 118H216L204 206H158Z" fill="none" stroke="#c0392b" stroke-width="3"/>
+</svg>

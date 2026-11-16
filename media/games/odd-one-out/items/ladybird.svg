@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red ladybird with black spots">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g stroke="#1f2933" stroke-width="6" stroke-linecap="round"><path d="M70 110 L44 98 M66 140 L38 144 M74 170 L50 188 M170 110 L196 98 M174 140 L202 144 M166 170 L190 188"/></g>
+  <path d="M120 60 C150 60 162 76 162 84 H78 C78 76 90 60 120 60 Z" fill="#1f2933"/>
+  <path d="M98 66 C92 52 84 48 78 46 M142 66 C148 52 156 48 162 46" fill="none" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="120" cy="140" r="62" fill="#d94040"/>
+  <path d="M120 78 V202" stroke="#1f2933" stroke-width="5"/>
+  <g fill="#1f2933"><circle cx="94" cy="112" r="11"/><circle cx="146" cy="112" r="11"/><circle cx="86" cy="152" r="12"/><circle cx="154" cy="152" r="12"/><circle cx="104" cy="182" r="9"/><circle cx="136" cy="182" r="9"/></g>
+  <circle cx="120" cy="80" r="2" fill="#1f2933"/>
+</svg>

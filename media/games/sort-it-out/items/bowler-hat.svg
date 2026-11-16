@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A black bowler hat">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M66 150 Q60 62 120 60 Q180 62 174 150 Z" fill="#1f2933"/>
+  <path d="M66 134 Q120 146 174 134 V152 Q120 164 66 152 Z" fill="#6b5240"/>
+  <path d="M28 160 Q38 140 64 150 Q120 168 176 150 Q202 140 212 160 Q192 182 120 182 Q48 182 28 160 Z" fill="#1f2933"/>
+  <path d="M92 82 Q104 70 118 70" stroke="#4a5561" stroke-width="6" fill="none" stroke-linecap="round"/>
+</svg>

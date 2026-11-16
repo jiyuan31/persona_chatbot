@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A colourful butterfly">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g id="wings">
+  <path d="M118 112 C88 46 34 50 40 98 C44 128 88 130 118 122 Z" fill="#e07a5f"/>
+  <path d="M118 128 C84 130 58 156 70 180 C84 202 112 176 118 140 Z" fill="#f2a93b"/>
+  <circle cx="72" cy="94" r="12" fill="#f2c14e"/>
+  <circle cx="88" cy="166" r="8" fill="#fff5e8"/>
+  </g>
+  <use href="#wings" transform="translate(240 0) scale(-1 1)"/>
+  <ellipse cx="120" cy="132" rx="9" ry="42" fill="#4a5561"/>
+  <circle cx="120" cy="88" r="11" fill="#4a5561"/>
+  <path d="M115 80 C108 62 98 56 90 54 M125 80 C132 62 142 56 150 54" fill="none" stroke="#4a5561" stroke-width="4" stroke-linecap="round"/>
+</svg>

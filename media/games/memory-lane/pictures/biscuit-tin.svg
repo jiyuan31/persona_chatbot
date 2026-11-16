@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A round biscuit tin with biscuits beside it">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<ellipse cx="112" cy="176" rx="68" ry="20" fill="#2f5f8f"/>
+  <rect x="44" y="96" width="136" height="80" fill="#3f7fb8"/>
+  <rect x="44" y="124" width="136" height="24" fill="#f2c14e"/>
+  <g fill="#e65353"><circle cx="68" cy="136" r="7"/><circle cx="100" cy="136" r="7"/><circle cx="132" cy="136" r="7"/><circle cx="164" cy="136" r="7"/></g>
+  <ellipse cx="112" cy="96" rx="72" ry="22" fill="#5b9acb" stroke="#2f5f8f" stroke-width="4"/>
+  <circle cx="112" cy="96" r="12" fill="#f2c14e"/>
+  <circle cx="198" cy="190" r="20" fill="#d9a35b" stroke="#b07a3a" stroke-width="3"/>
+  <g fill="#b07a3a"><circle cx="192" cy="184" r="3"/><circle cx="204" cy="186" r="3"/><circle cx="198" cy="196" r="3"/></g>
+</svg>

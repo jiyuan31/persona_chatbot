@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A brown owl on a branch">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M30 196 H210" stroke="#7a5230" stroke-width="14" stroke-linecap="round"/>
+  <path d="M70 70 L78 40 L100 62 Z M170 70 L162 40 L140 62 Z" fill="#8a603d"/>
+  <ellipse cx="120" cy="128" rx="58" ry="70" fill="#a0703f"/>
+  <ellipse cx="120" cy="150" rx="34" ry="42" fill="#e3c08e"/>
+  <path d="M104 140 l6 6 l6 -6 M124 140 l6 6 l6 -6 M112 162 l6 6 l6 -6 M120 178 l6 6 l6 -6" fill="none" stroke="#a0703f" stroke-width="3"/>
+  <circle cx="96" cy="100" r="24" fill="#ffffff"/><circle cx="144" cy="100" r="24" fill="#ffffff"/>
+  <circle cx="96" cy="100" r="12" fill="#f2a93b"/><circle cx="144" cy="100" r="12" fill="#f2a93b"/>
+  <circle cx="96" cy="100" r="6" fill="#1f2933"/><circle cx="144" cy="100" r="6" fill="#1f2933"/>
+  <path d="M112 118 L120 136 L128 118 Z" fill="#e8963a"/>
+  <path d="M98 194 v-8 M108 194 v-8 M132 194 v-8 M142 194 v-8" stroke="#e8963a" stroke-width="5" stroke-linecap="round"/>
+</svg>

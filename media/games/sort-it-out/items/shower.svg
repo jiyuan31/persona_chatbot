@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A shower head spraying water">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M46 214 V60 Q46 40 66 40 H118 Q132 40 132 54 V70" stroke="#9aa3ad" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M92 104 Q132 58 172 104 Z" fill="#b8c2cc" stroke="#7d8892" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M126 70 L134 84" stroke="#9aa3ad" stroke-width="12" stroke-linecap="round"/>
+  <g stroke="#5fa8dc" stroke-width="6" stroke-linecap="round" stroke-dasharray="12 12">
+    <path d="M104 114 L86 206"/><path d="M120 114 L112 206"/><path d="M136 114 L138 206"/><path d="M152 114 L164 206"/><path d="M166 112 L190 200"/>
+  </g>
+</svg>

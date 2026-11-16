@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A green watering can">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M150 136 L198 86" stroke="#5f9e4f" stroke-width="12" stroke-linecap="round"/>
+  <rect x="188" y="68" width="28" height="18" rx="5" fill="#4f8a41" transform="rotate(-45 202 77)"/>
+  <path d="M68 106 Q68 56 108 56 Q146 56 146 100" fill="none" stroke="#5f9e4f" stroke-width="12" stroke-linecap="round"/>
+  <rect x="50" y="100" width="106" height="94" rx="16" fill="#8fc27a"/>
+  <rect x="50" y="118" width="106" height="12" fill="#6fae5c"/>
+</svg>

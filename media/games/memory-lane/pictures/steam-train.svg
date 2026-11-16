@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A green steam engine puffing steam">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<g fill="#e7e3dc"><circle cx="80" cy="56" r="13"/><circle cx="100" cy="40" r="17"/><circle cx="130" cy="32" r="21"/></g>
+  <rect x="64" y="72" width="22" height="40" fill="#2f3b45"/>
+  <rect x="58" y="66" width="34" height="11" rx="3" fill="#2f3b45"/>
+  <rect x="46" y="108" width="110" height="52" rx="8" fill="#2f6f4f"/>
+  <path d="M110 108a14 14 0 0 1 28 0Z" fill="#24543c"/>
+  <rect x="150" y="80" width="54" height="80" fill="#2f6f4f"/>
+  <rect x="162" y="92" width="30" height="26" rx="3" fill="#f4e3b5"/>
+  <rect x="144" y="72" width="66" height="12" rx="4" fill="#24543c"/>
+  <ellipse cx="46" cy="134" rx="9" ry="24" fill="#24543c"/>
+  <rect x="36" y="156" width="176" height="10" fill="#2f3b45"/>
+  <path d="M38 166 24 190H54Z" fill="#2f3b45"/>
+  <g fill="#c0392b" stroke="#2f3b45" stroke-width="5"><circle cx="78" cy="176" r="16"/><circle cx="118" cy="176" r="16"/><circle cx="178" cy="172" r="22"/></g>
+  <path d="M78 176H178" stroke="#9aa1a8" stroke-width="5"/>
+  <path d="M18 198H222" stroke="#8c6b50" stroke-width="6" stroke-linecap="round"/>
+</svg>

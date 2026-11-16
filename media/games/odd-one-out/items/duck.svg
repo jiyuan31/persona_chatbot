@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A duck swimming on water">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M48 136 Q52 186 120 186 Q184 186 196 140 Q176 116 150 132 L110 132 Q78 120 48 136 Z" fill="#b08a62"/>
+  <path d="M60 92 C60 70 76 58 94 58 C112 58 126 72 126 92 C126 108 116 116 110 132 H76 C70 116 60 108 60 92 Z" fill="#3f8f5a"/>
+  <path d="M76 124 H112" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+  <path d="M62 84 Q36 82 30 92 Q40 102 64 98 Z" fill="#f2a93b"/>
+  <circle cx="88" cy="82" r="6" fill="#1f2933"/>
+  <path d="M112 148 Q140 140 172 150 Q148 166 116 160 Z" fill="#8a6a48"/>
+  <path d="M26 196 Q46 186 66 196 T106 196 T146 196 T186 196 T214 194" fill="none" stroke="#5b93c7" stroke-width="7" stroke-linecap="round"/>
+</svg>

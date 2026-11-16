@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An orange starfish">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M120.0 42.0 L141.2 96.9 L199.9 100.0 L154.2 137.1 L169.4 194.0 L120.0 162.0 L70.6 194.0 L85.8 137.1 L40.1 100.0 L98.8 96.9 Z" fill="#f2a93b" stroke="#f2a93b" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M120.0 66.0 L135.3 105.0 L177.1 107.5 L144.7 134.0 L155.3 174.5 L120.0 152.0 L84.7 174.5 L95.3 134.0 L62.9 107.5 L104.7 105.0 Z" fill="none" stroke="#e07a5f" stroke-width="4" stroke-linejoin="round"/>
+  <g fill="#fbd9a0"><circle cx="120" cy="126" r="6"/><circle cx="120" cy="80" r="4"/><circle cx="164" cy="112" r="4"/><circle cx="148" cy="164" r="4"/><circle cx="92" cy="164" r="4"/><circle cx="76" cy="112" r="4"/></g>
+</svg>

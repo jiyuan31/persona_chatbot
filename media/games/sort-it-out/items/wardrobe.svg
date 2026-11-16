@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A tall wooden wardrobe with two doors">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="62" y="196" width="16" height="18" rx="3" fill="#6e4524"/><rect x="162" y="196" width="16" height="18" rx="3" fill="#6e4524"/>
+  <rect x="54" y="38" width="132" height="162" rx="6" fill="#a8703f" stroke="#6e4524" stroke-width="5"/>
+  <rect x="46" y="26" width="148" height="18" rx="5" fill="#6e4524"/>
+  <rect x="66" y="54" width="44" height="132" rx="4" fill="#b98252" stroke="#8a5530" stroke-width="3"/>
+  <rect x="130" y="54" width="44" height="132" rx="4" fill="#b98252" stroke="#8a5530" stroke-width="3"/>
+  <path d="M120 44 V196" stroke="#6e4524" stroke-width="5"/>
+  <circle cx="110" cy="122" r="6" fill="#f2c14e"/><circle cx="130" cy="122" r="6" fill="#f2c14e"/>
+</svg>

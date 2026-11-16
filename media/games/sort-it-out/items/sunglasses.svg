@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pair of dark sunglasses">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M28 98 H108 Q110 152 70 154 Q32 152 28 98 Z" fill="#1f2933"/>
+  <path d="M132 98 H212 Q208 152 170 154 Q130 152 132 98 Z" fill="#1f2933"/>
+  <path d="M20 98 H220" stroke="#d94a5a" stroke-width="9" stroke-linecap="round"/>
+  <path d="M106 106 Q120 92 134 106" stroke="#d94a5a" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M44 112 L60 112 M148 112 L164 112" stroke="#6b7a88" stroke-width="7" stroke-linecap="round"/>
+</svg>

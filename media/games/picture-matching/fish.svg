@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An orange fish swimming">
+  <rect width="240" height="240" rx="24" fill="#e6f5f6"/>
+<path d="M164 120 212 82 202 120 212 158Z" fill="#d96f17"/>
+  <path d="M92 86c10-26 40-30 56-6Z" fill="#d96f17"/>
+  <ellipse cx="108" cy="120" rx="66" ry="42" fill="#f08a2c"/>
+  <path d="M132 84c12 22 12 50 0 72" fill="none" stroke="#d96f17" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="76" cy="110" r="10" fill="#fff"/>
+  <circle cx="74" cy="110" r="5" fill="#2b2b2b"/>
+  <path d="M46 132c6 4 12 4 18 0" fill="none" stroke="#b85a10" stroke-width="5" stroke-linecap="round"/>
+  <g fill="none" stroke="#8fcbd6" stroke-width="4"><circle cx="40" cy="70" r="7"/><circle cx="54" cy="46" r="10"/></g>
+</svg>

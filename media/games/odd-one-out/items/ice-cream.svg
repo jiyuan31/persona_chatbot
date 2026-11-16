@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An ice cream cone with two scoops">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M82 120 L120 214 L158 120 Z" fill="#d9a35a"/>
+  <path d="M92 132 L136 176 M102 120 L146 156 M138 132 L104 176 M148 120 L96 156 M128 120 L112 200" stroke="#b8803a" stroke-width="4" fill="none"/>
+  <circle cx="120" cy="114" r="42" fill="#f4a9b8"/>
+  <circle cx="120" cy="74" r="34" fill="#fff0d6" stroke="#ead6b0" stroke-width="3"/>
+  <path d="M80 120 Q90 132 100 120 Q110 134 120 120 Q130 134 140 120 Q150 132 160 120" fill="#f4a9b8"/>
+  <path d="M104 62 C108 54 116 50 124 50" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+</svg>

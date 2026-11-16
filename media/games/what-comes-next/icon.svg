@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Three tiles growing in size, then a tile with a question mark">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="22" y="132" width="36" height="36" rx="8" fill="#9fc3e6"/>
+  <rect x="68" y="118" width="44" height="50" rx="9" fill="#5b93c7"/>
+  <rect x="122" y="102" width="44" height="66" rx="9" fill="#1b5e8f"/>
+  <rect x="176" y="84" width="46" height="84" rx="10" fill="#ffffff" stroke="#e07a5f" stroke-width="5" stroke-dasharray="10 7"/>
+  <text x="199" y="141" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="44" font-weight="700" fill="#e07a5f">?</text>
+  <path d="M30 196 H214" stroke="#c9b9a3" stroke-width="6" stroke-linecap="round"/>
+  <path d="M196 186 L214 196 L196 206" fill="none" stroke="#c9b9a3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

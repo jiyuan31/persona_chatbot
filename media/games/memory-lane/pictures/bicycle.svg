@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A bicycle with a bell">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<g fill="none" stroke="#2f3b45" stroke-width="9">
+    <circle cx="66" cy="160" r="42"/><circle cx="176" cy="160" r="42"/>
+  </g>
+  <g fill="none" stroke="#c0392b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M66 160H114L96 102ZM96 102H160L114 160M160 102 176 160"/>
+    <path d="M96 102 92 86M160 102 154 76H176"/>
+  </g>
+  <path d="M76 82H106Q108 92 94 92H82Q74 90 76 82Z" fill="#2f3b45"/>
+  <circle cx="114" cy="160" r="9" fill="#2f3b45"/>
+  <circle cx="66" cy="160" r="6" fill="#2f3b45"/><circle cx="176" cy="160" r="6" fill="#2f3b45"/>
+  <circle cx="174" cy="70" r="7" fill="#f2c14e"/>
+</svg>

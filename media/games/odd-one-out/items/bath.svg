@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A white bathtub full of bubbles">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M50 112 V64 Q50 46 68 46 Q84 46 86 62" fill="none" stroke="#9aa5b1" stroke-width="8" stroke-linecap="round"/>
+  <path d="M78 62 H94" stroke="#9aa5b1" stroke-width="8" stroke-linecap="round"/>
+  <g fill="#ffffff" stroke="#8fb8de" stroke-width="4"><circle cx="96" cy="104" r="16"/><circle cx="124" cy="96" r="20"/><circle cx="156" cy="104" r="16"/><circle cx="180" cy="110" r="11"/><circle cx="72" cy="110" r="10"/></g>
+  <path d="M30 112 H210 V122 Q206 178 156 184 H84 Q34 178 30 122 Z" fill="#ffffff" stroke="#9aa5b1" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="26" y="108" width="188" height="14" rx="7" fill="#c8d0d8"/>
+  <path d="M76 182 L66 204 M164 182 L174 204" stroke="#c69460" stroke-width="10" stroke-linecap="round"/>
+</svg>

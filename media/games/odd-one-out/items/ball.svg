@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A striped beach ball">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <circle cx="120" cy="120" r="66" fill="#f2c14e"/>
+  <path d="M120 54 Q58 120 120 186 A66 66 0 0 1 120 54 Z" fill="#d94a5a"/>
+  <path d="M120 54 Q182 120 120 186 A66 66 0 0 0 120 54 Z" fill="#5b93c7"/>
+  <path d="M120 54 Q98 120 120 186 Q142 120 120 54 Z" fill="#ffffff"/>
+  <circle cx="120" cy="120" r="66" fill="none" stroke="#4a5561" stroke-width="3"/>
+  <path d="M84 76 C90 70 98 66 106 64" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+</svg>

@@ -1,11 +1,13 @@
 import os
 import random
 from collections import Counter
+from collections.abc import Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from ...core.base import GamePlugin
+from ...core.variety import pick_fresh
 from ...core.models import (
     GameAction,
     GameDefinition,
@@ -52,6 +54,48 @@ PICTURE_PAIRS = (
         "image_url": f"{IMAGE_DIRECTORY}/tree.svg",
         "alt_text": "A leafy green tree.",
     },
+    {
+        "id": "sun",
+        "label": "Sun",
+        "image_url": f"{IMAGE_DIRECTORY}/sun.svg",
+        "alt_text": "A bright yellow sun.",
+    },
+    {
+        "id": "fish",
+        "label": "Fish",
+        "image_url": f"{IMAGE_DIRECTORY}/fish.svg",
+        "alt_text": "An orange fish swimming.",
+    },
+    {
+        "id": "grapes",
+        "label": "Grapes",
+        "image_url": f"{IMAGE_DIRECTORY}/grapes.svg",
+        "alt_text": "A bunch of purple grapes.",
+    },
+    {
+        "id": "dog",
+        "label": "Dog",
+        "image_url": f"{IMAGE_DIRECTORY}/dog.svg",
+        "alt_text": "A friendly brown dog with floppy ears.",
+    },
+    {
+        "id": "elephant",
+        "label": "Elephant",
+        "image_url": f"{IMAGE_DIRECTORY}/elephant.svg",
+        "alt_text": "A grey elephant with a long trunk.",
+    },
+    {
+        "id": "sheep",
+        "label": "Sheep",
+        "image_url": f"{IMAGE_DIRECTORY}/sheep.svg",
+        "alt_text": "A fluffy white sheep standing on grass.",
+    },
+    {
+        "id": "cat",
+        "label": "Cat",
+        "image_url": f"{IMAGE_DIRECTORY}/cat.svg",
+        "alt_text": "A black cat sitting with its tail curled.",
+    },
 )
 PICTURES_BY_ID = {picture["id"]: picture for picture in PICTURE_PAIRS}
 CARD_BACK_URL = f"{IMAGE_DIRECTORY}/card-back.svg"
@@ -72,7 +116,11 @@ class PictureMatchingState(BaseModel):
     phase: Literal["playing", "showing_mismatch"] = "playing"
     turns: int = Field(default=0, ge=0)
     number_of_pairs: int = Field(ge=2, le=len(PICTURE_PAIRS))
+    # What to do next ("Choose one more card."), or the result of a turn.
     feedback: str
+    # Set with a turn's result: True for a pair found, False for two different
+    # pictures; None while feedback is only what to do next.
+    feedback_correct: bool | None = None
     finished: bool = False
     cancelled: bool = False
 
@@ -180,6 +228,7 @@ class PictureMatchingGame(GamePlugin):
         *,
         user_id: str,
         preferences: dict[str, Any],
+        recently_seen: Sequence[str] = (),
     ) -> dict[str, Any]:
         number_of_pairs = preferences.get("number_of_pairs", 3)
         if (
@@ -191,10 +240,10 @@ class PictureMatchingGame(GamePlugin):
                 f"number_of_pairs must be between 2 and {len(PICTURE_PAIRS)}."
             )
 
-        selected_pictures = random.sample(
-            PICTURE_PAIRS,
-            k=number_of_pairs,
-        )
+        selected_pictures = [
+            PICTURES_BY_ID[picture_id]
+            for picture_id in pick_fresh(PICTURES_BY_ID, number_of_pairs, recently_seen)
+        ]
         cards = [
             PictureCard(
                 id=f"{picture['id']}-{copy_number}",
@@ -213,6 +262,10 @@ class PictureMatchingGame(GamePlugin):
             feedback="Choose a card to reveal its picture.",
         ).model_dump()
 
+    def seen_item_ids(self, state: dict[str, Any]) -> list[str]:
+        # The whole board is dealt at once: every picture on it counts.
+        return list(dict.fromkeys(card["pair_id"] for card in state["cards"]))
+
     async def validate_state(self, state: dict[str, Any]) -> dict[str, Any]:
         try:
             return PictureMatchingState.model_validate(state).model_dump()
@@ -227,11 +280,16 @@ class PictureMatchingGame(GamePlugin):
     ) -> GameView:
         current = PictureMatchingState.model_validate(state)
         if current.finished:
-            message = (
-                "We stopped the game. You can play again any time."
-                if current.cancelled
-                else "You found all the matching pictures. Thanks for playing!"
-            )
+            pairs_found = len(current.matched_card_ids) // 2
+            if not current.cancelled:
+                message = "You found all the matching pictures. Thanks for playing!"
+            elif pairs_found:
+                message = (
+                    f"We stopped the game. You found {pairs_found} of "
+                    f"{current.number_of_pairs} pairs. You can play again any time."
+                )
+            else:
+                message = "We stopped the game. You can play again any time."
             return GameView(
                 type="summary",
                 title="Picture Matching",
@@ -259,39 +317,48 @@ class PictureMatchingGame(GamePlugin):
             revealed = card.id in selected or card.id in matched
             if card.id in matched:
                 description = f"Matched. {card.alt_text}"
+                card_state = "matched"
             elif card.id in selected:
                 # A shown mismatch can still be chosen: it turns back over first.
                 prefix = "Not a match" if mismatch else "Selected"
                 description = f"{prefix}. {card.alt_text}"
+                card_state = "mismatch" if mismatch else "selected"
             else:
                 description = "Face-down card."
+                card_state = "face_down"
             options.append(
                 GameOption(
                     id=card.id,
                     label=f"Card {position}",
                     description=description,
                     image_url=card.image_url if revealed else CARD_BACK_URL,
+                    state=card_state,
                 )
             )
 
-        if mismatch:
-            message = (
-                f"{current.feedback}\n\n"
-                "Take your time. They will turn back over when you choose "
-                "your next card."
-            )
+        # A turn's result is shown apart from what to do next.
+        if current.feedback_correct is None:
+            result, message = None, current.feedback
+        elif mismatch:
+            result = current.feedback
+            # One line, like the others, so the board below does not move.
+            message = "Take your time. They turn back at your next card."
         else:
-            message = current.feedback
+            result, message = current.feedback, "Choose another pair when you are ready."
 
         return GameView(
             type="card_grid",
             title="Picture Matching",
             message=message,
+            feedback=result,
+            feedback_correct=current.feedback_correct,
             options=options,
             progress_text=(
                 f"Matched {len(matched) // 2} of "
                 f"{current.number_of_pairs} pairs"
             ),
+            progress_done=len(matched) // 2,
+            progress_total=current.number_of_pairs,
             can_skip=False,
             can_pause=True,
             can_end=True,
@@ -325,6 +392,7 @@ class PictureMatchingGame(GamePlugin):
             if action.option_id == "continue":
                 # Sessions saved while the board still offered Continue.
                 current.feedback = "Choose another card."
+                current.feedback_correct = None
                 return current.model_dump()
 
         card = next(
@@ -341,6 +409,7 @@ class PictureMatchingGame(GamePlugin):
         current.selected_card_ids.append(card.id)
         if len(current.selected_card_ids) == 1:
             current.feedback = "Choose one more card."
+            current.feedback_correct = None
             return current.model_dump()
 
         first_card_id, second_card_id = current.selected_card_ids
@@ -353,12 +422,12 @@ class PictureMatchingGame(GamePlugin):
             current.matched_card_ids.extend(current.selected_card_ids)
             current.selected_card_ids = []
             current.feedback = "You found a matching pair!"
+            current.feedback_correct = True
             if len(current.matched_card_ids) == len(current.cards):
                 current.finished = True
-            else:
-                current.feedback += " Choose another pair when you are ready."
         else:
             current.phase = "showing_mismatch"
             current.feedback = "These pictures are different."
+            current.feedback_correct = False
 
         return current.model_dump()

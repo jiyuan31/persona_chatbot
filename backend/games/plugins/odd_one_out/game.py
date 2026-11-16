@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 import json
 import os
 import random
@@ -7,6 +8,8 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from ...core.base import GamePlugin
+from ...core.variety import pick_fresh, reached
+from ...core.progress import result_marks, stopped_message
 from ...core.models import GameAction, GameDefinition, GameOption, GameView
 
 
@@ -30,6 +33,9 @@ class OddOneOutState(BaseModel):
     current_index: int = Field(default=0, ge=0)
     responses: list[dict[str, Any]] = Field(default_factory=list)
     feedback: str | None = None
+    # Whether that feedback is for a right answer (shown with a tick), a wrong
+    # one, or neither (a skip, an acknowledgement): GameView.feedback_correct.
+    feedback_correct: bool | None = None
     finished: bool = False
     cancelled: bool = False
 
@@ -73,6 +79,7 @@ class OddOneOutGame(GamePlugin):
         *,
         user_id: str,
         preferences: dict[str, Any],
+        recently_seen: Sequence[str] = (),
     ) -> dict[str, Any]:
         round_count = preferences.get("round_count", DEFAULT_ROUND_COUNT)
         if (
@@ -83,7 +90,7 @@ class OddOneOutGame(GamePlugin):
             raise ValueError(
                 f"round_count must be between 1 and {len(ROUNDS)}."
             )
-        round_ids = random.sample(list(ROUNDS_BY_ID), k=round_count)
+        round_ids = pick_fresh(ROUNDS_BY_ID, round_count, recently_seen)
         item_orders = []
         for round_id in round_ids:
             order = [item["id"] for item in ROUNDS_BY_ID[round_id]["items"]]
@@ -93,6 +100,9 @@ class OddOneOutGame(GamePlugin):
             round_ids=round_ids,
             item_orders=item_orders,
         ).model_dump()
+
+    def seen_item_ids(self, state: dict[str, Any]) -> list[str]:
+        return reached(state["round_ids"], state.get("current_index", 0), bool(state.get("finished")))
 
     async def validate_state(self, state: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -112,22 +122,34 @@ class OddOneOutGame(GamePlugin):
         if current.finished:
             correct = sum(response["correct"] for response in current.responses)
             if current.cancelled:
-                message = "We stopped the game. You can play again any time."
+                message = stopped_message(
+                    "We stopped the game.",
+                    answered=len(current.responses),
+                    right=correct,
+                    noun="round",
+                    nouns="rounds",
+                )
             else:
                 message = (
                     f"You spotted {correct} of {total} odd ones out. "
                     "Thanks for playing!"
                 )
-                if current.feedback:
-                    message = f"{current.feedback}\n\n{message}"
             return GameView(
                 type="summary",
                 title="Odd One Out",
                 message=message,
+                feedback=None if current.cancelled else current.feedback,
+                feedback_correct=None if current.cancelled else current.feedback_correct,
                 can_skip=False,
                 can_pause=False,
                 can_end=False,
                 progress_text="Finished",
+                result_marks=result_marks(
+                    current.round_ids,
+                    current.responses,
+                    key="round_id",
+                    reached=current.current_index if current.cancelled else len(current.round_ids),
+                ),
                 # A skipped round is not correct, so skipping rules out perfect.
                 perfect_score=not current.cancelled and correct == total,
             )
@@ -151,15 +173,16 @@ class OddOneOutGame(GamePlugin):
             )
             for item_id in order
         ]
-        message = "Which one does not belong?"
-        if current.feedback:
-            message = f"{current.feedback}\n\n{message}"
         return GameView(
             type="image_choice" if is_picture_round else "choice",
             title="Odd One Out",
-            message=message,
+            message="Which one does not belong?",
+            feedback=current.feedback,
+            feedback_correct=current.feedback_correct,
             options=options,
             progress_text=f"Round {current.current_index + 1} of {total}",
+            progress_done=current.current_index,
+            progress_total=total,
         )
 
     async def handle_action(
@@ -177,6 +200,7 @@ class OddOneOutGame(GamePlugin):
             current.finished = True
             current.cancelled = True
             current.feedback = None
+            current.feedback_correct = None
             return current.model_dump()
         if action.type in {"pause", "resume", "start"}:
             return current.model_dump()
@@ -188,6 +212,7 @@ class OddOneOutGame(GamePlugin):
                 f"We skipped that one. The odd one out was "
                 f"{labels[round_['answer']].lower()}."
             )
+            current.feedback_correct = None
             return self._advance(current).model_dump()
         if action.type != "choose":
             raise ValueError("That action is not supported by this game.")
@@ -209,6 +234,7 @@ class OddOneOutGame(GamePlugin):
                 f"Good try. The odd one out was "
                 f"{labels[round_['answer']].lower()}. {round_['explanation']}"
             )
+        current.feedback_correct = correct
         return self._advance(current).model_dump()
 
     @staticmethod

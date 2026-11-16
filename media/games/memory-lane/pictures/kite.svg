@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A kite flying in a blue sky">
+  <rect width="240" height="240" rx="24" fill="#d9ecf7"/>
+<path d="M0 206 C40 196 80 214 120 204 S190 196 240 206 V216 Q240 240 216 240 H24 Q0 240 0 216 Z" fill="#8fc27a"/>
+  <path d="M136 30 L188 82 L136 150 L84 82 Z" fill="#e07a5f"/>
+  <path d="M136 30 L188 82 L136 82 Z" fill="#f2c14e"/>
+  <path d="M136 82 L136 150 L84 82 Z" fill="#f2c14e"/>
+  <path d="M136 30 L136 150 M84 82 H188" stroke="#7a3b2a" stroke-width="3"/>
+  <path d="M136 150 C126 166 146 176 132 192 C122 204 112 200 104 214" fill="none" stroke="#555" stroke-width="2"/>
+  <path d="M130 172 l-10 -4 M136 186 l10 -2 M118 200 l-10 2" stroke="#3d5a80" stroke-width="6" stroke-linecap="round"/>
+</svg>

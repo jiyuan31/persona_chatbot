@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pair of red cherries">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M90 150 Q96 90 132 52 M156 140 Q148 92 132 52" fill="none" stroke="#5f9e4f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M132 52 Q160 30 186 44 Q162 70 132 52 Z" fill="#6fae5c"/>
+  <circle cx="88" cy="164" r="32" fill="#c8323f"/>
+  <circle cx="158" cy="154" r="32" fill="#d94040"/>
+  <circle cx="78" cy="152" r="7" fill="#ffffff" opacity="0.5"/>
+  <circle cx="148" cy="142" r="7" fill="#ffffff" opacity="0.5"/>
+</svg>

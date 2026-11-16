@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A bunch of purple grapes">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M120 76 Q118 52 128 38" fill="none" stroke="#7a5230" stroke-width="7" stroke-linecap="round"/>
+  <path d="M126 50 Q156 30 178 52 Q150 70 126 50 Z" fill="#6fae5c"/>
+  <g fill="#7d4e9e" stroke="#5e3a7a" stroke-width="3"><circle cx="92" cy="88" r="15"/><circle cx="120" cy="86" r="15"/><circle cx="148" cy="88" r="15"/><circle cx="78" cy="114" r="15"/><circle cx="106" cy="114" r="15"/><circle cx="134" cy="114" r="15"/><circle cx="162" cy="114" r="15"/><circle cx="92" cy="140" r="15"/><circle cx="120" cy="140" r="15"/><circle cx="148" cy="140" r="15"/><circle cx="106" cy="166" r="15"/><circle cx="134" cy="166" r="15"/><circle cx="120" cy="192" r="15"/></g>
+  <g fill="#ffffff" opacity="0.45"><circle cx="87" cy="83" r="3.5"/><circle cx="115" cy="81" r="3.5"/><circle cx="143" cy="83" r="3.5"/><circle cx="73" cy="109" r="3.5"/><circle cx="101" cy="109" r="3.5"/><circle cx="129" cy="109" r="3.5"/><circle cx="157" cy="109" r="3.5"/><circle cx="87" cy="135" r="3.5"/><circle cx="115" cy="135" r="3.5"/><circle cx="143" cy="135" r="3.5"/><circle cx="101" cy="161" r="3.5"/><circle cx="129" cy="161" r="3.5"/><circle cx="115" cy="187" r="3.5"/></g>
+</svg>

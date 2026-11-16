@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A tube of toothpaste">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<g transform="rotate(-20 120 120) translate(120 120) scale(1.05) translate(-117 -120)">
+  <path d="M40 92 L150 100 L176 108 V132 L150 140 L40 148 Z" fill="#ffffff" stroke="#9aa3ad" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="26" y="88" width="20" height="64" rx="3" fill="#e3e8ee" stroke="#9aa3ad" stroke-width="4"/>
+  <path d="M32 96 V144 M39 96 V144" stroke="#9aa3ad" stroke-width="2"/>
+  <path d="M66 108 L140 110 V130 L66 132 Z" fill="#4a90c2"/>
+  <path d="M66 136 L140 134" stroke="#d94a5a" stroke-width="5"/>
+  <rect x="174" y="104" width="34" height="32" rx="6" fill="#2f6e8a"/>
+  <path d="M182 104 V136 M192 104 V136 M200 104 V136" stroke="#245a72" stroke-width="2"/>
+  </g>
+</svg>

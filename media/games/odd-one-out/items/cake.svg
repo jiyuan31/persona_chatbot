@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A round cake with pink icing and a cherry">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <ellipse cx="120" cy="196" rx="88" ry="14" fill="#c8d0d8"/>
+  <path d="M50 112 V184 A70 16 0 0 0 190 184 V112 Z" fill="#f5d7a1"/>
+  <path d="M50 150 A70 16 0 0 0 190 150 V160 A70 16 0 0 1 50 160 Z" fill="#ffffff"/>
+  <path d="M50 112 A70 18 0 0 1 190 112 V124 Q182 140 174 124 Q166 136 156 126 Q146 146 136 128 Q126 138 116 128 Q104 146 94 126 Q84 138 74 124 Q64 142 56 124 Q52 120 50 120 Z" fill="#f4a9b8"/>
+  <path d="M120 86 Q124 70 136 64" fill="none" stroke="#5f9e4f" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="120" cy="94" r="12" fill="#d94040"/>
+</svg>

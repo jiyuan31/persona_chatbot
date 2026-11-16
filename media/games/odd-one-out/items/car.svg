@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red car">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M30 160 V136 Q30 122 46 120 L76 114 L98 84 Q104 76 116 76 H156 Q168 76 174 86 L192 114 Q210 118 210 134 V160 Z" fill="#d94a5a"/>
+  <path d="M104 112 L120 88 H138 V112 Z M148 112 V88 H162 L178 112 Z" fill="#d9ecf7"/>
+  <rect x="196" y="126" width="12" height="10" rx="3" fill="#f2c14e"/>
+  <path d="M66 132 H86 M134 132 H150" stroke="#a8343f" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="76" cy="162" r="23" fill="#1f2933"/>
+  <circle cx="76" cy="162" r="10" fill="#c8d0d8"/>
+  <circle cx="166" cy="162" r="23" fill="#1f2933"/>
+  <circle cx="166" cy="162" r="10" fill="#c8d0d8"/>
+</svg>

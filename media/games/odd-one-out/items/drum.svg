@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red drum with two drumsticks">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M44 92 V172 A76 22 0 0 0 196 172 V92 Z" fill="#d94a5a"/>
+  <path d="M44 100 L80 186 L120 102 L160 186 L196 100" fill="none" stroke="#f2c14e" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M44 172 A76 22 0 0 0 196 172" fill="none" stroke="#f2c14e" stroke-width="8"/>
+  <ellipse cx="120" cy="92" rx="76" ry="22" fill="#fff9ef" stroke="#f2c14e" stroke-width="8"/>
+  <path d="M70 40 L136 86 M172 36 L110 84" stroke="#a0703f" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="70" cy="40" r="7" fill="#c69460"/><circle cx="172" cy="36" r="7" fill="#c69460"/>
+</svg>

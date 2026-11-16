@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A screwdriver with a red handle">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g transform="rotate(40 120 120)">
+  <rect x="114" y="28" width="12" height="104" fill="#9aa5b1"/>
+  <path d="M114 28 L120 14 L126 28 Z" fill="#4a5561"/>
+  <rect x="100" y="126" width="40" height="92" rx="16" fill="#d94a5a"/>
+  <path d="M112 146 V200 M128 146 V200" stroke="#a8343f" stroke-width="5" stroke-linecap="round"/>
+  <rect x="108" y="122" width="24" height="10" rx="3" fill="#4a5561"/>
+  </g>
+</svg>

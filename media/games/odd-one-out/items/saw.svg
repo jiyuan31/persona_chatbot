@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A hand saw">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M30 100 L170 82 V142 L36 140 Z" fill="#c8d0d8" stroke="#9aa5b1" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M36 140 L41 152.0 L46 142.0 L51 151.4 L56 141.4 L61 150.8 L66 140.8 L71 150.2 L76 140.2 L81 149.6 L86 139.6 L91 149.0 L96 139.0 L101 148.4 L106 138.4 L111 147.8 L116 137.8 L121 147.2 L126 137.2 L131 146.6 L136 136.6 L141 146.0 L146 136.0 L151 145.4 L156 135.4 L161 144.8 L166 134.8 L160 142" fill="none" stroke="#9aa5b1" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M50 104 L160 92" stroke="#eef2f5" stroke-width="5" stroke-linecap="round"/>
+  <path fill-rule="evenodd" d="M160 74 H196 Q214 74 214 92 V146 Q214 166 194 166 H170 Q160 166 160 156 Z M178 96 H196 V134 H178 Z" fill="#a0703f"/>
+  <g fill="#4a5561"><circle cx="166" cy="96" r="3"/><circle cx="166" cy="146" r="3"/></g>
+</svg>

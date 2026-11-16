@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A bright yellow sun">
+  <rect width="240" height="240" rx="24" fill="#eef6ff"/>
+<g stroke="#f0a51c" stroke-width="12" stroke-linecap="round"><path d="M179 144L205 155"/><path d="M144 179L155 205"/><path d="M96 179L85 205"/><path d="M61 144L35 155"/><path d="M61 96L35 85"/><path d="M96 61L85 35"/><path d="M144 61L155 35"/><path d="M179 96L205 85"/></g>
+  <circle cx="120" cy="120" r="52" fill="#f7c531"/>
+  <path d="M92 104c6-14 18-22 32-23" fill="none" stroke="#ffe48a" stroke-width="8" stroke-linecap="round"/>
+</svg>

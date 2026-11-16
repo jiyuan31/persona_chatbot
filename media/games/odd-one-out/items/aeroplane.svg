@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A blue and white aeroplane">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M112 108 L92 64 H110 L146 108 Z" fill="#3d729e"/>
+  <path d="M50 112 L34 72 H54 L84 112 Z" fill="#5b93c7"/>
+  <path d="M40 108 H178 Q212 110 212 122 Q212 134 178 136 H52 Q36 136 36 122 Q36 108 40 108 Z" fill="#eef2f5" stroke="#9aa5b1" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M188 112 Q204 114 208 120 H186 Z" fill="#5b93c7"/>
+  <g fill="#5b93c7"><circle cx="78" cy="120" r="5"/><circle cx="98" cy="120" r="5"/><circle cx="118" cy="120" r="5"/><circle cx="138" cy="120" r="5"/><circle cx="158" cy="120" r="5"/></g>
+  <path d="M106 132 L78 186 H102 L152 132 Z" fill="#5b93c7"/>
+</svg>

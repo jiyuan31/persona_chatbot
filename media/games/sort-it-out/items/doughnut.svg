@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A doughnut with pink icing and sprinkles">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<circle cx="120" cy="124" r="80" fill="#d9a25a" stroke="#b07a38" stroke-width="4"/>
+  <path d="M120 54 Q150 50 170 72 Q192 80 190 108 Q200 132 186 152 Q186 178 160 186 Q140 200 116 192 Q90 200 74 182 Q52 176 54 150 Q40 126 54 104 Q54 76 80 68 Q96 52 120 54 Z" fill="#f29ab8"/>
+  <circle cx="120" cy="124" r="28" fill="#c08a3e"/>
+  <circle cx="120" cy="124" r="22" fill="#fff5e8"/>
+  <path d="M169.5 131.8 L181.5 131.8" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M152.5 144 L160.7 152.8" stroke="#f2c14e" stroke-width="5" stroke-linecap="round"/>
+  <path d="M148.9 166.2 L148.1 178.2" stroke="#4a90c2" stroke-width="5" stroke-linecap="round"/>
+  <path d="M128.4 164.1 L119.1 171.6" stroke="#6fb35a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M106 177.2 L94.1 175.5" stroke="#d94a5a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M91.5 159.2 L84.6 149.3" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M65.4 146.9 L67.9 135.2" stroke="#f2c14e" stroke-width="5" stroke-linecap="round"/>
+  <path d="M71.3 121 L81.6 114.8" stroke="#4a90c2" stroke-width="5" stroke-linecap="round"/>
+  <path d="M67.7 91.3 L79.2 94.6" stroke="#6fb35a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M94.9 80.8 L100.3 91.5" stroke="#d94a5a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M117.3 62.6 L113.2 73.8" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M141.2 80.5 L130.1 85.2" stroke="#f2c14e" stroke-width="5" stroke-linecap="round"/>
+  <path d="M166.2 87.9 L155.2 83.1" stroke="#4a90c2" stroke-width="5" stroke-linecap="round"/>
+  <path d="M163.9 116.3 L160 104.9" stroke="#6fb35a" stroke-width="5" stroke-linecap="round"/>
+</svg>

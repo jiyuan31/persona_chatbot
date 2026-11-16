@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A wide straw sun hat with a red ribbon">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<ellipse cx="120" cy="150" rx="98" ry="32" fill="#e8c27a" stroke="#c49a4a" stroke-width="4"/>
+  <path d="M70 150 Q66 78 120 76 Q174 78 170 150 Z" fill="#f0d08e" stroke="#c49a4a" stroke-width="4"/>
+  <path d="M70 126 Q120 140 170 126 L170 146 Q120 160 70 146 Z" fill="#d94a5a"/>
+  <path d="M86 98 Q100 90 112 92 M96 112 Q110 106 124 108" stroke="#c49a4a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M40 150 Q80 166 120 166 M150 168 Q180 164 204 152" stroke="#c49a4a" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>

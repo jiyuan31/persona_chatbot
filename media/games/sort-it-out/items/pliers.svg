@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pair of pliers with red handles">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M112 124 Q96 162 74 208" stroke="#d94a5a" stroke-width="20" stroke-linecap="round" fill="none"/>
+  <path d="M128 124 Q144 162 166 208" stroke="#d94a5a" stroke-width="20" stroke-linecap="round" fill="none"/>
+  <path d="M102 118 Q104 64 114 34 Q120 26 126 34 Q136 64 138 118 Z" fill="#8a939c" stroke="#5d6670" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M120 38 V104" stroke="#5d6670" stroke-width="4"/>
+  <path d="M110 70 H130 M108 84 H132" stroke="#5d6670" stroke-width="3"/>
+  <circle cx="120" cy="118" r="14" fill="#5d6670"/>
+  <circle cx="120" cy="118" r="5" fill="#c3cad1"/>
+</svg>

@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 import json
 import os
 import random
@@ -7,6 +8,8 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from ...core.base import GamePlugin
+from ...core.variety import pick_fresh, reached
+from ...core.progress import result_marks, stopped_message
 from ...core.models import (
     GameAction,
     GameDefinition,
@@ -38,6 +41,9 @@ class EverydayMathsState(BaseModel):
     current_index: int = Field(default=0, ge=0)
     responses: list[dict[str, Any]] = Field(default_factory=list)
     feedback: str | None = None
+    # Whether that feedback is for a right answer (shown with a tick), a wrong
+    # one, or neither (a skip, an acknowledgement): GameView.feedback_correct.
+    feedback_correct: bool | None = None
     finished: bool = False
     cancelled: bool = False
 
@@ -79,13 +85,15 @@ class EverydayMathsGame(GamePlugin):
             levels=[
                 GameLevel(
                     id="gentle",
-                    label="Gentle",
+                    # "Easy" / "Harder": one word each, a pair, and "Easy" as in
+                    # Picture Matching ("Gentle" / "A bit harder" read unevenly).
+                    label="Easy",
                     description="Whole numbers and simple sums",
                     preferences={"level": "gentle"},
                 ),
                 GameLevel(
                     id="harder",
-                    label="A bit harder",
+                    label="Harder",
                     description="Money with cents, percentages and times",
                     preferences={"level": "harder"},
                 ),
@@ -97,6 +105,7 @@ class EverydayMathsGame(GamePlugin):
         *,
         user_id: str,
         preferences: dict[str, Any],
+        recently_seen: Sequence[str] = (),
     ) -> dict[str, Any]:
         level = preferences.get("level", DEFAULT_LEVEL)
         if level not in LEVELS:
@@ -109,7 +118,7 @@ class EverydayMathsGame(GamePlugin):
             or not 1 <= question_count <= len(pool)
         ):
             raise ValueError(f"question_count must be between 1 and {len(pool)}.")
-        question_ids = random.sample(pool, k=question_count)
+        question_ids = pick_fresh(pool, question_count, recently_seen)
         option_orders = []
         for question_id in question_ids:
             order = [o["id"] for o in QUESTIONS_BY_ID[question_id]["options"]]
@@ -120,6 +129,9 @@ class EverydayMathsGame(GamePlugin):
             question_ids=question_ids,
             option_orders=option_orders,
         ).model_dump()
+
+    def seen_item_ids(self, state: dict[str, Any]) -> list[str]:
+        return reached(state["question_ids"], state.get("current_index", 0), bool(state.get("finished")))
 
     async def validate_state(self, state: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -139,37 +151,50 @@ class EverydayMathsGame(GamePlugin):
         if current.finished:
             correct = sum(response["correct"] for response in current.responses)
             if current.cancelled:
-                message = "We stopped the game. You can play again any time."
+                message = stopped_message(
+                    "We stopped the game.",
+                    answered=len(current.responses),
+                    right=correct,
+                    noun="question",
+                    nouns="questions",
+                )
             else:
                 message = f"You got {correct} of {total} right. Thanks for playing!"
-                if current.feedback:
-                    message = f"{current.feedback}\n\n{message}"
             return GameView(
                 type="summary",
                 title="Everyday Maths",
                 message=message,
+                feedback=None if current.cancelled else current.feedback,
+                feedback_correct=None if current.cancelled else current.feedback_correct,
                 can_skip=False,
                 can_pause=False,
                 can_end=False,
                 progress_text="Finished",
+                result_marks=result_marks(
+                    current.question_ids,
+                    current.responses,
+                    key="question_id",
+                    reached=current.current_index if current.cancelled else len(current.question_ids),
+                ),
                 # A skipped question is not correct, so skipping rules out perfect.
                 perfect_score=not current.cancelled and correct == total,
             )
 
         question = QUESTIONS_BY_ID[current.question_ids[current.current_index]]
         labels = {o["id"]: o["label"] for o in question["options"]}
-        message = question["question"]
-        if current.feedback:
-            message = f"{current.feedback}\n\n{message}"
         return GameView(
             type="choice",
             title="Everyday Maths",
-            message=message,
+            message=question["question"],
+            feedback=current.feedback,
+            feedback_correct=current.feedback_correct,
             options=[
                 GameOption(id=option_id, label=labels[option_id])
                 for option_id in current.option_orders[current.current_index]
             ],
             progress_text=f"Question {current.current_index + 1} of {total}",
+            progress_done=current.current_index,
+            progress_total=total,
         )
 
     async def handle_action(
@@ -187,6 +212,7 @@ class EverydayMathsGame(GamePlugin):
             current.finished = True
             current.cancelled = True
             current.feedback = None
+            current.feedback_correct = None
             return current.model_dump()
         if action.type in {"pause", "resume", "start"}:
             return current.model_dump()
@@ -196,6 +222,7 @@ class EverydayMathsGame(GamePlugin):
         answer = labels[question["answer"]]
         if action.type == "skip":
             current.feedback = f"We skipped that one. The answer was {answer}. {question['explanation']}"
+            current.feedback_correct = None
             return self._advance(current).model_dump()
         if action.type != "choose":
             raise ValueError("That action is not supported by this game.")
@@ -214,6 +241,7 @@ class EverydayMathsGame(GamePlugin):
             current.feedback = f"That’s right! {question['explanation']}"
         else:
             current.feedback = f"Good try. The answer is {answer}. {question['explanation']}"
+        current.feedback_correct = correct
         return self._advance(current).model_dump()
 
     @staticmethod

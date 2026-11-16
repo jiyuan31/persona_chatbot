@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An old television set with an aerial">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M120 66 L84 26" stroke="#555" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 66 L162 30" stroke="#555" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="120" cy="68" rx="16" ry="8" fill="#555"/>
+  <rect x="32" y="72" width="176" height="124" rx="14" fill="#9c6a3c"/>
+  <rect x="46" y="86" width="116" height="96" rx="22" fill="#5b6b73"/>
+  <rect x="54" y="94" width="100" height="80" rx="18" fill="#7f939c"/>
+  <path d="M66 112 Q80 100 96 106" fill="none" stroke="#b9c8cf" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="186" cy="108" r="10" fill="#e9d7b5"/>
+  <circle cx="186" cy="138" r="10" fill="#e9d7b5"/>
+  <g stroke="#6e4524" stroke-width="3"><path d="M176 160 H196"/><path d="M176 168 H196"/><path d="M176 176 H196"/></g>
+  <path d="M52 196 L44 214 M188 196 L196 214" stroke="#6e4524" stroke-width="6" stroke-linecap="round"/>
+</svg>

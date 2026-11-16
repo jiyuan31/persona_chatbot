@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
@@ -536,6 +537,46 @@ EVERYDAY_MATHS_EXPECTED = {
     "harder-bananas": f"${1.50 / 3:.2f}",
     "harder-appointment": _clock(*divmod(11 * 60 + 15 - 40, 60)),
     "harder-budget": f"${50 - 18.75:.2f}",
+    "easy-stamps": _money(2 * 3),
+    "easy-oranges": str(10 - 4),
+    "easy-tea": str(2 + 2),
+    "easy-lunch": str(60 - 30),
+    "easy-socks": str(4 * 2),
+    "easy-flowers": str(5 + 4),
+    "easy-coins": _money(1 * 3 + 2),
+    "easy-pizza": str(6 // 3),
+    "easy-garden": str(3 * 5),
+    "easy-library": str(7 - 2),
+    "easy-film": _clock(7 + 2, 0),
+    "easy-newspapers": _money(5 * 2),
+    "easy-cards": str(4 + 3),
+    "easy-muffins": str(12 - 9),
+    "easy-minutes": str(60 * 2),
+    "easy-change-five": _money(5 - 3),
+    "easy-chairs": str(4 * 4),
+    "easy-bus-stops": str(6 - 2),
+    "easy-grapes": str(12 // 4),
+    "easy-tomatoes": _money(2 * 2 + 1),
+    "harder-change-twenty": f"${20 - 13.40:.2f}",
+    "harder-groceries": f"${2.35 + 4.50 + 3.15:.2f}",
+    "harder-half-price": _money(26 // 2),
+    "harder-ten-percent": _money(60 - 60 // 10),
+    "harder-recipe-triple": f"{150 * 6 // 2} g",
+    "harder-timetable": _clock(*divmod(9 * 60 + 25, 60)),
+    "harder-stew": _clock(*divmod(17 * 60 + 20 + 105, 60), " pm").replace("19:", "7:"),
+    "harder-share-bill": f"${38 / 4:.2f}",
+    "harder-lemons": f"${2.40 / 4:.2f}",
+    "harder-savings": _money(15 * 6),
+    "harder-walk-km": f"{25 * 6 // 10} km",
+    "harder-parking": f"${1.20 * 3:.2f}",
+    "harder-journey-length": "{} hour {} minutes".format(*divmod(12 * 60 + 15 - (10 * 60 + 50), 60)),
+    "harder-tickets": f"${8.50 * 2:.2f}",
+    "harder-egg-boxes": str(3 * 4 // 6),
+    "harder-lamp-sale": _money(45 - 45 * 20 // 100),
+    "harder-watering": f"{2 + 3 * 2}th",
+    "harder-change-ten": f"${(1000 - 765) / 100:.2f}",
+    "harder-film-end": _clock(*divmod(19 * 60 + 40 + 130, 60), " pm").replace("21:", "9:"),
+    "harder-scones": f"{300 * 8 // 12} g",
 }
 
 
@@ -637,7 +678,9 @@ def test_memory_lane_flow_privacy_and_safety():
         # Topic 1: answer, then the follow-up, then on to topic 2.
         state = await act(game, state, type="submit_text", text=secret)
         follow_up = await game.render(state=state, user_context={})
-        assert state["stage"] == "follow_up" and follow_up.message.startswith("Thank you")
+        # The acknowledgement comes apart from the follow-up question.
+        assert state["stage"] == "follow_up" and follow_up.feedback.startswith("Thank you")
+        assert not follow_up.message.startswith("Thank you") and follow_up.feedback_correct is None
         state = await act(game, state, type="submit_text", text=secret)
         assert state["current_index"] == 1 and state["stage"] == "prompt"
 
@@ -666,6 +709,77 @@ def test_memory_lane_flow_privacy_and_safety():
 
         with pytest.raises(ValueError):
             await act(game, state, type="choose", option_id="a")
+
+    asyncio.run(run())
+
+
+def test_memory_lane_pictures_content_matches_files():
+    from backend.games.plugins.memory_lane.game import PICTURES
+
+    folder = Path(__file__).resolve().parents[1] / "media" / "games" / "memory-lane" / "pictures"
+    assert len({p["id"] for p in PICTURES}) == len(PICTURES) >= 6
+    for picture in PICTURES:
+        assert (folder / picture["image"]).is_file(), picture["image"]
+        assert picture["prompt"].strip() and picture["alt"].strip()
+        assert picture["talking_points"] and all(t.strip() for t in picture["talking_points"])
+
+
+def test_memory_lane_pictures_flow():
+    from backend.games.plugins.memory_lane.game import MemoryLaneGame
+
+    async def act(game, state, **action):
+        return await game.handle_action(state=state, action=GameAction(**action), user_context={})
+
+    async def run():
+        game = MemoryLaneGame()
+        levels = {level.id: level for level in game.definition.levels}
+        assert list(levels) == ["words", "pictures"]
+
+        # The words level is the game as before.
+        state = await game.create_initial_state(user_id="u", preferences=levels["words"].preferences)
+        assert (await game.render(state=state, user_context={})).type == "text_input"
+
+        state = await game.validate_state(
+            await game.create_initial_state(user_id="u", preferences=levels["pictures"].preferences)
+        )
+        assert state["mode"] == "pictures" and len(state["prompt_ids"]) == 6
+        view = await game.render(state=state, user_context={})
+        # A picture, a question and things to ask; one button on, nothing to type.
+        assert view.type == "choice" and view.allow_text_input is False
+        assert view.image_url.endswith(".svg") and view.image_alt
+        assert view.talking_points and view.can_skip is False
+        assert [o.id for o in view.options] == ["next"] and view.options[0].label == "Next picture"
+        assert view.progress_text == "Picture 1 of 6"
+
+        with pytest.raises(ValueError):
+            await act(game, state, type="submit_text", text="hello")
+        with pytest.raises(ValueError):
+            await act(game, state, type="choose", option_id="other")
+
+        for _ in range(5):
+            state = await act(game, state, type="choose", option_id="next")
+        last = await game.render(state=state, user_context={})
+        assert last.options[0].label == "Finish" and last.progress_text == "Picture 6 of 6"
+        state = await act(game, state, type="choose", option_id="next")
+        assert await game.is_complete(state)
+        summary = await game.render(state=state, user_context={})
+        assert summary.type == "summary" and "last picture" in summary.message
+
+        # Stopping part-way says how many were looked at.
+        state = await game.create_initial_state(user_id="u", preferences={"mode": "pictures", "topic_count": 3})
+        state = await act(game, state, type="choose", option_id="next")
+        state = await act(game, state, type="end")
+        assert "after 1 picture." in (await game.render(state=state, user_context={})).message
+
+        # A saved game from before the picture mode (no "mode") still loads, in words.
+        old = await game.create_initial_state(user_id="u", preferences={})
+        old.pop("mode")
+        assert (await game.validate_state(old))["mode"] == "words"
+
+        with pytest.raises(ValueError):
+            await game.create_initial_state(user_id="u", preferences={"mode": "video"})
+        with pytest.raises(ValueError):
+            await game.validate_state(dict(state, mode="words"))
 
     asyncio.run(run())
 
@@ -766,6 +880,221 @@ def test_mismatch_renderer_only_offers_continue_and_game_controls(monkeypatch):
         {"type": "pause"},
         {"type": "end"},
     ]
+
+
+def test_results_fit_the_two_lines_kept_for_them():
+    """The result shown above each question has room for two lines (about
+    130 characters at the large text size); longer ones push the answers
+    down, which is what that room is there to stop."""
+    import json as _json
+
+    plugins = Path(__file__).resolve().parents[1] / "backend" / "games" / "plugins"
+    too_long = []
+    for game, lead in (
+        ("trivia", "Good try. The answer was {}. "),
+        ("everyday_maths", "Good try. The answer was {}. "),
+        ("odd_one_out", "Good try. The odd one out was {}. "),
+        ("what_comes_next", "Good try. Next comes {}. "),
+    ):
+        for item in _json.loads((plugins / game / "content.json").read_text(encoding="utf-8")):
+            choices = item.get("options") or item.get("items")
+            label = next(c["label"] for c in choices if c["id"] == item["answer"])
+            text = lead.format(label) + item["explanation"]
+            if len(text) > 125:
+                too_long.append((game, item["id"], len(text)))
+    assert not too_long
+
+
+def test_what_comes_next_content_and_flow():
+    from backend.games.plugins.what_comes_next.game import LEVELS, PUZZLES, WhatComesNextGame
+
+    assert len({p["id"] for p in PUZZLES}) == len(PUZZLES)
+    for level in LEVELS:
+        assert sum(p["level"] == level for p in PUZZLES) >= 40
+    for puzzle in PUZZLES:
+        labels = [o["label"] for o in puzzle["options"]]
+        assert len(set(labels)) == 3 and puzzle["answer"] in {o["id"] for o in puzzle["options"]}
+        assert puzzle["sequence"].strip() and puzzle["explanation"].strip()
+    # The right answer is not always listed in the same place.
+    assert len({p["answer"] for p in PUZZLES}) == 3
+
+    async def act(game, state, **action):
+        return await game.handle_action(state=state, action=GameAction(**action), user_context={})
+
+    async def run():
+        game = WhatComesNextGame()
+        assert [level.id for level in game.definition.levels] == ["gentle", "harder"]
+        state = await game.validate_state(await game.create_initial_state(user_id="u", preferences={}))
+        view = await game.render(state=state, user_context={})
+        assert view.type == "choice" and view.message.endswith("What comes next?")
+        assert len(view.options) == 3 and view.progress_text == "Pattern 1 of 5"
+
+        puzzle = PUZZLES[[p["id"] for p in PUZZLES].index(state["puzzle_ids"][0])]
+        state = await act(game, state, type="choose", option_id=puzzle["answer"])
+        assert state["feedback_correct"] is True and state["feedback"].startswith("That’s right!")
+        wrong = next(o for o in state["option_orders"][1] if o != PUZZLES[[p["id"] for p in PUZZLES].index(state["puzzle_ids"][1])]["answer"])
+        state = await act(game, state, type="choose", option_id=wrong)
+        assert state["feedback_correct"] is False and state["feedback"].startswith("Good try. Next comes")
+        state = await act(game, state, type="skip")
+        state = await act(game, state, type="end")
+        summary = await game.render(state=state, user_context={})
+        assert summary.type == "summary" and "You tried 2 patterns and got 1 right" in summary.message
+
+        # Colour and shape patterns come as pictures, each with its word.
+        media = Path(__file__).resolve().parents[1] / "media" / "games"
+        pictured = [p for p in PUZZLES if p.get("pictures")]
+        assert {p["id"] for p in pictured} >= {"easy-colours", "easy-shapes", "harder-two-and-one"}
+        for puzzle in pictured:
+            assert all((media / path).is_file() for path in puzzle["pictures"].values())
+            level_state = await game.create_initial_state(
+                user_id="u",
+                preferences={"level": puzzle["level"]},
+                recently_seen=[p["id"] for p in PUZZLES if p["id"] != puzzle["id"]],
+            )
+            assert level_state["puzzle_ids"][0] == puzzle["id"] or puzzle["id"] in level_state["puzzle_ids"]
+            index = level_state["puzzle_ids"].index(puzzle["id"])
+            picture_view = await game.render(state=dict(level_state, current_index=index), user_context={})
+            assert picture_view.type == "image_choice" and picture_view.message == "What comes next?"
+            assert [s.label for s in picture_view.sequence] == [
+                w.strip().capitalize() for w in puzzle["sequence"].split(",")
+            ]
+            assert all(o.image_url and s.image_url for o, s in zip(picture_view.options, picture_view.sequence))
+
+        harder = await game.create_initial_state(user_id="u", preferences={"level": "harder"})
+        assert all(p.startswith("harder-") for p in harder["puzzle_ids"])
+        with pytest.raises(ValueError):
+            await game.create_initial_state(user_id="u", preferences={"level": "expert"})
+
+    asyncio.run(run())
+
+
+def test_sort_it_out_content_and_flow():
+    from backend.games.plugins.sort_it_out.game import MAX_ITEMS, THEMES, THEMES_BY_ID, SortItOutGame
+
+    media = Path(__file__).resolve().parents[1] / "media" / "games"
+    assert len(THEMES) >= 15
+    for theme in THEMES:
+        groups = {g["id"] for g in theme["groups"]}
+        assert len(groups) == 2
+        # More pictures than a game shows, so the next time round differs.
+        assert len(theme["items"]) >= 12
+        for item in theme["items"]:
+            assert item["group"] in groups and (media / item["image"]).is_file(), item["image"]
+            assert item["says"].endswith(".") and len("Good try. " + item["says"]) <= 125
+        for group in groups:
+            assert sum(i["group"] == group for i in theme["items"]) >= 3
+
+    async def act(game, state, **action):
+        return await game.handle_action(state=state, action=GameAction(**action), user_context={})
+
+    async def run():
+        game = SortItOutGame()
+        state = await game.validate_state(await game.create_initial_state(user_id="u", preferences={}))
+        theme = THEMES_BY_ID[state["theme_id"]]
+        assert len(state["item_ids"]) == min(MAX_ITEMS, len(theme["items"]))
+        view = await game.render(state=state, user_context={})
+        # A picture, its name and the question, and the theme's two groups.
+        assert view.type == "choice" and view.image_url.endswith(".svg") and view.image_alt
+        assert view.message.endswith(theme["question"])
+        assert [o.id for o in view.options] == [g["id"] for g in theme["groups"]]
+
+        items = {i["id"]: i for i in theme["items"]}
+        first = items[state["item_ids"][0]]
+        state = await act(game, state, type="choose", option_id=first["group"])
+        assert state["feedback_correct"] is True and first["says"] in state["feedback"]
+        second = items[state["item_ids"][1]]
+        other = next(g["id"] for g in theme["groups"] if g["id"] != second["group"])
+        state = await act(game, state, type="choose", option_id=other)
+        assert state["feedback_correct"] is False and state["feedback"] == f"Good try. {second['says']}"
+        with pytest.raises(ValueError):
+            await act(game, state, type="choose", option_id="nonsense")
+        while not state["finished"]:
+            state = await act(game, state, type="skip")
+        summary = await game.render(state=state, user_context={})
+        assert summary.type == "summary" and summary.perfect_score is False
+
+        # The theme is what a next game varies: an unseen one comes first.
+        seen = [t["id"] for t in THEMES[:-1]]
+        fresh = await game.create_initial_state(user_id="u", preferences={}, recently_seen=seen)
+        assert fresh["theme_id"] == THEMES[-1]["id"]
+        assert game.seen_item_ids(fresh) == [THEMES[-1]["id"]]
+
+    asyncio.run(run())
+
+
+def test_pick_fresh_prefers_unseen_then_longest_ago():
+    import random as _random
+
+    from backend.games.core.variety import pick_fresh, reached
+
+    rng = _random.Random(1)
+    pool = ["a", "b", "c", "d", "e", "f"]
+    # Most recent first: c and d just now, a and b before that.
+    picked = pick_fresh(pool, 3, ["c", "d", "a", "b"], rng=rng)
+    assert set(picked) == {"e", "f", "b"}  # the two unseen, then b (seen longest ago)
+    assert len(pick_fresh(pool, 6, ["a"] * 3, rng=rng)) == 6
+    assert set(pick_fresh(pool, 2, ["zzz"], rng=rng)) <= set(pool)
+    with pytest.raises(ValueError):
+        pick_fresh(pool, 7)
+
+    assert reached(["a", "b", "c"], 1, False) == ["a", "b"]
+    assert reached(["a", "b", "c"], 3, True) == ["a", "b", "c"]
+    assert reached(["a", "b", "c"], 0, True) == []
+
+
+def test_new_games_avoid_what_the_player_saw_recently():
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        registry = GameRegistry()
+        registry.register(TriviaGame())
+        service = GameService(repository=GameSessionRepository(), registry=registry)
+        from backend.games.plugins.trivia.game import QUESTIONS
+
+        async with sessions() as session:
+            async with session.begin():
+                session.add(User(id="user"))
+                session.add(User(id="other"))
+
+            async def start(user_id):
+                record, _ = await service.start_game(
+                    session=session,
+                    game_id="friendly_trivia",
+                    user_id=user_id,
+                    conversation_id=None,
+                    preferences={},
+                    user_context={},
+                )
+                return record
+
+            async def finish(record):
+                # Answer every question with the first option shown.
+                state = record["state"]
+                while not state["finished"]:
+                    view = await TriviaGame().render(state=state, user_context={})
+                    updated, _ = await service.perform_action(
+                        session=session,
+                        session_id=record["id"],
+                        user_id=record["user_id"],
+                        action=GameAction(type="choose", option_id=view.options[0].id),
+                        user_context={},
+                    )
+                    state = updated["state"]
+                return state
+
+            seen: list[str] = []
+            # Played back to back, games repeat nothing until the pool runs out.
+            for _ in range(len(QUESTIONS) // 5):
+                state = await finish(await start("user"))
+                assert not set(state["question_ids"]) & set(seen)
+                seen += state["question_ids"]
+            # Another player's games are not theirs.
+            other = await start("other")
+            assert len(other["state"]["question_ids"]) == 5
+
+    asyncio.run(run())
 
 
 def test_game_service_persists_and_owns_sessions():
@@ -1077,9 +1406,186 @@ def test_game_api_caution_continues_with_a_note(monkeypatch):
             # The game carries on to the follow-up question, with the note alongside.
             assert response.status == "active"
             assert response.safety_message == "I'm sorry for your loss."
-            assert response.view.message.startswith("Thank you")
+            assert response.view.feedback.startswith("Thank you")
             assert recorded == [("lane-chat", SafetyLevel.CAUTION)]
 
         await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_feedback_comes_apart_from_the_next_question():
+    """A right or wrong answer's feedback is its own field, marked right or not,
+    and the next question is just the question (they were one block of text)."""
+    from backend.games.plugins.trivia.game import QUESTIONS_BY_ID
+
+    async def run():
+        game = TriviaGame()
+        state = await game.create_initial_state(user_id="u", preferences={"question_count": 3})
+        first = QUESTIONS_BY_ID[state["question_ids"][0]]
+        view = await game.render(state=state, user_context={})
+        assert view.feedback is None and view.message == first["question"]
+
+        # Right: a tick-worthy result, and the next question on its own.
+        state = await game.handle_action(
+            state=state, action=GameAction(type="choose", option_id=first["answer"]), user_context={}
+        )
+        view = await game.render(state=state, user_context={})
+        second = QUESTIONS_BY_ID[state["question_ids"][1]]
+        assert view.feedback.startswith("That is correct.") and view.feedback_correct is True
+        assert view.message == second["question"]
+
+        # Wrong: says plainly what the answer was.
+        wrong = next(o["id"] for o in second["options"] if o["id"] != second["answer"])
+        right_label = next(o["label"] for o in second["options"] if o["id"] == second["answer"])
+        state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=wrong), user_context={})
+        view = await game.render(state=state, user_context={})
+        assert view.feedback.startswith(f"Good try. The answer was {right_label}.")
+        assert view.feedback_correct is False
+
+        # A skip is neither right nor wrong; stopping early shows no feedback.
+        state = await game.handle_action(state=state, action=GameAction(type="skip"), user_context={})
+        view = await game.render(state=state, user_context={})
+        assert view.type == "summary" and view.feedback == "We skipped that question."
+        assert view.feedback_correct is None
+
+    asyncio.run(run())
+
+
+def test_picture_matching_result_comes_apart_from_what_to_do_next():
+    async def run():
+        game = PictureMatchingGame()
+        state = await game.create_initial_state(user_id="u", preferences={"number_of_pairs": 3})
+        cards = state["cards"]
+        first = cards[0]
+        twin = next(c for c in cards[1:] if c["pair_id"] == first["pair_id"])
+        other = next(c for c in cards if c["pair_id"] != first["pair_id"])
+
+        state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=first["id"]), user_context={})
+        view = await game.render(state=state, user_context={})
+        assert view.feedback is None and view.message == "Choose one more card."
+
+        state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=twin["id"]), user_context={})
+        view = await game.render(state=state, user_context={})
+        assert view.feedback == "You found a matching pair!" and view.feedback_correct is True
+        assert view.message == "Choose another pair when you are ready."
+
+        other_twin = next(c for c in cards if c["pair_id"] == other["pair_id"] and c["id"] != other["id"])
+        third = next(c for c in cards if c["pair_id"] not in {first["pair_id"], other["pair_id"]})
+        state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=other["id"]), user_context={})
+        state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=third["id"]), user_context={})
+        view = await game.render(state=state, user_context={})
+        assert view.feedback == "These pictures are different." and view.feedback_correct is False
+        assert view.message.startswith("Take your time.")
+        assert other_twin  # the board still holds the rest of each pair
+
+    asyncio.run(run())
+
+
+def test_progress_numbers_and_early_end_score():
+    """Progress as numbers for the dots, and stopping early gives the score so far."""
+    from backend.games.core.progress import stopped_message
+    from backend.games.plugins.trivia.game import QUESTIONS_BY_ID
+
+    assert stopped_message("We stopped the quiz.", answered=0, right=0, noun="question", nouns="questions") == (
+        "We stopped the quiz. You can play again any time."
+    )
+    assert stopped_message("We stopped the game.", answered=1, right=1, noun="word", nouns="words", verb="tried") == (
+        "We stopped the game. You tried 1 word and got 1 right. You can play again any time."
+    )
+
+    async def run():
+        game = TriviaGame()
+        state = await game.create_initial_state(user_id="u", preferences={"question_count": 4})
+        view = await game.render(state=state, user_context={})
+        assert (view.progress_done, view.progress_total) == (0, 4)
+
+        first = QUESTIONS_BY_ID[state["question_ids"][0]]
+        second = QUESTIONS_BY_ID[state["question_ids"][1]]
+        wrong = next(o["id"] for o in second["options"] if o["id"] != second["answer"])
+        state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=first["answer"]), user_context={})
+        state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=wrong), user_context={})
+        view = await game.render(state=state, user_context={})
+        assert (view.progress_done, view.progress_total) == (2, 4)
+
+        state = await game.handle_action(state=state, action=GameAction(type="end"), user_context={})
+        view = await game.render(state=state, user_context={})
+        assert view.message == "We stopped the quiz. You answered 2 questions and got 1 right. You can play again any time."
+        assert view.progress_total is None  # no dots on the summary
+
+        matching = PictureMatchingGame()
+        state = await matching.create_initial_state(user_id="u", preferences={"number_of_pairs": 3})
+        first_card = state["cards"][0]
+        twin = next(c for c in state["cards"][1:] if c["pair_id"] == first_card["pair_id"])
+        for card in (first_card, twin):
+            state = await matching.handle_action(state=state, action=GameAction(type="choose", option_id=card["id"]), user_context={})
+        view = await matching.render(state=state, user_context={})
+        assert (view.progress_done, view.progress_total) == (1, 3)
+        state = await matching.handle_action(state=state, action=GameAction(type="end"), user_context={})
+        view = await matching.render(state=state, user_context={})
+        assert view.message == "We stopped the game. You found 1 of 3 pairs. You can play again any time."
+
+    asyncio.run(run())
+
+
+def test_picture_cards_carry_their_state():
+    """Each card says how to draw it: face down, turned up, a mismatch or matched."""
+
+    async def run():
+        game = PictureMatchingGame()
+        state = await game.create_initial_state(user_id="u", preferences={"number_of_pairs": 2})
+        view = await game.render(state=state, user_context={})
+        assert {o.state for o in view.options} == {"face_down"}
+
+        cards = state["cards"]
+        first = cards[0]
+        twin = next(c for c in cards[1:] if c["pair_id"] == first["pair_id"])
+        other = next(c for c in cards if c["pair_id"] != first["pair_id"])
+        state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=first["id"]), user_context={})
+        view = await game.render(state=state, user_context={})
+        assert next(o for o in view.options if o.id == first["id"]).state == "selected"
+
+        state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=other["id"]), user_context={})
+        view = await game.render(state=state, user_context={})
+        by_id = {o.id: o.state for o in view.options}
+        assert by_id[first["id"]] == by_id[other["id"]] == "mismatch"
+
+        for card in (first, twin):
+            state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=card["id"]), user_context={})
+        view = await game.render(state=state, user_context={})
+        by_id = {o.id: o.state for o in view.options}
+        assert by_id[first["id"]] == by_id[twin["id"]] == "matched"
+        assert by_id[other["id"]] == "face_down"
+
+    asyncio.run(run())
+
+
+def test_end_screen_marks_each_answer():
+    """The end screen has one mark per question reached; play never shows them."""
+    from backend.games.plugins.trivia.game import QUESTIONS_BY_ID
+
+    async def play(choices):
+        game = TriviaGame()
+        state = await game.create_initial_state(user_id="u", preferences={"question_count": 3})
+        for choice in choices:
+            view = await game.render(state=state, user_context={})
+            assert view.result_marks is None  # never while playing
+            if choice == "end":
+                state = await game.handle_action(state=state, action=GameAction(type="end"), user_context={})
+                break
+            if choice == "skip":
+                state = await game.handle_action(state=state, action=GameAction(type="skip"), user_context={})
+                continue
+            question = QUESTIONS_BY_ID[state["question_ids"][state["current_index"]]]
+            option = question["answer"] if choice == "right" else next(
+                o["id"] for o in question["options"] if o["id"] != question["answer"]
+            )
+            state = await game.handle_action(state=state, action=GameAction(type="choose", option_id=option), user_context={})
+        return await game.render(state=state, user_context={})
+
+    async def run():
+        assert (await play(["right", "wrong", "skip"])).result_marks == [True, False, False]
+        assert (await play(["right", "end"])).result_marks == [True]
+        assert (await play(["end"])).result_marks is None
 
     asyncio.run(run())

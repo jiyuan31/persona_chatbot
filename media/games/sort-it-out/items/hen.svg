@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A brown hen">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M70 128 Q40 100 44 60 Q62 78 66 98 Q70 70 88 60 Q88 92 92 110 Z" fill="#8a4a24"/>
+  <path d="M58 132 Q58 94 98 94 L112 92 Q112 60 140 56 Q168 56 172 86 L176 106 Q178 144 160 166 Q136 188 100 184 Q58 178 58 132 Z" fill="#c8743a" stroke="#8a4a24" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M126 60 Q126 40 138 46 Q144 30 154 44 Q166 38 164 60 Z" fill="#d94040"/>
+  <path d="M170 82 L194 94 L170 104 Z" fill="#f2b33d"/>
+  <path d="M168 104 Q176 124 164 122 Q158 110 164 102 Z" fill="#d94040"/>
+  <circle cx="152" cy="78" r="6" fill="#1f2933"/>
+  <path d="M84 130 Q112 112 144 128 Q130 160 96 154 Z" fill="#a85e2c"/>
+  <path d="M108 184 V208 M134 180 V208 M96 210 H118 M124 210 H146" stroke="#f2b33d" stroke-width="6" stroke-linecap="round"/>
+</svg>

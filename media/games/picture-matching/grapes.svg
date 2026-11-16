@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A bunch of purple grapes">
+  <rect width="240" height="240" rx="24" fill="#f6f0fb"/>
+<path d="M120 70V40" stroke="#7a5232" stroke-width="9" stroke-linecap="round"/>
+  <path d="M124 52c18-20 46-16 52 2-16 16-40 16-52-2Z" fill="#6aa85f"/>
+  <g fill="#8a4fb5">
+    <circle cx="72" cy="86" r="18"/><circle cx="104" cy="82" r="18"/><circle cx="136" cy="82" r="18"/><circle cx="168" cy="86" r="18"/>
+    <circle cx="88" cy="114" r="18"/><circle cx="120" cy="112" r="18"/><circle cx="152" cy="114" r="18"/>
+    <circle cx="104" cy="142" r="18"/><circle cx="136" cy="142" r="18"/>
+    <circle cx="120" cy="170" r="18"/>
+  </g>
+  <g fill="#c39be0">
+    <circle cx="66" cy="80" r="5"/><circle cx="98" cy="76" r="5"/><circle cx="130" cy="76" r="5"/><circle cx="162" cy="80" r="5"/>
+    <circle cx="82" cy="108" r="5"/><circle cx="114" cy="106" r="5"/><circle cx="146" cy="108" r="5"/>
+    <circle cx="98" cy="136" r="5"/><circle cx="130" cy="136" r="5"/><circle cx="114" cy="164" r="5"/>
+  </g>
+</svg>

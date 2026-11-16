@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A garden spade">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g transform="rotate(18 120 120)">
+  <path d="M98 58 V42 Q98 30 110 30 H130 Q142 30 142 42 V58" fill="none" stroke="#7a5230" stroke-width="10" stroke-linecap="round"/>
+  <rect x="94" y="54" width="52" height="12" rx="6" fill="#7a5230"/>
+  <rect x="113" y="60" width="14" height="92" fill="#a0703f"/>
+  <rect x="106" y="144" width="28" height="16" rx="4" fill="#4a5561"/>
+  <path d="M88 156 H152 V188 Q152 210 120 216 Q88 210 88 188 Z" fill="#9aa5b1"/>
+  <path d="M100 166 V196" stroke="#c8d0d8" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

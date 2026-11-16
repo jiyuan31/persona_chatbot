@@ -45,7 +45,7 @@
       {"id": "c", "label": "Dean Martin"}
     ],
     "answer": "b",
-    "explanation": "Frank Sinatra was given the nickname 'Ol' Blue Eyes' because of his striking eye color."
+    "explanation": "Frank Sinatra was nicknamed 'Ol' Blue Eyes' for his striking eyes."
   },
   {
     "id": "history-001",
@@ -57,7 +57,7 @@
       {"id": "c", "label": "Neil Armstrong"}
     ],
     "answer": "c",
-    "explanation": "Neil Armstrong took the historic first step onto the lunar surface during the Apollo 11 mission."
+    "explanation": "Neil Armstrong stepped onto the Moon during the Apollo 11 mission."
   },
   {
     "id": "television-001",
@@ -69,7 +69,7 @@
       {"id": "c", "label": "Clark Gable"}
     ],
     "answer": "a",
-    "explanation": "Desi Arnaz, Lucille Ball's real-life husband at the time, played the lovable bandleader Ricky Ricardo."
+    "explanation": "Desi Arnaz, Lucille Ball's husband, played bandleader Ricky Ricardo."
   },
   {
     "id": "geography-001",
@@ -81,7 +81,7 @@
       {"id": "c", "label": "Thomas Jefferson"}
     ],
     "answer": "b",
-    "explanation": "Abraham Lincoln's portrait has been featured on the United States five-dollar bill since 1914."
+    "explanation": "Abraham Lincoln has been on the US five-dollar bill since 1914."
   },
   {
     "id": "literature-001",
@@ -93,7 +93,7 @@
       {"id": "c", "label": "John Steinbeck"}
     ],
     "answer": "a",
-    "explanation": "Harper Lee published this Pulitzer Prize-winning novel, which became a staple of modern American literature."
+    "explanation": "Harper Lee's novel won the Pulitzer Prize and became a classic."
   },
   {
     "id": "history-002",
@@ -117,6 +117,450 @@
       {"id": "c", "label": "Egg whites"}
     ],
     "answer": "c",
-    "explanation": "Meringue is a popular dessert topping famously made by whipping egg whites and sugar until stiff peaks form."
+    "explanation": "Meringue is made by whipping egg whites and sugar until stiff."
+  },
+  {
+    "id": "nature-002",
+    "category": "nature",
+    "question": "Which season comes straight after winter?",
+    "options": [
+      {"id": "a", "label": "Autumn"},
+      {"id": "b", "label": "Spring"},
+      {"id": "c", "label": "Summer"}
+    ],
+    "answer": "b",
+    "explanation": "Spring follows winter, bringing longer days and new buds on the trees."
+  },
+  {
+    "id": "nature-003",
+    "category": "nature",
+    "question": "What do bees collect from flowers to make honey?",
+    "options": [
+      {"id": "a", "label": "Leaves"},
+      {"id": "b", "label": "Seeds"},
+      {"id": "c", "label": "Nectar"}
+    ],
+    "answer": "c",
+    "explanation": "Bees drink sweet nectar from flowers and turn it into honey back at the hive."
+  },
+  {
+    "id": "nature-004",
+    "category": "nature",
+    "question": "Which bird cannot fly but is an excellent swimmer?",
+    "options": [
+      {"id": "a", "label": "Penguin"},
+      {"id": "b", "label": "Robin"},
+      {"id": "c", "label": "Swallow"}
+    ],
+    "answer": "a",
+    "explanation": "Penguins use their flipper-like wings to 'fly' through the water instead of the air."
+  },
+  {
+    "id": "nature-005",
+    "category": "nature",
+    "question": "Which tree do acorns grow on?",
+    "options": [
+      {"id": "a", "label": "Pine"},
+      {"id": "b", "label": "Oak"},
+      {"id": "c", "label": "Maple"}
+    ],
+    "answer": "b",
+    "explanation": "Acorns are the nuts of the oak tree, and squirrels love to bury them."
+  },
+  {
+    "id": "nature-006",
+    "category": "nature",
+    "question": "Which animal is often called the 'King of the Jungle'?",
+    "options": [
+      {"id": "a", "label": "Tiger"},
+      {"id": "b", "label": "Elephant"},
+      {"id": "c", "label": "Lion"}
+    ],
+    "answer": "c",
+    "explanation": "The lion earned this nickname, even though lions mostly live on open grassland."
+  },
+  {
+    "id": "nature-007",
+    "category": "nature",
+    "question": "How many legs does a spider have?",
+    "options": [
+      {"id": "a", "label": "Six"},
+      {"id": "b", "label": "Eight"},
+      {"id": "c", "label": "Ten"}
+    ],
+    "answer": "b",
+    "explanation": "Spiders have eight legs, which is one way to tell them apart from insects, which have six."
+  },
+  {
+    "id": "nature-008",
+    "category": "nature",
+    "question": "Which tall flower has a big yellow head full of seeds?",
+    "options": [
+      {"id": "a", "label": "Daisy"},
+      {"id": "b", "label": "Tulip"},
+      {"id": "c", "label": "Sunflower"}
+    ],
+    "answer": "c",
+    "explanation": "Sunflowers can grow taller than a person, and birds love their seeds."
+  },
+  {
+    "id": "nature-009",
+    "category": "nature",
+    "question": "What is the largest animal on Earth?",
+    "options": [
+      {"id": "a", "label": "African elephant"},
+      {"id": "b", "label": "Blue whale"},
+      {"id": "c", "label": "Giraffe"}
+    ],
+    "answer": "b",
+    "explanation": "The blue whale is bigger than even the largest dinosaurs were."
+  },
+  {
+    "id": "nature-010",
+    "category": "nature",
+    "question": "Which animal has black and white stripes?",
+    "options": [
+      {"id": "a", "label": "Zebra"},
+      {"id": "b", "label": "Leopard"},
+      {"id": "c", "label": "Camel"}
+    ],
+    "answer": "a",
+    "explanation": "Every zebra has its own pattern of stripes, a bit like a fingerprint."
+  },
+  {
+    "id": "nature-011",
+    "category": "nature",
+    "question": "What does a caterpillar turn into?",
+    "options": [
+      {"id": "a", "label": "A beetle"},
+      {"id": "b", "label": "A butterfly or moth"},
+      {"id": "c", "label": "A spider"}
+    ],
+    "answer": "b",
+    "explanation": "A caterpillar rests in a cocoon or chrysalis, then comes out changed."
+  },
+  {
+    "id": "food-003",
+    "category": "food",
+    "question": "Which orange vegetable is famously loved by rabbits?",
+    "options": [
+      {"id": "a", "label": "Potato"},
+      {"id": "b", "label": "Carrot"},
+      {"id": "c", "label": "Cucumber"}
+    ],
+    "answer": "b",
+    "explanation": "Carrots are roots that grow underground, with only their feathery leaves showing."
+  },
+  {
+    "id": "food-004",
+    "category": "food",
+    "question": "Which grain is used to make popcorn?",
+    "options": [
+      {"id": "a", "label": "Rice"},
+      {"id": "b", "label": "Wheat"},
+      {"id": "c", "label": "Corn"}
+    ],
+    "answer": "c",
+    "explanation": "Each corn kernel holds a little water that turns to steam when heated and makes it pop."
+  },
+  {
+    "id": "food-005",
+    "category": "food",
+    "question": "What is the main ingredient in hummus?",
+    "options": [
+      {"id": "a", "label": "Lentils"},
+      {"id": "b", "label": "Chickpeas"},
+      {"id": "c", "label": "Kidney beans"}
+    ],
+    "answer": "b",
+    "explanation": "Hummus is made by blending chickpeas with tahini, lemon juice and garlic."
+  },
+  {
+    "id": "food-006",
+    "category": "food",
+    "question": "Which nut is used to make marzipan?",
+    "options": [
+      {"id": "a", "label": "Almonds"},
+      {"id": "b", "label": "Peanuts"},
+      {"id": "c", "label": "Walnuts"}
+    ],
+    "answer": "a",
+    "explanation": "Marzipan is a sweet paste of ground almonds and sugar, often used on cakes."
+  },
+  {
+    "id": "food-007",
+    "category": "food",
+    "question": "What do you get when you churn cream for a long time?",
+    "options": [
+      {"id": "a", "label": "Cheese"},
+      {"id": "b", "label": "Yogurt"},
+      {"id": "c", "label": "Butter"}
+    ],
+    "answer": "c",
+    "explanation": "Churning shakes the fat in cream together until it forms butter."
+  },
+  {
+    "id": "food-008",
+    "category": "food",
+    "question": "Which fruit carries its seeds on the outside?",
+    "options": [
+      {"id": "a", "label": "Grape"},
+      {"id": "b", "label": "Strawberry"},
+      {"id": "c", "label": "Plum"}
+    ],
+    "answer": "b",
+    "explanation": "A strawberry has around two hundred tiny seeds dotted over its skin."
+  },
+  {
+    "id": "geography-002",
+    "category": "geography",
+    "question": "What is the largest ocean in the world?",
+    "options": [
+      {"id": "a", "label": "Atlantic"},
+      {"id": "b", "label": "Indian"},
+      {"id": "c", "label": "Pacific"}
+    ],
+    "answer": "c",
+    "explanation": "The Pacific Ocean is so large that all the land on Earth could fit inside it."
+  },
+  {
+    "id": "geography-003",
+    "category": "geography",
+    "question": "In which country would you find the Pyramids of Giza?",
+    "options": [
+      {"id": "a", "label": "Egypt"},
+      {"id": "b", "label": "Peru"},
+      {"id": "c", "label": "Greece"}
+    ],
+    "answer": "a",
+    "explanation": "The Pyramids of Giza stand near Cairo in Egypt and are thousands of years old."
+  },
+  {
+    "id": "geography-004",
+    "category": "geography",
+    "question": "What is the tallest mountain above sea level?",
+    "options": [
+      {"id": "a", "label": "K2"},
+      {"id": "b", "label": "Mont Blanc"},
+      {"id": "c", "label": "Mount Everest"}
+    ],
+    "answer": "c",
+    "explanation": "Mount Everest, in the Himalayas, rises nearly 9 kilometres above sea level."
+  },
+  {
+    "id": "geography-005",
+    "category": "geography",
+    "question": "Which city is home to the Eiffel Tower?",
+    "options": [
+      {"id": "a", "label": "Rome"},
+      {"id": "b", "label": "Paris"},
+      {"id": "c", "label": "Madrid"}
+    ],
+    "answer": "b",
+    "explanation": "The Eiffel Tower was built in Paris for a world fair in 1889."
+  },
+  {
+    "id": "geography-006",
+    "category": "geography",
+    "question": "Which country is shaped a bit like a boot?",
+    "options": [
+      {"id": "a", "label": "Italy"},
+      {"id": "b", "label": "Spain"},
+      {"id": "c", "label": "Portugal"}
+    ],
+    "answer": "a",
+    "explanation": "On a map, Italy looks like a boot stepping into the Mediterranean Sea."
+  },
+  {
+    "id": "geography-007",
+    "category": "geography",
+    "question": "In which country do kangaroos live in the wild?",
+    "options": [
+      {"id": "a", "label": "Brazil"},
+      {"id": "b", "label": "Canada"},
+      {"id": "c", "label": "Australia"}
+    ],
+    "answer": "c",
+    "explanation": "Kangaroos live naturally only in Australia and nearby New Guinea."
+  },
+  {
+    "id": "geography-008",
+    "category": "geography",
+    "question": "What is the capital city of Japan?",
+    "options": [
+      {"id": "a", "label": "Kyoto"},
+      {"id": "b", "label": "Tokyo"},
+      {"id": "c", "label": "Osaka"}
+    ],
+    "answer": "b",
+    "explanation": "Tokyo is Japan's capital; Kyoto was the capital for over a thousand years before that."
+  },
+  {
+    "id": "music-002",
+    "category": "music",
+    "question": "How many strings does a standard violin have?",
+    "options": [
+      {"id": "a", "label": "Four"},
+      {"id": "b", "label": "Six"},
+      {"id": "c", "label": "Eight"}
+    ],
+    "answer": "a",
+    "explanation": "A violin has four strings, played with a bow or by plucking."
+  },
+  {
+    "id": "music-003",
+    "category": "music",
+    "question": "Which composer wrote the 'Moonlight Sonata'?",
+    "options": [
+      {"id": "a", "label": "Mozart"},
+      {"id": "b", "label": "Bach"},
+      {"id": "c", "label": "Beethoven"}
+    ],
+    "answer": "c",
+    "explanation": "Beethoven wrote this gentle piece; the name 'Moonlight' came later."
+  },
+  {
+    "id": "music-004",
+    "category": "music",
+    "question": "Which brass instrument has a long slide to change the notes?",
+    "options": [
+      {"id": "a", "label": "Trombone"},
+      {"id": "b", "label": "Flute"},
+      {"id": "c", "label": "Clarinet"}
+    ],
+    "answer": "a",
+    "explanation": "A trombone player moves the slide in and out to make the notes lower or higher."
+  },
+  {
+    "id": "science-001",
+    "category": "science",
+    "question": "What colour do you get when you mix blue and yellow paint?",
+    "options": [
+      {"id": "a", "label": "Purple"},
+      {"id": "b", "label": "Green"},
+      {"id": "c", "label": "Orange"}
+    ],
+    "answer": "b",
+    "explanation": "Blue and yellow make green; red and yellow would make orange."
+  },
+  {
+    "id": "science-002",
+    "category": "science",
+    "question": "At what temperature does water boil at sea level?",
+    "options": [
+      {"id": "a", "label": "50 °C"},
+      {"id": "b", "label": "75 °C"},
+      {"id": "c", "label": "100 °C"}
+    ],
+    "answer": "c",
+    "explanation": "Water boils at 100 degrees Celsius, which is 212 degrees Fahrenheit."
+  },
+  {
+    "id": "science-003",
+    "category": "science",
+    "question": "What does a thermometer measure?",
+    "options": [
+      {"id": "a", "label": "Temperature"},
+      {"id": "b", "label": "Weight"},
+      {"id": "c", "label": "Distance"}
+    ],
+    "answer": "a",
+    "explanation": "A thermometer tells you how hot or cold something is."
+  },
+  {
+    "id": "science-004",
+    "category": "science",
+    "question": "Which planet is known as the Red Planet?",
+    "options": [
+      {"id": "a", "label": "Venus"},
+      {"id": "b", "label": "Jupiter"},
+      {"id": "c", "label": "Mars"}
+    ],
+    "answer": "c",
+    "explanation": "Mars looks red because its soil is rich in iron oxide, which is rust."
+  },
+  {
+    "id": "science-005",
+    "category": "science",
+    "question": "How many days are there in a leap year?",
+    "options": [
+      {"id": "a", "label": "366"},
+      {"id": "b", "label": "365"},
+      {"id": "c", "label": "364"}
+    ],
+    "answer": "a",
+    "explanation": "A leap year adds an extra day, 29 February, so it has 366 days."
+  },
+  {
+    "id": "science-006",
+    "category": "science",
+    "question": "What is the closest star to Earth?",
+    "options": [
+      {"id": "a", "label": "The North Star"},
+      {"id": "b", "label": "The Sun"},
+      {"id": "c", "label": "Sirius"}
+    ],
+    "answer": "b",
+    "explanation": "The Sun is a star, and it is far closer to us than any star we see at night."
+  },
+  {
+    "id": "science-007",
+    "category": "science",
+    "question": "How many sides does a hexagon have?",
+    "options": [
+      {"id": "a", "label": "Five"},
+      {"id": "b", "label": "Eight"},
+      {"id": "c", "label": "Six"}
+    ],
+    "answer": "c",
+    "explanation": "A hexagon has six sides, just like the cells in a honeycomb."
+  },
+  {
+    "id": "home-001",
+    "category": "home",
+    "question": "How many cards are in a standard deck, not counting jokers?",
+    "options": [
+      {"id": "a", "label": "48"},
+      {"id": "b", "label": "52"},
+      {"id": "c", "label": "54"}
+    ],
+    "answer": "b",
+    "explanation": "A deck has four suits of 13 cards each, which makes 52."
+  },
+  {
+    "id": "home-002",
+    "category": "home",
+    "question": "How many squares are there on a chessboard?",
+    "options": [
+      {"id": "a", "label": "36"},
+      {"id": "b", "label": "49"},
+      {"id": "c", "label": "64"}
+    ],
+    "answer": "c",
+    "explanation": "A chessboard has 8 rows of 8 squares, which makes 64."
+  },
+  {
+    "id": "home-003",
+    "category": "home",
+    "question": "Which tool is used to knock in nails?",
+    "options": [
+      {"id": "a", "label": "Hammer"},
+      {"id": "b", "label": "Saw"},
+      {"id": "c", "label": "Spanner"}
+    ],
+    "answer": "a",
+    "explanation": "A hammer drives nails in, while a saw cuts and a spanner turns nuts and bolts."
+  },
+  {
+    "id": "home-004",
+    "category": "home",
+    "question": "Which month of the year has the fewest days?",
+    "options": [
+      {"id": "a", "label": "April"},
+      {"id": "b", "label": "November"},
+      {"id": "c", "label": "February"}
+    ],
+    "answer": "c",
+    "explanation": "February has 28 days, or 29 in a leap year; every other month has 30 or 31."
   }
 ]

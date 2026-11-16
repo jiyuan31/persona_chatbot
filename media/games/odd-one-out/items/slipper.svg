@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A cosy red slipper">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M28 170 Q28 160 44 160 H90 V172 H28 Z" fill="#f4efe4" stroke="#b9b4a8" stroke-width="3"/>
+  <path d="M82 170 Q90 116 146 106 Q204 100 212 156 Q214 172 198 172 Z" fill="#d94a5a"/>
+  <path d="M84 166 Q94 120 146 110" fill="none" stroke="#f4efe4" stroke-width="16" stroke-linecap="round"/>
+  <path d="M150 130 C162 124 178 124 190 130" fill="none" stroke="#e98390" stroke-width="6" stroke-linecap="round"/>
+  <path d="M24 176 Q24 168 40 168 H196 Q216 168 216 182 Q216 194 200 194 H40 Q24 194 24 184 Z" fill="#7a5230"/>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A record player with a record on it">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="28" y="70" width="184" height="124" rx="12" fill="#b5583f"/>
+  <rect x="28" y="182" width="184" height="16" rx="6" fill="#8a3f2c"/>
+  <circle cx="104" cy="132" r="50" fill="#232323"/>
+  <circle cx="104" cy="132" r="40" fill="none" stroke="#3a3a3a" stroke-width="2"/>
+  <circle cx="104" cy="132" r="30" fill="none" stroke="#3a3a3a" stroke-width="2"/>
+  <circle cx="104" cy="132" r="15" fill="#f2c14e"/>
+  <circle cx="104" cy="132" r="3" fill="#232323"/>
+  <circle cx="182" cy="92" r="9" fill="#d9d9d9" stroke="#888" stroke-width="2"/>
+  <path d="M182 92 L176 152 L150 166" fill="none" stroke="#d9d9d9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="190" cy="174" r="6" fill="#f3e6c8"/>
+</svg>

@@ -570,6 +570,10 @@ a.btn-danger {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* Room for the scroll bar is always kept: its coming and going changed the
+     width of everything in here, and a game board on the edge of fitting
+     five cards across dropped to four, so the cards grew between turns. */
+  scrollbar-gutter: stable;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -835,9 +839,44 @@ a.btn-danger {
   border-radius: var(--radius);
   background: var(--selected-bg);
 }
+/* The reply on its way (ThinkingBubble): dots, then calm words. */
 .thinking {
-  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
   color: var(--text-muted);
+}
+.thinking-dots {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+.thinking-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.3;
+  animation: thinking-dot 1.4s ease-in-out infinite;
+}
+.thinking-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.thinking-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes thinking-dot {
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-dots span {
+    animation: none;
+    opacity: 0.7;
+  }
 }
 .composer {
   display: flex;
@@ -2111,6 +2150,7 @@ a:has(.link-spinner) {
   flex: none;
   color: var(--accent);
 }
+/* A game's details page: the list's blue box, the game's picture beside its name. */
 .game-details {
   display: flex;
   flex-direction: column;
@@ -2118,20 +2158,36 @@ a:has(.link-spinner) {
   gap: 12px;
   max-width: 46rem;
 }
+.game-details-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.game-details-head img {
+  flex: none;
+  border-radius: var(--radius);
+}
+.game-details-head h3 {
+  margin: 0;
+  font-size: var(--font-sidebar-title);
+}
+.game-details .game-play {
+  min-height: 52px;
+  padding: 0 32px;
+  font-size: 1.1em;
+}
+.game-details-other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
 .game-details p,
 .game-details h4 {
   margin: 0;
 }
 .game-details h4 {
   font-size: var(--font-sidebar-title);
-}
-.game-details-intro {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-.game-details-intro img {
-  flex: none;
 }
 .game-details .game-levels {
   align-self: stretch;
@@ -2142,25 +2198,35 @@ a:has(.link-spinner) {
   gap: 16px;
   max-width: 46rem;
 }
-/* Every level button gets the same width and height, side by side when
-   they fit and stacked full width on a phone. */
+/* A game's levels: "Choose a level to start", then one row each, laid out
+   like the start screen's rows (name over its detail, arrow at the end). */
+.game-levels-lead {
+  font-weight: 600;
+}
 .game-levels {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));
-  grid-auto-rows: 1fr;
-  gap: 8px;
+  grid-template-columns: 1fr;
+  gap: 10px;
 }
-.game-level {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 16px;
-  line-height: 1.25;
+/* Side by side where every level fits (easy to hard, left to right), all
+   stacked otherwise: never two in a row and one left over below. Measured
+   on the box itself, so a narrow window or the largest text stacks them too. */
+.game-details {
+  container: game-details / inline-size;
 }
-.game-level-detail {
-  font-size: var(--font-small);
-  opacity: 0.9;
+@container game-details (min-width: 24rem) {
+  .game-levels[data-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container game-details (min-width: 34rem) {
+  .game-levels[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* White on the box's blue, like the game rows on the list, so they stand out. */
+.game-levels .privacy-option {
+  background: var(--surface);
 }
 .game-screen > .btn {
   align-self: flex-start;
@@ -2253,13 +2319,218 @@ a:has(.link-spinner) {
   font-weight: 700;
   color: var(--text-muted);
 }
+/* "Question 2 of 5" and its dots on one line, wrapping on a narrow screen. */
+.game-progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.game-dots {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-dots li {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.game-dots li.is-done {
+  background: var(--accent);
+}
+/* The one being answered: a wider ring, so "where am I" reads at a glance. */
+.game-dots li.is-current {
+  box-shadow: 0 0 0 3px var(--selected-bg), 0 0 0 5px var(--accent);
+}
 .game-message {
   margin: 0;
   white-space: pre-line;
 }
-.game-image {
-  max-width: min(100%, 320px);
+.game-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* The last move's result, apart from the next question: a calm grey note,
+   or green with a drawn tick for a right answer. A wrong answer gets no red:
+   it says what the answer was, kindly. */
+.game-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 5px solid var(--border);
   border-radius: var(--radius);
+  background: var(--surface-alt);
+  white-space: pre-line;
+}
+/* Room for a two-line result, kept even when there is none, and two lines
+   for the question: the answers below start at the same height every turn.
+   (A longer result or question still pushes them down; the games keep their
+   explanations to about two lines.) 1.5em is the body line height; lh where
+   the browser knows it. */
+.game-feedback-slot {
+  min-height: calc(2 * 1.5em + 20px);
+  min-height: calc(2lh + 20px);
+}
+/* Not for picture answers (Odd One Out): its question is always the same
+   one line, so a kept second line was only an empty gap. */
+/* A picture to sort (Sort It Out): one fixed size, square like the
+   pictures, smaller than Memory Lane's so the picture, its question and both
+   answers fit a laptop screen together. */
+/* What Comes Next?'s picture patterns: one row of small pictures, each with
+   its word, then a dashed "?" where the answer goes. Wraps on a phone. */
+.game-sequence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-sequence li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 72px;
+  font-size: var(--font-small);
+}
+.game-sequence img,
+.game-sequence-mark {
+  display: block;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius);
+}
+.game-sequence-mark {
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--accent);
+  font-size: 2em;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--surface);
+}
+.game-picture-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.game-picture-row .game-image {
+  flex: none;
+  width: min(45%, 180px);
+  aspect-ratio: 1;
+}
+/* Two groups to sort into: side by side, like the two sides of a choice. */
+.game-options.two-groups {
+  grid-template-columns: 1fr 1fr;
+}
+.game-options.two-groups .game-option {
+  align-items: center;
+  min-height: 64px;
+  text-align: center;
+  font-weight: 600;
+}
+.game-turn.is-steady:not(.is-pictures) .game-question {
+  min-height: calc(2 * 1.4em);
+  min-height: 2lh;
+}
+/* Picture Matching: its results ("These pictures are different.") and what
+   to do next are one line each, so one line is kept for each, and the board
+   stays where the player remembers the cards. On a phone the instruction
+   can wrap, so two lines are kept for it there. */
+.game-turn.is-board .game-feedback-slot {
+  min-height: calc(1.5em + 20px);
+  min-height: calc(1lh + 20px);
+}
+.game-turn.is-board .game-message {
+  min-height: 1.5em;
+  min-height: 1lh;
+}
+@media (max-width: 480px) {
+  .game-turn.is-board .game-message {
+    min-height: 3em;
+    min-height: 2lh;
+  }
+}
+.game-feedback.is-right {
+  border-left-color: var(--switch-on);
+  background: var(--mood-okay-bg);
+}
+.game-feedback .btn-icon {
+  margin-top: 0.1em;
+  color: var(--switch-on);
+}
+/* The end screen's marks: a green circle with a drawn tick for each right
+   answer, a plain circle for the rest (wrong or skipped alike, no red). */
+.game-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-results li {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.game-results li.is-right {
+  border-color: var(--switch-on);
+  background: var(--switch-on);
+  color: #ffffff;
+}
+.game-results .btn-icon {
+  width: 18px;
+  height: 18px;
+}
+/* The question to answer: larger and bold, so it stands out from the rest. */
+.game-question {
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.4;
+}
+/* A screen's own picture (Memory Lane's), above its question: large, since
+   it is what the two people look at together. */
+.game-image {
+  display: block;
+  width: min(100%, 320px);
+  height: auto;
+  /* The pictures' own cream card is close to the page colour: an outline
+     shows its edge. 10% matches the rounding drawn in the pictures. */
+  border: var(--border-width) solid var(--border);
+  border-radius: 10%;
+}
+/* Questions for the person playing alongside: a white box with a warm stripe
+   (the care colour) under the question, set off from the page, so it reads
+   as help, not one more thing to answer. A cream fill was lost on the page. */
+.game-talking-points {
+  margin-top: 12px;
+  padding: 10px 16px;
+  border: var(--border-width) solid var(--border-soft);
+  border-left: 5px solid var(--care-color);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.game-talking-points p {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.game-talking-points ul {
+  margin: 0;
+  padding-left: 1.25em;
 }
 .game-options {
   display: grid;
@@ -2288,18 +2559,39 @@ a:has(.link-spinner) {
 }
 .card-grid {
   display: grid;
-  /* Three across even on a phone, so the whole board (and Continue) fits. */
-  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
-  gap: 10px;
-  max-width: 40rem;
+  /* As many columns as the board needs for full rows (--cols, set from the
+     number of cards: 10 cards are two rows of five), each at most 170px.
+     Fitting as many as the width allowed left 4 + 4 + 2, and the count
+     changed with the width (a scroll bar appearing), so the cards resized
+     between turns. Three across on a phone, so the whole board fits. */
+  --cols: 4;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 12px;
+  /* --fit: the width at which the whole board, and the buttons under it,
+     fits the window's height (set by GamePanel's useBoardFit). */
+  max-width: min(calc(var(--cols) * 170px + (var(--cols) - 1) * 12px), var(--fit, 100%));
   margin: 0;
   padding: 0;
   list-style: none;
 }
+@media (max-width: 480px) {
+  .card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 10px;
+    max-width: none;
+  }
+}
 .game-card-button {
+  position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  /* Square, like the pictures: a 3:4 card left an empty strip under each
+     picture and made the board a quarter taller, pushing Pause and End game
+     off a laptop screen. */
+  aspect-ratio: 1;
+  /* Holds it square whatever is inside (content taller than the box would
+     otherwise stretch it). */
+  overflow: hidden;
   padding: 8px;
   border: 2px solid var(--border);
   border-radius: var(--radius);
@@ -2309,7 +2601,57 @@ a:has(.link-spinner) {
 .game-card-button:disabled {
   cursor: default;
 }
+/* A face-down card: the back drawn here (blue, with light stripes and an
+   inner edge), so it shows at once instead of a blank box. */
+.card-back {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--radius) - 4px);
+  background-color: var(--accent);
+  background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.16) 0 6px, transparent 6px 14px);
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.4);
+}
+.game-card-button.is-face-down:hover:not(:disabled) .card-back {
+  filter: brightness(1.15);
+}
+/* Turned up this turn: the app's blue edge. */
+.game-card-button.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+/* Two different pictures: a quiet dashed edge, no red (they turn back over). */
+.game-card-button.is-mismatch {
+  border-style: dashed;
+  border-color: var(--text-muted);
+}
+/* A pair found: green, with a drawn tick in the corner. Not greyed out like a
+   disabled button: it is an achievement, not something unavailable. */
+.game-card-button.is-matched {
+  border-color: var(--switch-on);
+  background: var(--mood-okay-bg);
+}
+.card-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--switch-on);
+  color: #ffffff;
+}
+.card-badge .btn-icon {
+  width: 16px;
+  height: 16px;
+}
+/* Block, not inline: an inline picture sits on a text line, and the room
+   under that line made a turned-up card 8px taller than the face-down ones,
+   so the row below and the buttons moved down at each pick. */
 .game-card-button img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -2356,6 +2698,11 @@ a.btn-quiet {
   flex-basis: 100%;
   margin: 0;
 }
+/* "Tap the letters in order…", just above the tiles it explains. */
+.letter-tiles-hint {
+  margin: 0 0 -4px;
+  color: var(--text-muted);
+}
 /* Scrambled letters: big, high-contrast tiles that wrap on narrow screens. */
 .letter-tiles {
   display: flex;
@@ -2363,13 +2710,15 @@ a.btn-quiet {
   gap: 10px;
   margin: 0;
   padding: 0;
-  list-style: none;
 }
-.letter-tiles li {
+/* Each tile is a button: tapping it adds its letter to the answer. */
+.letter-tile {
   display: grid;
   place-items: center;
   width: 2.4em;
   height: 2.4em;
+  padding: 0;
+  font: inherit;
   font-size: 1.5em;
   font-weight: 800;
   color: #1f2933;
@@ -2377,6 +2726,26 @@ a.btn-quiet {
   border: 3px solid #c99a2e;
   border-radius: 10px;
   box-shadow: 0 3px 0 #c99a2e;
+  cursor: pointer;
+}
+.letter-tile:hover:not(:disabled) {
+  background: #ffeccc;
+}
+.letter-tile:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #c99a2e;
+}
+/* A tile already used in the answer: faded and flat, its letter still readable. */
+.letter-tile:disabled {
+  opacity: 0.35;
+  box-shadow: none;
+  cursor: default;
+}
+.letter-tile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-basis: 100%;
 }
 .game-text {
   display: flex;
@@ -2427,6 +2796,11 @@ a.btn-quiet {
    the end of the page (only ↑ showing) it left a large empty band. */
 .messages[data-scroll-buttons] {
   padding-bottom: calc(var(--scroll-button-size) + 24px);
+}
+/* No room needed when the last row ends left of the buttons (e.g. the reply
+   buttons on a wide screen): the usual padding (14px on a phone, below). */
+.messages[data-scroll-buttons="clear"] {
+  padding-bottom: 20px;
 }
 .scroll-buttons {
   position: absolute;
@@ -2532,6 +2906,29 @@ a.btn-quiet {
 }
 .privacy-banner > .journal-note:last-child {
   margin-bottom: 10px;
+}
+/* A private session's End button ends the first row, after "What is kept?"
+   (the row is a little taller to hold it). Where the row has no room, as on
+   a phone, it wraps under the label. The notes and "End now?" take full rows. */
+.privacy-banner.has-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 12px;
+}
+.privacy-banner.has-end > details {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.privacy-banner.has-end > details > summary {
+  min-height: 52px;
+}
+.privacy-banner.has-end > :not(details):not(.banner-end) {
+  flex-basis: 100%;
+}
+.privacy-banner .banner-end {
+  flex: none;
+  margin: 4px 0;
 }
 .privacy-banner summary {
   flex-wrap: wrap;
@@ -3433,7 +3830,8 @@ button.mood-day:hover {
   .panel-header h2 {
     white-space: normal;
   }
-  .messages {
+  .messages,
+  .messages[data-scroll-buttons="clear"] {
     padding: 14px;
   }
   .composer {

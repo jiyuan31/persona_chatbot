@@ -13,6 +13,10 @@ async def render_game_view(
         content_parts.append(f"**{view['progress_text']}**")
     if view.get("title"):
         content_parts.append(f"## {view['title']}")
+    # The last move's result now comes apart from the message: shown first, as
+    # it was when the backend joined the two.
+    if view.get("feedback"):
+        content_parts.append(view["feedback"])
     content_parts.append(view["message"])
 
     elements = []

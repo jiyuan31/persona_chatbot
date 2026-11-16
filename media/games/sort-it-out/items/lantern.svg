@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An old oil lantern with a flame">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<circle cx="120" cy="124" r="70" fill="#fdf0b8"/>
+  <path d="M88 60 Q120 16 152 60" fill="none" stroke="#3d4650" stroke-width="7" stroke-linecap="round"/>
+  <path d="M78 72 L96 54 H144 L162 72 Z" fill="#3d4650"/>
+  <rect x="84" y="72" width="72" height="104" rx="10" fill="#fff8d8" stroke="#3d4650" stroke-width="6"/>
+  <path d="M120 98 Q140 126 132 146 Q120 160 108 146 Q100 126 120 98 Z" fill="#f2a33a"/>
+  <path d="M120 118 Q128 134 124 144 Q120 150 116 144 Q112 134 120 118 Z" fill="#fbe36b"/>
+  <rect x="112" y="150" width="16" height="22" rx="3" fill="#b9ad9b"/>
+  <rect x="72" y="174" width="96" height="24" rx="6" fill="#3d4650"/>
+</svg>

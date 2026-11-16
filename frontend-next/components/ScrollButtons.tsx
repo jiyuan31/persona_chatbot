@@ -6,6 +6,49 @@ import { useEffect, useRef, useState } from "react";
 const MIN_OVERFLOW_PX = 80;
 /** This close to an end counts as there, so a button does not flicker while a reply streams in. */
 const END_SLACK_PX = 40;
+/** The two buttons side by side (44px each, 8px apart) and their gap from the area's right edge. */
+const BUTTONS_WIDTH_PX = 96;
+const BUTTONS_RIGHT_PX = 20;
+/** The room kept under the page for the buttons (layout.css), less the usual padding. */
+const ROOM_PX = 48;
+
+type Box = { right: number; bottom: number };
+
+/**
+ * Whether the last row of the page stays clear of the buttons when scrolled
+ * to the end: nothing within ``band`` of ``contentEnd`` reaches past
+ * ``buttonsLeft``. Then no room need be kept under the page for them (the
+ * reply buttons left an empty band under them on a wide screen).
+ */
+export function clearsButtons(boxes: Box[], contentEnd: number, band: number, buttonsLeft: number): boolean {
+  return boxes.every((b) => b.bottom <= contentEnd - band || b.right < buttonsLeft - 8);
+}
+
+/** The boxes at the end of the area, in its scrolled coordinates: rows of buttons by their buttons. */
+function lastBoxes(el: HTMLElement, band: number): { boxes: Box[]; contentEnd: number } {
+  const area = el.getBoundingClientRect();
+  const toArea = (r: DOMRect) => ({ right: r.right, bottom: r.bottom - area.top + el.scrollTop });
+  const contentEnd = el.scrollHeight - parseFloat(getComputedStyle(el).paddingBottom || "0");
+  const boxes: Box[] = [];
+  for (let child = el.lastElementChild; child; child = child.previousElementSibling) {
+    const rect = child.getBoundingClientRect();
+    if (rect.height === 0) continue;
+    const box = toArea(rect);
+    if (box.bottom <= contentEnd - band) break;
+    // A row of buttons spans the width; the buttons in it may not.
+    const display = getComputedStyle(child).display;
+    const parts = /flex|grid/.test(display) ? Array.from(child.children) : [];
+    if (parts.length) {
+      for (const part of parts) {
+        const r = part.getBoundingClientRect();
+        if (r.height > 0) boxes.push(toArea(r));
+      }
+    } else {
+      boxes.push(box);
+    }
+  }
+  return { boxes, contentEnd };
+}
 
 type Placement = { bottom: number; right: number; bottomLabel: string; atTop: boolean; atBottom: boolean };
 
@@ -84,22 +127,32 @@ export function ScrollButtons({ container }: { container: React.RefObject<HTMLEl
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const el = findScroller(root);
-        // The marked area keeps room at its end for the buttons (styles/layout.css).
-        // Once marked it stays scrollable, so marking never toggles itself off.
-        if (!el || !canScroll(el)) {
+        // The marked area keeps room at its end for the buttons (styles/layout.css),
+        // unless its last row stays clear of them ("clear"). Once marked it stays
+        // scrollable, so marking never toggles itself off: with the room left out
+        // it counts as if the room were there.
+        const marked = el?.getAttribute("data-scroll-buttons");
+        if (!el || !(canScroll(el) || (marked === "clear" && el.scrollHeight + ROOM_PX - el.clientHeight > MIN_OVERFLOW_PX))) {
           el?.removeAttribute("data-scroll-buttons");
           setPlacement(null);
           return;
         }
-        if (!el.hasAttribute("data-scroll-buttons")) {
-          // The room added for the buttons would leave the end of the page
-          // under them: if the page was at its end, keep it there.
-          const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 2;
-          el.setAttribute("data-scroll-buttons", "");
-          if (atEnd) el.scrollTop = el.scrollHeight;
-        }
         const outer = root.getBoundingClientRect();
         const inner = el.getBoundingClientRect();
+        const band = parseFloat(getComputedStyle(root).getPropertyValue("--scroll-button-size") || "44") + 24;
+        const { boxes, contentEnd } = lastBoxes(el, band);
+        // An unsaved-changes bar sits over the end of the page: keep the room.
+        const clear =
+          !el.querySelector(".save-bar") &&
+          clearsButtons(boxes, contentEnd, band, inner.right - BUTTONS_RIGHT_PX - BUTTONS_WIDTH_PX);
+        const want = clear ? "clear" : "";
+        if (marked !== want) {
+          // More room at the end would leave the end of the page under the
+          // buttons: if the page was at its end, keep it there.
+          const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 2;
+          el.setAttribute("data-scroll-buttons", want);
+          if (atEnd) el.scrollTop = el.scrollHeight;
+        }
         const next: Placement = {
           bottom: Math.round(outer.bottom - inner.bottom) + 12,
           right: Math.round(outer.right - inner.right) + 20,

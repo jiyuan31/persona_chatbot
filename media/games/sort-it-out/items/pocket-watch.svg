@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A gold pocket watch on a chain">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M130 40 Q170 22 198 46 Q214 62 204 86" stroke="#c9a227" stroke-width="6" fill="none" stroke-dasharray="9 5" stroke-linecap="round"/>
+  <circle cx="120" cy="42" r="12" fill="none" stroke="#c9a227" stroke-width="7"/>
+  <rect x="109" y="52" width="22" height="16" rx="4" fill="#c9a227"/>
+  <circle cx="120" cy="134" r="70" fill="#e0b83a" stroke="#b38f22" stroke-width="5"/>
+  <circle cx="120" cy="134" r="56" fill="#fffaf0"/>
+  <path d="M120 93.7 L120 82.5" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M143 94.2 L145.8 89.4" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M159.8 111 L164.6 108.2" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M160.3 134 L171.5 134" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M159.8 157 L164.6 159.8" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M143 173.8 L145.8 178.6" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 174.3 L120 185.5" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M97 173.8 L94.2 178.6" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M80.2 157 L75.4 159.8" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M79.7 134 L68.5 134" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M80.2 111 L75.4 108.2" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M97 94.2 L94.2 89.4" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 134 L144.2 148" stroke="#1f2933" stroke-width="8" stroke-linecap="round"/>
+  <path d="M120 134 L120 93.7" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="120" cy="134" r="5.6" fill="#1f2933"/>
+</svg>

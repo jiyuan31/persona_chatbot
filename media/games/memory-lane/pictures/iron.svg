@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An old electric iron">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M100 112Q100 64 138 64H184Q198 64 198 80V112" fill="none" stroke="#2f3b45" stroke-width="13" stroke-linejoin="round"/>
+  <path d="M32 172Q56 114 120 112H202V172Z" fill="#8fb3cf"/>
+  <rect x="28" y="170" width="178" height="16" rx="6" fill="#c9ced3" stroke="#8a9097" stroke-width="3"/>
+  <circle cx="156" cy="142" r="12" fill="#c0392b"/>
+  <path d="M202 150Q226 160 214 206" fill="none" stroke="#2f3b45" stroke-width="5" stroke-linecap="round"/>
+</svg>

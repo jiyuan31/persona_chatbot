@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A striped hot air balloon with a basket">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M120 22 Q192 22 192 92 Q192 132 142 164 H98 Q48 132 48 92 Q48 22 120 22 Z" fill="#d94a5a"/>
+  <path d="M120 22 Q92 92 104 164 H136 Q148 92 120 22 Z" fill="#f2c14e"/>
+  <path d="M120 22 Q60 44 70 116 Q80 144 98 164 H102 Q72 100 120 22 Z M120 22 Q180 44 170 116 Q160 144 142 164 H138 Q168 100 120 22 Z" fill="#4a90c2"/>
+  <path d="M120 22 Q192 22 192 92 Q192 132 142 164 H98 Q48 132 48 92 Q48 22 120 22 Z" fill="none" stroke="#8a3f2c" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M100 164 L104 186 M140 164 L136 186" stroke="#6e4524" stroke-width="4"/>
+  <rect x="96" y="184" width="48" height="30" rx="4" fill="#9c6a3c" stroke="#6e4524" stroke-width="4"/>
+  <path d="M96 198 H144 M112 184 V214 M128 184 V214" stroke="#6e4524" stroke-width="3"/>
+</svg>

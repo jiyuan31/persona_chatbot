@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A brown teddy bear with a red bow">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<circle cx="80" cy="54" r="19" fill="#b5783f"/><circle cx="160" cy="54" r="19" fill="#b5783f"/>
+  <circle cx="80" cy="54" r="9" fill="#e0b07a"/><circle cx="160" cy="54" r="9" fill="#e0b07a"/>
+  <ellipse cx="74" cy="148" rx="15" ry="32" fill="#a86c35" transform="rotate(25 74 148)"/>
+  <ellipse cx="166" cy="148" rx="15" ry="32" fill="#a86c35" transform="rotate(-25 166 148)"/>
+  <ellipse cx="86" cy="200" rx="24" ry="17" fill="#a86c35"/><ellipse cx="154" cy="200" rx="24" ry="17" fill="#a86c35"/>
+  <ellipse cx="120" cy="160" rx="44" ry="48" fill="#b5783f"/>
+  <ellipse cx="120" cy="166" rx="26" ry="30" fill="#e0b07a"/>
+  <circle cx="120" cy="84" r="44" fill="#b5783f"/>
+  <ellipse cx="120" cy="100" rx="20" ry="15" fill="#e8c79a"/>
+  <ellipse cx="120" cy="93" rx="8" ry="6" fill="#3d2a1a"/>
+  <path d="M120 99 V106 M112 108 Q120 114 128 108" stroke="#3d2a1a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="102" cy="76" r="6" fill="#3d2a1a"/><circle cx="138" cy="76" r="6" fill="#3d2a1a"/>
+  <path d="M120 130 L96 118 V142 Z M120 130 L144 118 V142 Z" fill="#d94a5a"/>
+  <circle cx="120" cy="130" r="7" fill="#b83242"/>
+</svg>

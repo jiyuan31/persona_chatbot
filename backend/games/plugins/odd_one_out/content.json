@@ -130,5 +130,269 @@
     ],
     "answer": "bird",
     "explanation": "An apple, a flower and a tree are plants. The bird is an animal."
+  },
+  {
+    "id": "pictures-flying",
+    "items": [
+      {"id": "aeroplane", "label": "Aeroplane", "image": "odd-one-out/items/aeroplane.svg"},
+      {"id": "car", "label": "Car", "image": "odd-one-out/items/car.svg"},
+      {"id": "butterfly", "label": "Butterfly", "image": "odd-one-out/items/butterfly.svg"},
+      {"id": "pigeon", "label": "Pigeon", "image": "odd-one-out/items/pigeon.svg"}
+    ],
+    "answer": "car",
+    "explanation": "An aeroplane, a butterfly and a pigeon can all fly. A car drives along the road."
+  },
+  {
+    "id": "pictures-vegetables",
+    "items": [
+      {"id": "carrot", "label": "Carrot", "image": "odd-one-out/items/carrot.svg"},
+      {"id": "potato", "label": "Potato", "image": "odd-one-out/items/potato.svg"},
+      {"id": "umbrella", "label": "Umbrella", "image": "odd-one-out/items/umbrella.svg"},
+      {"id": "cabbage", "label": "Cabbage", "image": "odd-one-out/items/cabbage.svg"}
+    ],
+    "answer": "umbrella",
+    "explanation": "Carrots, potatoes and cabbages are vegetables. An umbrella keeps the rain off."
+  },
+  {
+    "id": "pictures-weather",
+    "items": [
+      {"id": "bicycle", "label": "Bicycle", "image": "odd-one-out/items/bicycle.svg"},
+      {"id": "sun", "label": "Sun", "image": "odd-one-out/items/summer.svg"},
+      {"id": "rain", "label": "Rain", "image": "odd-one-out/items/rain.svg"},
+      {"id": "snow", "label": "Snow", "image": "odd-one-out/items/winter.svg"}
+    ],
+    "answer": "bicycle",
+    "explanation": "Sun, rain and snow are kinds of weather. A bicycle is something we ride."
+  },
+  {
+    "id": "pictures-warm-clothes",
+    "items": [
+      {"id": "woolly-hat", "label": "Woolly hat", "image": "odd-one-out/items/woolly-hat.svg"},
+      {"id": "gloves", "label": "Gloves", "image": "odd-one-out/items/gloves.svg"},
+      {"id": "scarf", "label": "Scarf", "image": "odd-one-out/items/scarf.svg"},
+      {"id": "sandals", "label": "Sandals", "image": "odd-one-out/items/sandals.svg"}
+    ],
+    "answer": "sandals",
+    "explanation": "A woolly hat, gloves and a scarf keep us warm. Sandals are for summer."
+  },
+  {
+    "id": "pictures-kitchen",
+    "items": [
+      {"id": "kettle", "label": "Kettle", "image": "odd-one-out/items/kettle.svg"},
+      {"id": "bed", "label": "Bed", "image": "odd-one-out/items/bed.svg"},
+      {"id": "saucepan", "label": "Saucepan", "image": "odd-one-out/items/saucepan.svg"},
+      {"id": "oven", "label": "Oven", "image": "odd-one-out/items/oven.svg"}
+    ],
+    "answer": "bed",
+    "explanation": "A kettle, a saucepan and an oven belong in the kitchen. A bed belongs in the bedroom."
+  },
+  {
+    "id": "pictures-garden-tools",
+    "items": [
+      {"id": "watering-can", "label": "Watering can", "image": "odd-one-out/items/watering-can.svg"},
+      {"id": "spade", "label": "Spade", "image": "odd-one-out/items/spade.svg"},
+      {"id": "teacup", "label": "Teacup", "image": "picture-matching/teacup.svg"},
+      {"id": "wheelbarrow", "label": "Wheelbarrow", "image": "odd-one-out/items/wheelbarrow.svg"}
+    ],
+    "answer": "teacup",
+    "explanation": "A watering can, a spade and a wheelbarrow are garden tools. A teacup is not."
+  },
+  {
+    "id": "pictures-round",
+    "items": [
+      {"id": "book", "label": "Book", "image": "odd-one-out/items/book.svg"},
+      {"id": "ball", "label": "Ball", "image": "odd-one-out/items/ball.svg"},
+      {"id": "plate", "label": "Plate", "image": "odd-one-out/items/plate.svg"},
+      {"id": "orange", "label": "Orange", "image": "odd-one-out/items/orange.svg"}
+    ],
+    "answer": "book",
+    "explanation": "A ball, a plate and an orange are all round. A book has straight sides and corners."
+  },
+  {
+    "id": "pictures-water-animals",
+    "items": [
+      {"id": "salmon", "label": "Salmon", "image": "odd-one-out/items/salmon.svg"},
+      {"id": "crab", "label": "Crab", "image": "odd-one-out/items/crab.svg"},
+      {"id": "cow", "label": "Cow", "image": "odd-one-out/items/cow.svg"},
+      {"id": "starfish", "label": "Starfish", "image": "odd-one-out/items/starfish.svg"}
+    ],
+    "answer": "cow",
+    "explanation": "A salmon, a crab and a starfish live in water. A cow lives on land, in a field."
+  },
+  {
+    "id": "pictures-farm",
+    "items": [
+      {"id": "cow", "label": "Cow", "image": "odd-one-out/items/cow.svg"},
+      {"id": "sheep", "label": "Sheep", "image": "odd-one-out/items/sheep.svg"},
+      {"id": "pig", "label": "Pig", "image": "odd-one-out/items/pig.svg"},
+      {"id": "guitar", "label": "Guitar", "image": "odd-one-out/items/guitar.svg"}
+    ],
+    "answer": "guitar",
+    "explanation": "A cow, a sheep and a pig are farm animals. A guitar is a musical instrument."
+  },
+  {
+    "id": "pictures-drinks",
+    "items": [
+      {"id": "tea", "label": "Cup of tea", "image": "picture-matching/teacup.svg"},
+      {"id": "bread", "label": "Bread", "image": "odd-one-out/items/bread.svg"},
+      {"id": "milk", "label": "Milk", "image": "memory-lane/pictures/milk-bottles.svg"},
+      {"id": "water", "label": "Glass of water", "image": "odd-one-out/items/glass-of-water.svg"}
+    ],
+    "answer": "bread",
+    "explanation": "Tea, milk and water are drinks. Bread is something we eat."
+  },
+  {
+    "id": "pictures-listening",
+    "items": [
+      {"id": "radio", "label": "Radio", "image": "memory-lane/pictures/radio.svg"},
+      {"id": "record-player", "label": "Record player", "image": "memory-lane/pictures/record-player.svg"},
+      {"id": "pear", "label": "Pear", "image": "odd-one-out/items/pear.svg"},
+      {"id": "television", "label": "Television", "image": "memory-lane/pictures/television.svg"}
+    ],
+    "answer": "pear",
+    "explanation": "A radio, a record player and a television play sound. A pear is a fruit."
+  },
+  {
+    "id": "pictures-insects",
+    "items": [
+      {"id": "rabbit", "label": "Rabbit", "image": "odd-one-out/items/rabbit.svg"},
+      {"id": "bee", "label": "Bee", "image": "odd-one-out/items/bee.svg"},
+      {"id": "butterfly", "label": "Butterfly", "image": "odd-one-out/items/butterfly.svg"},
+      {"id": "ladybird", "label": "Ladybird", "image": "odd-one-out/items/ladybird.svg"}
+    ],
+    "answer": "rabbit",
+    "explanation": "A bee, a butterfly and a ladybird are insects. A rabbit is a furry animal."
+  },
+  {
+    "id": "pictures-tools",
+    "items": [
+      {"id": "hammer", "label": "Hammer", "image": "odd-one-out/items/hammer.svg"},
+      {"id": "banana", "label": "Banana", "image": "odd-one-out/items/banana.svg"},
+      {"id": "saw", "label": "Saw", "image": "odd-one-out/items/saw.svg"},
+      {"id": "screwdriver", "label": "Screwdriver", "image": "odd-one-out/items/screwdriver.svg"}
+    ],
+    "answer": "banana",
+    "explanation": "A hammer, a saw and a screwdriver are tools. A banana is a fruit."
+  },
+  {
+    "id": "pictures-time",
+    "items": [
+      {"id": "alarm-clock", "label": "Alarm clock", "image": "memory-lane/pictures/alarm-clock.svg"},
+      {"id": "watch", "label": "Watch", "image": "odd-one-out/items/wristwatch.svg"},
+      {"id": "hourglass", "label": "Hourglass", "image": "odd-one-out/items/hourglass.svg"},
+      {"id": "camera", "label": "Camera", "image": "memory-lane/pictures/camera.svg"}
+    ],
+    "answer": "camera",
+    "explanation": "An alarm clock, a watch and an hourglass tell us the time. A camera takes photographs."
+  },
+  {
+    "id": "pictures-footwear",
+    "items": [
+      {"id": "boot", "label": "Boot", "image": "odd-one-out/items/boot.svg"},
+      {"id": "slipper", "label": "Slipper", "image": "odd-one-out/items/slipper.svg"},
+      {"id": "gloves", "label": "Gloves", "image": "odd-one-out/items/gloves.svg"},
+      {"id": "sandals", "label": "Sandals", "image": "odd-one-out/items/sandals.svg"}
+    ],
+    "answer": "gloves",
+    "explanation": "Boots, slippers and sandals go on our feet. Gloves go on our hands."
+  },
+  {
+    "id": "pictures-sweet-treats",
+    "items": [
+      {"id": "cake", "label": "Cake", "image": "odd-one-out/items/cake.svg"},
+      {"id": "potato", "label": "Potato", "image": "odd-one-out/items/potato.svg"},
+      {"id": "ice-cream", "label": "Ice cream", "image": "odd-one-out/items/ice-cream.svg"},
+      {"id": "chocolate", "label": "Chocolate", "image": "odd-one-out/items/chocolate.svg"}
+    ],
+    "answer": "potato",
+    "explanation": "Cake, ice cream and chocolate are sweet treats. A potato is a vegetable."
+  },
+  {
+    "id": "pictures-bathroom",
+    "items": [
+      {"id": "toothbrush", "label": "Toothbrush", "image": "odd-one-out/items/toothbrush.svg"},
+      {"id": "soap", "label": "Soap", "image": "odd-one-out/items/soap.svg"},
+      {"id": "bath", "label": "Bath", "image": "odd-one-out/items/bath.svg"},
+      {"id": "saucepan", "label": "Saucepan", "image": "odd-one-out/items/saucepan.svg"}
+    ],
+    "answer": "saucepan",
+    "explanation": "A toothbrush, soap and a bath belong in the bathroom. A saucepan does not."
+  },
+  {
+    "id": "pictures-more-fruit",
+    "items": [
+      {"id": "hammer", "label": "Hammer", "image": "odd-one-out/items/hammer.svg"},
+      {"id": "orange", "label": "Orange", "image": "odd-one-out/items/orange.svg"},
+      {"id": "cherries", "label": "Cherries", "image": "odd-one-out/items/cherries.svg"},
+      {"id": "grapes", "label": "Grapes", "image": "odd-one-out/items/grapes.svg"}
+    ],
+    "answer": "hammer",
+    "explanation": "Oranges, cherries and grapes are fruit. A hammer is a tool."
+  },
+  {
+    "id": "pictures-light",
+    "items": [
+      {"id": "candle", "label": "Candle", "image": "odd-one-out/items/candle.svg"},
+      {"id": "fork", "label": "Fork", "image": "odd-one-out/items/fork.svg"},
+      {"id": "lamp", "label": "Lamp", "image": "odd-one-out/items/lamp.svg"},
+      {"id": "light-bulb", "label": "Light bulb", "image": "odd-one-out/items/light-bulb.svg"}
+    ],
+    "answer": "fork",
+    "explanation": "A candle, a lamp and a light bulb give us light. A fork is for eating."
+  },
+  {
+    "id": "pictures-seats",
+    "items": [
+      {"id": "chair", "label": "Chair", "image": "odd-one-out/items/chair.svg"},
+      {"id": "sofa", "label": "Sofa", "image": "odd-one-out/items/sofa.svg"},
+      {"id": "lamp", "label": "Lamp", "image": "odd-one-out/items/lamp.svg"},
+      {"id": "stool", "label": "Stool", "image": "odd-one-out/items/stool.svg"}
+    ],
+    "answer": "lamp",
+    "explanation": "A chair, a sofa and a stool are for sitting on. A lamp gives us light."
+  },
+  {
+    "id": "pictures-instruments",
+    "items": [
+      {"id": "drum", "label": "Drum", "image": "odd-one-out/items/drum.svg"},
+      {"id": "trumpet", "label": "Trumpet", "image": "odd-one-out/items/trumpet.svg"},
+      {"id": "piano", "label": "Piano", "image": "odd-one-out/items/piano.svg"},
+      {"id": "cabbage", "label": "Cabbage", "image": "odd-one-out/items/cabbage.svg"}
+    ],
+    "answer": "cabbage",
+    "explanation": "A drum, a trumpet and a piano are musical instruments. A cabbage is a vegetable."
+  },
+  {
+    "id": "pictures-birds",
+    "items": [
+      {"id": "owl", "label": "Owl", "image": "odd-one-out/items/owl.svg"},
+      {"id": "cat", "label": "Cat", "image": "odd-one-out/items/cat.svg"},
+      {"id": "duck", "label": "Duck", "image": "odd-one-out/items/duck.svg"},
+      {"id": "robin", "label": "Robin", "image": "odd-one-out/items/robin.svg"}
+    ],
+    "answer": "cat",
+    "explanation": "An owl, a duck and a robin are birds. A cat is a furry pet."
+  },
+  {
+    "id": "words-days",
+    "items": [
+      {"id": "monday", "label": "Monday", "image": "odd-one-out/items/monday.svg"},
+      {"id": "tuesday", "label": "Tuesday", "image": "odd-one-out/items/tuesday.svg"},
+      {"id": "summer", "label": "Summer", "image": "odd-one-out/items/summer.svg"},
+      {"id": "friday", "label": "Friday", "image": "odd-one-out/items/friday.svg"}
+    ],
+    "answer": "summer",
+    "explanation": "Monday, Tuesday and Friday are days of the week. Summer is a season."
+  },
+  {
+    "id": "pictures-shapes",
+    "items": [
+      {"id": "dog", "label": "Dog", "image": "odd-one-out/items/dog.svg"},
+      {"id": "square", "label": "Square", "image": "odd-one-out/items/square.svg"},
+      {"id": "circle", "label": "Circle", "image": "odd-one-out/items/circle.svg"},
+      {"id": "triangle", "label": "Triangle", "image": "odd-one-out/items/triangle.svg"}
+    ],
+    "answer": "dog",
+    "explanation": "A square, a circle and a triangle are shapes. A dog is an animal."
   }
 ]

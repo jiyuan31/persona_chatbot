@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An old film camera">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M90 72 L100 56 H140 L150 72 Z" fill="#3a3a3a"/>
+  <rect x="34" y="72" width="172" height="104" rx="12" fill="#3a3a3a"/>
+  <rect x="34" y="96" width="172" height="56" fill="#6b4f3a"/>
+  <circle cx="120" cy="124" r="40" fill="#c0c0c0"/>
+  <circle cx="120" cy="124" r="30" fill="#2a2a2a"/>
+  <circle cx="120" cy="124" r="17" fill="#3d5a80"/>
+  <circle cx="112" cy="116" r="6" fill="#9fc3e6"/>
+  <rect x="160" y="80" width="30" height="12" rx="3" fill="#d9e7f2"/>
+  <rect x="50" y="62" width="22" height="10" rx="3" fill="#c0c0c0"/>
+</svg>

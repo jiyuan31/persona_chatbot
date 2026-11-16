@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A roast chicken on a plate">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<ellipse cx="120" cy="170" rx="100" ry="34" fill="#ffffff" stroke="#d6d0c4" stroke-width="4"/>
+  <path d="M50 150 Q44 90 110 80 Q176 74 188 128 Q192 158 160 166 H76 Q52 164 50 150 Z" fill="#d98a3a" stroke="#a8601e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M150 112 Q170 92 176 66" stroke="#c97a2e" stroke-width="18" stroke-linecap="round"/>
+  <path d="M170 124 Q194 108 204 84" stroke="#c97a2e" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="177" cy="60" r="10" fill="#ffffff" stroke="#d6d0c4" stroke-width="3"/>
+  <circle cx="206" cy="78" r="10" fill="#ffffff" stroke="#d6d0c4" stroke-width="3"/>
+  <path d="M84 104 Q110 92 140 100" stroke="#f2b36a" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <path d="M104 132 Q128 120 156 130" stroke="#b8701e" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <g fill="#6fb35a"><circle cx="60" cy="176" r="7"/><circle cx="74" cy="182" r="7"/><circle cx="172" cy="178" r="7"/></g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pink pig's face">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M62 100 L58 44 L108 72 Z M178 100 L182 44 L132 72 Z" fill="#e88a9e"/>
+  <circle cx="120" cy="128" r="66" fill="#f4a9b8"/>
+  <circle cx="94" cy="112" r="7" fill="#1f2933"/><circle cx="146" cy="112" r="7" fill="#1f2933"/>
+  <ellipse cx="120" cy="150" rx="30" ry="22" fill="#e88a9e"/>
+  <ellipse cx="110" cy="150" rx="6" ry="9" fill="#b5583f"/><ellipse cx="130" cy="150" rx="6" ry="9" fill="#b5583f"/>
+</svg>

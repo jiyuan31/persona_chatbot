@@ -7,7 +7,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccessibilityValues } from "@/hooks/useAccessibility";
 import { useConversation } from "@/hooks/useConversations";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSendMessage, useSendingIds } from "@/hooks/useSendMessage";
+import { useSmoothText } from "@/hooks/useSmoothText";
 import { useSpeakingId, useSpeechSupport } from "@/hooks/useSpeech";
 import { endPrivateSession } from "@/hooks/usePrivateSession";
 import { isVoiceSupported } from "@/hooks/useVoiceRecorder";
@@ -46,6 +48,7 @@ import { isAdviceReply, MoodChips, PlayGameButton, ReplyControls } from "./Reply
 import { PurposeChoice, SESSION_LABELS } from "./SessionStart";
 import { BackLink } from "./BackLink";
 import { ReportProblem } from "./ReportProblem";
+import { ThinkingBubble } from "./ThinkingBubble";
 
 const NEAR_BOTTOM_PX = 120;
 
@@ -57,18 +60,6 @@ const GAME_COMMANDS = new Set(["games", "play a game", "play games"]);
 const RESUME_COMMANDS = new Set(["resume game", "continue game"]);
 const normalizeCommand = (text: string) =>
   text.toLowerCase().replace(/^\/+/, "").replace(/[^\p{L}\p{N}_\s]/gu, " ").split(/\s+/).filter(Boolean).join(" ");
-
-function useThinkingSeconds(active: boolean) {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    setSeconds(0);
-    const start = Date.now();
-    const t = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
-    return () => clearInterval(t);
-  }, [active]);
-  return seconds;
-}
 
 /** `conversationId === null` is the empty "new conversation" screen (created lazily on first send). */
 export function ChatPanel({
@@ -164,7 +155,6 @@ export function ChatPanel({
   // Leaving the conversation (or the chat) ends what is being read.
   useEffect(() => stopSpeaking, [conversationId]);
   const sending = conversationId !== null && sendingIds.includes(conversationId);
-  const thinkingSeconds = useThinkingSeconds(sending);
 
   // Editing: only the user's last typed message, once it is saved and its
   // reply has arrived. Reply-control presses ("Pause here") are not editable.
@@ -248,7 +238,34 @@ export function ChatPanel({
   const messageCount = data?.messages.length ?? 0;
   // The reply being written, if any; it grows without adding messages.
   const streamingReply = data?.messages.find((m) => m.metadata?.streaming);
-  const streamedLength = streamingReply?.content.length ?? 0;
+  // Shown word by word at a steady pace rather than in the bursts it arrives
+  // in (hooks/useSmoothText.ts). Where the device asks for less motion it is
+  // not shown growing at all: the thinking bubble stays until the reply is whole.
+  const reducedMotion = useReducedMotion();
+  // A reply often arrives in a fraction of a second and its saved copy right
+  // after, so the saved reply that replaces a streamed one carries on being
+  // shown word by word from where the streamed text had got to.
+  const wasStreaming = useRef(false);
+  const finishingId = useRef<string | null>(null);
+  const newest = data?.messages.at(-1);
+  if (streamingReply) {
+    wasStreaming.current = true;
+    finishingId.current = null;
+  } else if (wasStreaming.current) {
+    wasStreaming.current = false;
+    finishingId.current = newest?.role === "assistant" ? newest.id : null;
+  }
+  const finishing = !streamingReply && newest && newest.id === finishingId.current ? newest : undefined;
+  const revealing = streamingReply ?? finishing;
+  const shownReply = useSmoothText(revealing?.content ?? "", !reducedMotion);
+  const showStreaming =
+    !reducedMotion &&
+    (streamingReply ? shownReply !== "" : finishing !== undefined && shownReply.length < finishing.content.length);
+  // Caught up: the saved reply shows as usual, and the next one starts afresh.
+  useEffect(() => {
+    if (finishing && !showStreaming) finishingId.current = null;
+  });
+  const streamedLength = showStreaming ? shownReply.length : 0;
   const prepending = useRef(false);
   // Set from sending until the reply has been placed in view.
   const followingReply = useRef(false);
@@ -261,7 +278,7 @@ export function ChatPanel({
     if (el && followingReply.current) {
       // A reply taller than the view is read from its start: stop following
       // the end once the reply's first line would scroll away.
-      const bubbles = el.querySelectorAll<HTMLElement>(":scope > .bubble");
+      const bubbles = el.querySelectorAll<HTMLElement>(":scope > .bubble:not(.thinking-bubble)");
       const reply = bubbles[bubbles.length - 1];
       if (reply?.classList.contains("assistant")) {
         const replyTop = reply.offsetTop - 12;
@@ -578,7 +595,14 @@ export function ChatPanel({
   // The reply asked a caregiver how they are: mood chips answer it, and the
   // reply buttons shrink to "Pause here" so the row is not crowded.
   const answeringCheckIn = showReplyControls && caregiver && asksHowCaregiverIs(lastMessage);
-  const visibleMessages = data?.messages.filter((m) => m.role !== "system") ?? [];
+  // The reply being shown word by word appears as far as it has got (marked
+  // as still being written, so its Listen and rating buttons wait for the end).
+  const visibleMessages = (data?.messages ?? []).flatMap((m) => {
+    if (m.role === "system") return [];
+    if (m !== revealing) return [m];
+    if (!showStreaming) return m === streamingReply ? [] : [m];
+    return [{ ...m, content: shownReply, metadata: { ...m.metadata, streaming: true } }];
+  });
   // Each source caution in full once, then short (lib/grounding.ts).
   const notesBefore = earlierNotes(visibleMessages);
   const adviceGiven = lastMessage?.role === "assistant" && isAdviceReply(lastMessage.metadata);
@@ -804,10 +828,8 @@ export function ChatPanel({
             </div>
           )}
 
-          {sending && !streamingReply && (
-            <p className="thinking" role="status">
-              Thinking… {thinkingSeconds}s
-            </p>
+          {sending && !showStreaming && (
+            <ThinkingBubble assistantName={assistantName} avatarUrl={avatarUrl} />
           )}
         </div>
       )}

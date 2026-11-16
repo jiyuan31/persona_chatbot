@@ -325,6 +325,8 @@ export interface GameDefinition {
   enabled: boolean;
   /** Difficulty choices; absent from older backends, empty when the game has none. */
   levels?: GameLevel[];
+  /** The line above the levels when they are not difficulties ("Choose how to play:"). */
+  levels_prompt?: string | null;
 }
 
 export type GameStatus = "active" | "paused" | "completed" | "cancelled";
@@ -334,6 +336,8 @@ export interface GameOption {
   label: string;
   description: string | null;
   image_url: string | null;
+  /** A picture card's state, for how it is drawn; absent from older backends. */
+  state?: "face_down" | "selected" | "mismatch" | "matched" | null;
 }
 
 export interface GameView {
@@ -346,14 +350,27 @@ export interface GameView {
   input_placeholder: string | null;
   /** Show a multi-line answer box; absent from older backends. */
   input_multiline?: boolean;
+  /** Questions to ask about the picture, for someone playing alongside (Memory Lane's pictures). */
+  talking_points?: string[];
+  /** A row of pictures shown with the question, each with its word: a pattern to continue. */
+  sequence?: GameOption[];
   can_skip: boolean;
   can_pause: boolean;
   can_end: boolean;
   /** Offer "Give me a hint"; absent from older backends. */
   can_hint?: boolean;
   progress_text: string | null;
+  /** The same progress as numbers, for the dots: how many done, out of how many. Absent from older backends. */
+  progress_done?: number | null;
+  progress_total?: number | null;
+  /** End screen only: one mark per question reached, true for a right answer. */
+  result_marks?: boolean[] | null;
   /** On a finished game's summary: the player made no mistakes. */
   perfect_score?: boolean;
+  /** The last move's result, shown apart from the next question; absent from older backends. */
+  feedback?: string | null;
+  /** True: a right answer (a tick). False or null: not right, or neither (a skip). */
+  feedback_correct?: boolean | null;
 }
 
 export interface GameSession {

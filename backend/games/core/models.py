@@ -51,6 +51,9 @@ class GameDefinition(BaseModel):
     # Optional difficulty choices shown before the game starts. Empty means
     # the game starts straight away with its defaults.
     levels: list[GameLevel] = Field(default_factory=list)
+    # The line above the levels, when they are not difficulties ("Choose how
+    # to play:"). None: the client's "Choose a level to start:".
+    levels_prompt: str | None = Field(default=None, max_length=100)
 
 
 class GameOption(BaseModel):
@@ -58,6 +61,11 @@ class GameOption(BaseModel):
     label: str
     description: str | None = None
     image_url: str | None = None
+    # A picture card's state, for how it is drawn: face down (the client draws
+    # the back itself, so the board never shows blank boxes while the back's
+    # picture loads), turned up this turn, a shown mismatch, or matched.
+    # The description still says the same in words, for screen readers.
+    state: Literal["face_down", "selected", "mismatch", "matched"] | None = None
 
 
 class GameView(BaseModel):
@@ -71,15 +79,36 @@ class GameView(BaseModel):
     input_placeholder: str | None = None
     # A multi-line answer box, for answers longer than a word or two.
     input_multiline: bool = False
+    # Questions to ask about the picture, for someone playing alongside the
+    # player (Memory Lane's pictures). Shown as a short list; empty for none.
+    talking_points: list[str] = Field(default_factory=list)
+    # A row of pictures shown with the question, each with its word: a
+    # pattern to continue (What Comes Next?'s colours and shapes). Empty for none.
+    sequence: list[GameOption] = Field(default_factory=list)
     can_skip: bool = True
     can_pause: bool = True
     can_end: bool = True
     # Offer a "hint" action. Off by default; games that support hints turn it on.
     can_hint: bool = False
     progress_text: str | None = None
+    # The same progress as numbers, for a row of dots beside progress_text:
+    # how many are done (answered, or pairs found) out of how many.
+    progress_done: int | None = None
+    progress_total: int | None = None
+    # On an end screen: one mark per question reached, True for a right answer
+    # and False otherwise, shown as a row of ticks. Only at the end: while
+    # playing, a running tally of misses would discourage.
+    result_marks: list[bool] | None = None
     # Set on a finished game's summary when the player made no mistakes, so
     # the client can celebrate. Always False while playing or when stopped early.
     perfect_score: bool = False
+    # The result of the last move ("That is correct. …", "The word was river."),
+    # shown apart from the next question; joined onto it, a quick reader
+    # could miss whether they were right. None when there is nothing to say.
+    feedback: str | None = None
+    # True: a right answer (shown with a tick). False: not right (a calm note
+    # with the answer). None: neither, such as a skip or an acknowledgement.
+    feedback_correct: bool | None = None
 
 
 class GameAction(BaseModel):

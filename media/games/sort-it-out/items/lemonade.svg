@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A glass jug of lemonade with lemon slices">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M168 84 Q212 90 208 132 Q204 170 168 176" fill="none" stroke="#9cc3dc" stroke-width="12"/>
+  <path d="M44 42 L66 56 Q60 120 64 194 Q66 210 80 210 H154 Q168 210 170 194 Q174 120 168 46 Z" fill="#eaf4fb" stroke="#9cc3dc" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 88 H170 Q172 140 168 194 Q166 204 154 204 H80 Q70 204 69 194 Q64 140 64 88 Z" fill="#f7e27a"/>
+  <g fill="#f4d03f" stroke="#fff8c4" stroke-width="4">
+    <circle cx="96" cy="126" r="17"/><circle cx="138" cy="160" r="17"/>
+  </g>
+  <path d="M96 109 V143 M79 126 H113 M138 143 V177 M121 160 H155" stroke="#fff8c4" stroke-width="3"/>
+  <g fill="#ffffff"><circle cx="140" cy="110" r="5"/><circle cx="90" cy="176" r="4"/><circle cx="152" cy="128" r="3"/></g>
+</svg>

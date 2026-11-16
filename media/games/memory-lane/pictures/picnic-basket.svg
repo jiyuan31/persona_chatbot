@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A wicker picnic basket on a checked blanket">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<clipPath id="card"><rect width="240" height="240" rx="24"/></clipPath>
+  <g clip-path="url(#card)">
+    <rect x="0" y="170" width="240" height="70" fill="#d64545"/>
+    <g fill="#ffffff" opacity="0.55">
+      <rect x="20" y="170" width="24" height="70"/><rect x="68" y="170" width="24" height="70"/><rect x="116" y="170" width="24" height="70"/><rect x="164" y="170" width="24" height="70"/><rect x="212" y="170" width="24" height="70"/>
+      <rect x="0" y="186" width="240" height="14"/><rect x="0" y="214" width="240" height="14"/>
+    </g>
+  </g>
+  <path d="M74 108 Q120 34 166 108" fill="none" stroke="#9c6a3c" stroke-width="12" stroke-linecap="round"/>
+  <path d="M48 104 H192 L178 186 H62 Z" fill="#d9a35b" stroke="#9c6a3c" stroke-width="4" stroke-linejoin="round"/>
+  <g stroke="#b5823f" stroke-width="3"><path d="M54 126 H186"/><path d="M58 148 H182"/><path d="M60 168 H180"/></g>
+  <rect x="44" y="96" width="152" height="16" rx="6" fill="#b5823f"/>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A handwritten letter and an envelope with a stamp">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<g transform="rotate(-8 120 110)">
+    <rect x="62" y="40" width="120" height="110" fill="#ffffff" stroke="#d8cbb8" stroke-width="3"/>
+    <path d="M76 62 C90 56 104 66 118 60 S146 58 160 62" fill="none" stroke="#3d5a80" stroke-width="3" stroke-linecap="round"/>
+    <path d="M76 80 C92 74 108 84 124 78 S150 76 166 80" fill="none" stroke="#3d5a80" stroke-width="3" stroke-linecap="round"/>
+    <path d="M76 98 C90 92 104 102 118 96 S140 94 150 98" fill="none" stroke="#3d5a80" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <rect x="34" y="110" width="172" height="100" rx="6" fill="#f3e2c3" stroke="#c9b28a" stroke-width="3"/>
+  <path d="M34 112 L120 168 L206 112" fill="none" stroke="#c9b28a" stroke-width="3"/>
+  <rect x="164" y="122" width="30" height="36" fill="#d64545" stroke="#ffffff" stroke-width="3" stroke-dasharray="4 3"/>
+  <circle cx="179" cy="140" r="7" fill="#f2c14e"/>
+</svg>

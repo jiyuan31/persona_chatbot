@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A school slate in a wooden frame with chalk">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="36" y="44" width="168" height="136" rx="10" fill="#b07a45"/>
+  <rect x="50" y="58" width="140" height="108" rx="4" fill="#3b4a4f"/>
+  <g fill="none" stroke="#eef0ee" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M76 146V116L102 94 128 116V146Z"/><path d="M96 146V128H108V146"/>
+    <circle cx="160" cy="92" r="13"/>
+    <path d="M66 154H176"/>
+  </g>
+  <rect x="80" y="192" width="50" height="13" rx="6" fill="#ffffff" stroke="#bdb6a6" stroke-width="3" transform="rotate(-8 105 198)"/>
+  <rect x="142" y="190" width="40" height="20" rx="5" fill="#7a5232"/>
+</svg>

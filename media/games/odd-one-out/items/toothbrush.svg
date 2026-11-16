@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A toothbrush with toothpaste">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g transform="rotate(-30 120 120)">
+  <rect x="30" y="122" width="150" height="18" rx="9" fill="#5b93c7"/>
+  <rect x="150" y="118" width="62" height="24" rx="10" fill="#5b93c7"/>
+  <g fill="#ffffff" stroke="#9aa5b1" stroke-width="2"><rect x="156" y="86" width="9" height="32" rx="3"/><rect x="167" y="86" width="9" height="32" rx="3"/><rect x="178" y="86" width="9" height="32" rx="3"/><rect x="189" y="86" width="9" height="32" rx="3"/><rect x="200" y="86" width="9" height="32" rx="3"/></g>
+  <path d="M154 84 Q160 66 172 74 Q180 62 190 74 Q200 64 210 80 Q212 86 206 86 H158 Q152 86 154 84 Z" fill="#d9ecf7" stroke="#5b93c7" stroke-width="3"/>
+  <path d="M48 131 H126" stroke="#8fb8de" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>

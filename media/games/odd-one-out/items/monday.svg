@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A calendar page showing Monday">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="58" y="56" width="124" height="136" rx="14" fill="#ffffff" stroke="#b9b4a8" stroke-width="4"/>
+  <path d="M58 70 A14 14 0 0 1 72 56 H168 A14 14 0 0 1 182 70 V96 H58 Z" fill="#e65353"/>
+  <rect x="86" y="44" width="10" height="24" rx="5" fill="#755039"/>
+  <rect x="144" y="44" width="10" height="24" rx="5" fill="#755039"/>
+  <text x="120" y="160" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="700" fill="#1f2933">MON</text>
+</svg>

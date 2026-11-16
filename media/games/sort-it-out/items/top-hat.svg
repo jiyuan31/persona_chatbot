@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A tall black top hat">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="74" y="40" width="92" height="124" rx="6" fill="#1f2933"/>
+  <rect x="74" y="136" width="92" height="20" fill="#d94a5a"/>
+  <path d="M30 168 Q30 156 50 158 H190 Q210 156 210 168 Q210 180 190 180 H50 Q30 180 30 168 Z" fill="#1f2933"/>
+  <path d="M90 56 V124" stroke="#4a5561" stroke-width="7" stroke-linecap="round"/>
+</svg>

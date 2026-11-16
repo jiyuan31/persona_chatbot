@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A wristwatch with a brown strap">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="94" y="26" width="52" height="188" rx="12" fill="#8a603d"/>
+  <g fill="#6b4a2e"><circle cx="120" cy="190" r="4"/><circle cx="120" cy="202" r="4"/></g>
+  <rect x="168" y="112" width="14" height="16" rx="4" fill="#9aa5b1"/>
+  <circle cx="120" cy="120" r="54" fill="#ffffff" stroke="#9aa5b1" stroke-width="10"/>
+  <path d="M120 76 V86 M120 154 V164 M76 120 H86 M154 120 H164" stroke="#4a5561" stroke-width="5" stroke-linecap="round"/>
+  <path d="M120 120 V90 M120 120 L142 132" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="120" cy="120" r="5" fill="#1f2933"/>
+</svg>

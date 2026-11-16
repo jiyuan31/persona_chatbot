@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A green wellington boot">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M78 44 H142 V140 Q150 152 178 158 Q204 164 204 184 V192 H78 Z" fill="#5f9e4f" stroke="#4f8a41" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="72" y="36" width="76" height="18" rx="6" fill="#4f8a41"/>
+  <rect x="74" y="186" width="134" height="16" rx="6" fill="#1f2933"/>
+  <path d="M94 64 V170" stroke="#8fc27a" stroke-width="7" stroke-linecap="round"/>
+</svg>

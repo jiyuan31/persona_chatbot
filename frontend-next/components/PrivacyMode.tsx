@@ -222,18 +222,19 @@ export function PrivacyBanner({
         </button>
       </div>
     ) : (
-      <div className="actions">
-        <button className="btn" onClick={() => setConfirming(true)}>
-          End private session
-        </button>
-      </div>
+      // On the banner's first row, small and quiet like "End game": leaving
+      // deletes the session anyway, and a full-size button on a row of its own
+      // made the banner twice as tall and outweighed what the banner says.
+      <button className="btn btn-quiet btn-quiet-danger banner-end" onClick={() => setConfirming(true)}>
+        End session
+      </button>
     ));
 
   // One layout for every banner, saved or private, before or after the first
   // message: the label and a short line on the left, "What is kept?" on the
   // right, and the whole row opens the list (a short scrolling box). They
   // differed in where "What is kept?" sat and how it looked. A private one
-  // keeps its tint and edge, and its End button below the row.
+  // keeps its tint and edge, and its End button at the end of the row.
   const isPrivate = mode !== "saved";
   const detail = isPrivate
     ? compact
@@ -245,7 +246,7 @@ export function PrivacyBanner({
         ": added to your history once you send a message";
   return (
     <div
-      className={isPrivate ? "privacy-banner private" : "privacy-banner"}
+      className={`privacy-banner${isPrivate ? " private" : ""}${onEnd ? " has-end" : ""}`}
       role="note"
       aria-label={isPrivate ? "Private session" : undefined}
     >

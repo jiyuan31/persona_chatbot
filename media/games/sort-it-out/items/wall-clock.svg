@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A round wall clock">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<circle cx="120" cy="120" r="88" fill="#9c6a3c" stroke="#6e4524" stroke-width="4"/>
+  <circle cx="120" cy="120" r="72" fill="#ffffff"/>
+  <path d="M120 68.2 L120 53.8" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M149.5 68.9 L153.1 62.6" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M171.1 90.5 L177.4 86.9" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M171.8 120 L186.2 120" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M171.1 149.5 L177.4 153.1" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M149.5 171.1 L153.1 177.4" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 171.8 L120 186.2" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M90.5 171.1 L86.9 177.4" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M68.9 149.5 L62.6 153.1" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M68.2 120 L53.8 120" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M68.9 90.5 L62.6 86.9" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M90.5 68.9 L86.9 62.6" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 120 L88.8 102" stroke="#1f2933" stroke-width="8" stroke-linecap="round"/>
+  <path d="M120 120 L164.9 94.1" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="120" cy="120" r="7.2" fill="#1f2933"/>
+</svg>

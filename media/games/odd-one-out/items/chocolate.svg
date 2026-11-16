@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A bar of chocolate in a red wrapper">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g transform="rotate(-12 120 120)">
+  <rect x="70" y="32" width="100" height="120" rx="6" fill="#6b3e26"/>
+  <g fill="#8a5636"><rect x="78" y="40" width="40" height="30" rx="4"/><rect x="122" y="40" width="40" height="30" rx="4"/><rect x="78" y="76" width="40" height="30" rx="4"/><rect x="122" y="76" width="40" height="30" rx="4"/><rect x="78" y="112" width="40" height="30" rx="4"/><rect x="122" y="112" width="40" height="30" rx="4"/></g>
+  <path d="M64 126 L80 118 L96 128 L112 116 L128 128 L144 118 L160 128 L176 120 V212 H64 Z" fill="#d94a5a"/>
+  <rect x="64" y="160" width="112" height="14" fill="#f2c14e"/>
+  </g>
+</svg>

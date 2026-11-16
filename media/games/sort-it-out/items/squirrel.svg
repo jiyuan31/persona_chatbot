@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red squirrel holding a nut">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M120 192 Q38 202 34 128 Q32 58 96 44 Q138 38 134 78 Q102 72 88 100 Q74 132 118 158 Z" fill="#c0612a" stroke="#8f4419" stroke-width="4" stroke-linejoin="round"/>
+  <ellipse cx="146" cy="158" rx="34" ry="44" fill="#d97b36"/>
+  <ellipse cx="158" cy="164" rx="18" ry="30" fill="#f2c79a"/>
+  <path d="M146 78 L152 46 L170 74 Z" fill="#d97b36"/>
+  <circle cx="160" cy="100" r="28" fill="#d97b36"/>
+  <circle cx="170" cy="94" r="6" fill="#1f2933"/>
+  <circle cx="188" cy="106" r="5" fill="#5a2e14"/>
+  <ellipse cx="176" cy="142" rx="11" ry="13" fill="#9c6a3c"/>
+  <path d="M164 134 Q176 124 188 134 Z" fill="#6e4524"/>
+  <ellipse cx="150" cy="202" rx="20" ry="8" fill="#c0612a"/>
+</svg>

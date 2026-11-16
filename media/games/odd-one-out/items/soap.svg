@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pink bar of soap with bubbles">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="46" y="112" width="148" height="76" rx="30" fill="#e88a9e"/>
+  <rect x="46" y="104" width="148" height="70" rx="30" fill="#f4a9b8"/>
+  <rect x="76" y="124" width="88" height="30" rx="15" fill="#f7c3cd"/>
+  <g fill="#eaf4fb" stroke="#8fb8de" stroke-width="4"><circle cx="96" cy="70" r="20"/><circle cx="140" cy="58" r="14"/><circle cx="170" cy="84" r="10"/><circle cx="70" cy="94" r="9"/></g>
+  <g fill="#ffffff"><circle cx="90" cy="64" r="5"/><circle cx="136" cy="54" r="4"/></g>
+</svg>

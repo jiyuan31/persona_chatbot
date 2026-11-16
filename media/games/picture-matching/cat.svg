@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A black cat sitting">
+  <rect width="240" height="240" rx="24" fill="#fff3d9"/>
+<path d="M164 186Q212 182 200 128" fill="none" stroke="#2e2e33" stroke-width="15" stroke-linecap="round"/>
+  <ellipse cx="120" cy="160" rx="52" ry="46" fill="#2e2e33"/>
+  <path d="M84 78 88 34 116 60ZM156 78 152 34 124 60Z" fill="#2e2e33"/>
+  <path d="M92 66 94 46 106 58ZM148 66 146 46 134 58Z" fill="#e88a9a"/>
+  <circle cx="120" cy="94" r="40" fill="#2e2e33"/>
+  <ellipse cx="104" cy="90" rx="8" ry="10" fill="#f2c14e"/><ellipse cx="136" cy="90" rx="8" ry="10" fill="#f2c14e"/>
+  <ellipse cx="104" cy="90" rx="2.5" ry="8" fill="#1a1a1a"/><ellipse cx="136" cy="90" rx="2.5" ry="8" fill="#1a1a1a"/>
+  <path d="M114 106h12l-6 7Z" fill="#e88a9a"/>
+  <path d="M100 110 72 104M100 116 72 120M140 110 168 104M140 116 168 120" stroke="#9a9aa2" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="100" cy="204" rx="16" ry="8" fill="#3e3e44"/><ellipse cx="140" cy="204" rx="16" ry="8" fill="#3e3e44"/>
+</svg>

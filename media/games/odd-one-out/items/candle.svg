@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A lit white candle">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <ellipse cx="120" cy="200" rx="56" ry="12" fill="#c69460"/>
+  <path d="M120 36 C134 56 138 70 120 82 C102 70 106 56 120 36 Z" fill="#f2a93b"/>
+  <path d="M120 52 C128 64 128 72 120 78 C112 72 112 64 120 52 Z" fill="#f2c14e"/>
+  <path d="M120 80 V92" stroke="#1f2933" stroke-width="3"/>
+  <rect x="94" y="92" width="52" height="106" rx="6" fill="#f7ecd8" stroke="#d6c7a8" stroke-width="4"/>
+  <path d="M126 94 V118 Q126 124 131 124 Q136 124 136 118 V94" fill="#ffffff"/>
+</svg>

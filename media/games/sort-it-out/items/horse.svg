@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A brown horse's head">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M70 212 L82 124 Q84 84 110 62 L118 36 L134 58 Q154 58 168 78 L200 128 Q210 148 194 156 Q178 164 166 152 L146 132 Q138 146 140 166 L150 212 Z" fill="#a0673a" stroke="#6e4524" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M112 54 Q86 68 80 104 Q72 150 66 212 L50 212 Q54 146 64 102 Q76 62 112 46 Z" fill="#3d2a1a"/>
+  <path d="M120 44 L126 62 L114 64 Z" fill="#6e4524"/>
+  <path d="M168 122 Q190 118 202 134 Q206 150 192 156 Q176 160 166 148 Z" fill="#7a4a2a"/>
+  <circle cx="144" cy="92" r="7" fill="#1f2933"/>
+  <ellipse cx="190" cy="142" rx="5" ry="4" fill="#1f2933"/>
+  <path d="M98 140 Q110 160 112 190" stroke="#8a5530" stroke-width="4" fill="none" stroke-linecap="round"/>
+</svg>

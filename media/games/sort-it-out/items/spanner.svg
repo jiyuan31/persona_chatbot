@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A metal spanner">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M70 178 L164 84" stroke="#9aa3ad" stroke-width="24" stroke-linecap="round"/>
+  <path d="M70 178 L164 84" stroke="#c3cad1" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="176" cy="72" r="32" fill="#9aa3ad" stroke="#6b7580" stroke-width="4"/>
+  <path d="M184.5 80.5 L167.5 63.5 L196 35 L213 52 Z" fill="#fff5e8"/>
+  <circle cx="60" cy="188" r="26" fill="#9aa3ad" stroke="#6b7580" stroke-width="4"/>
+  <circle cx="60" cy="188" r="11" fill="#fff5e8" stroke="#6b7580" stroke-width="4"/>
+</svg>

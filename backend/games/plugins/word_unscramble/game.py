@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 import json
 import os
 import random
@@ -8,6 +9,8 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from ...core.base import GamePlugin
+from ...core.variety import pick_fresh, reached
+from ...core.progress import result_marks, stopped_message
 from ...core.models import GameAction, GameDefinition, GameOption, GameView
 
 
@@ -77,6 +80,9 @@ class WordUnscrambleState(BaseModel):
     hints_used: int = Field(default=0, ge=0, le=MAX_HINTS)
     responses: list[dict[str, Any]] = Field(default_factory=list)
     feedback: str | None = None
+    # Whether that feedback is for a right answer (shown with a tick), a wrong
+    # one, or neither (a skip, an acknowledgement): GameView.feedback_correct.
+    feedback_correct: bool | None = None
     finished: bool = False
     cancelled: bool = False
 
@@ -120,6 +126,7 @@ class WordUnscrambleGame(GamePlugin):
         *,
         user_id: str,
         preferences: dict[str, Any],
+        recently_seen: Sequence[str] = (),
     ) -> dict[str, Any]:
         word_count = preferences.get("word_count", DEFAULT_WORD_COUNT)
         if (
@@ -128,11 +135,14 @@ class WordUnscrambleGame(GamePlugin):
             or not 1 <= word_count <= len(WORDS)
         ):
             raise ValueError(f"word_count must be between 1 and {len(WORDS)}.")
-        word_ids = random.sample(list(WORDS_BY_ID), k=word_count)
+        word_ids = pick_fresh(WORDS_BY_ID, word_count, recently_seen)
         return WordUnscrambleState(
             word_ids=word_ids,
             scrambles=[scramble(WORDS_BY_ID[w]["word"]) for w in word_ids],
         ).model_dump()
+
+    def seen_item_ids(self, state: dict[str, Any]) -> list[str]:
+        return reached(state["word_ids"], state.get("current_index", 0), bool(state.get("finished")))
 
     async def validate_state(self, state: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -153,22 +163,36 @@ class WordUnscrambleGame(GamePlugin):
             solved = sum(response["solved"] for response in current.responses)
             hints = sum(response["hints"] for response in current.responses)
             if current.cancelled:
-                message = "We stopped the game. You can play again any time."
+                message = stopped_message(
+                    "We stopped the game.",
+                    answered=len(current.responses),
+                    right=solved,
+                    noun="word",
+                    nouns="words",
+                    verb="tried",
+                )
             else:
                 message = (
                     f"You unscrambled {solved} of {total} words. "
                     "Thanks for playing!"
                 )
-                if current.feedback:
-                    message = f"{current.feedback}\n\n{message}"
             return GameView(
                 type="summary",
                 title="Word Unscramble",
                 message=message,
+                feedback=None if current.cancelled else current.feedback,
+                feedback_correct=None if current.cancelled else current.feedback_correct,
                 can_skip=False,
                 can_pause=False,
                 can_end=False,
                 progress_text="Finished",
+                result_marks=result_marks(
+                    current.word_ids,
+                    current.responses,
+                    key="word_id",
+                    reached=current.current_index if current.cancelled else len(current.word_ids),
+                    right="solved",
+                ),
                 # Every word found, with no hints, skips or shown answers.
                 perfect_score=(
                     not current.cancelled and solved == total and hints == 0
@@ -177,10 +201,7 @@ class WordUnscrambleGame(GamePlugin):
 
         entry = WORDS_BY_ID[current.word_ids[current.current_index]]
         scrambled = current.scrambles[current.current_index]
-        lines = []
-        if current.feedback:
-            lines.append(current.feedback)
-        lines.append(f"Clue: {entry['clue']}")
+        lines = [f"Clue: {entry['clue']}"]
         if current.hints_used:
             start = entry["word"][: current.hints_used]
             lines.append(f"Hint: the word starts with {' '.join(start)}.")
@@ -188,6 +209,8 @@ class WordUnscrambleGame(GamePlugin):
             type="text_input",
             title="Word Unscramble",
             message="\n\n".join(lines),
+            feedback=current.feedback,
+            feedback_correct=current.feedback_correct,
             # The shuffled letters, shown as tiles; not choices to click.
             options=[
                 GameOption(id=f"letter-{i}", label=letter)
@@ -197,6 +220,8 @@ class WordUnscrambleGame(GamePlugin):
             input_placeholder="Type the word",
             can_hint=current.hints_used < MAX_HINTS,
             progress_text=f"Word {current.current_index + 1} of {total}",
+            progress_done=current.current_index,
+            progress_total=total,
         )
 
     async def handle_action(
@@ -214,6 +239,7 @@ class WordUnscrambleGame(GamePlugin):
             current.finished = True
             current.cancelled = True
             current.feedback = None
+            current.feedback_correct = None
             return current.model_dump()
         if action.type in {"pause", "resume", "start"}:
             return current.model_dump()
@@ -224,22 +250,27 @@ class WordUnscrambleGame(GamePlugin):
                 raise ValueError("There are no more hints for this word.")
             current.hints_used += 1
             current.feedback = None
+            current.feedback_correct = None
             return current.model_dump()
         if action.type == "skip":
             current.feedback = f"We skipped that one. The word was {word}."
+            current.feedback_correct = None
             return self._finish_word(current, solved=False).model_dump()
         if action.type != "submit_text":
             raise ValueError("That action is not supported by this game.")
 
         if normalise(action.text or "") == word:
             current.feedback = f"Well done! The word was {word}."
+            current.feedback_correct = True
             return self._finish_word(current, solved=True).model_dump()
 
         current.attempts += 1
         if current.attempts >= MAX_ATTEMPTS:
             current.feedback = f"Good try. The word was {word}."
+            current.feedback_correct = False
             return self._finish_word(current, solved=False).model_dump()
         current.feedback = "Not quite. Have another go."
+        current.feedback_correct = False
         return current.model_dump()
 
     async def is_low_risk_text(self, *, state: dict[str, Any], text: str) -> bool:

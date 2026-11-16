@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red crab">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g stroke="#c4402d" stroke-width="8" stroke-linecap="round" fill="none">
+  <path d="M76 148 L44 162 L36 184 M80 160 L52 180 L50 200 M90 168 L70 192 L72 210"/>
+  <path d="M164 148 L196 162 L204 184 M160 160 L188 180 L190 200 M150 168 L170 192 L168 210"/>
+  <path d="M84 128 L64 102 M156 128 L176 102"/>
+  </g>
+  <path d="M64 102 m-26 0 a26 26 0 1 0 26 -26 L58 98 Z" fill="#e0553f"/>
+  <path d="M176 102 m26 0 a26 26 0 1 1 -26 -26 L182 98 Z" fill="#e0553f"/>
+  <ellipse cx="120" cy="146" rx="58" ry="36" fill="#e0553f"/>
+  <path d="M108 112 V96 M132 112 V96" stroke="#c4402d" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="108" cy="92" r="8" fill="#ffffff"/><circle cx="132" cy="92" r="8" fill="#ffffff"/>
+  <circle cx="109" cy="92" r="4" fill="#1f2933"/><circle cx="133" cy="92" r="4" fill="#1f2933"/>
+  <path d="M106 156 Q120 166 134 156" fill="none" stroke="#a8343f" stroke-width="4" stroke-linecap="round"/>
+</svg>

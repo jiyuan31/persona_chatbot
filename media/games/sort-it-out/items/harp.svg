@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A golden harp with strings">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="56" y="44" width="16" height="164" rx="6" fill="#c08a3e" stroke="#8a5f26" stroke-width="3"/>
+  <path d="M60 52 Q100 24 140 56 Q166 76 196 60 L202 78 Q166 98 134 74 Q100 46 70 68 Z" fill="#c08a3e" stroke="#8a5f26" stroke-width="3" stroke-linejoin="round"/>
+  <g stroke="#7a5524" stroke-width="3">
+    <path d="M84 60 V194"/><path d="M98 54 V179"/><path d="M112 58 V164"/><path d="M126 66 V149"/><path d="M140 77 V133"/><path d="M154 86 V118"/><path d="M168 90 V103"/>
+  </g>
+  <path d="M72 206 L194 70 L208 82 L92 212 Z" fill="#9c6a3c" stroke="#6e4524" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="48" y="202" width="60" height="14" rx="5" fill="#8a5f26"/>
+</svg>

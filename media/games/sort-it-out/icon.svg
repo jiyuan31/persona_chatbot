@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An apple going into one of two baskets">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g>
+    <path d="M24 136 H108 L98 200 H34 Z" fill="#d9a35b" stroke="#9c6a3c" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M30 158 H102 M32 178 H100" stroke="#b5823f" stroke-width="3"/>
+    <rect x="20" y="128" width="92" height="12" rx="5" fill="#b5823f"/>
+  </g>
+  <g>
+    <path d="M132 136 H216 L206 200 H142 Z" fill="#8fc27a" stroke="#4f8a3c" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M138 158 H210 M140 178 H208" stroke="#6fa85c" stroke-width="3"/>
+    <rect x="128" y="128" width="92" height="12" rx="5" fill="#6fa85c"/>
+  </g>
+  <path d="M120 72 C100 72 94 92 74 106" fill="none" stroke="#c9b9a3" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10"/>
+  <path d="M120 52 C138 40 158 46 158 66 C158 90 140 102 132 102 C126 102 124 99 120 99 C116 99 114 102 108 102 C100 102 82 90 82 66 C82 46 102 40 120 52 Z" fill="#e85d5d"/>
+  <path d="M120 52 C120 42 124 34 130 30" fill="none" stroke="#7a4a2a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M126 36 C136 28 148 30 150 36 C142 42 132 42 126 36 Z" fill="#5fa04e"/>
+</svg>

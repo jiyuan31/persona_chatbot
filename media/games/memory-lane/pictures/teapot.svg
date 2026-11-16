@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A brown teapot with a cup and saucer">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M52 134Q30 128 22 96L34 92Q44 116 60 120Z" fill="#9b4f2e"/>
+  <path d="M148 106Q182 110 178 138Q174 162 148 160" fill="none" stroke="#9b4f2e" stroke-width="12"/>
+  <ellipse cx="100" cy="134" rx="56" ry="48" fill="#9b4f2e"/>
+  <ellipse cx="100" cy="90" rx="34" ry="10" fill="#7d3d22"/>
+  <circle cx="100" cy="78" r="9" fill="#7d3d22"/>
+  <path d="M66 120Q76 106 92 104" fill="none" stroke="#c47a52" stroke-width="7" stroke-linecap="round"/>
+  <path d="M48 184H152" stroke="#7d3d22" stroke-width="8" stroke-linecap="round"/>
+  <path d="M212 164q18 2 10 18" fill="none" stroke="#d6cbb8" stroke-width="6"/>
+  <ellipse cx="190" cy="198" rx="38" ry="8" fill="#e3dccf"/>
+  <path d="M162 156H218V176Q218 196 190 196Q162 196 162 176Z" fill="#f7f2ea" stroke="#d6cbb8" stroke-width="3"/>
+  <path d="M166 163H214" stroke="#d99a66" stroke-width="6"/>
+</svg>

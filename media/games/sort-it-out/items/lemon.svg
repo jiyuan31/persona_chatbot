@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A yellow lemon with a leaf">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M126 70 Q136 38 172 32 Q166 64 126 70 Z" fill="#6fb35a"/>
+  <path d="M36 128 Q38 114 52 112 Q74 70 124 68 Q176 68 192 108 Q206 112 204 126 Q202 140 188 140 Q168 184 116 184 Q66 182 52 144 Q36 142 36 128 Z" fill="#f4d03f" stroke="#c9a227" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M82 104 Q98 86 124 82" stroke="#fbe88a" stroke-width="9" fill="none" stroke-linecap="round"/>
+</svg>

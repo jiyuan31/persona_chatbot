@@ -68,6 +68,27 @@ class GameSessionRepository:
         await session.flush()
         return self._to_dict(record)
 
+    async def recent_states(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        game_id: str,
+        limit: int,
+    ) -> list[dict[str, Any]]:
+        """The saved states of this player's latest games of one kind, newest first."""
+        statement = (
+            select(GameSessionRecord.state)
+            .where(
+                GameSessionRecord.user_id == user_id,
+                GameSessionRecord.game_id == game_id,
+            )
+            .order_by(GameSessionRecord.created_at.desc())
+            .limit(limit)
+        )
+        result = await session.execute(statement)
+        return [deepcopy(state) for state in result.scalars() if isinstance(state, dict)]
+
     async def get_record_for_update(
         self,
         *,

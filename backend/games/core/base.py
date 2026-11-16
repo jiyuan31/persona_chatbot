@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from typing import Any
 
 from .models import GameAction, GameDefinition, GameView
@@ -16,8 +17,17 @@ class GamePlugin(ABC):
         *,
         user_id: str,
         preferences: dict[str, Any],
+        recently_seen: Sequence[str] = (),
     ) -> dict[str, Any]:
+        """``recently_seen``: item ids this player's latest games of this kind
+        showed, most recent first (from ``seen_item_ids``), so a game can pick
+        new ones first (``variety.pick_fresh``)."""
         raise NotImplementedError
+
+    def seen_item_ids(self, state: dict[str, Any]) -> list[str]:
+        """The items (questions, words, pictures) a saved game showed, for
+        ``recently_seen``. Default none: the game does not avoid repeats."""
+        return []
 
     @abstractmethod
     async def render(

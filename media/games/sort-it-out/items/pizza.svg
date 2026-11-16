@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A slice of pizza">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M120 212 L44 64 Q120 30 196 64 Z" fill="#f7d36a" stroke="#d9a43a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M40 66 Q120 26 200 66 L194 50 Q120 12 46 50 Z" fill="#d9a25a" stroke="#b07a38" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M120 200 L54 72 Q120 44 186 72 Z" fill="#e0603a" opacity="0.35"/>
+  <g fill="#c0392b"><circle cx="96" cy="84" r="13"/><circle cx="146" cy="88" r="13"/><circle cx="120" cy="128" r="12"/></g>
+  <g fill="#5f9a59"><ellipse cx="122" cy="72" rx="7" ry="4"/><ellipse cx="136" cy="152" rx="6" ry="4"/><ellipse cx="98" cy="114" rx="6" ry="4"/></g>
+</svg>

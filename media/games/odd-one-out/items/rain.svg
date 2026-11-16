@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A grey cloud with falling raindrops">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g fill="#9aa5b1"><circle cx="88" cy="98" r="30"/><circle cx="128" cy="80" r="38"/><circle cx="166" cy="104" r="26"/><rect x="58" y="98" width="134" height="34" rx="17"/></g>
+  <path d="M80 148 C70 164 71 174 80 174 C89 174 90 164 80 148 Z" fill="#5b93c7"/>
+  <path d="M120 156 C110 172 111 182 120 182 C129 182 130 172 120 156 Z" fill="#5b93c7"/>
+  <path d="M160 148 C150 164 151 174 160 174 C169 174 170 164 160 148 Z" fill="#5b93c7"/>
+  <path d="M100 186 C90 202 91 212 100 212 C109 212 110 202 100 186 Z" fill="#5b93c7"/>
+  <path d="M142 188 C132 204 133 214 142 214 C151 214 152 204 142 188 Z" fill="#5b93c7"/>
+</svg>

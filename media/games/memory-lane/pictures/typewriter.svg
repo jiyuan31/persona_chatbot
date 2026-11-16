@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A typewriter with a sheet of paper">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="78" y="34" width="84" height="70" fill="#ffffff" stroke="#d8cbb8" stroke-width="3"/>
+  <g stroke="#b9ad9b" stroke-width="3"><path d="M90 52 H150"/><path d="M90 64 H146"/><path d="M90 76 H138"/></g>
+  <rect x="40" y="92" width="160" height="22" rx="10" fill="#2f4f4f"/>
+  <circle cx="36" cy="103" r="9" fill="#2f4f4f"/><circle cx="204" cy="103" r="9" fill="#2f4f4f"/>
+  <path d="M46 118 H194 L212 196 H28 Z" fill="#3d6b6b"/>
+  <g fill="#f3efe6" stroke="#1f3535" stroke-width="2">
+    <circle cx="66" cy="146" r="7"/><circle cx="88" cy="146" r="7"/><circle cx="110" cy="146" r="7"/><circle cx="132" cy="146" r="7"/><circle cx="154" cy="146" r="7"/><circle cx="176" cy="146" r="7"/>
+    <circle cx="58" cy="166" r="7"/><circle cx="80" cy="166" r="7"/><circle cx="102" cy="166" r="7"/><circle cx="124" cy="166" r="7"/><circle cx="146" cy="166" r="7"/><circle cx="168" cy="166" r="7"/><circle cx="190" cy="166" r="7"/>
+  </g>
+  <rect x="80" y="180" width="80" height="9" rx="4" fill="#f3efe6"/>
+</svg>

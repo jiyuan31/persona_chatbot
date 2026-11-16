@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A blue sofa">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="52" y="70" width="136" height="70" rx="16" fill="#3d729e"/>
+  <rect x="60" y="124" width="58" height="36" rx="10" fill="#5b93c7"/>
+  <rect x="122" y="124" width="58" height="36" rx="10" fill="#5b93c7"/>
+  <rect x="28" y="104" width="34" height="80" rx="14" fill="#3d729e"/>
+  <rect x="178" y="104" width="34" height="80" rx="14" fill="#3d729e"/>
+  <rect x="56" y="154" width="128" height="30" rx="8" fill="#3d729e"/>
+  <rect x="38" y="182" width="12" height="18" rx="3" fill="#7a5230"/>
+  <rect x="190" y="182" width="12" height="18" rx="3" fill="#7a5230"/>
+</svg>

@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 import json
 import os
 import random
@@ -7,7 +8,9 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 
 from ...core.base import GamePlugin
+from ...core.variety import pick_fresh, reached
 from ...core.models import GameAction, GameDefinition, GameOption, GameView
+from ...core.progress import result_marks, stopped_message
 
 
 MEDIA_BASE_URL = os.getenv(
@@ -27,6 +30,9 @@ class TriviaState(BaseModel):
     current_index: int = Field(default=0, ge=0)
     responses: list[dict[str, Any]] = Field(default_factory=list)
     feedback: str | None = None
+    # Whether that feedback is for a right answer (shown with a tick), a wrong
+    # one, or neither (a skip, an acknowledgement): GameView.feedback_correct.
+    feedback_correct: bool | None = None
     finished: bool = False
     cancelled: bool = False
 
@@ -55,6 +61,7 @@ class TriviaGame(GamePlugin):
         *,
         user_id: str,
         preferences: dict[str, Any],
+        recently_seen: Sequence[str] = (),
     ) -> dict[str, Any]:
         # 5 questions fits the "about 4 minutes" in the definition.
         question_count = preferences.get("question_count", DEFAULT_QUESTION_COUNT)
@@ -64,10 +71,7 @@ class TriviaGame(GamePlugin):
             or not 1 <= question_count <= len(QUESTIONS)
         ):
             raise ValueError("question_count is outside the supported range.")
-        question_ids = random.sample(
-            list(QUESTIONS_BY_ID),
-            k=question_count,
-        )
+        question_ids = pick_fresh(QUESTIONS_BY_ID, question_count, recently_seen)
         return TriviaState(question_ids=question_ids).model_dump()
 
     async def render(
@@ -86,18 +90,30 @@ class TriviaGame(GamePlugin):
                 "You finished this friendly quiz. "
                 f"You answered {correct_count} correctly."
             )
-            if validated.feedback:
-                message = f"{validated.feedback}\n\n{message}"
             if validated.cancelled:
-                message = "We stopped the quiz. You can play again any time."
+                message = stopped_message(
+                    "We stopped the quiz.",
+                    answered=len(validated.responses),
+                    right=correct_count,
+                    noun="question",
+                    nouns="questions",
+                )
             return GameView(
                 type="summary",
                 title="Thanks for playing",
                 message=message,
+                feedback=None if validated.cancelled else validated.feedback,
+                feedback_correct=None if validated.cancelled else validated.feedback_correct,
                 can_skip=False,
                 can_pause=False,
                 can_end=False,
                 progress_text="Finished",
+                result_marks=result_marks(
+                    validated.question_ids,
+                    validated.responses,
+                    key="question_id",
+                    reached=validated.current_index if validated.cancelled else len(validated.question_ids),
+                ),
                 perfect_score=(
                     not validated.cancelled
                     and correct_count == len(validated.question_ids)
@@ -106,13 +122,12 @@ class TriviaGame(GamePlugin):
 
         question_id = validated.question_ids[validated.current_index]
         question = QUESTIONS_BY_ID[question_id]
-        message = question["question"]
-        if validated.feedback:
-            message = f"{validated.feedback}\n\n{message}"
         return GameView(
             type="choice",
             title="Friendly Quiz",
-            message=message,
+            message=question["question"],
+            feedback=validated.feedback,
+            feedback_correct=validated.feedback_correct,
             options=[
                 GameOption(id=option["id"], label=option["label"])
                 for option in question["options"]
@@ -121,6 +136,8 @@ class TriviaGame(GamePlugin):
                 f"Question {validated.current_index + 1} of "
                 f"{len(validated.question_ids)}"
             ),
+            progress_done=validated.current_index,
+            progress_total=len(validated.question_ids),
         )
 
     async def handle_action(
@@ -138,11 +155,13 @@ class TriviaGame(GamePlugin):
             current.finished = True
             current.cancelled = True
             current.feedback = None
+            current.feedback_correct = None
             return current.model_dump()
         if action.type in {"pause", "resume", "start"}:
             return current.model_dump()
         if action.type == "skip":
             current.feedback = "We skipped that question."
+            current.feedback_correct = None
             return self._advance(current).model_dump()
         if action.type != "choose":
             raise ValueError("That action is not supported by this quiz.")
@@ -162,10 +181,18 @@ class TriviaGame(GamePlugin):
                 "correct": correct,
             }
         )
+        # A wrong answer says plainly what the answer was, as the other games do.
+        answer_label = next(
+            option["label"] for option in question["options"] if option["id"] == question["answer"]
+        )
         current.feedback = (
-            "That is correct. " if correct else "Good try. "
+            "That is correct. " if correct else f"Good try. The answer was {answer_label}. "
         ) + question["explanation"]
+        current.feedback_correct = correct
         return self._advance(current).model_dump()
+
+    def seen_item_ids(self, state: dict[str, Any]) -> list[str]:
+        return reached(state["question_ids"], state.get("current_index", 0), bool(state.get("finished")))
 
     async def validate_state(self, state: dict[str, Any]) -> dict[str, Any]:
         try:

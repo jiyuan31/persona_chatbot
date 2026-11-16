@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A wooden table">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="58" y="110" width="12" height="74" rx="3" fill="#8a5530"/><rect x="170" y="110" width="12" height="74" rx="3" fill="#8a5530"/>
+  <path d="M48 86 H192 L216 106 H24 Z" fill="#c08a58" stroke="#8a5530" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="24" y="104" width="192" height="16" rx="3" fill="#a8703f" stroke="#8a5530" stroke-width="4"/>
+  <rect x="34" y="118" width="16" height="94" rx="3" fill="#a8703f" stroke="#8a5530" stroke-width="3"/>
+  <rect x="190" y="118" width="16" height="94" rx="3" fill="#a8703f" stroke="#8a5530" stroke-width="3"/>
+</svg>

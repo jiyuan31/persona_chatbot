@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .models import GameAction, GameStatus, GameView
 from .registry import GameRegistry, game_registry
 from .repository import GameSessionRepository
+from .variety import RECENT_GAME_LOOKBACK
 
 
 class GameService:
@@ -32,15 +33,19 @@ class GameService:
         user_context: dict[str, Any],
     ) -> tuple[dict[str, Any], GameView]:
         game = self._get_enabled_game(game_id)
-        try:
-            state = await game.create_initial_state(
-                user_id=user_id,
-                preferences=preferences,
-            )
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        state = await game.validate_state(state)
+        # One transaction: what this player has seen is read, and the new
+        # game saved, together (a read outside it would start its own).
         async with session.begin():
+            recently_seen = await self._recently_seen(session=session, game=game, user_id=user_id)
+            try:
+                state = await game.create_initial_state(
+                    user_id=user_id,
+                    preferences=preferences,
+                    recently_seen=recently_seen,
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            state = await game.validate_state(state)
             record = await self.repository.create(
                 session=session,
                 user_id=user_id,
@@ -51,6 +56,24 @@ class GameService:
             )
         view = await game.render(state=state, user_context=user_context)
         return record, view
+
+    async def _recently_seen(self, *, session: AsyncSession, game, user_id: str) -> list[str]:
+        """Item ids this player's latest games of this kind showed, most
+        recent first. A saved game that no longer reads is passed over: it
+        must not stop a new game starting."""
+        states = await self.repository.recent_states(
+            session=session,
+            user_id=user_id,
+            game_id=game.definition.id,
+            limit=RECENT_GAME_LOOKBACK,
+        )
+        seen: list[str] = []
+        for state in states:
+            try:
+                seen.extend(game.seen_item_ids(state))
+            except (ValueError, KeyError, TypeError):
+                continue
+        return seen
 
     async def get_session(
         self,

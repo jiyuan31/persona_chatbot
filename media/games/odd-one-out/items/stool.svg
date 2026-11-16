@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A wooden stool">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M88 92 L64 204 M152 92 L176 204 M120 96 V200" stroke="#7a5230" stroke-width="14" stroke-linecap="round"/>
+  <path d="M78 156 H162" stroke="#7a5230" stroke-width="9" stroke-linecap="round"/>
+  <ellipse cx="120" cy="90" rx="66" ry="18" fill="#a0703f"/>
+  <ellipse cx="120" cy="80" rx="66" ry="18" fill="#c69460"/>
+</svg>

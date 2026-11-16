@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A round orange with a leaf">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M120 62 Q140 36 166 44 Q150 66 120 62 Z" fill="#6fae5c"/>
+  <circle cx="120" cy="130" r="64" fill="#f2a93b"/>
+  <rect x="116" y="58" width="8" height="14" rx="3" fill="#7a5230"/>
+  <g fill="#e08a24"><circle cx="100" cy="140" r="2.5"/><circle cx="142" cy="120" r="2.5"/><circle cx="130" cy="162" r="2.5"/><circle cx="156" cy="150" r="2.5"/><circle cx="96" cy="170" r="2.5"/></g>
+  <path d="M82 116 C84 100 96 88 110 84" fill="none" stroke="#f7c98a" stroke-width="8" stroke-linecap="round"/>
+</svg>

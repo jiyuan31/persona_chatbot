@@ -130,6 +130,26 @@ install() {
     migrated=yes
   fi
 
+  # Approved health sources and the Support page's groups are read from the
+  # database, not the files: without this, a new or edited file went live
+  # only when someone remembered to load it by hand (on 15 Nov 2026 the server
+  # lacked two approved nutrition sources and showed a group in the wrong
+  # section). Re-running updates both by external_id; it works offline. A
+  # failure only leaves the previous details in place, so it warns instead of
+  # stopping the update.
+  say "Health sources"
+  if (cd "$rel" && "$VENV/bin/python" -m backend.knowledge.ingestion resources); then
+    echo "Loaded."
+  else
+    echo "Warning: the health source files were not loaded; answers keep the previous sources." >&2
+    echo "Load them by hand: cd ~/persona_chatbot/app && ~/persona_chatbot/venv/bin/python -m backend.knowledge.ingestion resources" >&2
+  fi
+  say "Support groups"
+  if ! (cd "$rel" && "$VENV/bin/python" -m backend.community.ingestion resources/groups); then
+    echo "Warning: the group files were not loaded; the Support page keeps the previous details." >&2
+    echo "Load them by hand: cd ~/persona_chatbot/app && ~/persona_chatbot/venv/bin/python -m backend.community.ingestion resources/groups" >&2
+  fi
+
   say "Switch and restart"
   local previous first=no
   previous="$(live_release)"

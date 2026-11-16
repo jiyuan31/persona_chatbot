@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An hourglass with yellow sand">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M76 52 H164 Q164 96 130 120 Q164 144 164 188 H76 Q76 144 110 120 Q76 96 76 52 Z" fill="#eef6fb" stroke="#9aa5b1" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M92 84 H148 Q140 104 120 114 Q100 104 92 84 Z" fill="#f2c14e"/>
+  <path d="M120 116 V176" stroke="#f2c14e" stroke-width="3"/>
+  <path d="M84 184 Q100 150 120 148 Q140 150 156 184 Z" fill="#f2c14e"/>
+  <rect x="56" y="38" width="128" height="18" rx="6" fill="#7a5230"/>
+  <rect x="56" y="184" width="128" height="18" rx="6" fill="#7a5230"/>
+  <path d="M64 56 V184 M176 56 V184" stroke="#a0703f" stroke-width="8"/>
+</svg>

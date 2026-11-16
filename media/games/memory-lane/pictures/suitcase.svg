@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A travel suitcase with straps and stickers">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M94 80V62Q94 50 106 50H134Q146 50 146 62V80" fill="none" stroke="#6e4524" stroke-width="11"/>
+  <rect x="34" y="78" width="172" height="118" rx="16" fill="#c98a4b"/>
+  <rect x="72" y="78" width="16" height="118" fill="#6e4524"/><rect x="152" y="78" width="16" height="118" fill="#6e4524"/>
+  <rect x="68" y="122" width="24" height="14" rx="3" fill="#f2c14e"/><rect x="148" y="122" width="24" height="14" rx="3" fill="#f2c14e"/>
+  <circle cx="120" cy="116" r="16" fill="#5b9acb"/>
+  <rect x="104" y="146" width="32" height="24" rx="4" fill="#e65353" transform="rotate(8 120 158)"/>
+  <circle cx="52" cy="176" r="8" fill="#f2c14e"/>
+</svg>

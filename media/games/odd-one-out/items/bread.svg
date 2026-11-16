@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A loaf of bread">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M38 176 V130 C38 92 70 72 120 72 C170 72 202 92 202 130 V176 Q202 190 188 190 H52 Q38 190 38 176 Z" fill="#d49a55" stroke="#a8713a" stroke-width="4"/>
+  <path d="M70 120 L90 96 M106 116 L126 92 M142 120 L162 96" stroke="#f0c88a" stroke-width="9" stroke-linecap="round"/>
+  <path d="M46 152 H194" stroke="#b97f42" stroke-width="4"/>
+</svg>

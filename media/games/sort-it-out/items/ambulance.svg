@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A white ambulance with a red cross and a blue light">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<rect x="44" y="50" width="26" height="16" rx="5" fill="#4a90c2"/>
+  <path d="M22 164 V78 Q22 66 34 66 H150 V164 Z" fill="#ffffff" stroke="#9aa3ad" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M150 164 V90 H184 Q194 90 200 102 L216 128 V164 Z" fill="#ffffff" stroke="#9aa3ad" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M158 98 H182 L196 126 H158 Z" fill="#d9ecf7"/>
+  <rect x="22" y="140" width="194" height="12" fill="#d94a5a"/>
+  <rect x="76" y="80" width="20" height="52" fill="#d94a5a"/><rect x="60" y="96" width="52" height="20" fill="#d94a5a"/>
+  <rect x="206" y="132" width="10" height="8" rx="2" fill="#f2c14e"/>
+  <circle cx="62" cy="168" r="20" fill="#1f2933"/><circle cx="62" cy="168" r="8" fill="#c8d0d8"/>
+  <circle cx="180" cy="168" r="20" fill="#1f2933"/><circle cx="180" cy="168" r="8" fill="#c8d0d8"/>
+</svg>

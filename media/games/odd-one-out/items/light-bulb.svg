@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A glowing light bulb">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g stroke="#f2c14e" stroke-width="8" stroke-linecap="round"><path d="M120 22 V36 M54 52 L64 62 M186 52 L176 62 M34 106 H48 M192 106 H206"/></g>
+  <path d="M120 46 C84 46 64 72 64 104 C64 130 82 142 92 156 V166 H148 V156 C158 142 176 130 176 104 C176 72 156 46 120 46 Z" fill="#fbe08a" stroke="#e0b23a" stroke-width="4"/>
+  <path d="M106 150 V124 L114 112 L120 124 L126 112 L134 124 V150" fill="none" stroke="#c98a2a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M86 96 C88 80 98 68 112 64" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+  <rect x="92" y="166" width="56" height="34" rx="6" fill="#9aa5b1"/>
+  <path d="M92 177 H148 M92 189 H148" stroke="#6b7682" stroke-width="4"/>
+  <path d="M108 200 H132 L126 212 H114 Z" fill="#4a5561"/>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An old telephone with a round dial">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M52 192 L72 120 H168 L188 192 Z" fill="#2f3b45"/>
+  <path d="M40 92 Q40 64 72 66 H168 Q200 64 200 92 L184 104 Q176 88 160 90 H80 Q64 88 56 104 Z" fill="#2f3b45"/>
+  <rect x="38" y="86" width="34" height="26" rx="10" fill="#2f3b45"/>
+  <rect x="168" y="86" width="34" height="26" rx="10" fill="#2f3b45"/>
+  <circle cx="120" cy="158" r="30" fill="#e8e1d6"/>
+  <g fill="#2f3b45">
+    <circle cx="120" cy="138" r="5"/><circle cx="137" cy="145" r="5"/><circle cx="141" cy="162" r="5"/>
+    <circle cx="131" cy="176" r="5"/><circle cx="113" cy="179" r="5"/><circle cx="100" cy="168" r="5"/>
+    <circle cx="99" cy="150" r="5"/><circle cx="106" cy="139" r="5"/>
+  </g>
+  <circle cx="120" cy="158" r="9" fill="#c9bfb0"/>
+  <path d="M188 180 C214 186 214 214 190 216" fill="none" stroke="#2f3b45" stroke-width="4"/>
+</svg>

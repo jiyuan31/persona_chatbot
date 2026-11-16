@@ -3,7 +3,9 @@ from .plugins.everyday_maths.game import EverydayMathsGame
 from .plugins.memory_lane.game import MemoryLaneGame
 from .plugins.odd_one_out.game import OddOneOutGame
 from .plugins.picture_matching.game import PictureMatchingGame
+from .plugins.sort_it_out.game import SortItOutGame
 from .plugins.trivia.game import TriviaGame
+from .plugins.what_comes_next.game import WhatComesNextGame
 from .plugins.word_unscramble.game import WordUnscrambleGame
 
 
@@ -20,3 +22,7 @@ def register_games() -> None:
         game_registry.register(EverydayMathsGame())
     if not game_registry.contains("memory_lane"):
         game_registry.register(MemoryLaneGame())
+    if not game_registry.contains("what_comes_next"):
+        game_registry.register(WhatComesNextGame())
+    if not game_registry.contains("sort_it_out"):
+        game_registry.register(SortItOutGame())

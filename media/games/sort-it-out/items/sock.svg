@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A red sock">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<path d="M84 40 H148 V132 L190 158 Q216 176 202 198 Q188 216 160 204 L96 172 Q80 162 84 144 Z" fill="#d94a5a" stroke="#a8343f" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M84 144 Q80 162 96 172 L112 180 Q100 158 86 136 Z" fill="#f3efe6"/>
+  <path d="M178 151 L190 158 Q216 176 202 198 Q188 216 160 204 L150 199 Q192 186 178 151 Z" fill="#f3efe6"/>
+  <rect x="78" y="28" width="76" height="30" rx="6" fill="#f3efe6" stroke="#c9c2b4" stroke-width="3"/>
+  <path d="M94 32 V54 M108 32 V54 M122 32 V54 M136 32 V54" stroke="#c9c2b4" stroke-width="3"/>
+</svg>

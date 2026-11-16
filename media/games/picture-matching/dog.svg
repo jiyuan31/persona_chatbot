@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A friendly brown dog">
+  <rect width="240" height="240" rx="24" fill="#fdf3e7"/>
+<ellipse cx="120" cy="126" rx="58" ry="56" fill="#a8703f"/>
+  <path d="M74 80Q34 84 40 150Q50 172 72 152Q78 120 86 92Z" fill="#6e4524"/>
+  <path d="M166 80Q206 84 200 150Q190 172 168 152Q162 120 154 92Z" fill="#6e4524"/>
+  <ellipse cx="120" cy="154" rx="32" ry="24" fill="#ecd3b2"/>
+  <circle cx="98" cy="116" r="8" fill="#2b2b2b"/>
+  <circle cx="142" cy="116" r="8" fill="#2b2b2b"/>
+  <ellipse cx="120" cy="142" rx="13" ry="9" fill="#2b2b2b"/>
+  <path d="M112 168q8 18 16 0Z" fill="#e8798a"/>
+  <path d="M120 150v12M106 164q14 10 28 0" fill="none" stroke="#2b2b2b" stroke-width="5" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A table lamp with a yellow shade">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M92 40 H148 L178 116 H62 Z" fill="#f2c14e" stroke="#d9a53a" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M76 104 H164" stroke="#d9a53a" stroke-width="4"/>
+  <rect x="114" y="116" width="12" height="62" fill="#7a5230"/>
+  <path d="M78 196 Q78 176 120 176 Q162 176 162 196 Z" fill="#a0703f"/>
+  <rect x="74" y="192" width="92" height="10" rx="4" fill="#7a5230"/>
+</svg>

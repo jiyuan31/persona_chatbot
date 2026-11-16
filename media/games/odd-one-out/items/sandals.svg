@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pair of summer sandals">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g transform="translate(84 122) rotate(-8)">
+  <path d="M0 -76 C28 -76 36 -44 32 -8 C30 18 36 44 28 62 C20 80 -20 80 -28 62 C-36 44 -30 18 -32 -8 C-36 -44 -28 -76 0 -76 Z" fill="#c69460" stroke="#8a603d" stroke-width="4"/>
+  <path d="M-30 -8 Q-22 -42 0 -54 Q22 -42 30 -8" fill="none" stroke="#e07a5f" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="0" cy="-54" r="7" fill="#b5583f"/>
+  <path d="M-31 34 Q0 46 31 34" fill="none" stroke="#e07a5f" stroke-width="10"/>
+  </g>
+  <g transform="translate(156 122) rotate(8)">
+  <path d="M0 -76 C28 -76 36 -44 32 -8 C30 18 36 44 28 62 C20 80 -20 80 -28 62 C-36 44 -30 18 -32 -8 C-36 -44 -28 -76 0 -76 Z" fill="#c69460" stroke="#8a603d" stroke-width="4"/>
+  <path d="M-30 -8 Q-22 -42 0 -54 Q22 -42 30 -8" fill="none" stroke="#e07a5f" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="0" cy="-54" r="7" fill="#b5583f"/>
+  <path d="M-31 34 Q0 46 31 34" fill="none" stroke="#e07a5f" stroke-width="10"/>
+  </g>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A tambourine, tilted, with pairs of metal jingles around its wooden rim">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g transform="rotate(-14 120 120)">
+    <!-- The wooden rim's side, then the drum skin on top: a tilted tambourine. -->
+    <path d="M30 104 V136 A90 46 0 0 0 210 136 V104 Z" fill="#b5782f"/>
+    <ellipse cx="120" cy="136" rx="90" ry="46" fill="none"/>
+    <ellipse cx="120" cy="104" rx="90" ry="46" fill="#c08a3e"/>
+    <ellipse cx="120" cy="104" rx="76" ry="36" fill="#f6ead2" stroke="#8a5f26" stroke-width="3"/>
+    <!-- Slots in the rim, each with a pair of shiny jingles. -->
+    <g fill="#5a3a16">
+      <rect x="44" y="124" width="26" height="16" rx="4"/>
+      <rect x="107" y="146" width="26" height="16" rx="4"/>
+      <rect x="170" y="124" width="26" height="16" rx="4"/>
+    </g>
+    <g fill="#dfe4e8" stroke="#7d8690" stroke-width="2.5">
+      <ellipse cx="51" cy="132" rx="9" ry="12"/><ellipse cx="63" cy="132" rx="9" ry="12"/>
+      <ellipse cx="114" cy="154" rx="9" ry="12"/><ellipse cx="126" cy="154" rx="9" ry="12"/>
+      <ellipse cx="177" cy="132" rx="9" ry="12"/><ellipse cx="189" cy="132" rx="9" ry="12"/>
+    </g>
+    <!-- A ribbon tied to the rim. -->
+    <path d="M206 118 C222 130 216 152 226 168" fill="none" stroke="#d64545" stroke-width="6" stroke-linecap="round"/>
+    <path d="M206 118 C214 140 202 156 208 176" fill="none" stroke="#e07a5f" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <!-- A little movement: it is being shaken. -->
+  <g stroke="#c9b9a3" stroke-width="5" stroke-linecap="round">
+    <path d="M40 46 L54 60"/><path d="M28 70 L46 76"/><path d="M196 196 L184 182"/>
+  </g>
+</svg>

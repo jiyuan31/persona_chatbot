@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A round white dinner plate">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <circle cx="120" cy="120" r="76" fill="#ffffff" stroke="#9aa5b1" stroke-width="4"/>
+  <circle cx="120" cy="120" r="64" fill="none" stroke="#5b93c7" stroke-width="5"/>
+  <circle cx="120" cy="120" r="48" fill="#f4f6f8" stroke="#c8d0d8" stroke-width="3"/>
+</svg>

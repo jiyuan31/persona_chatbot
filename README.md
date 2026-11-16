@@ -948,7 +948,8 @@ Run it from `persona_chatbot/` after `alembic upgrade head`. It writes to the
 database in `DATABASE_URL` (PostgreSQL in `.env.example`; `persona_chatbot.db`
 when unset), so set
 `DATABASE_URL` to try it on a copy first. Re-running it updates resources by
-`external_id` and replaces their chunks.
+`external_id` and replaces their chunks. On the server, `deploy/update.sh`
+runs it after the migrations of every deploy.
 
 ### Resource status
 
@@ -1181,7 +1182,8 @@ python -m backend.community.ingestion resources/groups
 ```
 
 Run it after `alembic upgrade head` (migration `20261028_18` adds
-`community_groups`). Re-running it updates groups by `external_id`. To drop
+`community_groups`); on the server, `deploy/update.sh` runs it after the
+migrations of every deploy. Re-running it updates groups by `external_id`. To drop
 a group, delete its file and run it again: any group with no file in the
 folder is set to `retired` (hidden, but kept as a record), and the command
 prints its name. Always pass the whole `resources/groups` folder; an empty

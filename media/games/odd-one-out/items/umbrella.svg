@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An open blue umbrella">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="116" y="30" width="8" height="16" rx="3" fill="#4a5561"/>
+  <path d="M36 124 A84 84 0 0 1 204 124 Q190 112 176 124 Q162 112 148 124 Q134 112 120 124 Q106 112 92 124 Q78 112 64 124 Q50 112 36 124 Z" fill="#5b93c7"/>
+  <path d="M120 42 Q92 70 92 122 M120 42 Q148 70 148 122" fill="none" stroke="#3d729e" stroke-width="4"/>
+  <path d="M120 124 V186 Q120 204 104 204 Q88 204 88 190" fill="none" stroke="#4a5561" stroke-width="10" stroke-linecap="round"/>
+</svg>

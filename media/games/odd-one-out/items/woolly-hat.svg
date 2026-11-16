@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A blue woolly hat with a yellow bobble">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M62 168 C62 108 88 78 120 78 C152 78 178 108 178 168 Z" fill="#5b93c7"/>
+  <path d="M96 88 C88 110 86 140 88 166 M120 80 V166 M144 88 C152 110 154 140 152 166" fill="none" stroke="#3d729e" stroke-width="4" stroke-linecap="round"/>
+  <rect x="52" y="160" width="136" height="36" rx="12" fill="#d94a5a"/>
+  <path d="M70 166 V190 M86 166 V190 M102 166 V190 M118 166 V190 M134 166 V190 M150 166 V190 M166 166 V190" stroke="#a8343f" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="120" cy="70" r="22" fill="#f2c14e"/>
+</svg>

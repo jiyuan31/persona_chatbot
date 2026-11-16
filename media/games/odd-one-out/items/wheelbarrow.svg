@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A garden wheelbarrow">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M176 176 L64 144 L22 132" fill="none" stroke="#7a5230" stroke-width="9" stroke-linecap="round"/>
+  <path d="M84 150 L78 194 M78 194 H92" fill="none" stroke="#7a5230" stroke-width="8" stroke-linecap="round"/>
+  <path d="M44 96 H190 L164 156 H76 Z" fill="#e07a5f" stroke="#b5583f" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="176" cy="178" r="24" fill="#4a5561"/>
+  <circle cx="176" cy="178" r="9" fill="#c8d0d8"/>
+</svg>
