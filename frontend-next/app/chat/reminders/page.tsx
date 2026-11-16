@@ -1,9 +1,11 @@
 "use client";
 
+import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { AccountHint } from "@/components/AccountHint";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
+import { MenuIcon } from "@/components/MenuIcons";
 import { Switch } from "@/components/Switch";
 import { api, ApiError } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
@@ -75,7 +77,7 @@ export default function RemindersPage() {
       )}
 
       <div className="messages memories reminders">
-        {reminders.isPending && <p className="empty">Loading your reminders…</p>}
+        {reminders.isPending && <LoadingLine className="empty">Loading your reminders…</LoadingLine>}
         {reminders.isError && (
           <div className="empty" role="alert">
             <p>We could not load your reminders. <ReportProblem area="reminders" /></p>
@@ -92,11 +94,21 @@ export default function RemindersPage() {
               onChange={(fn, done) => act(fn, done, "We could not change the daily check-in. Please try again.")}
             />
 
-            <section aria-labelledby="reminder-list-title">
+            {/* The Memories box style: the list in blue, the two settings in grey. */}
+            <section aria-labelledby="reminder-list-title" className="memory-group memory-group-reminders">
               <div className="section-head">
-                <h3 id="reminder-list-title">Your reminders</h3>
-                <button className="btn" onClick={() => setEditing("new")}>
-                  + Add a reminder
+                <div className="memory-group-title">
+                  <span className="memory-group-icon" aria-hidden="true">
+                    <MenuIcon name="reminders" />
+                  </span>
+                  <div>
+                    <h3 id="reminder-list-title">Your reminders</h3>
+                    <p className="memory-group-sub">Things to do, on your own schedule.</p>
+                  </div>
+                </div>
+                <button className="btn btn-with-icon" onClick={() => setEditing("new")}>
+                  <MenuIcon name="plus" />
+                  Add a reminder
                 </button>
               </div>
               <p>
@@ -250,10 +262,17 @@ function CheckInSetting({
     );
 
   return (
-    <section className="memory-setting keep-settings" aria-labelledby="check-in-title">
+    <section className="memory-group memory-group-keep keep-settings" aria-labelledby="check-in-title">
       <div className="keep-setting">
         <div className="keep-setting-head">
-          <h3 id="check-in-title">Daily check-in</h3>
+          <div className="memory-group-title">
+            <span className="memory-group-icon" aria-hidden="true">
+              {/* A speech bubble: a reminder to chat. */}
+              <MenuIcon name="feedback" />
+            </span>
+            {/* A non-breaking hyphen: beside the switch on a phone, "check-" / "in" split. */}
+            <h3 id="check-in-title">{"Daily check\u2011in"}</h3>
+          </div>
           <Switch
             checked={on}
             onChange={toggle}
@@ -366,10 +385,15 @@ function NotificationSetting() {
   };
 
   return (
-    <section className="memory-setting keep-settings" aria-labelledby="notify-title">
+    <section className="memory-group memory-group-keep keep-settings" aria-labelledby="notify-title">
       <div className="keep-setting">
         <div className="keep-setting-head">
-          <h3 id="notify-title">Notifications on this device</h3>
+          <div className="memory-group-title">
+            <span className="memory-group-icon" aria-hidden="true">
+              <MenuIcon name="device" />
+            </span>
+            <h3 id="notify-title">Notifications on this device</h3>
+          </div>
           <Switch
             checked={on}
             onChange={toggle}

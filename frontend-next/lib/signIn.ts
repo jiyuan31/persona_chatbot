@@ -7,6 +7,9 @@ export const POLL_LIMIT_MS = 10 * 60_000;
 // Survives the trip to the provider and back in this tab, a reload, or
 // visiting another page, so a sign-in in progress is not lost.
 const FLOW_KEY = "pendingLoginFlow";
+/** Set once a visitor chose "Start without signing in" on the Welcome screen
+    (app/setup); cleared on sign-out, so the next visit offers sign-in again. */
+export const WELCOME_ANSWERED_KEY = "pb.welcomeAnswered";
 const DEFAULT_RETURN = "/chat/account";
 
 /** A sign-in in progress. `returnTo` is the page that finishes it (app/signin). */
@@ -52,13 +55,15 @@ export async function startSignIn(returnTo: string, source: SignInSource) {
   window.location.assign(started.authorization_url);
 }
 
-export const SIGN_IN_DONE = "Your account is connected and your guest data was saved.";
-export const SIGN_IN_CANCELLED = "Sign-in was cancelled. You are still using your guest session.";
-export const SIGN_IN_NOT_STARTED = "Account sign-in could not be started. You can keep using the guest session.";
+// Plain words: "not signed in", never "guest session" or "guest data".
+const STILL_USABLE = "You can keep using the app without signing in.";
+export const SIGN_IN_DONE = "You are signed in. Anything you did before signing in is now in your account.";
+export const SIGN_IN_CANCELLED = `Sign-in was cancelled. ${STILL_USABLE}`;
+export const SIGN_IN_NOT_STARTED = `Sign-in could not start. Please try again in a moment. ${STILL_USABLE}`;
 export const SIGN_IN_FAILED: Partial<Record<LoginPollStatus, string>> = {
-  expired: "Sign-in took too long. Your guest session is still available; you can try again.",
-  failed: "Sign-in did not complete. Your guest session is still available; you can try again.",
-  consumed: "That sign-in was already used. Please start again.",
+  expired: `Sign-in took too long, so it was stopped. Please try again. ${STILL_USABLE}`,
+  failed: `Sign-in did not finish. Please try again. ${STILL_USABLE}`,
+  consumed: "That sign-in link was already used. Please tap Sign in again.",
   merge_failed:
-    "You signed in, but your guest data could not be moved. You are still using your guest session; please try again.",
+    "Sign-in did not finish: what you did before signing in could not be added to your account. Nothing was lost. Please try again.",
 };

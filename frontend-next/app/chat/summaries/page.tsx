@@ -1,9 +1,11 @@
 "use client";
 
+import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
+import { MenuIcon } from "@/components/MenuIcons";
 import { api, ApiError } from "@/lib/api";
 import { formatWhen } from "@/lib/dates";
 import { pageQueries } from "@/lib/pageQueries";
@@ -69,56 +71,67 @@ export default function JournalPage() {
       )}
 
       <div className="messages memories">
-        <p>
-          Reflections and conversation summaries you chose to keep. To add one, choose{" "}
-          <em>Save summary</em> in any conversation.
-        </p>
-        {journal.isPending && <p className="empty">Loading your saved summaries…</p>}
-        {journal.isError && (
-          <div className="empty" role="alert">
-            <p>We could not load your saved summaries. <ReportProblem area="summaries" /></p>
-            <button className="btn btn-primary" onClick={() => journal.refetch()}>
-              Try again
-            </button>
-          </div>
-        )}
-        {journal.data && entries.length === 0 && <p>You have no saved summaries yet.</p>}
-        {entries.length > 0 && (
-          <div className="conversation-search summary-search" role="search">
-            <label htmlFor="summary-search">Find a summary</label>
-            <div className="conversation-search-row">
-              <input
-                id="summary-search"
-                className="text-input"
-                type="search"
-                value={query}
-                maxLength={100}
-                placeholder="A word in its title or summary"
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-              />
-              {query && (
-                <button type="button" className="btn" onClick={() => setQuery("")}>
-                  Clear
-                </button>
-              )}
+        {/* One list, in the Memories box style: blue, like the user's own memories and reminders. */}
+        <section aria-labelledby="summary-list-title" className="memory-group memory-group-summaries">
+          <div className="memory-group-title summary-box-head">
+            <span className="memory-group-icon" aria-hidden="true">
+              <MenuIcon name="summaries" />
+            </span>
+            <div>
+              <h3 id="summary-list-title">Your saved summaries</h3>
+              <p className="memory-group-sub">Reflections and conversation summaries you chose to keep.</p>
             </div>
           </div>
-        )}
-        {searching && (
-          <p className={shown.length ? "sr-only" : undefined} role="status">
-            {shown.length
-              ? foundMessage(shown.length, "saved summary", "saved summaries")
-              : `No saved summaries with “${query.trim()}”.`}
+          <p className="summary-how">
+            To add one, choose <em>Save summary</em> in any conversation.
           </p>
-        )}
-        {shown.length > 0 && (
-          <ul className="memory-list">
-            {shown.map((entry) => (
-              <JournalRow key={entry.id} entry={entry} onEdit={edit} onDelete={remove} />
-            ))}
-          </ul>
-        )}
+          {journal.isPending && <LoadingLine className="empty">Loading your saved summaries…</LoadingLine>}
+          {journal.isError && (
+            <div className="empty" role="alert">
+              <p>We could not load your saved summaries. <ReportProblem area="summaries" /></p>
+              <button className="btn btn-primary" onClick={() => journal.refetch()}>
+                Try again
+              </button>
+            </div>
+          )}
+          {journal.data && entries.length === 0 && <p>You have no saved summaries yet.</p>}
+          {entries.length > 0 && (
+            <div className="conversation-search summary-search" role="search">
+              <label htmlFor="summary-search">Find a summary</label>
+              <div className="conversation-search-row">
+                <input
+                  id="summary-search"
+                  className="text-input"
+                  type="search"
+                  value={query}
+                  maxLength={100}
+                  placeholder="A word in its title or summary"
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+                />
+                {query && (
+                  <button type="button" className="btn" onClick={() => setQuery("")}>
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          {searching && (
+            <p className={shown.length ? "sr-only" : undefined} role="status">
+              {shown.length
+                ? foundMessage(shown.length, "saved summary", "saved summaries")
+                : `No saved summaries with “${query.trim()}”.`}
+            </p>
+          )}
+          {shown.length > 0 && (
+            <ul className="memory-list">
+              {shown.map((entry) => (
+                <JournalRow key={entry.id} entry={entry} onEdit={edit} onDelete={remove} />
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
       <LiveAnnouncer message={announcement} />
     </>
@@ -218,7 +231,10 @@ function JournalRow({
         </form>
         {entry.transcript && (
           <details>
-            <summary>Show the whole conversation</summary>
+            <summary className="toggle-pill">
+            Show the whole conversation
+            <MenuIcon name="chevron" className="toggle-chevron" />
+          </summary>
             <div className="journal-transcript">{entry.transcript}</div>
           </details>
         )}
@@ -233,7 +249,10 @@ function JournalRow({
       {entry.summary && <p>{entry.summary}</p>}
       {entry.transcript && (
         <details>
-          <summary>Show the whole conversation</summary>
+          <summary className="toggle-pill">
+            Show the whole conversation
+            <MenuIcon name="chevron" className="toggle-chevron" />
+          </summary>
           <div className="journal-transcript">{entry.transcript}</div>
         </details>
       )}

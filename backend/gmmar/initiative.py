@@ -123,11 +123,15 @@ def is_pause_request(message: str, interaction: Interaction | None) -> bool:
 
 
 # The text the reply buttons send (frontend ReplyControls.tsx), including
-# the earlier "Give me suggestions" label.
+# the earlier "Give me suggestions" label. Each kind of conversation has its
+# own words for the same three requests.
 REPLY_BUTTON_TEXT = {
     "keep talking",
     "keep reflecting",
+    "tell me more",  # information
+    "keep planning",  # plan
     "give advice",
+    "suggest a step",  # plan
     "give me suggestions",
 }
 
@@ -379,8 +383,10 @@ def initiative_instruction(
             )
     if interaction == Interaction.KEEP_TALKING:
         lines.append(
-            "- The user pressed \"Keep talking\" (\"Keep reflecting\" when journaling): carry the conversation forward "
-            "naturally with a related thought, without changing the topic. "
+            "- The user pressed \"Keep talking\" (\"Keep reflecting\" when journaling, \"Tell me more\" when "
+            "asking for information, \"Keep planning\" when planning): carry the conversation forward "
+            "naturally with a related thought, without changing the topic; for information, add more "
+            "detail on what they asked. "
             "They did not ask for advice: do not offer tips, ideas or suggestions, "
             "and if you ask a question, invite them to share more about the topic "
             "(never \"Would you like some tips…?\"). "
@@ -389,7 +395,8 @@ def initiative_instruction(
         )
     if interaction == Interaction.SUGGESTIONS:
         lines.append(
-            "- The user pressed \"Give advice\": they are asking for optional suggestions. "
+            "- The user pressed \"Give advice\" (\"Suggest a step\" when planning): they are asking for "
+            "optional suggestions. "
             "Do not mention the button."
         )
     return "\n".join(lines)

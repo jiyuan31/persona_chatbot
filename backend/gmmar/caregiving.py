@@ -11,7 +11,11 @@ and initiative limits:
   even when worried (the reply still acknowledges the worry first);
 - the "two jobs" check-in: after ``CHECK_IN_AFTER_CARE_TURNS`` turns only
   about the care recipient, the assistant asks (or, when a question is not
-  allowed, briefly notes) how the caregiver themself is doing.
+  allowed, briefly notes) how the caregiver themself is doing. When a
+  question was only held back because one was asked recently, the check-in
+  waits up to ``CHECK_IN_MAX_WAIT_TURNS`` turns for one that allows it.
+  After the first check-in, the next one in the same conversation waits for
+  ``CHECK_IN_REPEAT_AFTER_CARE_TURNS`` turns.
 """
 
 from dataclasses import dataclass
@@ -32,12 +36,63 @@ from .session_modes import SessionType
 
 # Care-recipient turns in a row before the caregiver is checked on.
 CHECK_IN_AFTER_CARE_TURNS = 3
+# ...and before checking on them again in the same conversation. Without it
+# a long conversation about the person they care for asked "How are you
+# holding up?" every three to five turns.
+CHECK_IN_REPEAT_AFTER_CARE_TURNS = 10
+# ...and across conversations: after a check-in (or support raised in its
+# place) in any saved conversation, none for this long, so opening several
+# conversations a day does not mean being asked several times. Twenty hours
+# rather than a full day, so someone who comes back each morning can still
+# be asked each day.
+CHECK_IN_COOLDOWN = timedelta(hours=20)
+# Turns only about the care recipient are counted over this window across
+# saved conversations, so several short conversations add up instead of
+# each starting the count again.
+CHECK_IN_WINDOW = timedelta(hours=24)
+
+
+def care_turns_in_a_row(recent_reply_metadata: list[dict]) -> int:
+    """Turns only about the care recipient since the caregiver's own
+    wellbeing last came up, from saved replies' metadata, newest first.
+
+    A turn about the user (``self`` or ``both``) or a check-in (or support
+    raised in its place) ends the run. Turns that say nothing about who it
+    is about are skipped, not counted: unclear ones ("Okay"), reply-button
+    presses, and turns whose analysis failed (``subject`` is only the
+    default then), as ``update_care_turn_count`` does within a conversation.
+    """
+    count = 0
+    for metadata in recent_reply_metadata:
+        if metadata.get("caregiver_check_in") or metadata.get("support_form"):
+            break
+        if metadata.get("greeting") or metadata.get("interaction") or metadata.get("analysis_unavailable"):
+            continue
+        subject = metadata.get("subject")
+        if subject in (Subject.SELF.value, Subject.BOTH.value):
+            break
+        if subject == Subject.CARE_RECIPIENT.value:
+            count += 1
+    return count
+
+
+def check_in_due_after(state: ConversationState) -> int:
+    """Care-recipient turns in a row before this conversation's next check-in."""
+    return CHECK_IN_AFTER_CARE_TURNS if state.check_ins_this_conversation == 0 else CHECK_IN_REPEAT_AFTER_CARE_TURNS
 
 CARE_SUBJECTS = {Subject.CARE_RECIPIENT, Subject.BOTH}
 
 # Question-policy reasons where the user asked not to be steered at all;
 # the check-in waits rather than turning into a statement.
 DEFER_CHECK_IN_REASONS = {"blocked:venting", "blocked:refusal", "blocked:pause"}
+
+# A due check-in held back only because a question was asked recently waits
+# up to this many more care turns for one where a question is allowed, then
+# becomes a statement. Question pacing ("Sometimes" allows one question in
+# three replies) and the three-turn check-in otherwise keep landing on the
+# same held-back turn, so the question (and its mood buttons) never came.
+CHECK_IN_WAIT_REASONS = {"blocked:recent_question"}
+CHECK_IN_MAX_WAIT_TURNS = 2
 
 
 class CheckIn(str, Enum):
@@ -110,8 +165,10 @@ CHECK_IN_QUESTION_INSTRUCTION = """
 CAREGIVER CHECK-IN
 The last few messages were only about the person the user cares for. Use
 this turn's one question to ask, gently and briefly, how the user
-themself is holding up. Put it in the `question` field. Do not ask any
-other question.
+themself is holding up. Give the question a time frame, "today" or "this
+week", whichever fits what they said: caregivers' moods swing, and an
+open "How are you?" is hard to answer. Put it in the `question` field.
+Do not ask any other question.
 """
 
 CHECK_IN_STATEMENT_INSTRUCTION = """
@@ -214,12 +271,22 @@ def plan_caregiving(
     support_nudge: bool = False,
     strain_flagged: bool = False,
     support_kind: SupportKind = SupportKind.CAREGIVER,
+    check_in_allowed: bool = True,
+    care_turns: int | None = None,
 ) -> CaregivingPlan:
     """Decide the caregiving instruction, check-in and support for this turn.
 
     Raising support already turns to the caregiver themself, so it takes
-    the place of this turn's check-in.
+    the place of this turn's check-in. ``check_in_allowed`` is False while
+    another saved conversation checked in recently (CHECK_IN_COOLDOWN); the
+    count keeps going, so a check-in comes once the wait is over.
+
+    ``care_turns`` is the run of turns only about the care recipient across
+    the user's saved conversations (``care_turns_in_a_row``); None (private
+    sessions) uses this conversation's own count.
     """
+    if care_turns is None:
+        care_turns = state.care_turns_since_check_in
     support, accepted = plan_support(
         analysis=analysis,
         state=state,
@@ -248,12 +315,19 @@ def plan_caregiving(
     if (
         analysis.subject != Subject.CARE_RECIPIENT
         or session_type == SessionType.JOURNAL
-        or state.care_turns_since_check_in + 1 < CHECK_IN_AFTER_CARE_TURNS
+        or not check_in_allowed
+        or care_turns + 1 < check_in_due_after(state)
         or question_policy.reason in DEFER_CHECK_IN_REASONS
     ):
         return CaregivingPlan(care_turn=True)
     if question_policy.allowed:
         return CaregivingPlan(care_turn=True, check_in=CheckIn.QUESTION)
+    # Only held back by pacing: wait a turn or two for an allowed question.
+    if (
+        question_policy.reason in CHECK_IN_WAIT_REASONS
+        and care_turns + 1 < check_in_due_after(state) + CHECK_IN_MAX_WAIT_TURNS
+    ):
+        return CaregivingPlan(care_turn=True)
     return CaregivingPlan(care_turn=True, check_in=CheckIn.STATEMENT)
 
 
@@ -306,6 +380,7 @@ def update_care_turn_count(
     """
     if checked_in:
         state.care_turns_since_check_in = 0
+        state.check_ins_this_conversation += 1
     elif analysis_unavailable:
         pass
     elif analysis.subject in {Subject.SELF, Subject.BOTH}:
@@ -492,6 +567,36 @@ def update_support_offer(
         # The usual GMMAR advice-permission path: acceptance → Recommend.
         state.awaiting_advice_permission = True
     return state
+
+
+# Moods a caregiver can tap to answer a check-in question, so the mood is
+# one they chose rather than one the turn analysis inferred (CareMirror,
+# Shi et al. 2026, §3.2, relies on caregiver-provided information). The
+# frontend sends one of these as ChatRequest.check_in_mood.
+CHECK_IN_MOODS = ("okay", "tired", "struggling")
+STRAINED_CHECK_IN_MOODS = frozenset({"tired", "struggling"})
+
+
+# The mood a tapped button stands for, in the turn analysis's terms. On a
+# tapped turn it replaces the analysis's guess (``chosen_affect`` in
+# gmmar/orchestrator.py), so the reply's stage, its prompt and the stored
+# `affect` all follow what the user chose.
+CHECK_IN_MOOD_AFFECTS = {
+    "okay": Affect.NEUTRAL,
+    "tired": Affect.TIRED,
+    "struggling": Affect.SAD,
+}
+
+
+def is_caregiver_profile(profile_values: dict | None) -> bool:
+    """Whether the profile says the user cares for someone ("Someone I care
+    for" or "Both"), as ``caregiver_profile_context`` in gmmar/analyzer.py."""
+    return bool(profile_values) and profile_values.get("caregiver_role") in ("caregiver", "both")
+
+
+def is_strained_check_in_mood(mood: str) -> bool:
+    """Whether a tapped check-in mood counts as a strained caregiving turn."""
+    return mood in STRAINED_CHECK_IN_MOODS
 
 
 def is_strained_care_turn(

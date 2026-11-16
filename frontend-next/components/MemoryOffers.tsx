@@ -8,6 +8,7 @@ import { memoryOfferQuestion } from "@/lib/memories";
 import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate } from "@/lib/types";
 import { AccountHint } from "./AccountHint";
+import { MenuIcon } from "./MenuIcons";
 
 /**
  * "Would you like me to remember this?" cards for candidates returned by
@@ -97,9 +98,12 @@ function SavedMemoryNote({ memory, onUndone }: { memory: MemoryCandidate; onUndo
 
   return (
     <section className="memory-saved" aria-label="Saved to your memories">
-      <p>
-        Saved to your <Link href="/chat/memories">memories</Link>
-        {memory.subject === "care_recipient" && " about the person you care for"}:
+      <p className="chat-card-lead">
+        <MenuIcon name="memories" />
+        <span>
+          Saved to your <Link href="/chat/memories">memories</Link>
+          {memory.subject === "care_recipient" && " about the person you care for"}:
+        </span>
       </p>
       <p className="memory-value">{memory.value}</p>
       <button className="btn" disabled={busy} onClick={undo} aria-label={`Undo: ${memory.value}`}>
@@ -138,7 +142,10 @@ function MemoryOfferCard({
 
   return (
     <section className="memory-offer" aria-label="Remember this?">
-      <p>{memoryOfferQuestion(offer)}</p>
+      <p className="chat-card-lead">
+        <MenuIcon name="memories" />
+        <span>{memoryOfferQuestion(offer)}</span>
+      </p>
       <p className="memory-value">{offer.value}</p>
       <div className="actions">
         <button className="btn btn-primary" disabled={busy} onClick={() => decide("confirm")}>

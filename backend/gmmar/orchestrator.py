@@ -49,7 +49,7 @@ from .identity import (
     disclosure_instruction,
     strip_identity_from_draft,
 )
-from .models import GMMARResult, GMMARStage, ResponseDraft, TurnAnalysis, UserIntent
+from .models import Affect, GMMARResult, GMMARStage, ResponseDraft, TurnAnalysis, UserIntent
 from .policy import select_gmmar_stage, update_conversation_state
 from .repetition import (
     REPEATED_WITHIN_REPLY,
@@ -202,6 +202,9 @@ class GMMAROrchestrator:
         caregiver_context: str | None = None,
         wants_title: bool = False,
         on_text: Callable[[str], Awaitable[None]] | None = None,
+        chosen_affect: Affect | None = None,
+        check_in_allowed: bool = True,
+        care_turns: int | None = None,
         support_nudge: bool = False,
         ask_before_advice: bool = True,
         safety_caution: bool = False,
@@ -220,6 +223,9 @@ class GMMAROrchestrator:
         written (see streaming.py); the returned message is still the final
         reply. Journaling replies are not streamed: they are the ones most
         often rewritten by the journaling limits.
+
+        ``chosen_affect`` is a mood the user tapped (a mood button); it
+        replaces the analysis's mood for this turn.
 
         ``max_words`` holds the reply to the user's answer length (the
         limit from ``length.word_limit``); None leaves it to the prompt.
@@ -256,6 +262,11 @@ class GMMAROrchestrator:
             logger.warning("Turn analysis unavailable (%s); using a neutral default.", type(exc).__name__)
             analysis = unavailable_analysis()
             analysis_unavailable = True
+        if chosen_affect is not None:
+            # The user tapped a mood button: their choice replaces the
+            # analysis's guess (or the neutral default), so the stage, the
+            # reply prompt and the reported mood all follow it.
+            analysis = analysis.model_copy(update={"affect": chosen_affect})
         if state.awaiting_advice_permission and is_plain_yes(user_message):
             # The last reply offered ideas and the user only said yes: that
             # needs no model, and the user should get the ideas. Also when
@@ -337,6 +348,8 @@ class GMMAROrchestrator:
             support_nudge=support_nudge,
             strain_flagged=strain_flagged,
             support_kind=support_kind,
+            check_in_allowed=check_in_allowed,
+            care_turns=care_turns,
         )
         disclosure = decide_disclosure(
             state=state,

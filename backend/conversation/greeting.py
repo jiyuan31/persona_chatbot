@@ -51,6 +51,32 @@ _QUIET = {
 }
 
 
+# The "Talk freely" greeting that asks how the user is, used when the client
+# asks for it (``ask_mood``): mood buttons are shown under it, at most once a
+# day (frontend-next/lib/moodGreeting.ts).
+_MOOD_ASKING = "{hello}. I'm {assistant}. How are you doing today?"
+
+
+def greeting_asks_mood(
+    *,
+    session_type: SessionType,
+    follow_up_frequency: FollowUpFrequency,
+    focus: str = "self",
+    ask_mood: bool = False,
+) -> bool:
+    """Whether the greeting asks how the user is, with mood buttons under it.
+
+    Only a "Talk freely" greeting about the user themself, and never with
+    "Only when needed" follow-up questions, whose greetings ask nothing.
+    """
+    return (
+        ask_mood
+        and session_type == SessionType.TALK
+        and focus != "care"
+        and follow_up_frequency != FollowUpFrequency.ONLY_WHEN_NEEDED
+    )
+
+
 # "Help caring for someone" conversations (caregiver mode); talk only.
 _CARE_ASKING = (
     "{hello}. I'm {assistant}. What's happening with the person you care for today?",
@@ -82,13 +108,21 @@ def render_greeting(
     local_hour: int | None = None,
     variant: int = 0,
     focus: str = "self",
+    ask_mood: bool = False,
 ) -> str:
     hello = time_of_day_hello(local_hour)
     name = " ".join((preferred_name or "").split())
     if name:
         hello = f"{hello}, {name}"
     quiet = follow_up_frequency == FollowUpFrequency.ONLY_WHEN_NEEDED
-    if focus == "care" and session_type == SessionType.TALK:
+    if greeting_asks_mood(
+        session_type=session_type,
+        follow_up_frequency=follow_up_frequency,
+        focus=focus,
+        ask_mood=ask_mood,
+    ):
+        templates = (_MOOD_ASKING,)
+    elif focus == "care" and session_type == SessionType.TALK:
         templates = _CARE_QUIET if quiet else _CARE_ASKING
     else:
         templates = (_QUIET if quiet else _ASKING)[session_type]

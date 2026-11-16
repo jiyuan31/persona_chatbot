@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 from backend.gmmar.analyzer import TITLE_INSTRUCTION, TurnAnalyzer
 from backend.gmmar.models import ConversationState, TurnAnalysis, UserIntent
-from backend.schemas import ChatResponse
+from backend.conversation.mood_titles import MOOD_TITLES, is_mood_title, mood_title
+from backend.schemas import ChatRequest, ChatResponse
 from test_edit_last_message import patch_chat, send
 from test_conversation_api import _setup, _teardown
 
@@ -132,6 +133,111 @@ def test_private_sessions_are_never_titled(monkeypatch):
             result = await send(main, sessions, private, "My knee hurt on my walk.")
             assert result.conversation_title is None
             assert seen == [False]
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+async def tap_mood(main, sessions, conversation_id, mood, text):
+    """A mood button under the "How are you doing today?" greeting."""
+    async with sessions() as session:
+        return await main.chat(
+            ChatRequest(
+                conversation_id=conversation_id,
+                message=text,
+                check_in_mood=mood,
+                mood_source="greeting",
+            ),
+            user_id="user-a",
+            session=session,
+        )
+
+
+def test_mood_titles_are_stand_ins_apart_from_the_analyzers_gentle_titles():
+    assert mood_title("tired") == "Feeling tired today"
+    assert mood_title(None) is None and mood_title("unknown") is None
+    assert all(is_mood_title(title) for title in MOOD_TITLES.values())
+    # The analyzer's own gentle crisis titles (TITLE_INSTRUCTION) are real titles.
+    assert not is_mood_title("A hard day")
+    assert not is_mood_title("Talking things through")
+    assert not is_mood_title(None)
+
+
+def test_a_mood_button_names_the_conversation_until_a_topic_replaces_it(monkeypatch):
+    async def run():
+        main, engine, sessions, client, _current = await _setup(monkeypatch)
+        seen = []
+        # The mood turn has no topic; the next one does.
+        patch_titles(main, monkeypatch, [None, None, "Trouble sleeping"], seen)
+        try:
+            conversation = (await client.post("/conversations", json={})).json()["id"]
+            tired = await tap_mood(main, sessions, conversation, "tired", "I’m tired.")
+            assert tired.conversation_title == "Feeling tired today"
+            listed = (await client.get("/conversations")).json()["conversations"]
+            assert listed[0]["title"] == "Feeling tired today"
+
+            # Still a stand-in: each turn asks for a topic until there is one.
+            hello = await send(main, sessions, conversation, "Thanks for asking.")
+            assert hello.conversation_title == "Feeling tired today"
+
+            sleep = await send(main, sessions, conversation, "I keep waking up at night.")
+            assert sleep.conversation_title == "Trouble sleeping"
+
+            # A real topic is kept: later turns do not ask again.
+            later = await send(main, sessions, conversation, "Maybe tea helps.")
+            assert later.conversation_title == "Trouble sleeping"
+            assert seen == [True, True, True, False]
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+def test_a_topic_in_the_mood_turn_itself_wins(monkeypatch):
+    async def run():
+        main, engine, sessions, client, _current = await _setup(monkeypatch)
+        seen = []
+        patch_titles(main, monkeypatch, ["Caring for Mom"], seen)
+        try:
+            conversation = (await client.post("/conversations", json={})).json()["id"]
+            result = await tap_mood(main, sessions, conversation, "struggling", "I’m struggling.")
+            assert result.conversation_title == "Caring for Mom"
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+def test_a_rename_after_a_mood_title_is_kept(monkeypatch):
+    async def run():
+        main, engine, sessions, client, _current = await _setup(monkeypatch)
+        seen = []
+        patch_titles(main, monkeypatch, [None, "Planting tomatoes"], seen)
+        try:
+            conversation = (await client.post("/conversations", json={})).json()["id"]
+            okay = await tap_mood(main, sessions, conversation, "okay", "I’m doing okay.")
+            assert okay.conversation_title == "Doing okay today"
+
+            await client.patch(f"/conversations/{conversation}", json={"title": "Sunday chat"})
+            garden = await send(main, sessions, conversation, "I planted tomatoes today.")
+            assert garden.conversation_title == "Sunday chat"
+            assert seen == [True, False]
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+def test_a_private_session_gets_no_mood_title(monkeypatch):
+    async def run():
+        main, engine, sessions, client, _current = await _setup(monkeypatch)
+        seen = []
+        patch_titles(main, monkeypatch, [], seen)
+        try:
+            private = (await client.post("/conversations", json={"privacy_mode": "ephemeral"})).json()["id"]
+            result = await tap_mood(main, sessions, private, "tired", "I’m tired.")
+            assert result.conversation_title is None
         finally:
             await _teardown(main, engine, client)
 

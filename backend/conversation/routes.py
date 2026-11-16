@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -20,7 +21,7 @@ from ..schemas import (
     ConversationUpdateRequest,
     GreetingPreview,
 )
-from .greeting import render_greeting
+from .greeting import greeting_asks_mood, render_greeting
 from .privacy import ConversationPrivacyMode
 from ..gmmar.session_modes import SessionType
 from .repository import ConversationNotFoundError, ConversationRepository
@@ -83,6 +84,10 @@ async def list_conversations(
     status: Literal["active", "archived"] = Query("active"),
     # "Find a conversation": words from the title or the user's own messages.
     q: str | None = Query(None, max_length=100),
+    # ...or a date ("yesterday", "3 November"): the period the app worked out,
+    # in the user's own time zone (frontend-next/lib/dateSearch.ts).
+    since: datetime | None = Query(None),
+    until: datetime | None = Query(None),
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
 ) -> ConversationHistoryResponse:
@@ -94,6 +99,8 @@ async def list_conversations(
             offset=offset,
             status=status,
             search=q,
+            since=since,
+            until=until,
         )
     return ConversationHistoryResponse(
         conversations=rows[:limit],
@@ -109,15 +116,25 @@ async def _greeting_text(
     local_hour: int | None,
     variant: int,
     focus: str = "self",
-) -> str:
+    ask_mood: bool = False,
+) -> tuple[str, bool]:
+    """The greeting, and whether it asks how the user is (mood buttons follow)."""
     context = await request.app.state.greeting_context(user_id)
-    return render_greeting(
+    text = render_greeting(
         session_type=session_type,
         local_hour=local_hour,
         variant=variant,
         focus=focus,
+        ask_mood=ask_mood,
         **context,
     )
+    asks = greeting_asks_mood(
+        session_type=session_type,
+        follow_up_frequency=context["follow_up_frequency"],
+        focus=focus,
+        ask_mood=ask_mood,
+    )
+    return text, asks
 
 
 # Registered before "/{conversation_id}" so "greeting" is not read as an id.
@@ -128,6 +145,7 @@ async def preview_greeting(
     local_hour: int | None = Query(None, ge=0, le=23),
     variant: int = Query(0, ge=0, le=1000),
     focus: Literal["self", "care"] = Query("self"),
+    ask_mood: bool = Query(False),
     user_id: str = Depends(get_current_user_id),
 ) -> GreetingPreview:
     """The greeting shown on the empty new-conversation screen.
@@ -135,16 +153,16 @@ async def preview_greeting(
     Nothing is stored; POST /conversations with the same ``greeting``
     options saves the same text as the first message.
     """
-    return GreetingPreview(
-        message=await _greeting_text(
-            request,
-            user_id=user_id,
-            session_type=SessionType(session_type),
-            local_hour=local_hour,
-            variant=variant,
-            focus=focus,
-        )
+    message, asks_mood = await _greeting_text(
+        request,
+        user_id=user_id,
+        session_type=SessionType(session_type),
+        local_hour=local_hour,
+        variant=variant,
+        focus=focus,
+        ask_mood=ask_mood,
     )
+    return GreetingPreview(message=message, asks_mood=asks_mood)
 
 
 @router.post("", response_model=ConversationCreatedResponse, status_code=201)
@@ -155,14 +173,16 @@ async def create_conversation(
     session: AsyncSession = Depends(get_db_session),
 ) -> ConversationCreatedResponse:
     greeting_text = None
+    greeting_asks = False
     if payload.greeting is not None:
-        greeting_text = await _greeting_text(
+        greeting_text, greeting_asks = await _greeting_text(
             request,
             user_id=user_id,
             session_type=SessionType(payload.session_type),
             local_hour=payload.greeting.local_hour,
             variant=payload.greeting.variant,
             focus=payload.focus,
+            ask_mood=payload.greeting.ask_mood,
         )
     greeting_message = None
     async with session.begin():
@@ -203,6 +223,8 @@ async def create_conversation(
                     "greeting": True,
                     "gmmar_stage": "greeting",
                     "safety_level": "none",
+                    # It asked how the user is; mood buttons follow it.
+                    **({"asks_mood": True} if greeting_asks else {}),
                 },
             )
         summary = _summary(

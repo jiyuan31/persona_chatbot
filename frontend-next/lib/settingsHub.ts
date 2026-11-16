@@ -17,9 +17,17 @@ export type SettingsPage = {
 
 /** In the order shown. Text and voice first: it is the page someone who
     finds the text hard to read needs, and one more tap is enough. */
-export const SETTINGS_SECTIONS: { heading: string; pages: SettingsPage[] }[] = [
+export const SETTINGS_SECTIONS: {
+  heading: string;
+  /** The line under the heading, and its icon, in the page's box style. */
+  summary: string;
+  icon: MenuIconName;
+  pages: SettingsPage[];
+}[] = [
   {
     heading: "Your settings",
+    summary: "How I look, sound and talk, and your account.",
+    icon: "gear",
     pages: [
       {
         href: "/chat/accessibility",
@@ -31,7 +39,7 @@ export const SETTINGS_SECTIONS: { heading: string; pages: SettingsPage[] }[] = [
         href: "/chat/settings",
         title: "Your assistant",
         description: "How your assistant talks: its name, style and how long its replies are.",
-        icon: "settings",
+        icon: "assistant",
       },
       {
         href: "/chat/profile",
@@ -42,13 +50,15 @@ export const SETTINGS_SECTIONS: { heading: string; pages: SettingsPage[] }[] = [
       {
         href: "/chat/account",
         title: "Account",
-        description: "Sign in to keep your conversations on all your devices, or sign out.",
+        description: "Sign in to keep your conversations on all your devices. Sign out, or switch accounts.",
         icon: "account",
       },
     ],
   },
   {
     heading: "Help",
+    summary: "If something isn’t working, or you have an idea.",
+    icon: "help",
     pages: [
       {
         href: "/chat/feedback",

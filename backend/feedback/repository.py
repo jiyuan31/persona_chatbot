@@ -170,31 +170,41 @@ class FeedbackRepository:
         return {str(row.message_id): feedback_dict(row) for row in result.scalars()}
 
 
+# Context keys about the user's mood. Removed when the rated reply is
+# deleted: deleting a conversation also deletes the moods noted in it (the
+# mood page, backend/mood/routes.py), so no copy outlives it here.
+MOOD_CONTEXT_KEYS = ("affect",)
+
+
 async def detach_feedback(
     *,
     session: AsyncSession,
     conversation_id: str | None = None,
     message_ids: Iterable[UUID] = (),
 ) -> None:
-    """Keep ratings of replies that are being deleted, without their comments.
+    """Keep ratings of replies that are being deleted, without their comments
+    or the mood noted with them.
 
     Called before the messages are deleted: SQLite does not apply
     ON DELETE SET NULL unless foreign keys are switched on.
     """
-    values = {"message_id": None, "conversation_id": None, "comment": None}
+    conditions = []
     if conversation_id is not None:
-        await session.execute(
-            update(MessageFeedback)
-            .where(MessageFeedback.conversation_id == conversation_id)
-            .values(**values)
-        )
+        conditions.append(MessageFeedback.conversation_id == conversation_id)
     ids = list(message_ids)
     if ids:
-        await session.execute(
-            update(MessageFeedback)
-            .where(MessageFeedback.message_id.in_(ids))
-            .values(**values)
-        )
+        conditions.append(MessageFeedback.message_id.in_(ids))
+    for condition in conditions:
+        rows = (await session.scalars(select(MessageFeedback).where(condition))).all()
+        for row in rows:
+            row.message_id = None
+            row.conversation_id = None
+            row.comment = None
+            context = row.context or {}
+            if any(key in context for key in MOOD_CONTEXT_KEYS):
+                row.context = {key: value for key, value in context.items() if key not in MOOD_CONTEXT_KEYS}
+    # Written now, so the rows are detached before the messages they point to go.
+    await session.flush()
 
 
 def app_feedback_dict(row: AppFeedback, image_ids: Iterable[UUID] = ()) -> dict[str, Any]:

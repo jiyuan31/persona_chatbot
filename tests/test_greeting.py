@@ -1,7 +1,7 @@
 import asyncio
 from uuid import uuid4
 
-from backend.conversation.greeting import render_greeting, time_of_day_hello
+from backend.conversation.greeting import greeting_asks_mood, render_greeting, time_of_day_hello
 from backend.gmmar.initiative import FollowUpFrequency
 from backend.gmmar.models import (
     ConversationState,
@@ -55,6 +55,20 @@ def test_greeting_fits_the_session_type_and_variants_wrap():
     assert greet(variant=0) != greet(variant=1)
 
 
+def test_the_mood_greeting_asks_how_you_are_only_where_it_fits():
+    assert greet(ask_mood=True) == "Good morning, Jiyuan. I'm Mei. How are you doing today?"
+    # Every variant gives the same question, so the mood buttons always fit it.
+    assert greet(ask_mood=True, variant=1) == greet(ask_mood=True)
+    # Not for other session types, caregiving conversations or "Only when needed".
+    assert greet(ask_mood=True, session_type=SessionType.JOURNAL) == greet(session_type=SessionType.JOURNAL)
+    assert greet(ask_mood=True, focus="care") == greet(focus="care")
+    quiet = FollowUpFrequency.ONLY_WHEN_NEEDED
+    assert greet(ask_mood=True, follow_up_frequency=quiet) == greet(follow_up_frequency=quiet)
+    assert greeting_asks_mood(session_type=SessionType.TALK, follow_up_frequency=FollowUpFrequency.OFTEN, ask_mood=True)
+    assert not greeting_asks_mood(session_type=SessionType.TALK, follow_up_frequency=quiet, ask_mood=True)
+    assert not greeting_asks_mood(session_type=SessionType.TALK, follow_up_frequency=FollowUpFrequency.OFTEN)
+
+
 # --- API ---------------------------------------------------------------------------
 
 def _fake_context(main, monkeypatch, **overrides):
@@ -97,6 +111,32 @@ def test_preview_matches_the_greeting_saved_on_create(monkeypatch):
             assert [(m["role"], m["content"]) for m in detail["messages"]] == [
                 ("assistant", text)
             ]
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+def test_the_mood_greeting_is_flagged_in_the_preview_and_the_saved_greeting(monkeypatch):
+    async def run():
+        main, engine, _sessions, client, _current = await _setup(monkeypatch)
+        _fake_context(main, monkeypatch)
+        try:
+            options = {"local_hour": 9, "variant": 0, "ask_mood": True}
+            preview = (await client.get("/conversations/greeting", params={"session_type": "talk", **options})).json()
+            assert preview["message"].endswith("How are you doing today?")
+            assert preview["asks_mood"] is True
+            created = (await client.post("/conversations", json={"session_type": "talk", "greeting": options})).json()
+            assert created["greeting_message"]["content"] == preview["message"]
+            assert created["greeting_message"]["metadata"]["asks_mood"] is True
+
+            # Not asked for, or not a "Talk freely" conversation: no flag.
+            plain = (await client.get("/conversations/greeting", params={"session_type": "talk"})).json()
+            assert plain["asks_mood"] is False
+            journal = (
+                await client.get("/conversations/greeting", params={"session_type": "journal", "ask_mood": "true"})
+            ).json()
+            assert journal["asks_mood"] is False
         finally:
             await _teardown(main, engine, client)
 

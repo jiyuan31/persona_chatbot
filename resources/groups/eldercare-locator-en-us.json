@@ -26,6 +26,7 @@
   "review_due_at": "2027-10-01",
   "reviewed_by": "developer",
   "metadata": {
+    "browse_section": "practical",
     "details_checked_on": "2026-10-28",
     "checked_by": "automated web check; a person must confirm before approving",
     "notes": "This is a referral service, not a group itself: it points people to local services (e.g. senior centres). The official page does not state hours, eligibility, or whether the service is free, so hours and eligibility are null and cost is 'varies' (the local programmes it refers to set their own costs). The page says it serves 'older adults and their families'. Contact email shown: eldercarelocator@usaging.org. The ACL programme page URL tried (acl.gov/programs/information-and-referral/eldercare-locator) returned 404."

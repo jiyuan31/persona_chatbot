@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/BackLink";
+import { MenuIcon } from "@/components/MenuIcons";
 import { api, ApiError } from "@/lib/api";
 import { formatWhen } from "@/lib/dates";
 import {
@@ -143,16 +144,30 @@ export default function FeedbackPage() {
       </header>
 
       <div className="messages memories app-feedback">
-        <p>
+        <p className="page-intro">
           Tell us about a problem you ran into, or an idea to make PersonaBot better. Your message goes to the people
           who build the app.
         </p>
-        <p className="notice feedback-urgent">
-          These messages are not read right away. If you need help now, call 911 or your local emergency number.
-        </p>
+        {/* Like "If you need help now" on Support: a red edge and the warning sign. */}
+        <div className="urgent-note" role="note">
+          <span className="urgent-icon" aria-hidden="true">
+            <MenuIcon name="alert" />
+          </span>
+          <p>These messages are not read right away. If you need help now, call 911 or your local emergency number.</p>
+        </div>
 
-        <section aria-labelledby="feedback-form-title">
-          <h3 id="feedback-form-title">Your message</h3>
+        {/* The Memories box style: the form on white (its fields are white),
+            what was sent in a blue list box. */}
+        <section aria-labelledby="feedback-form-title" className="memory-group memory-group-form">
+          <div className="memory-group-title feedback-box-head">
+            <span className="memory-group-icon" aria-hidden="true">
+              <MenuIcon name="feedback" />
+            </span>
+            <div>
+              <h3 id="feedback-form-title">Your message</h3>
+              <p className="memory-group-sub">A problem you ran into, or an idea.</p>
+            </div>
+          </div>
           <form className="add-memory feedback-form" onSubmit={submit}>
             <fieldset>
               <legend>What would you like to tell us?</legend>
@@ -245,11 +260,12 @@ export default function FeedbackPage() {
                 <button
                   ref={addButton}
                   type="button"
-                  className="btn"
+                  className="btn btn-with-icon"
                   disabled={preparing}
                   onClick={() => fileInput.current?.click()}
                 >
-                  {preparing ? "Adding…" : pictures.length ? "+ Add another picture" : "+ Add a picture"}
+                  <MenuIcon name="plus" />
+                  {preparing ? "Adding…" : pictures.length ? "Add another picture" : "Add a picture"}
                 </button>
               )}
               <p className="hint feedback-picture-status" role="status">
@@ -274,8 +290,16 @@ export default function FeedbackPage() {
         </section>
 
         {sent.data && sent.data.length > 0 && (
-          <section aria-labelledby="feedback-sent-title">
-            <h3 id="feedback-sent-title">What you’ve sent</h3>
+          <section aria-labelledby="feedback-sent-title" className="memory-group memory-group-sent">
+            <div className="memory-group-title feedback-box-head">
+              <span className="memory-group-icon" aria-hidden="true">
+                <MenuIcon name="sent" />
+              </span>
+              <div>
+                <h3 id="feedback-sent-title">What you’ve sent</h3>
+                <p className="memory-group-sub">Newest first.</p>
+              </div>
+            </div>
             <ul className="memory-list">
               {sent.data.map((item) => {
                 const where = appFeedbackAreaLabel(item.area);

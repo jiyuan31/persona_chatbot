@@ -1,7 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import "@/styles/tokens.css";
 import "@/styles/layout.css";
 import { Providers } from "./providers";
+
+// Designed by the Braille Institute for low-vision readers: letters that are
+// easy to mistake (I l 1, O 0, b d) are drawn to differ. Self-hosted by Next
+// at build time, so no request goes to Google when the page loads.
+const sans = Atkinson_Hyperlegible_Next({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+  // Next has no fallback metrics for this font yet and logs an error per
+  // build without this; the system fonts in layout.css are the fallback.
+  adjustFontFallback: false,
+});
 
 export const metadata: Metadata = { title: "PersonaBot" };
 
@@ -15,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-font-size="large" data-contrast="high">
+    <html lang="en" data-font-size="large" data-contrast="high" className={sans.variable}>
       <body>
         <a className="skip-link" href="#main">
           Skip to main content

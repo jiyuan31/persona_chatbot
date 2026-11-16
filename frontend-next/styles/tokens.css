@@ -5,7 +5,6 @@
   --font-sidebar-title: 19px;
   --font-small: 16px;
   --sidebar-width: 330px;
-  --row-min-height: 92px;
   --control-height: 52px;
   --border-width: 1px;
   --radius: 12px;
@@ -35,6 +34,52 @@
   --mood-tired-border: #9a5b12;
   --mood-struggling-bg: #f6d4d4;
   --mood-struggling-border: #a12622;
+  /* Support and resources: one colour per section (band, icon ring, jump
+     link). Each section also has its own icon and heading, so colour is never
+     the only cue. Borders are over 4.5:1 on white; text on the tints is the
+     normal dark text (over 12:1). */
+  --section-talk: #1b5e8f;
+  --section-talk-bg: #eaf2f9;
+  --section-learn: #5b3f91;
+  --section-learn-bg: #f1edf8;
+  --section-break: #2f7d4a;
+  --section-break-bg: #eaf5ee;
+  /* Rose, not amber: the yellow "Staying safe" note sits in this section and
+     must stand apart from it. */
+  --section-community: #9b2c5a;
+  --section-community-bg: #fbeef3;
+  /* A caution note such as "Staying safe": a soft yellow, unlike the white
+     cards and the section tints, with the normal dark text (over 14:1). */
+  --caution-bg: #fff3c4;
+  --caution-ink: #6b4a00;
+  /* The Call 911 button: white text on it is 5.6:1. */
+  --emergency: #c62828;
+
+  /* ---- Depth and softer shapes. Controls keep --border (their edge is
+     how you find them); cards and bubbles, which are not controls, use the
+     lighter --border-soft plus a shadow. ---- */
+  --border-soft: #ddd8cd;
+  --sidebar-bg: #ece9e1;
+  --accent-hover: #154b73;
+  --accent-soft: #e9f2f9;
+  --danger-hover: #861f1c;
+  --user-bubble-bg: #deebf6;
+  --user-bubble-border: #b5cfe4;
+  /* Secondary buttons: a light blue fill and a blue edge, so they never look
+     like the white text boxes beside them. Text on the fill is over 12:1. */
+  --btn-bg: #e9f2f9;
+  --btn-bg-hover: #d6e7f4;
+  --btn-border: #7fa7c9;
+  /* Memories about the person someone cares for: a warm amber on cream, apart
+     from the blue of the user's own (amber text on cream is over 5:1). */
+  --care-color: #9a5b12;
+  --care-bg: #fff5e8;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --shadow-xs: 0 1px 2px rgb(31 41 51 / 0.06);
+  --shadow-sm: 0 1px 3px rgb(31 41 51 / 0.08), 0 1px 2px rgb(31 41 51 / 0.04);
+  --shadow-md: 0 4px 12px rgb(31 41 51 / 0.08), 0 2px 4px rgb(31 41 51 / 0.04);
+  --shadow-lg: 0 12px 32px rgb(31 41 51 / 0.16), 0 4px 8px rgb(31 41 51 / 0.06);
 }
 
 :root[data-font-size="large"] {
@@ -50,7 +95,6 @@
   --font-sidebar-title: 25px;
   --font-small: 21px;
   --sidebar-width: 400px;
-  --row-min-height: 104px;
 }
 
 :root[data-contrast="high"] {
@@ -64,4 +108,24 @@
   --selected-bg: #d6e6f5;
   --warm-bg: #fff8ec;
   --switch-on: #0b6b34;
+  --section-talk: #003a63;
+  --section-learn: #3d2470;
+  --section-break: #0b5a2c;
+  --section-community: #6e1c3e;
+  --caution-bg: #fff1b8;
+  --caution-ink: #4a3300;
+  /* Darker in high contrast: white on it is over 7:1. */
+  --emergency: #a01818;
+  /* Every edge stays black; the font, shapes and depth still change. */
+  --border-soft: #000000;
+  --sidebar-bg: #f0f0f0;
+  --accent-hover: #002a49;
+  --accent-soft: #e6f0fa;
+  --user-bubble-bg: #d6e6f5;
+  --user-bubble-border: #000000;
+  --btn-bg: #e2edf8;
+  --btn-bg-hover: #cadff2;
+  --btn-border: #000000;
+  --care-color: #6b4a00;
+  --care-bg: #fff8ec;
 }

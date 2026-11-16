@@ -100,6 +100,7 @@ from .community.offer import LONELY_OFFER_COOLDOWN, GroupOffer, decide_group_off
 from .community.repository import CommunityGroupRepository
 from .community.routes import groups_locale
 from .community.routes import router as community_router
+from .conversation.mood_titles import is_mood_title, mood_title
 from .conversation.routes import owned_entry
 from .conversation.routes import router as conversation_router
 
@@ -111,14 +112,20 @@ from .conversation.cleanup import run_private_session_cleanup
 from .gmmar.session_modes import SessionType
 # Caregiver strain, and any user's low mood, over several turns.
 from .gmmar.caregiving import (
+    CHECK_IN_COOLDOWN,
+    CHECK_IN_WINDOW,
+    care_turns_in_a_row,
     NUDGE_COOLDOWN,
     STRAIN_WINDOW,
     MoodRecord,
     SupportKind,
     SupportNudge,
     decide_support_nudge,
+    is_caregiver_profile,
     is_low_mood_turn,
     is_strained_care_turn,
+    is_strained_check_in_mood,
+    CHECK_IN_MOOD_AFFECTS,
 )
 # When the assistant may ask follow-up questions, and the reply controls.
 from .gmmar.initiative import (
@@ -128,8 +135,11 @@ from .gmmar.initiative import (
     is_pause_request,
     is_reply_button_text,
     normalize_frequency,
+    offers_suggestions,
 )
 from .journal.routes import router as journal_router
+# The user's mood history: see, correct or forget what was noted.
+from .mood.routes import router as mood_router
 # Thumbs up/down on replies, for evaluation (backend/feedback/report.py).
 from .feedback.routes import router as feedback_router
 from .journal.summary import JournalSummarizer
@@ -396,6 +406,21 @@ async def _run_after_reply(coroutine) -> None:
     task = asyncio.create_task(coroutine)
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
+
+
+def states_information(result) -> bool:
+    """Whether a reply gave information or suggestions that sources could back.
+
+    Ask, Greeting and Mirror replies state no health facts. Neither does a
+    reply of any stage that only offers ideas: "I'd like to learn cooking" got
+    "Learning to cook is a wonderful step... Would you like some simple recipe
+    ideas?" (a Match reply) under "I couldn't find this in my approved health
+    sources", which warned about nothing. The ideas come next turn, and get
+    their own source check.
+    """
+    if result.gmmar_stage not in (None, GMMARStage.MATCH, GMMARStage.RECOMMEND):
+        return False
+    return bool(result.suggestions) or not offers_suggestions(result.message)
 
 
 def _discard_task(task: asyncio.Task | None) -> None:
@@ -858,6 +883,7 @@ app.state.greeting_context = _greeting_context
 app.include_router(auth_router)
 app.include_router(conversation_router)
 app.include_router(journal_router)
+app.include_router(mood_router)
 app.include_router(community_router)
 app.include_router(feedback_router)
 app.include_router(reminders_router)
@@ -1250,7 +1276,7 @@ async def get_persona_schema():
         "title": "Set up your assistant",
         "introduction": (
             "Choose how your assistant talks with you, and a picture. "
-            "You can change this any time in Settings → Your assistant."
+            "You can change this any time in Settings, under Your assistant."
         ),
         "fields": get_public_persona_schema(),
         "defaults": get_persona_defaults(),
@@ -1317,7 +1343,7 @@ async def get_user_profile_schema():
             "These short questions help your assistant "
             "give more useful replies. "
             "You can skip any question marked optional, and change "
-            "your answers any time in About you."
+            "your answers any time in Settings, under About you."
         ),
         "fields": get_public_profile_schema(),
         "defaults": get_profile_defaults(),
@@ -1751,6 +1777,18 @@ async def _chat_turn(
     profile = await user_profile_repository.get_by_user(
         user_id
     )
+    # Mood buttons under the "How are you doing today?" greeting are offered
+    # to everyone; those under a caregiver check-in question only to
+    # caregivers, so a check-in value from anyone else is ignored.
+    from_greeting = request.mood_source == "greeting"
+    check_in_mood = (
+        request.check_in_mood
+        if from_greeting or is_caregiver_profile(profile["values"] if profile is not None else None)
+        else None
+    )
+    # Only a check-in answer is about caregiving; a greeting answer is about
+    # the user's own day, so it counts toward low mood but not caregiver strain.
+    tapped_check_in_mood = None if from_greeting else check_in_mood
 
     async with session.begin():
         await conversation_repository.ensure_user(
@@ -1858,12 +1896,16 @@ async def _chat_turn(
             conversation_id=request.conversation_id,
             role="user",
             content=request.message,
-            # A reply-control press ("Keep talking") is not something the
-            # user typed, so the interface does not offer to edit it.
+            # A reply-control press ("Keep talking") or a check-in mood button
+            # is not something the user typed, so the interface does not
+            # offer to edit it.
             metadata=(
-                {"interaction": request.interaction}
-                if request.interaction
-                else None
+                {
+                    **({"interaction": request.interaction} if request.interaction else {}),
+                    **({"check_in_mood": check_in_mood} if check_in_mood else {}),
+                    **({"mood_source": "greeting"} if check_in_mood and from_greeting else {}),
+                }
+                or None
             ),
         )
 
@@ -1930,8 +1972,10 @@ async def _chat_turn(
                 requested=True,
             )
         )
-    # Private sessions are never listed, so they are never titled.
-    wants_title = conversation_title is None and not is_private
+    # Private sessions are never listed, so they are never titled. A stand-in
+    # title from a mood button (conversation/mood_titles.py) still asks for
+    # a topic, which replaces it.
+    wants_title = (conversation_title is None or is_mood_title(conversation_title)) and not is_private
     early_analysis: asyncio.Task | None = None
     if safety_service is not None and not is_pause_request(request.message, interaction):
         # The turn analysis does not depend on the safety result, so it
@@ -2209,9 +2253,16 @@ async def _chat_turn(
         and (safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION))
     ):
         strain_analysis = await _finished_analysis(early_analysis)
+        # A mood the caregiver tapped in answer to a check-in decides on its
+        # own: "Doing okay" is not strain even if the analysis guessed a
+        # tired tone, and "Tired" is strain even if it guessed neutral.
         caregiver_strain = (
-            strain_analysis is not None
-            and is_strained_care_turn(strain_analysis, caregiver=True)
+            is_strained_check_in_mood(tapped_check_in_mood)
+            if tapped_check_in_mood is not None
+            else (
+                strain_analysis is not None
+                and is_strained_care_turn(strain_analysis, caregiver=True)
+            )
         ) or (
             safety is not None
             and safety.category == SafetyCategory.CAREGIVER_STRAIN
@@ -2239,7 +2290,11 @@ async def _chat_turn(
         and (safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION))
     ):
         mood_analysis = await _finished_analysis(early_analysis)
-        low_mood = mood_analysis is not None and is_low_mood_turn(mood_analysis)
+        low_mood = (
+            is_strained_check_in_mood(check_in_mood)
+            if check_in_mood is not None
+            else mood_analysis is not None and is_low_mood_turn(mood_analysis)
+        )
         if (
             low_mood
             and not caregiver_strain
@@ -2289,7 +2344,14 @@ async def _chat_turn(
                 else None
             ),
         )
-        health_question = knowledge_plan.need != KnowledgeNeed.NONE
+        # A health question outside the approved topics has no source to
+        # find, but a factual reply to it still needs "Not from approved
+        # sources": "What are the early signs of shingles?" was answered
+        # with symptoms and no note at all.
+        health_question = knowledge_plan.need != KnowledgeNeed.NONE or (
+            knowledge_analysis is not None
+            and knowledge_analysis.other_health_question
+        )
         asked_question = asks_for_information(
             message=request.message,
             intent=(
@@ -2453,6 +2515,36 @@ async def _chat_turn(
             if caution_notice:
                 await stream_text(f"{caution_notice.strip()}\n\n")
 
+    # Caregiver check-ins look across saved conversations: none again soon
+    # after one in any of them (CHECK_IN_COOLDOWN), and turns only about
+    # the care recipient over the last day add up, so several short
+    # conversations count (CHECK_IN_WINDOW; gmmar/caregiving.py). A private
+    # session keeps its own count: its turns are not stored.
+    check_in_allowed = True
+    care_turns: int | None = None
+    if caregiver_context is not None and session_type != SessionType.JOURNAL:
+        try:
+            now = datetime.now(UTC)
+            async with session.begin():
+                check_in_allowed = (
+                    await conversation_repository.last_check_in_at(
+                        session=session,
+                        user_id=user_id,
+                        since=now - CHECK_IN_COOLDOWN,
+                    )
+                    is None
+                )
+                if not is_private:
+                    rows = await conversation_repository.recent_assistant_metadata(
+                        session=session,
+                        user_id=user_id,
+                        since=now - CHECK_IN_WINDOW,
+                    )
+                    care_turns = care_turns_in_a_row([metadata for metadata, _ in rows])
+        except Exception:
+            logger.warning("Check-in lookup failed; using this conversation's count.", exc_info=True)
+            check_in_allowed, care_turns = True, None
+
     model_unavailable = False
     try:
         result = await chatbot_service.respond(
@@ -2475,6 +2567,14 @@ async def _chat_turn(
             interaction=interaction,
             caregiver_context=caregiver_context,
             wants_title=wants_title,
+            # A tapped mood button replaces the analysis's guess, also when
+            # the analysis failed, so the reply's stage and prompt follow
+            # what the user chose (gmmar/orchestrator.py).
+            chosen_affect=(
+                CHECK_IN_MOOD_AFFECTS[check_in_mood] if check_in_mood is not None else None
+            ),
+            check_in_allowed=check_in_allowed,
+            care_turns=care_turns,
             support_nudge=support_nudge is not None,
             support_kind=support_kind,
             # Its notice is already in front of the reply, so the turn
@@ -2707,8 +2807,12 @@ async def _chat_turn(
         )
 
     # A fixed fallback or the activity flow replaced the model's answer, so
-    # there is nothing for sources to back.
-    if model_unavailable or activity_handled:
+    # there is nothing for sources to back. That includes the canned reply
+    # used when a draft fails validation (no model wrote it): "What should I
+    # eat to keep my bones strong?" once got "Here is one optional next
+    # step... Choose a small step" under "Not from approved sources".
+    canned_reply = result.gmmar_stage is not None and not result.answered_by
+    if model_unavailable or activity_handled or canned_reply:
         health_question = False
         result.citations = []
         result.not_covered = None
@@ -2717,8 +2821,7 @@ async def _chat_turn(
         citations=result.citations,
         not_covered=result.not_covered,
         asked=asked_question,
-        # Ask, Greeting and Mirror replies state no health facts.
-        answered=result.gmmar_stage in (None, GMMARStage.MATCH, GMMARStage.RECOMMEND),
+        answered=states_information(result),
     ).value
     if not health_question:
         result.not_covered = None
@@ -2783,6 +2886,16 @@ async def _chat_turn(
     if result.affect:
         # The user's mood this turn, kept over time (caregiver mode, phase 6).
         assistant_metadata["affect"] = result.affect
+    if check_in_mood is not None and mood_tracking:
+        # The mood the user chose with a mood button; kept beside the
+        # inferred `affect`, and preferred over it where both exist.
+        assistant_metadata["self_reported_mood"] = check_in_mood
+        assistant_metadata["self_reported_mood_source"] = "greeting" if from_greeting else "check_in"
+        # What the analysis guessed before the tap replaced it (none when the
+        # analysis failed), to measure how often the guesses agree.
+        guess = await _finished_analysis(early_analysis)
+        if guess is not None:
+            assistant_metadata["inferred_affect"] = guess.affect.value
     if result.caregiver_strain:
         assistant_metadata["caregiver_strain"] = True
     if low_mood:
@@ -2862,6 +2975,16 @@ async def _chat_turn(
                 user_id=user_id,
                 conversation_id=request.conversation_id,
                 title=result.conversation_title,
+            )
+        elif wants_title and conversation_title is None and mood_title(check_in_mood):
+            # A mood button with no topic yet ("I'm tired."): the mood names
+            # the conversation until a topic replaces it. Needs no model, so
+            # it is set even when the model was unavailable.
+            conversation_title = await conversation_repository.set_title_if_untitled(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                title=mood_title(check_in_mood),
             )
         if selected_memories and not model_unavailable:
             await memory_repository.record_use(

@@ -534,9 +534,27 @@ export interface CommunityGroup {
   hours?: string | null;
   eligibility?: string | null;
   reviewed_at?: string | null;
+  /** Where it goes on Support and resources (group_section in backend/community/models.py). */
+  section?: "support" | "practical" | "community";
 }
 
 export interface CommunityGroupList {
   locale: string;
   groups: CommunityGroup[];
+}
+
+/** An approved article people can browse on Support and resources (backend/knowledge/browse.py). */
+export interface BrowseArticle {
+  id: string;
+  title: string;
+  publisher: string;
+  source_url: string;
+  section: "learn" | "respite";
+  summary: string;
+  reviewed_at?: string | null;
+}
+
+export interface BrowseArticleList {
+  locale: string;
+  articles: BrowseArticle[];
 }

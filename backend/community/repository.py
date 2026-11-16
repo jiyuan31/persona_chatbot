@@ -4,7 +4,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.models import CommunityGroup
-from .models import CommunityGroupInput, CommunityGroupOut
+from .models import CommunityGroupInput, CommunityGroupOut, group_section
 
 
 def _shown(locale: str, now: datetime):
@@ -48,6 +48,7 @@ class CommunityGroupRepository:
                 hours=group.hours,
                 eligibility=group.eligibility,
                 reviewed_at=group.reviewed_at,
+                section=group_section(list(group.formats or []), group.group_metadata),
             )
             for group in result.scalars()
         ]

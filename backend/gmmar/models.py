@@ -100,6 +100,11 @@ class TurnAnalysis(BaseModel):
     # The user asks what to do about their own (or the care recipient's)
     # medicines, symptoms or conditions, which general sources cannot settle.
     personal_health_question: bool = False
+    # A health or medical question about something no topic above covers
+    # (vaccines, hearing, eyesight, teeth, skin, a disease's symptoms, pain).
+    # There is no approved source to look up, but a reply stating facts still
+    # gets "Not from approved sources" (knowledge/grounding.py).
+    other_health_question: bool = False
 
     # The user says they feel lonely, isolated or cut off from people, or
     # asks about groups, clubs or ways to meet or talk with others. Decide
@@ -170,6 +175,10 @@ class ConversationState(BaseModel):
     # Caregiver mode: turns only about the care recipient since the user's
     # own wellbeing last came up (see gmmar/caregiving.py).
     care_turns_since_check_in: int = 0
+    # How many times this conversation has checked on the caregiver (a
+    # check-in, or support raised instead); after the first, the next one
+    # waits longer (CHECK_IN_REPEAT_AFTER_CARE_TURNS in gmmar/caregiving.py).
+    check_ins_this_conversation: int = 0
     # The last reply asked a strained caregiver whether they would like to
     # talk about support or a break (gmmar/caregiving.py); a "yes" next turn
     # leads to Recommend with those suggestions.

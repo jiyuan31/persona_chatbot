@@ -8,6 +8,7 @@ import { keys } from "@/lib/queryKeys";
 import { describeSchedule } from "@/lib/reminders";
 import type { ConversationDetail, ReminderProposal } from "@/lib/types";
 import { AccountHint } from "./AccountHint";
+import { MenuIcon } from "./MenuIcons";
 
 /**
  * "Set this reminder?" under a reply that offered one. Nothing is saved
@@ -90,7 +91,10 @@ export function ReminderProposalCard({
 
   return (
     <section className="reminder-proposal" aria-label="Set this reminder?">
-      <p>Set this reminder?</p>
+      <p className="chat-card-lead">
+        <MenuIcon name="reminders" />
+        <span>Set this reminder?</span>
+      </p>
       <p className="memory-value">{proposal.title}</p>
       <p>{describeSchedule(proposal)}</p>
       <div className="actions">

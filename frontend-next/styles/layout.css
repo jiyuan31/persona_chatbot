@@ -19,10 +19,32 @@ body {
   unicode-range: U+2018-201F;
 }
 
+/* Digits 0-9 from the system font: Atkinson Hyperlegible draws a slashed
+   zero ("9:Ø0") and has no plain one. All ten digits, not only the zero, so
+   a number such as "10:00" is drawn in one font. Bold has its own face so it
+   is not a thickened regular; weights in between use the nearer of the two. */
+@font-face {
+  font-family: "Plain Digits";
+  src: local("Segoe UI"), local("SegoeUI"), local("Roboto"), local("Roboto-Regular"),
+    local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"), local("ArialMT");
+  unicode-range: U+0030-0039;
+  font-weight: 400;
+}
+@font-face {
+  font-family: "Plain Digits";
+  src: local("Segoe UI Bold"), local("SegoeUI-Bold"), local("Roboto Bold"), local("Roboto-Bold"),
+    local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"), local("Arial-BoldMT");
+  unicode-range: U+0030-0039;
+  font-weight: 700;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: "Latin Quotes", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* --font-sans is Atkinson Hyperlegible Next (app/layout.tsx), drawn for
+     low-vision readers; the rest are fallbacks while it loads. */
+  font-family: "Plain Digits", var(--font-sans, "Latin Quotes"), "Latin Quotes", system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
   font-size: var(--font-body);
   line-height: 1.5;
 }
@@ -30,6 +52,15 @@ body {
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+/* Links in the app's blue, before and after a visit: the browser's purple
+   for a visited link did not belong to the app's colours, and inside an app
+   "visited" tells people little. Underlined as before. :where() keeps this
+   weaker than any class, so links styled as rows, tiles or buttons keep
+   their own colours. */
+a:where(:link, :visited) {
+  color: var(--accent);
 }
 
 .sr-only {
@@ -65,13 +96,31 @@ textarea {
   color: inherit;
 }
 
+/* Secondary buttons are tinted and sit slightly raised (a darker bottom
+   edge); text boxes stay white and flat, so the two are not confused. */
 .btn {
   min-height: var(--control-height);
   padding: 0 20px;
-  border: var(--border-width) solid var(--border);
+  border: var(--border-width) solid var(--btn-border, var(--border));
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--btn-bg, var(--surface));
+  font-weight: 600;
+  box-shadow: var(--shadow-xs), inset 0 -2px 0 rgb(31 41 51 / 0.1);
   cursor: pointer;
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--btn-bg-hover, var(--accent-soft));
+}
+.btn:active:not(:disabled) {
+  box-shadow: inset 0 1px 2px rgb(31 41 51 / 0.15);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .row,
+  .sidebar-footer .menu-link {
+    transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  }
 }
 /* A link styled as a button: centre its text and drop the link colour and underline. */
 a.btn {
@@ -91,10 +140,21 @@ a.btn-primary {
   border-color: var(--accent);
   color: var(--accent-text);
 }
-.btn-danger {
+/* `a.` too: as a link, `a.btn { color: inherit }` would otherwise turn its text black. */
+.btn-danger,
+a.btn-danger {
   background: var(--danger);
   border-color: var(--danger);
   color: #fff;
+}
+/* After .btn:hover, which would otherwise put dark-on-light behind white text. */
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-hover, var(--danger));
+  border-color: var(--danger-hover, var(--danger));
 }
 .btn-link {
   border: 0;
@@ -121,8 +181,8 @@ a.btn-primary {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--surface-alt);
-  border-right: var(--border-width) solid var(--border);
+  background: var(--sidebar-bg);
+  border-right: var(--border-width) solid var(--border-soft);
 }
 .sidebar-header {
   padding: 16px;
@@ -241,7 +301,7 @@ a.btn-primary {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   padding: 10px 12px;
-  border-top: var(--border-width) solid var(--border);
+  border-top: var(--border-width) solid var(--border-soft);
 }
 .sidebar-footer .menu-link {
   display: flex;
@@ -256,13 +316,19 @@ a.btn-primary {
   /* Last resort on a phone with a wide font: "Remind-ers" rather than
      letters spilling out of the tile. */
   hyphens: auto;
-  border: var(--border-width) solid var(--border);
+  /* Tinted and raised like the other buttons, not white like a text box. */
+  border: var(--border-width) solid var(--btn-border, var(--border));
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--btn-bg, var(--surface));
+  box-shadow: var(--shadow-xs), inset 0 -2px 0 rgb(31 41 51 / 0.1);
   color: var(--text);
   font-size: var(--font-small);
   line-height: 1.2;
   text-decoration: none;
+}
+.sidebar-footer .menu-link:hover {
+  border-color: var(--accent);
+  background: var(--btn-bg-hover, var(--accent-soft));
 }
 .sidebar-footer .menu-link .btn-icon {
   color: var(--accent);
@@ -346,15 +412,21 @@ a.btn-primary {
   font-weight: 700;
 }
 
+/* Each row is as tall as its title and date, with no fixed minimum: a
+   one-line title no longer leaves empty room, and more of the list fits.
+   Still far above the 44px tap size. */
 .row {
   position: relative;
   display: flex;
   align-items: stretch;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   border: 2px solid transparent;
   border-radius: var(--radius);
   background: var(--surface);
-  min-height: var(--row-min-height);
+  box-shadow: var(--shadow-xs);
+}
+.row:hover {
+  box-shadow: var(--shadow-md);
 }
 .row[aria-current="page"],
 .row.selected {
@@ -364,14 +436,16 @@ a.btn-primary {
 .row-link {
   flex: 1;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 10px 14px;
   color: inherit;
   text-decoration: none;
   display: block;
 }
+/* Tighter lines than body text (1.3, not 1.5); the text size is unchanged. */
 .row-title {
   font-size: var(--font-sidebar-title);
   font-weight: 600;
+  line-height: 1.3;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -379,8 +453,10 @@ a.btn-primary {
 }
 .row-when {
   display: block;
+  margin-top: 2px;
   color: var(--text-muted);
   font-size: var(--font-small);
+  line-height: 1.3;
 }
 
 .menu-wrap {
@@ -391,9 +467,21 @@ a.btn-primary {
   align-self: flex-start;
   padding: 6px;
 }
+/* The row's ⋯ (rename, delete): a secondary action, so quieter than the
+   row itself. A thin outline and no fill or shadow; it still shows without
+   hovering (phones cannot hover) and fills in on hover, focus or while its
+   menu is open. 44px to tap. */
 .menu-button {
-  min-width: 48px;
-  min-height: 48px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: var(--border-soft);
+  background: transparent;
+  box-shadow: none;
+}
+.menu-button[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--btn-bg-hover, var(--accent-soft));
 }
 .menu {
   position: absolute;
@@ -405,7 +493,7 @@ a.btn-primary {
   background: var(--surface);
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-lg);
 }
 .menu.menu-up {
   top: auto;
@@ -457,8 +545,11 @@ a.btn-primary {
   align-items: center;
   gap: 12px;
   padding: 12px 20px;
-  border-bottom: var(--border-width) solid var(--border);
+  border-bottom: var(--border-width) solid var(--border-soft);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  position: relative;
+  z-index: 1;
 }
 .panel-header h2 {
   margin: 0;
@@ -471,6 +562,8 @@ a.btn-primary {
 }
 .back-link {
   display: none;
+  /* Between the arrow and "Back", where it shows (phones, below). */
+  gap: 6px;
 }
 .messages {
   position: relative;
@@ -482,28 +575,49 @@ a.btn-primary {
   flex-direction: column;
   gap: 16px;
 }
+/* The other pages (settings, memories, support, account, games, mood): one
+   column of comfortable reading width (44rem, about 70 characters a line),
+   centred, so on a laptop the spare room is shared on both sides instead of
+   all on the right. The side padding grows with the screen; the scroll
+   area, and so its scroll bar and Top / Bottom buttons, still spans the
+   whole panel. The chat itself keeps the full width. Phones keep their own
+   padding (below). */
+@media (min-width: 769px) {
+  .messages.settings,
+  .messages.settings-hub,
+  .messages.memories,
+  .messages.account,
+  .messages.mood-page,
+  .messages.game {
+    padding-inline: max(20px, calc((100% - 44rem) / 2));
+  }
+}
 /* With the mode banner or a notice above it, the list gets its own top edge:
    a message scrolled half out of view is then clearly cut off by the list,
    not hidden under the card above. Directly under the header, the header's
    border already is that edge. */
 .panel > :not(.panel-header) + .messages {
   margin-top: 12px;
-  border-top: var(--border-width) solid var(--border);
+  border-top: var(--border-width) solid var(--border-soft);
 }
 .bubble {
   max-width: min(46rem, 88%);
-  padding: 12px 16px;
-  border-radius: var(--radius);
-  border: var(--border-width) solid var(--border);
+  padding: 14px 18px;
+  border-radius: var(--radius-lg);
+  border: var(--border-width) solid var(--border-soft);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
   overflow-wrap: anywhere;
 }
 .bubble.user {
   align-self: flex-end;
-  background: var(--selected-bg);
+  background: var(--user-bubble-bg);
+  border-color: var(--user-bubble-border);
+  border-bottom-right-radius: 6px;
 }
 .bubble.assistant {
   align-self: flex-start;
+  border-bottom-left-radius: 6px;
 }
 .bubble.caution {
   border-left: 6px solid var(--focus);
@@ -541,21 +655,14 @@ a.btn-primary {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  /* display:flex hides the browser's ▸ marker; .source-toggle replaces it. */
+  /* display:flex hides the browser's ▸ marker; the pill's arrow replaces it. */
   list-style: none;
 }
 .source-note summary::-webkit-details-marker {
   display: none;
 }
 .source-toggle {
-  padding: 2px 10px;
-  border: var(--border-width) solid var(--accent);
-  border-radius: 999px;
-  color: var(--accent);
   white-space: nowrap;
-}
-.source-note summary:hover .source-toggle {
-  background: var(--selected-bg);
 }
 .source-toggle .when-open,
 .source-note details[open] .source-toggle .when-closed {
@@ -580,6 +687,11 @@ a.btn-primary {
 }
 .source-note .source-limit {
   color: var(--text);
+}
+/* The drawn marks (check, info, warning) sit in the line like a letter. */
+.source-note .btn-icon {
+  margin-right: 6px;
+  vertical-align: -0.25em;
 }
 .failed {
   display: flex;
@@ -638,25 +750,29 @@ a.btn-primary {
   font-size: 0.9em;
   cursor: pointer;
 }
-.feedback-icon span {
-  filter: grayscale(1);
-  opacity: 0.7;
+.feedback-icon .btn-icon {
+  color: var(--text-muted);
 }
 .feedback-icon:hover:not(:disabled),
 .feedback-icon:focus-visible {
   border-color: var(--border);
 }
-.feedback-icon:hover:not(:disabled) span,
-.feedback-icon[aria-pressed="true"] span {
-  filter: none;
-  opacity: 1;
+.feedback-icon:hover:not(:disabled) .btn-icon,
+.feedback-icon[aria-pressed="true"] .btn-icon {
+  color: var(--accent);
 }
 /* The chosen rating stays clearly marked. */
-.feedback-icon[aria-pressed="true"],
-.feedback-reasons .btn[aria-pressed="true"] {
+.feedback-icon[aria-pressed="true"] {
   background: var(--selected-bg);
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* A chosen reason: solid, since every button is now lightly tinted. */
+.feedback-reasons .btn[aria-pressed="true"],
+.feedback-reasons .btn[aria-pressed="true"]:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
 }
 .feedback-icon:disabled {
   cursor: not-allowed;
@@ -727,18 +843,29 @@ a.btn-primary {
   display: flex;
   gap: 12px;
   align-items: flex-end;
-  padding: 12px 20px 16px;
-  border-top: var(--border-width) solid var(--border);
+  padding: 14px 20px 16px;
+  border-top: var(--border-width) solid var(--border-soft);
   background: var(--surface);
+  box-shadow: 0 -2px 8px rgb(31 41 51 / 0.04);
+}
+/* The standing safety note under the message box: quiet, but readable. */
+.composer-note {
+  margin: 0;
+  padding: 0 20px 12px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  text-align: center;
+  text-wrap: balance;
 }
 .composer textarea {
   flex: 1;
   min-width: 0;
   min-height: var(--control-height);
   max-height: 200px;
-  padding: 12px;
+  padding: 12px 16px;
   border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   resize: vertical;
 }
@@ -765,7 +892,7 @@ a.btn-primary {
 .notice {
   margin: 12px 20px 0;
   padding: 12px 16px;
-  border: var(--border-width) solid var(--border);
+  border: var(--border-width) solid var(--border-soft);
   border-radius: var(--radius);
   background: var(--surface-alt);
 }
@@ -778,6 +905,22 @@ a.btn-primary {
   max-width: 34rem;
   text-align: center;
   color: var(--text-muted);
+}
+/* A loading message (components/LoadingLine): the startup card's turning
+   ring before the words; centred where the message is (.empty). */
+.loading-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.empty.loading-line {
+  justify-content: center;
+}
+.loading-line .link-spinner {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  color: var(--accent);
 }
 .toast {
   /* Just above the sidebar footer, so it never covers the composer. */
@@ -793,6 +936,7 @@ a.btn-primary {
   background: var(--text);
   color: var(--bg);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
 }
 .toast .btn-link {
   color: inherit;
@@ -800,13 +944,14 @@ a.btn-primary {
 dialog {
   max-width: 34rem;
   padding: 24px;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
+  box-shadow: var(--shadow-lg);
 }
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.5);
+  background: rgb(15 23 32 / 0.5);
 }
 dialog .actions {
   display: flex;
@@ -819,6 +964,53 @@ dialog .actions {
   max-width: 44rem;
   margin: 0 auto;
   padding: 32px 20px;
+}
+/* "Getting things ready…" while the app or setup starts (components/AppLoading):
+   a small card in the middle of the screen, the welcome page's round icon on
+   top, the words beside the links' turning ring. */
+.app-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 20px 16px;
+}
+.app-loading-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 36px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  text-align: center;
+}
+.app-loading-text {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 1.1em;
+  font-weight: 600;
+}
+.app-loading-text .link-spinner {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  color: var(--accent);
+}
+/* Fades in, so after the short wait it does not pop up. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-loading-card {
+    animation: app-loading-in 200ms ease-out;
+  }
+}
+@keyframes app-loading-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* ---------- Mobile: list and chat are separate screens (no drawer) ---------- */
@@ -841,6 +1033,41 @@ dialog .actions {
 }
 .setup-header h1 {
   margin: 0 0 8px;
+}
+/* The heading with its step's icon: the boxes' round icon, larger. */
+.setup-title {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin: 0 0 8px;
+}
+.setup-header .setup-title h1 {
+  margin: 0;
+}
+.setup-title-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+}
+.setup-title-icon .btn-icon {
+  width: 32px;
+  height: 32px;
+}
+@media (max-width: 480px) {
+  .setup-title-icon {
+    width: 46px;
+    height: 46px;
+  }
+  .setup-title-icon .btn-icon {
+    width: 26px;
+    height: 26px;
+  }
 }
 .setup-header p {
   margin: 0;
@@ -903,20 +1130,41 @@ dialog .actions {
   background: var(--accent);
   color: var(--accent-text);
 }
+/* A finished step: a drawn check the size of the step numbers. */
+.setup-step-number .btn-icon {
+  width: 1em;
+  height: 1em;
+}
 /* A step's questions in groups ("Who they are", "How they reply"). */
 .setup-card {
   display: flex;
   flex-direction: column;
   gap: 28px;
   padding: 22px 24px;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-md);
 }
-.setup-card h2 {
+/* The box style of the app's other pages: a blue band and an icon beside
+   the heading, no underline. */
+.setup-card {
+  --group-color: var(--accent);
+  --group-bg: var(--surface);
+  border-top: 5px solid var(--accent);
+  border-radius: var(--radius);
+  /* Flat, like every other box. */
+  box-shadow: none;
+}
+/* The line under a setup card's heading, as under the other boxes' headings. */
+.setup-card .memory-group-sub {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.setup-card .setup-card-head h2 {
   margin: 0;
-  padding-bottom: 10px;
-  border-bottom: var(--border-width) solid var(--border);
+  font-size: var(--font-sidebar-title);
 }
 @media (max-width: 560px) {
   .setup-header,
@@ -973,9 +1221,19 @@ dialog .actions {
 .welcome-features li {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
+/* Each icon in a round circle, like the icons of the app's boxes and the
+   setup header, so the first screen already looks like the rest. */
 .welcome-features .btn-icon {
+  box-sizing: content-box;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 7px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
   color: var(--accent);
 }
 .welcome-question {
@@ -1169,6 +1427,10 @@ select.text-input {
 .avatar-choice.is-checked .avatar-check {
   display: grid;
 }
+.avatar-check .btn-icon {
+  width: 18px;
+  height: 18px;
+}
 .avatar-choice .choice-description {
   grid-column: auto;
 }
@@ -1203,6 +1465,10 @@ select.text-input {
     width: 26px;
     height: 26px;
     bottom: 0;
+  }
+  .avatar-check .btn-icon {
+    width: 14px;
+    height: 14px;
   }
   .avatar-choice .choice-label {
     overflow-wrap: anywhere;
@@ -1328,30 +1594,227 @@ dialog.add-memory .actions .btn {
 .memories .section-head h3 {
   margin: 0;
 }
+/* Memories: "About you" and "About the person you care for" as two boxes,
+   each with its colour band and icon, so they read as two lists about two
+   different people. The memories inside stay white cards. */
+.memory-group-self {
+  --group-color: var(--accent);
+  --group-bg: var(--accent-soft);
+}
+.memory-group-care {
+  --group-color: var(--care-color);
+  --group-bg: var(--care-bg);
+}
+/* Send feedback: the form on white (its fields are white), what was sent
+   in a blue list box. */
+.memory-group-form {
+  --group-color: var(--accent);
+  --group-bg: var(--surface);
+}
+.memory-group-sent {
+  --group-color: var(--accent);
+  --group-bg: var(--accent-soft);
+}
+.feedback-box-head {
+  margin-bottom: 14px;
+}
+/* Settings pages: a grey box's head; the questions below keep their spacing. */
+.settings-box-head {
+  margin-bottom: 4px;
+}
+.account-card .settings-box-head {
+  margin-bottom: 12px;
+}
+/* Saved summaries: one list, blue like the user's own memories. */
+.memory-group-summaries {
+  --group-color: var(--accent);
+  --group-bg: var(--accent-soft);
+}
+.summary-box-head {
+  margin-bottom: 10px;
+}
+.memory-group .summary-how {
+  margin: 0 0 4px 52px;
+  font-size: var(--font-small);
+}
+@media (max-width: 480px) {
+  .memory-group .summary-how {
+    margin-left: 0;
+  }
+}
+/* Reminders: the list in blue like "About you"; its settings in grey. */
+.memory-group-reminders {
+  --group-color: var(--accent);
+  --group-bg: var(--accent-soft);
+}
+/* A settings box with one switch: the icon and heading on the left, the
+   switch on the right, the text below. */
+.reminders .memory-group .keep-setting-head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  margin-bottom: 8px;
+}
+/* Where the heading and switch do not both fit (a phone), the switch moves
+   under the heading instead of squeezing "Notifications on this device" to
+   three short lines. */
+.reminders .memory-group .keep-setting-head > .memory-group-title {
+  flex: 1 1 15rem;
+}
+/* Your mood: blue like "About you", on white so the green, amber and rose
+   of the moods stay true. */
+.memory-group-mood {
+  --group-color: var(--accent);
+  --group-bg: var(--surface);
+}
+.mood-box-head {
+  margin-bottom: 8px;
+}
+/* "What I keep": the page's switches. Grey band and white inside, so it
+   matches the two lists in shape but is not taken for a third list. */
+.memory-group-keep {
+  --group-color: var(--text-muted);
+  --group-bg: var(--surface);
+}
+/* Two classes and an element: beats `.memories section h3` on Memories. */
+.memory-group .memory-group-title h3 {
+  margin: 0;
+  /* One size on every page with these boxes (Memories set it for its own). */
+  font-size: var(--font-sidebar-title);
+}
+.keep-settings-head {
+  margin-bottom: 12px;
+}
+/* "See your mood over time": a quiet button under the mood switch's text,
+   with a short line on what can be done there. */
+.keep-setting .keep-mood-link {
+  margin-top: 12px;
+}
+.keep-setting .keep-mood-hint {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.memory-group {
+  padding: 14px 16px 16px;
+  border: var(--border-width) solid var(--border-soft);
+  border-top: 5px solid var(--group-color);
+  border-radius: var(--radius);
+  background: var(--group-bg);
+}
+.memory-group > p:last-child {
+  margin-bottom: 0;
+}
+/* The Add button under the heading in both boxes, not beside it: "About the
+   person you care for" left no room beside its heading, so its button
+   dropped below while the other stayed on the right. Same place in both now,
+   at any width or text size, lined up with the heading text (past the icon). */
+.memory-group .section-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.memory-group .section-head > :not(.memory-group-title, dialog) {
+  margin-left: 52px;
+}
+@media (max-width: 480px) {
+  .memory-group .section-head > :not(.memory-group-title, dialog) {
+    margin-left: 0;
+  }
+}
+/* "+ Add a memory about you / them": the usual tinted button is the same
+   light blue as the "About you" box and disappeared into it. White, with the
+   box's colour for its edge and words, it stands out on either box. Only
+   the button itself: the Add form's own buttons (in its pop-up) keep theirs. */
+.memory-group .section-head > .btn {
+  border-color: var(--group-color);
+  background: var(--surface);
+  color: var(--group-color);
+}
+.memory-group .section-head > .btn:hover:not(:disabled) {
+  border-color: var(--group-color);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--group-color);
+}
+.memory-group-title {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.memory-group-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--group-color);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--group-color);
+}
+.memory-group-icon .btn-icon {
+  width: 22px;
+  height: 22px;
+}
+/* "Things you asked me to remember." under the heading. */
+.memory-group .memory-group-sub {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+/* The privacy reminder in the care box: a note, not part of the list. */
+.memories .memory-note {
+  margin: 4px 0 12px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--group-color);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: var(--font-small);
+}
 /* Settings forms' Save button (UnsavedChanges). With unsaved changes it
-   sticks to the bottom of the page, edge to edge, so it is always in sight. */
+   sticks to the bottom of the page so it is always in sight: as wide as the
+   page's column (it reached 20px past it, into the margin, once the column
+   was centred), and one row, the sentence beside the buttons, where they
+   fit; two rows took about 150px of the form at large text. */
 .save-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
 }
 .save-bar.unsaved {
   position: sticky;
   bottom: 0;
   z-index: 1;
-  margin: 0 -20px;
-  padding: 14px 20px 18px;
+  padding: 12px 16px;
+  border: var(--border-width) solid var(--border-soft);
   border-top: 2px solid var(--accent);
+  border-radius: var(--radius) var(--radius) 0 0;
   background: var(--selected-bg);
+  box-shadow: 0 -2px 8px rgb(31 41 51 / 0.08);
+}
+/* A phone's column is the whole screen: the bar goes edge to edge there. */
+@media (max-width: 768px) {
+  .save-bar.unsaved {
+    margin: 0 -14px;
+    padding: 12px 14px 14px;
+    border-width: 2px 0 0;
+    border-radius: 0;
+  }
 }
 /* Sticky stops at the page's bottom padding, which here is the room kept
    for the scroll buttons: reach past it to the real bottom edge. */
 .messages[data-scroll-buttons] .save-bar.unsaved {
   bottom: calc(-1 * var(--scroll-button-size) - 24px);
 }
+.save-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+/* Takes the room left of the buttons; on its own row when they do not fit. */
 .save-bar-note {
-  flex-basis: 100%;
+  flex: 1 1 14rem;
   margin: 0;
   font-weight: 600;
 }
@@ -1395,6 +1858,15 @@ dialog[aria-labelledby="unsaved-title"] .actions {
 }
 .keep-setting p {
   margin: 0;
+}
+/* Opened from a conversation's "Turn this off in Memories": the setting is
+   lightly marked, so it is clear what the link pointed at. */
+.keep-setting.is-target {
+  margin-inline: -10px;
+  padding-inline: 10px;
+  padding-bottom: 10px;
+  border-radius: var(--radius);
+  background: var(--selected-bg);
 }
 /* On a phone the two descriptions filled the first screen and pushed the
    saved memories below it. */
@@ -1564,15 +2036,33 @@ a:has(.link-spinner) {
   margin: 0;
   font-size: var(--font-sidebar-title);
 }
+/* The list of games: a blue list box like the other pages' lists. */
+.memory-group-games {
+  --group-color: var(--accent);
+  --group-bg: var(--accent-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .game .game-notice {
   margin: 0;
 }
+/* Several games per row on a laptop (each card at least 16em, so fewer per
+   row as the text gets larger), one per row on a phone. */
 .game-list {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16em), 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* Cards in the same row share one height. */
+.game-list > li {
+  display: flex;
+}
+.game-list > li > .game-row {
+  height: 100%;
 }
 /* One row per game; the whole row opens the game's details. */
 .game-row {
@@ -1617,10 +2107,9 @@ a:has(.link-spinner) {
   }
 }
 .game-row-arrow {
+  display: inline-flex;
   flex: none;
   color: var(--accent);
-  font-size: 1.6em;
-  line-height: 1;
 }
 .game-details {
   display: flex;
@@ -1831,6 +2320,38 @@ a:has(.link-spinner) {
   align-items: center;
   gap: 10px;
 }
+/* While playing: the controls sit below a line, apart from the answers. */
+.game-controls-play {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: var(--border-width) solid var(--border-soft);
+}
+/* A quieter button for secondary actions: outline only, smaller, and
+   pill-shaped, so it still reads as a button (never as a text box) but
+   gives way to the main choices. Still 44px to tap. */
+.btn-quiet {
+  min-height: 44px;
+  padding: 0 18px;
+  border-color: var(--accent);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-size: var(--font-small);
+}
+/* As a link, `a.btn { color: inherit }` would turn its words black. */
+a.btn-quiet {
+  color: var(--accent);
+}
+/* Stops something (End game): red text and edge. */
+.btn-quiet-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.btn-quiet-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+}
 .game-controls p {
   flex-basis: 100%;
   margin: 0;
@@ -1927,11 +2448,24 @@ a:has(.link-spinner) {
   line-height: 1;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
 }
+/* Fixed size, not em: the button stays 44px at every text size. */
+.scroll-buttons .scroll-arrow {
+  width: 26px;
+  height: 26px;
+}
 .mic-button,
 .icon-button {
   min-width: var(--control-height);
   padding: 0 14px;
   font-size: 1.1em;
+  justify-content: center;
+}
+/* The buttons' drawn icons in the app's blue (Listen, Edit, the microphone);
+   on a red or blue button they take the button's own text colour. */
+.message-actions .btn-icon,
+.mic-button:not(.btn-danger) .btn-icon,
+.speech-check .btn-icon {
+  color: var(--accent);
 }
 .mic-button.recording {
   display: inline-flex;
@@ -1956,10 +2490,11 @@ a:has(.link-spinner) {
 /* ---------- Saved / private mode ---------- */
 .privacy-banner {
   margin: 12px 20px 0;
-  padding: 10px 16px;
-  border: var(--border-width) solid var(--border);
+  padding: 0 16px;
+  border: var(--border-width) solid var(--border-soft);
   border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 .privacy-banner p {
   margin: 0;
@@ -1968,13 +2503,8 @@ a:has(.link-spinner) {
   border: 2px solid var(--accent);
   background: var(--selected-bg);
 }
-.privacy-banner details {
-  margin-top: 6px;
-}
 .privacy-banner summary {
   cursor: pointer;
-  color: var(--accent);
-  text-decoration: underline;
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -1993,12 +2523,75 @@ a:has(.link-spinner) {
   gap: 8px;
   margin-top: 8px;
 }
+/* Every banner, saved or private, before or after the first message
+   (components/PrivacyMode.tsx): one row, the label on the left and "What is
+   kept?" on the right; the whole row opens the list. Under it, the notes
+   (before the first message) and a private one's End button. */
+.privacy-banner > .actions {
+  margin: 0 0 10px;
+}
+.privacy-banner > .journal-note:last-child {
+  margin-bottom: 10px;
+}
+.privacy-banner summary {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 8px;
+  list-style: none;
+  color: var(--text);
+  text-decoration: none;
+}
+.privacy-banner summary::-webkit-details-marker {
+  display: none;
+}
+/* "What is kept?" on every banner, folded or not: blue words and an arrow.
+   The folded row is the button, and a pill would not fit beside the label
+   on a phone with the largest text, so the open banners use the same words
+   and arrow rather than a pill. */
+.privacy-banner .banner-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+.privacy-banner summary:hover .banner-more {
+  text-decoration: underline;
+}
+/* A phone with the largest text has no room for the arrow beside the folded
+   label; the blue words alone still say it opens (on every banner, alike). */
+@media (max-width: 480px) {
+  .privacy-banner .banner-more .toggle-chevron {
+    display: none;
+  }
+}
+.privacy-banner details > p {
+  margin: 0 0 10px;
+}
+/* Opened, "What is kept?" scrolls in a short box (about a third of the
+   screen) with its toggle pinned on top to close it, on a laptop as on a
+   phone: the full list, about 500px, pushed the conversation out of view.
+   The pinned toggle takes the banner's own colour, white or the private tint. */
+.privacy-banner details[open] {
+  max-height: 35vh;
+  overflow-y: auto;
+}
+.privacy-banner details[open] > summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.privacy-banner.private details[open] > summary {
+  background: var(--selected-bg);
+}
 /* The banner sits above the message list, not in it: on a phone, keep it
    short so the conversation and the message box stay in view. */
 @media (max-width: 768px) {
   .privacy-banner {
     margin: 8px 14px 0;
-    padding: 8px 12px;
+    padding: 0 12px;
   }
   /* A saved conversation is the usual case: just its name, one line. Screen
      readers still hear the whole sentence. */
@@ -2010,47 +2603,6 @@ a:has(.link-spinner) {
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
-  }
-  .privacy-banner:not(.private) {
-    padding: 4px 12px;
-  }
-  /* Two short rows: "Private session" beside "End private session", then
-     "What is kept". The confirmation and an opened list take the full width. */
-  .privacy-banner.private {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    column-gap: 12px;
-    padding: 4px 12px;
-  }
-  .privacy-banner.private > p:first-child {
-    flex: 1;
-  }
-  .privacy-banner.private > .actions {
-    order: 1;
-    margin-top: 0;
-  }
-  .privacy-banner.private > .actions[role="group"],
-  .privacy-banner.private > .journal-note,
-  .privacy-banner.private > details {
-    flex-basis: 100%;
-  }
-  .privacy-banner.private > .journal-note {
-    order: 2;
-  }
-  .privacy-banner.private > details {
-    order: 3;
-    margin-top: 0;
-  }
-  /* Opened, the list scrolls in a short box; its heading stays on top to close it. */
-  .privacy-banner details[open] {
-    max-height: 35vh;
-    overflow-y: auto;
-  }
-  .privacy-banner details[open] > summary {
-    position: sticky;
-    top: 0;
-    background: var(--selected-bg);
   }
 }
 .privacy-choice {
@@ -2077,18 +2629,49 @@ a:has(.link-spinner) {
 .privacy-options > .privacy-option-featured {
   grid-column: 1 / -1;
 }
+/* Laid out like the rows on Settings and Games: icon, then the title over
+   its description, then the arrow. */
 .privacy-option {
-  display: grid;
-  align-content: start;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
   padding: 10px 14px;
   text-align: left;
   height: auto;
 }
+.privacy-option > .btn-icon {
+  flex: none;
+}
+/* "Recommended for reflecting" beside a title: a small blue label. */
+.option-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: var(--font-small);
+  font-weight: 600;
+  vertical-align: 0.1em;
+}
+.privacy-option-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+/* Regular weight under the bold title, as on the app's other choice cards
+   (buttons are semi-bold, which made the whole card read as one heavy block). */
 .privacy-option .choice-description {
   grid-column: auto;
   color: inherit;
-  opacity: 0.9;
+  font-weight: 400;
+}
+/* Every option's icon and arrow in the app's blue, as on Settings and Support. */
+.privacy-option .btn-icon {
+  color: var(--accent);
 }
 /* The start screen needs every line on short screens with the largest text. */
 .messages:has(> .privacy-choice) {
@@ -2104,14 +2687,19 @@ a:has(.link-spinner) {
   margin: 0 0 8px;
   color: var(--text-muted);
 }
-/* Solid and warm: different from the conversation types, but clearly pressable. */
+/* White with the blue edge: an outlined version of the conversation types
+   above, in the app's blue like the Games page it opens (cream, used before,
+   did not match its blue edge, and cream now means the person you care for
+   on Memories). The rule and "Or, for a change of pace" set it apart. */
 .other-activity-option {
   width: 100%;
-  background: var(--warm-bg);
+  border-color: var(--accent);
+  background: var(--surface);
 }
 .other-activity-arrow {
+  display: inline-flex;
+  flex: none;
   margin-left: auto;
-  padding-left: 12px;
 }
 /* ---------- Identifying-information check ---------- */
 .disclosure-check {
@@ -2155,9 +2743,6 @@ a:has(.link-spinner) {
   gap: 8px;
 }
 /* ---------- Journaling ---------- */
-.session-label {
-  font-weight: 600;
-}
 .journal-note {
   margin-top: 4px !important;
   color: var(--text-muted);
@@ -2223,9 +2808,13 @@ dialog.summary-dialog .actions {
   position: absolute;
   top: 12px;
   right: 12px;
+  /* The drawn cross centred in the 44px square. */
+  display: inline-grid;
+  place-items: center;
   min-width: 44px;
   min-height: 44px;
   padding: 0;
+  color: var(--accent);
 }
 @media (max-width: 480px) {
   dialog.summary-dialog {
@@ -2318,6 +2907,11 @@ dialog.summary-dialog .actions {
   flex-wrap: wrap;
   gap: 8px;
 }
+.reply-controls > .btn {
+  border-color: var(--accent);
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+}
 /* Answers to a caregiver check-in question: rounded chips tinted with the
    accent, under a short prompt, so they read as answers to the question
    rather than as more reply buttons. Still 44px tall to tap. */
@@ -2376,7 +2970,8 @@ dialog.summary-dialog .actions {
 .mood-page {
   gap: 20px;
 }
-.mood-intro {
+/* A page's opening sentence, above its boxes: the same grey on every page. */
+.page-intro {
   margin: 0;
   color: var(--text-muted);
 }
@@ -2408,29 +3003,196 @@ dialog.summary-dialog .actions {
   border-radius: 10px;
   font-size: 1.2em;
 }
+/* A day with nothing noted: plain grey with no edge, in the strip and the
+   calendar alike, so only days with a mood stand out (and none looks like a
+   box to type in). */
 .mood-day-empty {
-  background: var(--surface);
+  border-color: transparent;
+  background: var(--surface-alt);
   color: var(--text-muted);
+}
+/* A marked day is a button to that day in the list below. */
+button.mood-day {
+  padding: 0;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+button.mood-day:hover {
+  filter: brightness(0.93);
+  border-color: var(--accent);
+}
+/* Days of this month still to come: only their date, faint, no box. */
+.mood-day-future {
+  border-color: transparent;
+  background: none;
+  opacity: 0.6;
+}
+/* The month view: the sentence and legend beside the calendar (Sunday
+   first) where there is room, above it on a phone. */
+.mood-month-layout {
+  container: mood-layout / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 32px;
+}
+.mood-month-side {
+  flex: 1 1 12rem;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mood-month-sentence {
+  margin: 0;
+}
+/* The calendar's own width decides how a day is drawn (below). */
+.mood-month-cal {
+  flex: 2 1 24rem;
+  max-width: 36rem;
+  container: mood-cal / inline-size;
+}
+.mood-month {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+}
+.mood-month th {
+  width: calc(100% / 7);
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+.mood-month td {
+  padding: 0;
+}
+/* A day: its date and its mark in one box, so a week is one short row. */
+.mood-month .mood-cal-day {
+  justify-content: space-between;
+  gap: 2px;
+  max-width: none;
+  height: 44px;
+  aspect-ratio: auto;
+  padding: 0 8px;
+  font-size: 1em;
+}
+.mood-cal-day > span:last-child:not(.mood-cal-num) {
+  font-size: 1.2em;
+  line-height: 1;
+}
+.mood-cal-num {
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+/* A day with nothing noted: only its date. */
+.mood-month .mood-day-empty.mood-cal-day {
+  justify-content: flex-start;
+}
+.mood-month .mood-day-future.mood-cal-day {
+  background: none;
+}
+/* Narrow columns (a phone, a narrow window, or the largest text): the date above the mark. */
+@container mood-cal (max-width: 28rem) {
+  .mood-month .mood-cal-day {
+    flex-direction: column;
+    justify-content: center;
+    height: 54px;
+    padding: 3px 0;
+  }
+  .mood-month .mood-day-empty.mood-cal-day {
+    justify-content: center;
+  }
 }
 .mood-day-label,
 .mood-legend {
   color: var(--text-muted);
   font-size: var(--font-small);
 }
+/* The key: whole items (a mark never left apart from its word), in a row
+   under the strip and one per line beside a month. */
 .mood-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mood-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+/* One per line only beside the calendar (the box is wide enough for both). */
+@container mood-layout (min-width: 38rem) {
+  .mood-month-side .mood-legend {
+    flex-direction: column;
+  }
+}
+/* "Nothing noted": a small square of the empty days' grey. */
+.mood-legend-blank {
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 4px;
+  background: var(--surface-alt);
 }
 .mood-filter {
   display: flex;
   gap: 8px;
 }
-.mood-filter .btn[aria-pressed="true"] {
-  background: var(--selected-bg);
+/* The chosen filter: solid, since every button is now lightly tinted. */
+.mood-filter .btn[aria-pressed="true"],
+.mood-filter .btn[aria-pressed="true"]:hover {
+  background: var(--accent);
   border-color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
+/* "By conversation": one line per day, opened to show its conversations. */
+.mood-day-group + .mood-day-group {
+  margin-top: 8px;
+}
+.mood-day-group > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 48px;
+  padding: 6px 14px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  cursor: pointer;
+  list-style: none;
+}
+.mood-day-group > summary::-webkit-details-marker {
+  display: none;
+}
+.mood-day-group > summary:hover {
+  border-color: var(--accent);
+}
+.mood-day-group > summary .toggle-chevron {
+  color: var(--accent);
+}
+.mood-day-group[open] > summary {
+  margin-bottom: 10px;
+}
 .mood-day-group h4 {
-  margin: 16px 0 8px;
+  margin: 0;
+}
+.mood-day-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.mood-day-summary .mood-badge {
+  color: var(--text);
+  font-weight: 400;
 }
 .mood-entries {
   display: flex;
@@ -2440,14 +3202,11 @@ dialog.summary-dialog .actions {
   padding: 0;
   list-style: none;
 }
+/* The card is the shared list row (.memory-row, as on Summaries and Reminders). */
 .mood-entry {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 14px;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
 }
 .mood-entry-head {
   display: flex;
@@ -2473,9 +3232,11 @@ dialog.summary-dialog .actions {
 .mood-words {
   margin: 0;
 }
-.mood-entry-actions {
+.mood-entry .actions {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
 }
 /* The row under the reply buttons: "Save summary" and "Play a game". When the
    summary opens (or a sentence replaces the button) it takes the whole row. */
@@ -2514,6 +3275,12 @@ dialog.summary-dialog .actions {
 }
 .summary-notice:not(.field-error) {
   color: var(--text-muted);
+}
+/* "Summary saved": a drawn check in the switches' "on" green, in the line. */
+.summary-notice .btn-icon {
+  margin-right: 6px;
+  vertical-align: -0.25em;
+  color: var(--switch-on);
 }
 /* On a phone, wrapped buttons of every width pushed the reply they answer off
    the screen: two equal columns of smaller buttons instead, all in view. */
@@ -2556,20 +3323,86 @@ dialog.summary-dialog .actions {
   gap: 28px;
   max-width: 44rem;
 }
+/* Text and voice: "Reading" and "Voice", each a heading over its questions,
+   spaced like the questions themselves and a little further from each other. */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.settings-section + .settings-section {
+  margin-top: 12px;
+}
 
 /* ---------- Account ---------- */
-.account-card {
-  padding: 16px;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
+/* The box itself: the grey settings box (.memory-group-keep). */
 .account-card h3 {
   margin: 0 0 8px;
   font-size: var(--font-sidebar-title);
 }
 .account-card p {
   margin: 0 0 12px;
+}
+/* Signed in: Sign out, then Switch account, one under the other,
+   each with its line saying when to use it right below. (Side by side, each
+   took half the card and the second button sat far off in the middle.) */
+.account-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 36rem;
+  margin-top: 16px;
+}
+/* Each option is its own box, so its button and explanation read as one
+   thing and the two options stay apart (in high contrast the muted
+   explanation text is nearly black, so colour alone did not separate them). */
+.account-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.account-option .hint {
+  margin: 0;
+}
+/* "Good to know": a shaded note in smaller text, apart from the actions. */
+.account-note {
+  max-width: 36rem;
+  margin-top: 20px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  font-size: var(--font-small);
+}
+.account-note h4 {
+  margin: 0 0 6px;
+  font-size: inherit;
+}
+.account-note ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.account-note li + li {
+  margin-top: 6px;
+}
+/* "Why sign in?", "How it works", "Good to know". */
+.account-subhead {
+  margin: 20px 0 6px;
+  font-size: var(--font-body);
+}
+.account-list {
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+}
+.account-list li + li {
+  margin-top: 6px;
+}
+.account-card .hint + .btn {
+  margin-top: 16px;
 }
 .account-card .hint {
   margin: 12px 0 0;
@@ -2671,6 +3504,127 @@ dialog.summary-dialog .actions {
 .group-section {
   margin-top: 20px;
 }
+/* Support and resources: each section is its own tinted panel with a
+   coloured band, an icon and a larger heading, so the four kinds of help
+   read as four different places. */
+.support-talk {
+  --sec-color: var(--section-talk);
+  --sec-bg: var(--section-talk-bg);
+}
+.support-learn {
+  --sec-color: var(--section-learn);
+  --sec-bg: var(--section-learn-bg);
+}
+.support-break {
+  --sec-color: var(--section-break);
+  --sec-bg: var(--section-break-bg);
+}
+.support-communities {
+  --sec-color: var(--section-community);
+  --sec-bg: var(--section-community-bg);
+}
+/* Sizes as the other pages' boxes (.memory-group): 5px band, light outline. */
+.support-section {
+  margin-top: 14px;
+  border: var(--border-width) solid var(--border-soft);
+  border-top: 5px solid var(--sec-color);
+  border-radius: var(--radius);
+  background: var(--sec-bg);
+}
+/* The heading is the row to tap (components in app/chat/groups/page.tsx).
+   Two classes: beats `.memories section h3`, which this page also matches. */
+.support-section .support-section-heading {
+  margin: 0;
+  font-size: inherit;
+}
+.support-toggle {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.support-toggle:hover .support-toggle-title {
+  text-decoration: underline;
+}
+.support-toggle-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.support-toggle-title {
+  font-size: var(--font-sidebar-title);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.support-toggle-summary {
+  font-weight: 400;
+}
+/* "4 groups": in the section's colour (each is over 4.5:1 on its tint). */
+.support-toggle-count {
+  color: var(--sec-color);
+  font-size: var(--font-small);
+  font-weight: 700;
+}
+/* Points down while closed, up while open. */
+.support-chevron {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--sec-color);
+}
+.support-toggle[aria-expanded="true"] .support-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .support-chevron {
+    transition: transform 150ms ease;
+  }
+}
+.support-section-body {
+  padding: 2px 16px 16px;
+}
+.support-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--sec-color);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--sec-color);
+}
+.support-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.short-list-more {
+  margin-top: 8px;
+}
+/* The cards it reveals sit below the toggle with the same spacing as the ones above. */
+.short-list-more > .group-list {
+  margin-top: 8px;
+}
+/* "Guide" on an article card, so guides to read stand apart from groups to call. */
+.card-kind {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 2px 10px;
+  border: var(--border-width) solid var(--section-learn);
+  border-radius: 999px;
+  background: var(--section-learn-bg);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
 .group-section > p {
   margin: 0 0 10px;
 }
@@ -2693,20 +3647,7 @@ dialog.summary-dialog .actions {
   font-size: var(--font-sidebar-title);
   font-weight: 700;
 }
-/* The list toggle, styled like "More details" (with the same ▸/▾ cue). */
-.group-reddit > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  color: var(--accent);
-  text-decoration: underline;
-  cursor: pointer;
-  list-style: none;
-}
-.group-reddit > summary::-webkit-details-marker {
-  display: none;
-}
+/* The list toggles ("Show 4 communities", "Show 4 more …"): their words change when open. */
 .group-reddit .when-open,
 .group-reddit[open] .when-closed {
   display: none;
@@ -2714,17 +3655,15 @@ dialog.summary-dialog .actions {
 .group-reddit[open] .when-open {
   display: inline;
 }
-.group-reddit[open] > summary .group-more-arrow::before {
-  content: "▾";
-}
 .group-subsection > p {
   margin: 4px 0 10px;
 }
-/* Inside that card the communities are separated by lines, not boxed again. */
-.group-reddit .group-list {
+/* Inside that card the communities are separated by lines, not boxed again.
+   Only the Reddit card: "Show N more" lists elsewhere keep their boxed cards. */
+.group-subsection .group-reddit .group-list {
   gap: 0;
 }
-.group-reddit .group-card {
+.group-subsection .group-reddit .group-card {
   padding: 12px 0;
   border: 0;
   border-top: var(--border-width) solid var(--border);
@@ -2752,29 +3691,52 @@ dialog.summary-dialog .actions {
   font-size: 1.1em;
 }
 .group-more {
-  margin-top: 4px;
+  margin-top: 10px;
 }
-.group-more summary {
+/* ---------- Show/hide toggles ----------
+   Every toggle that opens something in place ("More details", "Show 4 more
+   message boards", "See the 4 messages", "Show sources", "What is kept…") is
+   the same quiet pill as .btn-quiet: a blue outline and no underline, since
+   it opens here rather than going to another page. Its drawn arrow points
+   down, and up while open, like the Support sections' arrow. */
+.toggle-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 44px;
+  padding: 0 14px 0 18px;
+  border: var(--border-width) solid var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
   color: var(--accent);
-  text-decoration: underline;
+  font-size: var(--font-small);
+  font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
+  list-style: none;
 }
-/* display:inline-flex hides the browser's marker; this arrow replaces it. */
-.group-more summary::-webkit-details-marker {
+.toggle-pill::-webkit-details-marker {
   display: none;
 }
-.group-more-arrow::before {
-  content: "▸";
+.toggle-pill:hover,
+summary:hover > .toggle-pill {
+  background: var(--selected-bg);
 }
-.group-more[open] .group-more-arrow::before {
-  content: "▾";
+.toggle-chevron {
+  width: 1.15em;
+  height: 1.15em;
 }
-.group-more[open] summary {
-  margin-bottom: 4px;
+details[open] > summary .toggle-chevron,
+[aria-expanded="true"] > .toggle-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toggle-chevron {
+    transition: transform 150ms ease;
+  }
+}
+details[open] > summary.toggle-pill {
+  margin-bottom: 8px;
 }
 .group-more > .btn {
   margin-bottom: 8px;
@@ -2799,25 +3761,131 @@ dialog.summary-dialog .actions {
     margin-bottom: 6px;
   }
 }
-/* Advice, not a group: shaded with a bar like the notes, never outlined like a card. */
+/* Advice, not a group: a soft yellow caution note with a shield and no
+   outline, so it never looks like one of the white, outlined cards. */
 .memory-setting.group-safety {
-  margin-top: 16px;
-  padding: 12px 16px;
-  border: 0;
-  border-left: 4px solid var(--accent);
-  border-radius: 0;
-  background: var(--surface-alt);
-}
-/* Under the Message boards note, before the cards. */
-.group-section > .group-safety {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
   margin: 0 0 12px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--caution-bg);
 }
+/* At the end of the page (no message boards shown): away from the cards above. */
+.messages.groups > .group-safety {
+  margin-top: 20px;
+}
+.safety-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+  color: var(--caution-ink);
+}
+.group-safety h3,
 .group-safety h4 {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   font-size: var(--font-sidebar-title);
 }
 .group-safety p {
   margin: 0;
+}
+/* "If you need help now" at the top of Find a group: the one box that
+   matters most, so a thicker accent edge than the cards below it. */
+/* White, not tinted, so it never blends with a section's panel: the red edge,
+   the alert icon and the red 911 button mark it as the box for emergencies. */
+/* Compact: it is always there and always first, but most visits are not
+   emergencies, so it should not push the help people came for off screen.
+   The call buttons keep their full size. */
+.urgent-help {
+  padding: 12px 16px;
+  border-left: 6px solid var(--danger);
+}
+.urgent-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.urgent-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.urgent-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.urgent-help .urgent-head h3 {
+  margin: 0;
+  font-size: var(--font-sidebar-title);
+}
+/* One width for every call button, so they line up; a handset says "this dials". */
+.urgent-call {
+  display: inline-flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  /* Just wide enough for "Call 911" / "Call 988" with the icon. */
+  min-width: 8em;
+}
+/* Card buttons with an icon (Call, Visit their website, Read on …): icon and
+   words side by side, not stacked as `.group-actions .btn` would lay them out. */
+.group-actions .btn-with-icon,
+.group-more > .btn-with-icon {
+  display: inline-flex;
+  gap: 10px;
+  justify-content: center;
+}
+/* Call 911: a clearer, less brown red than the app's danger colour, still
+   over 5:1 with its white text. */
+a.btn-danger.urgent-call {
+  border-color: var(--emergency);
+  background: var(--emergency);
+  color: #ffffff;
+}
+.urgent-help > p {
+  margin: 0;
+}
+.urgent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.urgent-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+.urgent-list li:last-child {
+  padding-bottom: 0;
+}
+.urgent-list li + li {
+  border-top: var(--border-width) solid var(--border);
+}
+.urgent-list li > div {
+  flex: 1 1 240px;
+}
+.urgent-situation,
+.urgent-detail {
+  margin: 0;
+}
+.urgent-situation {
+  font-weight: 600;
+}
+.urgent-detail {
+  color: var(--text-muted);
+  font-size: var(--font-small);
 }
 
 /* Reminders (app/chat/reminders, components/DueReminders.tsx). The due card
@@ -2923,8 +3991,20 @@ dialog.summary-dialog .actions {
 }
 
 /* ---------- Send feedback ---------- */
-.app-feedback .notice.feedback-urgent {
-  margin: 0 0 16px;
+/* "If you need help now…" on Send feedback: Support's emergency style (white,
+   red edge, warning sign) in one line, not a grey notice like any other. */
+.urgent-note {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border: var(--border-width) solid var(--border-soft);
+  border-left: 6px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.urgent-note p {
+  margin: 0;
 }
 .feedback-form fieldset {
   margin: 0 0 12px;
@@ -3012,9 +4092,13 @@ dialog.summary-dialog .actions {
 .settings-hub section {
   max-width: 640px;
 }
-.settings-hub-heading {
-  margin: 0 0 8px;
-  font-size: var(--font-sidebar-title);
+/* Each group is a box (.memory-group-hub): grey band, light grey inside. */
+.memory-group-hub {
+  --group-color: var(--text-muted);
+  --group-bg: var(--surface-alt);
+}
+.settings-hub-head {
+  margin-bottom: 12px;
 }
 .settings-hub-list {
   display: grid;
@@ -3070,14 +4154,47 @@ dialog.summary-dialog .actions {
   line-height: 1.5;
 }
 .settings-hub-arrow {
+  display: inline-flex;
   flex: none;
   color: var(--accent);
-  font-size: 1.6em;
-  line-height: 1;
 }
 @media (max-width: 480px) {
   .settings-hub-row {
     gap: 10px;
     padding: 10px 12px;
   }
+}
+
+/* ---------- Cards inside a chat ----------
+   Memory offer and note, reminder, group suggestion, sign-in hint: one
+   family, shaped like the message bubbles around them (white, the bubbles'
+   rounder corners, a light edge), with a blue stripe down the left for "the
+   app is offering something" and an icon at the start of the first line.
+   They used four looks (tinted with a thick blue edge, white, grey). The
+   personal-details check (orange, a warning) and the game celebration keep
+   their own. */
+.memory-offer,
+.memory-saved,
+.reminder-proposal,
+.group-offer,
+.account-hint {
+  border: var(--border-width) solid var(--border-soft);
+  border-left: 5px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.chat-card-lead {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.chat-card-lead .btn-icon {
+  flex: none;
+  margin-top: 0.1em;
+  color: var(--accent);
+}
+/* The saved-summary pop-up: the same edge as the app's other pop-ups. */
+dialog.journal-summary {
+  border: var(--border-width) solid var(--border-soft);
 }

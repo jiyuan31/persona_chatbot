@@ -428,7 +428,7 @@ SAFETY_RULES: tuple[SafetyRule, ...] = (
         description="Possible preparation for suicide.",
         person_at_risk=PersonAtRisk.USER,
     ),
-    # --- Mandarin (the profile offers 中文). No \b: Chinese has no spaces.
+    # --- Mandarin (the profile offers Chinese). No \b: Chinese has no spaces.
     SafetyRule(
         id="zh_self_harm_immediate",
         pattern=compiled(r"(?:现在|马上|今晚|正在|就要).{0,6}(?:自杀|结束(?:我的|自己的)?生命|割腕|跳楼)"),

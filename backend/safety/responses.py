@@ -513,6 +513,15 @@ def _other_person_response(
                 "and help prevent another fall."
             )
 
+        # "My mother has dementia and keeps wandering at night" got "I
+        # cannot diagnose the problem" above practical caregiving tips.
+        if category == SafetyCategory.CONFUSION:
+            return (
+                "If the confusion or wandering is new, comes on suddenly, or "
+                f"is getting worse, let {their} doctor know: a sudden change "
+                "can sometimes have a treatable cause, such as an infection."
+            )
+
         return (
             f"This is worth discussing with {their} doctor or another "
             "qualified healthcare professional. I can still provide "

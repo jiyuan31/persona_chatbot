@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from backend.database.base import Base
 from backend.gmmar.analyzer import ANALYSIS_SYSTEM_INSTRUCTION
-from backend.gmmar.models import HealthTopic, TurnAnalysis, UserIntent
+from backend.gmmar.models import GMMARStage, HealthTopic, TurnAnalysis, UserIntent
 from backend.knowledge.ingestion import ingest_resource
 from backend.knowledge.models import (
     KnowledgeCitation,
@@ -345,6 +345,47 @@ def test_health_question_without_a_source_is_unsourced(monkeypatch):
     assert responses[0].grounding == "unsourced"
     assert _metadata(responses[0])["grounding"] == "unsourced"
     assert _metadata(responses[0])["citations"] == []
+
+
+def test_a_canned_fallback_reply_gets_no_unsourced_warning(monkeypatch):
+    # A draft that fails validation is replaced by a fixed reply no model
+    # wrote ("Here is one optional next step..."): nothing for sources to back.
+    canned = lambda _kwargs: ChatResponse(  # noqa: E731
+        message="Here is one optional next step.", gmmar_stage=GMMARStage.RECOMMEND, suggestions=[{"title": "Choose a small step"}]
+    )
+    _, responses = _run_chat(monkeypatch, ["What should I eat for lunch?"], respond_result=canned)
+    assert responses[0].grounding == "none"
+
+    written = lambda _kwargs: ChatResponse(  # noqa: E731
+        message="Try a salad.", gmmar_stage=GMMARStage.RECOMMEND, suggestions=[{"title": "Salad"}], answered_by="model-a"
+    )
+    _, responses = _run_chat(monkeypatch, ["What should I eat for lunch?"], respond_result=written)
+    assert responses[0].grounding == "unsourced"
+
+
+def test_a_health_question_outside_the_topics_is_unsourced(monkeypatch):
+    # Seen live: "What are the early signs of shingles?" was answered with
+    # symptoms and no note, because no approved topic covers shingles.
+    shingles = TurnAnalysis(
+        intent=UserIntent.INFORMATION_REQUEST, concise_reason="test", other_health_question=True
+    )
+    calls, responses = _run_chat(
+        monkeypatch,
+        ["What are the early signs of shingles?"],
+        analysis=shingles,
+        respond_result=lambda _kwargs: ChatResponse(message="Tingling or burning on one side of the body."),
+    )
+    assert responses[0].grounding == "unsourced"
+    assert not calls[0]["knowledge_chunks"]  # nothing to search for
+
+    # Without the flag (an ordinary chat), still nothing.
+    _, responses = _run_chat(
+        monkeypatch,
+        ["What are the early signs of shingles?"],
+        analysis=_analysis(),
+        respond_result=lambda _kwargs: ChatResponse(message="Tingling or burning on one side of the body."),
+    )
+    assert responses[0].grounding == "none"
 
 
 def test_ordinary_chat_has_no_grounding(monkeypatch):

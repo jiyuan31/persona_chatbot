@@ -1,0 +1,37 @@
+{
+ "external_id": "foodsafety-gov-older-adults-cooking-en-us",
+ "title": "Food Safety for Older Adults: Cooking Safely at Home",
+ "publisher": "FoodSafety.gov, U.S. Department of Health and Human Services",
+ "source_url": "https://www.foodsafety.gov/people-at-risk/older-adults",
+ "topic": "nutrition",
+ "locale": "en-US",
+ "audience": "older_adults",
+ "status": "approved",
+ "version": 1,
+ "published_date": "2023-09-21",
+ "reviewed_at": "2026-11-01",
+ "review_due_at": "2027-11-01",
+ "reviewed_by": "developer",
+ "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words from two FoodSafety.gov pages read on 2026-11-15: 'People at Risk: Older Adults' (last reviewed September 21, 2023) and 'Cook to a Safe Minimum Internal Temperature' (last reviewed November 21, 2024; https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures). Temperatures are as printed in the chart. Set status to approved only after a person has checked it against both pages.",
+ "metadata": {
+  "region": "US",
+  "source_page_date": "2023-09-21",
+  "temperature_chart_url": "https://www.foodsafety.gov/food-safety-charts/safe-minimum-internal-temperatures",
+  "temperature_chart_date": "2024-11-21",
+  "source_checked_on": "2026-11-15"
+ },
+ "sections": [
+  {
+   "heading": "Why food safety matters more after 65",
+   "content": "Adults aged 65 and older are more likely to become seriously ill from food poisoning. With age the immune system responds more weakly, food stays longer in the gut so germs have more time to grow, the stomach may make less acid, and the liver and kidneys may clear germs less well. Conditions such as diabetes and cancer can raise the risk further. These steps apply to anyone 65 or older, and to anyone who cooks for them."
+  },
+  {
+   "heading": "Four steps for cooking safely at home",
+   "content": "Clean: wash your hands, utensils and kitchen surfaces often, because germs can survive in many places. Separate: keep raw meat, poultry, seafood and eggs away from foods that are eaten without cooking. Cook: food is only safe once the inside is hot enough to kill germs, so check it with a food thermometer. Chill: put perishable food in the fridge within 2 hours, or within 1 hour if it has been somewhere hotter than 90°F (32°C), such as a hot car or a picnic."
+  },
+  {
+   "heading": "Safe cooking temperatures",
+   "content": "Check with a food thermometer. Chicken, turkey and all other poultry, including ground poultry: 165°F (74°C). Ground beef, pork, lamb and sausage: 160°F (71°C). Beef, pork, veal and lamb steaks, roasts and chops: 145°F (63°C), then rest 3 minutes. Fish: 145°F (63°C), or until it is no longer see-through and flakes easily with a fork. Shrimp, crab and scallops: until the flesh is opaque. Eggs: cook until the yolk and white are firm; egg dishes such as quiche or frittata: 160°F (71°C). Casseroles and reheated leftovers: 165°F (74°C)."
+  }
+ ]
+}

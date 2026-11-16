@@ -27,6 +27,13 @@ def test_the_prompt_gives_a_target_and_the_limit(setting):
     assert "acknowledgment, main_response and question together" in prompt
 
 
+def test_balanced_is_the_default_and_keeps_simple_chat_brief():
+    defaults = get_persona_defaults()
+    assert defaults["response_length"] == "balanced"
+    prompt = render_persona_instruction(defaults)
+    assert "Simple chat, such as a greeting or thanks, stays to one or two sentences." in prompt
+    assert f"never more than {ANSWER_LENGTHS['balanced'].limit}" in prompt
+
 def test_words_are_counted_in_english_and_chinese():
     assert counted_words("It's about seven to eight hours, 7-8 at most.") == 10
     assert counted_words("每天早上都去公园") == 4  # two characters per word

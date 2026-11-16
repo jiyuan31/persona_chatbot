@@ -1,3 +1,4 @@
+import { LoadingLine } from "./LoadingLine";
 import { BackLink } from "./BackLink";
 
 /**
@@ -22,9 +23,7 @@ export function PageLoading({
         <h2>{title}</h2>
       </header>
       <div className="messages" aria-busy="true">
-        <p className="empty" role="status">
-          {message}
-        </p>
+        <LoadingLine className="empty">{message}</LoadingLine>
       </div>
     </>
   );

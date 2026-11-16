@@ -58,7 +58,7 @@ describe("Send feedback labels", () => {
 
   it("names a kind and an area, and nothing for no area", () => {
     expect(appFeedbackLabel("problem")).toBe("Something went wrong");
-    expect(appFeedbackAreaLabel("groups")).toBe("Find a group");
+    expect(appFeedbackAreaLabel("groups")).toBe("Support and resources");
     expect(appFeedbackAreaLabel(null)).toBeNull();
   });
 });

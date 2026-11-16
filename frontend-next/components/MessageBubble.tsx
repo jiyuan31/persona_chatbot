@@ -8,6 +8,7 @@ import type { ChatMessage } from "@/lib/types";
 import { canRate } from "@/lib/feedback";
 import { FeedbackControls } from "./FeedbackControls";
 import { GroupOffer } from "./GroupOffer";
+import { MenuIcon } from "./MenuIcons";
 import { ReminderProposalCard } from "./ReminderProposalCard";
 import { SourceNote } from "./SourceNote";
 
@@ -64,11 +65,12 @@ export function MessageBubble({
         <div className="message-actions">
           <button
             type="button"
-            className="btn listen-button"
+            className="btn btn-with-icon listen-button"
             onClick={() => speech.onToggle(m)}
             aria-label={speech.speaking ? "Stop reading this reply" : "Listen to this reply"}
           >
-            <span aria-hidden="true">{speech.speaking ? "■" : "🔊"}</span> {speech.speaking ? "Stop" : "Listen"}
+            <MenuIcon name={speech.speaking ? "stop" : "speaker"} />
+            {speech.speaking ? "Stop" : "Listen"}
           </button>
         </div>
       )}
@@ -84,15 +86,16 @@ export function MessageBubble({
       ) : (
         onEdit && (
           <div className="message-actions">
-            {/* Icon button like the microphone; the hint shows on hover. */}
+            {/* A word as well as the pencil: a lone icon had only a hover hint,
+                which phones never show. */}
             <button
               type="button"
-              className="btn icon-button"
+              className="btn btn-with-icon"
               onClick={() => onEdit(m)}
               aria-label="Edit your last message"
-              title="Edit your last message"
             >
-              <span aria-hidden="true">✏️</span>
+              <MenuIcon name="pencil" />
+              Edit
             </button>
           </div>
         )

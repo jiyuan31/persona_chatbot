@@ -1,8 +1,10 @@
 "use client";
 
+import { LoadingLine } from "./LoadingLine";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Celebration } from "./Celebration";
+import { MenuIcon } from "./MenuIcons";
 import { setActiveGame } from "@/lib/activeGame";
 import { api, ApiError } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
@@ -129,26 +131,46 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
     setNotice(null);
   };
 
-  return (
-    <div className="messages game" aria-busy={busy}>
-      <div className="game-bar">
+  // The list of games is a box like the other pages' lists; a game's own
+  // screens (details, playing) keep the plain bar.
+  const menu = !resuming && !session && !chosen;
+  const bar = (
+    <div className="game-bar">
+      {menu ? (
+        <div className="memory-group-title">
+          <span className="memory-group-icon" aria-hidden="true">
+            <MenuIcon name="games" />
+          </span>
+          <div>
+            <h3 ref={heading} tabIndex={-1}>
+              Choose a game
+            </h3>
+            <p className="memory-group-sub">Choose one to see how to play.</p>
+          </div>
+        </div>
+      ) : (
         <h3 ref={heading} tabIndex={-1}>
           {session ? session.view.title ?? "Game" : chosen ? chosen.title : "Choose a game"}
         </h3>
-        {/* One way out: a game's details page goes back to the list of games. */}
-        {chosen && !session && !resuming ? (
-          <button className="btn" onClick={backToList}>
-            ← All games
+      )}
+      {/* One way out: a game's details page goes back to the list of games. */}
+      {chosen && !session && !resuming ? (
+        <button className="btn btn-with-icon" onClick={backToList}>
+          <MenuIcon name="back" />
+          All games
+        </button>
+      ) : (
+        onClose && (
+          <button className="btn" onClick={onClose}>
+            {closeLabel}
           </button>
-        ) : (
-          onClose && (
-            <button className="btn" onClick={onClose}>
-              {closeLabel}
-            </button>
-          )
-        )}
-      </div>
+        )
+      )}
+    </div>
+  );
 
+  const notices = (
+    <>
       {safety && paused && (
         <p className="notice error game-notice" role="alert">
           {safety}
@@ -159,9 +181,26 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
           {notice} <ReportProblem area="games" />
         </p>
       )}
+    </>
+  );
 
-      {resuming ? (
-        <p className="empty">Opening your game…</p>
+  return (
+    <div className="messages game" aria-busy={busy}>
+      {menu ? (
+        <section className="memory-group memory-group-games" aria-label="Choose a game">
+          {bar}
+          {notices}
+          <GameMenu games={games} onChoose={(g) => setChosenId(g.id)} />
+        </section>
+      ) : (
+        <>
+          {bar}
+          {notices}
+        </>
+      )}
+
+      {menu ? null : resuming ? (
+        <LoadingLine className="empty">Opening your game…</LoadingLine>
       ) : session ? (
         <GameScreen
           session={session}
@@ -174,9 +213,7 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
         />
       ) : chosen ? (
         <GameDetails game={chosen} busy={busy} onStart={start} />
-      ) : (
-        <GameMenu games={games} onChoose={(g) => setChosenId(g.id)} />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -191,7 +228,7 @@ function GameMenu({
   games: UseQueryResult<{ games: GameDefinition[] }>;
   onChoose: (g: GameDefinition) => void;
 }) {
-  if (games.isPending) return <p className="empty">Loading games…</p>;
+  if (games.isPending) return <LoadingLine className="empty">Loading games…</LoadingLine>;
   if (games.isError) {
     return (
       <div className="empty" role="alert">
@@ -219,7 +256,7 @@ function GameMenu({
                 <span className="game-row-description">{g.description}</span>
               </span>
               <span className="game-row-arrow" aria-hidden="true">
-                ›
+                <MenuIcon name="forward" />
               </span>
             </button>
           </li>
@@ -336,31 +373,37 @@ function GameScreen({
           <button className="btn btn-primary" disabled={busy} onClick={() => onAction({ type: "resume" })}>
             Resume
           </button>
-          <button className="btn" disabled={busy} onClick={() => onAction({ type: "end" })}>
+          <button className="btn btn-quiet btn-quiet-danger" disabled={busy} onClick={() => onAction({ type: "end" })}>
             End game
           </button>
         </div>
       ) : (
         <>
           <GameInput view={view} busy={busy} onAction={onAction} />
-          <div className="game-controls">
+          {/* Below a line and quieter than the answers above, so none is
+              taken for one more answer; End game in red. */}
+          <div className="game-controls game-controls-play">
             {view.can_hint && (
-              <button className="btn" disabled={busy} onClick={() => onAction({ type: "hint" })}>
+              <button className="btn btn-quiet" disabled={busy} onClick={() => onAction({ type: "hint" })}>
                 Give me a hint
               </button>
             )}
             {view.can_skip && (
-              <button className="btn" disabled={busy} onClick={() => onAction({ type: "skip" })}>
+              <button className="btn btn-quiet" disabled={busy} onClick={() => onAction({ type: "skip" })}>
                 Skip
               </button>
             )}
             {view.can_pause && (
-              <button className="btn" disabled={busy} onClick={() => onAction({ type: "pause" })}>
+              <button className="btn btn-quiet" disabled={busy} onClick={() => onAction({ type: "pause" })}>
                 Pause
               </button>
             )}
             {view.can_end && (
-              <button className="btn" disabled={busy} onClick={() => onAction({ type: "end" })}>
+              <button
+                className="btn btn-quiet btn-quiet-danger"
+                disabled={busy}
+                onClick={() => onAction({ type: "end" })}
+              >
                 End game
               </button>
             )}

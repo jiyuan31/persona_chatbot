@@ -1,9 +1,10 @@
 "use client";
 
+import { LoadingLine } from "./LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccessibilityValues } from "@/hooks/useAccessibility";
 import { useConversation } from "@/hooks/useConversations";
 import { useSendMessage, useSendingIds } from "@/hooks/useSendMessage";
@@ -18,6 +19,7 @@ import { setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
 import { plainText, profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import { asksHowCaregiverIs, conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
+import { chatSafetyNote } from "@/lib/safetyNote";
 import { markMoodGreetingShown, moodGreetingDue } from "@/lib/moodGreeting";
 import type {
   ChatInteraction,
@@ -35,12 +37,13 @@ import { GamePanel } from "./GamePanel";
 import { LiveAnnouncer } from "./LiveAnnouncer";
 import { describeSources, earlierNotes } from "@/lib/grounding";
 import { MemoryOffers } from "./MemoryOffers";
+import { MenuIcon } from "./MenuIcons";
 import { MessageBubble } from "./MessageBubble";
 import { MessageComposer } from "./MessageComposer";
 import { JournalSummaryCard } from "./JournalSummaryCard";
 import { PrivacyBanner, PrivacyChoice } from "./PrivacyMode";
 import { isAdviceReply, MoodChips, PlayGameButton, ReplyControls } from "./ReplyControls";
-import { PurposeChoice } from "./SessionStart";
+import { PurposeChoice, SESSION_LABELS } from "./SessionStart";
 import { BackLink } from "./BackLink";
 import { ReportProblem } from "./ReportProblem";
 
@@ -69,7 +72,7 @@ function useThinkingSeconds(active: boolean) {
 
 /** `conversationId === null` is the empty "new conversation" screen (created lazily on first send). */
 export function ChatPanel({
-  conversationId,
+  conversationId: openedId,
   contextEntryId = null,
 }: {
   conversationId: string | null;
@@ -78,6 +81,11 @@ export function ChatPanel({
 }) {
   const qc = useQueryClient();
   const router = useRouter();
+  // A conversation started here by the first message (or a game). The panel
+  // keeps going with it rather than navigating to /chat/<id>: that swapped in
+  // another page, so the first send looked like a page refresh.
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const conversationId = openedId ?? createdId;
   const detail = useConversation(conversationId ?? undefined);
   const send = useSendMessage();
   const sendingIds = useSendingIds();
@@ -110,13 +118,19 @@ export function ChatPanel({
   const caregiver = isCaregiver(profile.data?.values);
   // The assistant greets first. The same options preview the greeting on the
   // empty screen and save it as the first message when the conversation is created.
-  const [greetingOptions] = useState<GreetingOptions>(() => ({
+  const [baseGreeting] = useState<GreetingOptions>(() => ({
     local_hour: new Date().getHours(),
     variant: Math.floor(Math.random() * 1000),
     // The first new conversation of the day asks how the user is, with mood
     // buttons; the server only does so for "Talk freely" (greeting.py).
     ask_mood: moodGreetingDue(),
   }));
+  // Never in a private session: its mood is not noted (PrivacyMode), so the
+  // day's question is kept for a saved conversation, where the answer counts.
+  const greetingOptions = useMemo<GreetingOptions>(
+    () => ({ ...baseGreeting, ask_mood: baseGreeting.ask_mood && chosenMode !== "ephemeral" }),
+    [baseGreeting, chosenMode],
+  );
 
   // Voice input: allowed by the user's settings and possible in this browser.
   const accessibility = useAccessibilityValues();
@@ -331,21 +345,25 @@ export function ChatPanel({
       has_older_messages: false,
     });
     qc.invalidateQueries({ queryKey: keys.lists }); // show it in the sidebar right away
-    if (fromSend) qc.setQueryData(keys.justStarted(created.id), true); // keep typing focus after the route change
-    router.replace(`/chat/${created.id}`);
+    // The day's mood question counts as asked only now that a conversation
+    // started from it (a mood tap, a message or a game), not when it was
+    // merely shown: leaving without answering keeps it for the next one.
+    if (greetingAsksMood) markMoodGreetingShown();
+    if (fromSend) qc.setQueryData(keys.justStarted(created.id), true); // keep typing focus (no "Opened" announcement)
+    setCreatedId(created.id);
+    // The address follows, for reload and sharing, without changing page.
+    // Next.js keeps usePathname in step with it.
+    window.history.replaceState(null, "", `/chat/${created.id}`);
     return created.id;
   };
 
   // --- games ------------------------------------------------------------------
   // Games are recorded against a conversation, so the panel needs a real id.
-  const [game, setGame] = useState<{ resume: string | null } | null>(() =>
-    conversationId && qc.getQueryData(keys.openGame(conversationId)) ? { resume: null } : null,
-  );
+  const [game, setGame] = useState<{ resume: string | null } | null>(null);
   const [pausedGame, setPausedGame] = useState<string | null>(null);
   useEffect(() => {
-    if (conversationId) qc.removeQueries({ queryKey: keys.openGame(conversationId) });
     setPausedGame(conversationId ? getActiveGame(conversationId) : null);
-  }, [conversationId, game, qc]);
+  }, [conversationId, game]);
 
   // The message list remounts when a game closes: show the latest messages again.
   useLayoutEffect(() => {
@@ -361,9 +379,8 @@ export function ChatPanel({
     setNotice(null);
     if (conversationId === null) {
       try {
-        const id = await createConversation();
-        // The panel for the new id mounts after navigation; tell it to open the menu.
-        qc.setQueryData(keys.openGame(id), true);
+        await createConversation();
+        setGame({ resume });
       } catch (err) {
         handleSendError(err);
       }
@@ -475,7 +492,7 @@ export function ChatPanel({
 
   const choose = (picked: PrivacyMode) => {
     setChosenMode(picked);
-    setAnnouncement(picked === "ephemeral" ? "Private session. This conversation will not be added to your history." : "Saved conversation.");
+    setAnnouncement(picked === "ephemeral" ? "Private session. Not added to your history, and deleted when you leave it." : "Saved conversation.");
   };
 
   // The composer only renders after the choice; move focus to it then.
@@ -523,6 +540,11 @@ export function ChatPanel({
     caregiver ? data?.messages : undefined,
   );
   const choosing = conversationId === null && (chosenPurpose === null || chosenMode === null);
+  // The line under the title says what the conversation is: its type, since
+  // each answers differently (Talk freely, the ordinary kind, needs no label),
+  // and who it is about. It was in the privacy banner, whose job is saved or private.
+  const typeLabel = sessionType !== "talk" ? SESSION_LABELS[sessionType] : null;
+  const titleLabel = [typeLabel, aboutLabel].filter(Boolean).join(" · ") || null;
   const greetingPreview = useQuery({
     queryKey: keys.greeting(
       sessionType,
@@ -541,11 +563,9 @@ export function ChatPanel({
     if (!greetingText) return;
     setAnnouncement(`${isPrivate ? "Private session. " : ""}${assistantName} says: ${greetingText}`);
   }, [greetingText, assistantName, isPrivate]);
-  // The mood greeting was shown: not again today (lib/moodGreeting.ts).
+  // The greeting asks how the user is (mood buttons under it). Counted as
+  // asked for today once the conversation is created (createConversation).
   const greetingAsksMood = conversationId === null && Boolean(greetingPreview.data?.asks_mood);
-  useEffect(() => {
-    if (greetingAsksMood) markMoodGreetingShown();
-  }, [greetingAsksMood]);
   // Reply controls follow the latest reply, never a safety message.
   const lastMessage = data?.messages.filter((m) => m.role !== "system").at(-1);
   const showReplyControls =
@@ -566,15 +586,17 @@ export function ChatPanel({
   const [moreFor, setMoreFor] = useState<string | null>(null);
   const moreOpen = lastMessage !== undefined && moreFor === lastMessage.id;
   const moreToggle = (
+    // A show/hide toggle like the others: the drawn arrow turns up while open.
     <button
       type="button"
-      className="btn"
+      className="btn btn-with-icon more-toggle"
       aria-expanded={moreOpen}
       aria-controls="reply-extras"
       disabled={sending}
       onClick={() => setMoreFor(moreOpen ? null : (lastMessage?.id ?? null))}
     >
-      {moreOpen ? "Fewer options" : "More…"}
+      {moreOpen ? "Fewer options" : "More options"}
+      <MenuIcon name="chevron" className="toggle-chevron" />
     </button>
   );
   // The options open below the button, often below the screen's edge:
@@ -591,7 +613,7 @@ export function ChatPanel({
           <h2 ref={heading} tabIndex={-1}>
             {title}
           </h2>
-          {aboutLabel && <p className="about-label">{aboutLabel}</p>}
+          {titleLabel && <p className="about-label">{titleLabel}</p>}
         </div>
         {/* Games are offered where people choose what to do next: the start
             screen and the buttons under each reply, not in the page frame. */}
@@ -603,6 +625,7 @@ export function ChatPanel({
           sessionType={sessionType}
           focus={focus}
           onEnd={isPrivate && conversationId !== null ? endSession : undefined}
+          compact={lastUserMessage !== undefined}
         />
       )}
 
@@ -660,7 +683,9 @@ export function ChatPanel({
           // The shell's scroll buttons (components/ScrollButtons.tsx) go to the latest message here.
           data-bottom-label="Go to latest message"
         >
-          {conversationId !== null && detail.isPending && <p className="empty">Opening conversation…</p>}
+          {conversationId !== null && detail.isPending && (
+            <LoadingLine className="empty">Opening conversation…</LoadingLine>
+          )}
 
           {choosing &&
             (chosenPurpose === null ? (
@@ -796,6 +821,9 @@ export function ChatPanel({
           onSend={submit}
           editText={editing?.content ?? null}
           onCancelEdit={() => setEditing(null)}
+          // Shown once the profile has loaded, so U.S. users never see the
+          // generic wording flash first.
+          note={profile.isPending ? undefined : chatSafetyNote(profile.data?.values?.country)}
         />
       )}
 

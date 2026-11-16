@@ -2,7 +2,15 @@ import asyncio
 
 import pytest
 
-from backend.gmmar.models import ConversationState, GMMARStage, ResponseDraft, Suggestion, TurnAnalysis, UserIntent
+from backend.gmmar.models import (
+    Affect,
+    ConversationState,
+    GMMARStage,
+    ResponseDraft,
+    Suggestion,
+    TurnAnalysis,
+    UserIntent,
+)
 from backend.gmmar.orchestrator import GMMAROrchestrator
 from backend.gmmar.state_repository import ConversationStateRepository
 from backend.gmmar.initiative import Interaction
@@ -78,6 +86,36 @@ def test_reply_is_still_written_when_the_analysis_fails(error, early):
     assert result.gmmar_stage == GMMARStage.MATCH
     assert "natural dip" in result.message
     assert len(generator.calls) == 1
+
+
+@pytest.mark.parametrize("works", [True, False], ids=["analysis works", "analysis fails"])
+def test_a_tapped_mood_shapes_the_reply_whether_or_not_the_analysis_works(works):
+    """A mood button ("I'm struggling.") replaces the analysis's guess, or
+    the neutral default when the analysis failed (seen live)."""
+    generator = RecordingGenerator()
+    orchestrator = GMMAROrchestrator(
+        analyzer=MisreadingAnalyzer()
+        if works
+        else FailingAnalyzer(AllModelsUnavailableError("down", task=LLMTask.GMMAR_ANALYSIS, attempts=[])),
+        generator=generator,
+        state_repository=ConversationStateRepository(),
+    )
+
+    async def run():
+        return await orchestrator.respond(
+            user_id="user",
+            conversation_id="conversation",
+            user_message="I’m struggling.",
+            persona_instruction="",
+            recent_history=[{"role": "model", "text": "How are you doing today?"}],
+            chosen_affect=Affect.SAD,
+        )
+
+    result = asyncio.run(run())
+    assert result.analysis.affect == Affect.SAD
+    # A sad turn is met first: mirrored, not answered matter-of-factly.
+    assert result.gmmar_stage == GMMARStage.MIRROR
+    assert generator.calls[0]["analysis"].affect == Affect.SAD
 
 
 class MisreadingAnalyzer:

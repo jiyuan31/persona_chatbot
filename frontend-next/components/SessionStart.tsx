@@ -1,7 +1,7 @@
 "use client";
 
 import type { ConversationFocus, SessionType } from "@/lib/types";
-import { GameControllerIcon } from "./GameControllerIcon";
+import { MenuIcon, type MenuIconName } from "./MenuIcons";
 
 export const SESSION_LABELS: Record<SessionType, string> = {
   talk: "Talk freely",
@@ -18,6 +18,41 @@ const DESCRIPTIONS: Record<SessionType, string> = {
 };
 
 const ORDER: SessionType[] = ["talk", "journal", "information", "plan"];
+
+/** One picture per kind of conversation, as on the app's other choice cards. */
+const ICONS: Record<SessionType, MenuIconName> = {
+  talk: "feedback", // a speech bubble
+  journal: "summaries", // a journal page
+  information: "help", // a question mark
+  plan: "flag", // a step to aim for
+};
+
+/**
+ * A card laid out like the rows on Settings and Games: the icon in its own
+ * column, the title with its description beside it, the arrow at the far end.
+ */
+export function OptionBody({
+  icon,
+  title,
+  description,
+}: {
+  icon: MenuIconName;
+  title: React.ReactNode;
+  description: string;
+}) {
+  return (
+    <>
+      <MenuIcon name={icon} />
+      <span className="privacy-option-text">
+        <span className="choice-label">{title}</span>
+        <span className="choice-description">{description}</span>
+      </span>
+      <span aria-hidden="true" className="other-activity-arrow">
+        <MenuIcon name="forward" />
+      </span>
+    </>
+  );
+}
 
 export const CARE_LABEL = "Help caring for someone";
 const CARE_DESCRIPTION = "Practical help and support with caring for a family member or friend.";
@@ -44,14 +79,12 @@ export function PurposeChoice({
         {/* Only caregivers see this, and it is likely why they came: first, full width. */}
         {showCare && (
           <button className="btn privacy-option privacy-option-featured" onClick={() => onChoose("talk", "care")}>
-            <span className="choice-label">{CARE_LABEL}</span>
-            <span className="choice-description">{CARE_DESCRIPTION}</span>
+            <OptionBody icon="care" title={CARE_LABEL} description={CARE_DESCRIPTION} />
           </button>
         )}
         {ORDER.map((type) => (
           <button key={type} className="btn privacy-option" onClick={() => onChoose(type, "self")}>
-            <span className="choice-label">{SESSION_LABELS[type]}</span>
-            <span className="choice-description">{DESCRIPTIONS[type]}</span>
+            <OptionBody icon={ICONS[type]} title={SESSION_LABELS[type]} description={DESCRIPTIONS[type]} />
           </button>
         ))}
       </div>
@@ -61,14 +94,11 @@ export function PurposeChoice({
         <div className="other-activity">
           <p className="other-activity-lead">Or, for a change of pace:</p>
           <button className="btn privacy-option other-activity-option" onClick={onPlayGame}>
-            <span className="choice-label choice-label-with-icon">
-              <GameControllerIcon />
-              Play a game
-              <span aria-hidden="true" className="other-activity-arrow">
-                →
-              </span>
-            </span>
-            <span className="choice-description">Quizzes, puzzles, word and memory games. No time limits.</span>
+            <OptionBody
+              icon="games"
+              title="Play a game"
+              description="Quizzes, puzzles, word and memory games. No time limits."
+            />
           </button>
         </div>
       )}

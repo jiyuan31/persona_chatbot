@@ -42,6 +42,33 @@ export function MoodChips({
 
 type Control = { interaction: ChatInteraction; label: string };
 
+const PAUSE: Control = { interaction: "pause", label: "Pause here" };
+
+/**
+ * Each kind of conversation in its own words; the same three requests
+ * underneath (the backend knows every label: REPLY_BUTTON_TEXT in
+ * backend/gmmar/initiative.py).
+ * - Journaling listens and reflects; advice only when asked, so no
+ *   suggestions button (typing "any suggestions?" still works).
+ * - Information answers directly and adds no unrequested advice, so no
+ *   "Give advice"; "Tell me more" asks for more on the same question.
+ * - Planning works towards one small step, so it asks for a step.
+ */
+const CONTROLS: Record<SessionType, Control[]> = {
+  talk: [
+    { interaction: "keep_talking", label: "Keep talking" },
+    { interaction: "suggestions", label: "Give advice" },
+    PAUSE,
+  ],
+  journal: [{ interaction: "keep_talking", label: "Keep reflecting" }, PAUSE],
+  information: [{ interaction: "keep_talking", label: "Tell me more" }, PAUSE],
+  plan: [
+    { interaction: "keep_talking", label: "Keep planning" },
+    { interaction: "suggestions", label: "Suggest a step" },
+    PAUSE,
+  ],
+};
+
 /**
  * The controls offered in a conversation of this type. `adviceGiven`: the
  * reply already was advice, so asking for it again is not offered.
@@ -54,19 +81,7 @@ export function replyControlsFor(
     answeringCheckIn = false,
   }: { pausedOnly: boolean; adviceGiven?: boolean; answeringCheckIn?: boolean },
 ): Control[] {
-  // Journaling listens and reflects; advice is given only when the user asks,
-  // so it offers no suggestions button (typing "any suggestions?" still works).
-  const controls: Control[] =
-    sessionType === "journal"
-      ? [
-          { interaction: "keep_talking", label: "Keep reflecting" },
-          { interaction: "pause", label: "Pause here" },
-        ]
-      : [
-          { interaction: "keep_talking", label: "Keep talking" },
-          { interaction: "suggestions", label: "Give advice" },
-          { interaction: "pause", label: "Pause here" },
-        ];
+  const controls = CONTROLS[sessionType];
   // After a pause, only offer to carry on.
   if (pausedOnly) return controls.filter((c) => c.interaction === "keep_talking");
   // A caregiver check-in question has its own mood chips; keep only the way out.

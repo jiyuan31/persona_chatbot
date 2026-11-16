@@ -1,24 +1,27 @@
+import fs from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   dismissOffer,
-  filterGroups,
-  FILTER_OPTIONS,
   TAG_LABELS,
   cardFacts,
   cardTags,
   groupOfferText,
+  groupSection,
   groupTags,
   isForum,
   isOfferDismissed,
   isReddit,
+  siteName,
+  splitDescription,
   splitReddit,
   safeWebsite,
   shortArea,
-  splitForums,
+  supportSections,
   telHref,
 } from "@/lib/groups";
 import { queriesFor } from "@/lib/pageQueries";
-import type { CommunityGroup } from "@/lib/types";
+import type { BrowseArticle, CommunityGroup } from "@/lib/types";
 
 const calls: CommunityGroup = {
   id: "friendly-calls",
@@ -35,23 +38,86 @@ const calls: CommunityGroup = {
 };
 const centre: CommunityGroup = { ...calls, id: "centre", formats: ["in_person", "online"], phone: null };
 
-describe("find a group", () => {
-  it("filters by how people meet", () => {
-    expect(filterGroups([calls, centre], "all")).toEqual([calls, centre]);
-    expect(filterGroups([calls, centre], "phone")).toEqual([calls]);
-    expect(filterGroups([calls, centre], "online")).toEqual([centre]);
-    expect(filterGroups([calls, centre], "in_person")).toEqual([centre]);
-  });
+const article = (id: string, section: BrowseArticle["section"]): BrowseArticle => ({
+  id,
+  title: id,
+  publisher: "Example Institute",
+  source_url: "https://www.nia.nih.gov/health/" + id,
+  section,
+  summary: "A short guide.",
+});
 
-  it("shows member-run forums apart, and groups for caregivers on their own", () => {
-    const forum: CommunityGroup = { ...calls, id: "forum", formats: ["forum"], topics: ["caregivers"], phone: null };
-    expect(filterGroups([calls, centre, forum], "forum")).toEqual([forum]);
-    expect(filterGroups([calls, centre, forum], "caregivers")).toEqual([forum]);
-    // A forum is not a group that meets online.
-    expect(filterGroups([calls, centre, forum], "online")).toEqual([centre]);
-    expect(splitForums([forum, calls, centre])).toEqual({ led: [calls, centre], forums: [forum] });
+describe("support and resources", () => {
+  const forum: CommunityGroup = { ...calls, id: "forum", formats: ["forum"], topics: ["caregivers"], phone: null };
+  const locator: CommunityGroup = { ...calls, id: "locator", section: "practical" };
+  const learn = article("wandering", "learn");
+  const respite = article("respite", "respite");
+
+  it("puts each group in its section, by format when the server gave none", () => {
+    expect(groupSection(calls)).toBe("support");
+    expect(groupSection(forum)).toBe("community");
+    expect(groupSection(locator)).toBe("practical");
     expect(isForum(forum)).toBe(true);
     expect(isForum(calls)).toBe(false);
+  });
+
+  it("sorts groups and articles by what the person needs", () => {
+    expect(supportSections([calls, forum, locator, centre], [learn, respite], true)).toEqual({
+      talk: [calls, centre],
+      learn: [learn],
+      breakArticles: [respite],
+      breakGroups: [locator],
+      communities: [forum],
+    });
+  });
+
+  it("shows the articles to caregivers only, but practical help to everyone", () => {
+    const sections = supportSections([calls, locator], [learn, respite], false);
+    expect(sections.learn).toEqual([]);
+    expect(sections.breakArticles).toEqual([]);
+    expect(sections.breakGroups).toEqual([locator]);
+  });
+
+  it("keeps the first sentence on the card and the rest for More details", () => {
+    expect(
+      splitDescription(
+        "Groups where family members caring for someone with Alzheimer's meet to talk. A trained person leads each group.",
+      ),
+    ).toEqual({
+      lead: "Groups where family members caring for someone with Alzheimer's meet to talk.",
+      rest: "A trained person leads each group.",
+    });
+    // One sentence: nothing to move.
+    expect(splitDescription("A phone line for a friendly chat.")).toEqual({ lead: "A phone line for a friendly chat.", rest: "" });
+    // "U.S." does not end the first sentence.
+    expect(splitDescription("Groups across the U.S. Meet weekly online. Free.").lead).toBe(
+      "Groups across the U.S. Meet weekly online.",
+    );
+  });
+
+  it("keeps who runs or pays for a group on the card", () => {
+    const { lead, rest } = splitDescription(
+      "An online forum where caregivers answer each other. Run by AgingCare, a company paid for referrals; the site shows ads.",
+    );
+    expect(lead).toContain("Run by AgingCare");
+    expect(rest).toBe("");
+  });
+
+  it("loses no words from any reviewed group description", () => {
+    const dir = path.resolve(__dirname, "../../../resources/groups");
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+      const { description } = JSON.parse(fs.readFileSync(path.join(dir, file), "utf-8"));
+      const { lead, rest } = splitDescription(description);
+      expect(lead.length, file).toBeGreaterThan(0);
+      expect(`${lead} ${rest}`.split(/\s+/).filter(Boolean).sort(), file).toEqual(
+        description.split(/\s+/).filter(Boolean).sort(),
+      );
+    }
+  });
+
+  it("names the site an article opens", () => {
+    expect(siteName("https://www.nia.nih.gov/health/respite")).toBe("nia.nih.gov");
+    expect(siteName("not a url")).toBeNull();
   });
 
   it("tags each card with how people meet, then For caregivers", () => {
@@ -75,24 +141,7 @@ describe("find a group", () => {
     expect(shortArea("Across the U.S. (groups are local; online groups also offered)")).toBe("Across the U.S.");
     expect(shortArea("Online (Facebook), open to anyone")).toBe("Online (Facebook), open to anyone");
     expect(shortArea("California")).toBe("California");
-    // Still filterable.
     expect(groupTags(forum)).toEqual(["forum", "caregivers"]);
-  });
-
-  it("offers one Show list: everything, each section, then every tag", () => {
-    expect(FILTER_OPTIONS.slice(0, 3).map((o) => o.label)).toEqual([
-      "Everything",
-      "Groups and phone lines",
-      "Message boards",
-    ]);
-    const values = FILTER_OPTIONS.map((o) => o.value);
-    expect([...values.filter((v) => v !== "all" && v !== "led")].sort()).toEqual(Object.keys(TAG_LABELS).sort());
-  });
-
-  it("shows either section on its own", () => {
-    const forum: CommunityGroup = { ...calls, id: "forum", formats: ["forum"] };
-    expect(filterGroups([calls, forum, centre], "led")).toEqual([calls, centre]);
-    expect(filterGroups([calls, forum, centre], "forum")).toEqual([forum]);
   });
 
   it("lists Reddit communities together, by their web address", () => {
@@ -126,8 +175,12 @@ describe("find a group", () => {
     expect(groupOfferText("asked")).not.toContain("lonely");
   });
 
-  it("prefetches the groups for its link", () => {
-    expect(queriesFor("/chat/groups").map((q) => q.queryKey)).toEqual([["community-groups"]]);
+  it("prefetches the groups, articles and profile for its link", () => {
+    expect(queriesFor("/chat/groups").map((q) => q.queryKey)).toEqual([
+      ["community-groups"],
+      ["community-articles"],
+      ["profile"],
+    ]);
   });
 });
 

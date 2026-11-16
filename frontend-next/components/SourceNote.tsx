@@ -2,6 +2,7 @@
 
 import { describeSources, formatReviewed } from "@/lib/grounding";
 import type { MessageMetadata } from "@/lib/types";
+import { MenuIcon } from "./MenuIcons";
 
 /** Sources and limits under an assistant reply. Icons are decorative; the words carry the meaning. */
 export function SourceNote({
@@ -14,7 +15,7 @@ export function SourceNote({
 }) {
   const note = describeSources(metadata, shownBefore);
   if (!note) return null;
-  const icon = note.status === "sourced" || note.status === "partial" ? "✓" : "ⓘ";
+  const icon = <MenuIcon name={note.status === "sourced" || note.status === "partial" ? "check" : "info"} />;
 
   return (
     <div className={`source-note${note.status ? ` ${note.status}` : ""}`}>
@@ -24,13 +25,14 @@ export function SourceNote({
             <summary>
               {/* One item, so a long publisher name wraps beside the icon, not below it. */}
               <span>
-                <span aria-hidden="true">{icon} </span>
+                {icon}
                 {note.summary}
               </span>
               {/* Visible cue only; screen readers already announce expanded/collapsed. */}
-              <span className="source-toggle" aria-hidden="true">
-                <span className="when-closed">Show sources ▸</span>
-                <span className="when-open">Hide sources ▾</span>
+              <span className="source-toggle toggle-pill" aria-hidden="true">
+                <span className="when-closed">Show sources</span>
+                <span className="when-open">Hide sources</span>
+                <MenuIcon name="chevron" className="toggle-chevron" />
               </span>
             </summary>
             <ul>
@@ -42,9 +44,9 @@ export function SourceNote({
                       {c.title}
                       <span className="sr-only"> (opens in a new tab)</span>
                     </a>
+                    {/* The publisher only when the summary cannot say whose this source is. */}
                     <span className="source-meta">
-                      {" "}
-                      — {c.publisher}
+                      {note.samePublisher ? "" : ` — ${c.publisher}`}
                       {reviewed && ` · Reviewed ${reviewed}`}
                     </span>
                   </li>
@@ -54,13 +56,13 @@ export function SourceNote({
           </details>
         ) : (
           <p className="source-summary">
-            <span aria-hidden="true">{icon} </span>
+            {icon}
             {note.summary}
           </p>
         ))}
       {note.notes.map((text) => (
         <p key={text} className="source-limit">
-          <span aria-hidden="true">⚠ </span>
+          <MenuIcon name="alert" />
           {text}
         </p>
       ))}

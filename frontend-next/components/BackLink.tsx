@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MenuIcon } from "@/components/MenuIcons";
 import { SETTINGS_HUB } from "@/lib/settingsHub";
 
 /** The phone-only button back to the conversation list (hidden on wide
@@ -14,7 +15,8 @@ export function BackLink({ toSettings = false }: { toSettings?: boolean }) {
       href={toSettings ? SETTINGS_HUB : "/chat"}
       aria-label={toSettings ? "Back to settings" : "Back to conversations"}
     >
-      ← Back
+      <MenuIcon name="back" />
+      Back
     </Link>
   );
 }

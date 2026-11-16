@@ -347,6 +347,10 @@ def test_reply_button_text_is_only_the_label_with_the_flag():
     assert is_reply_button_text("Keep talking", Interaction.KEEP_TALKING)
     assert is_reply_button_text("Give advice", Interaction.SUGGESTIONS)
     assert is_reply_button_text("Keep reflecting", Interaction.KEEP_TALKING)
+    # Information and planning conversations word the same requests their own way.
+    assert is_reply_button_text("Tell me more", Interaction.KEEP_TALKING)
+    assert is_reply_button_text("Keep planning", Interaction.KEEP_TALKING)
+    assert is_reply_button_text("Suggest a step", Interaction.SUGGESTIONS)
     # Typed text, or other text sent with the flag, is a normal message.
     assert not is_reply_button_text("Keep talking", None)
     assert not is_reply_button_text("Give advice, I fell and can't get up", Interaction.SUGGESTIONS)

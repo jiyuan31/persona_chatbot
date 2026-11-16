@@ -127,7 +127,12 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
     PersonaField(
         key="response_length",
         field_type="choice",
-        default="short",
+        # Balanced, not Short: Short's 50 words had to hold the calm style's
+        # reassurance, the acknowledgment and a follow-up question, and the
+        # limit then cut those first, so replies came out curt; information
+        # and caregiving answers had no room for a reason or steps. Balanced
+        # keeps simple chat to a sentence or two (its prompt_value below).
+        default="balanced",
         question="How long should the answers be?",
         instruction="You can change this later.",
         prompt_label="Answer length",
@@ -145,8 +150,10 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
                 label="Balanced",
                 description="A short explanation.",
                 prompt_value=(
-                    "Balanced: the answer plus one short explanation or "
-                    "example, in 3 to 5 sentences."
+                    "Balanced: when the message asks for an answer or "
+                    "explanation, the answer plus one short explanation or "
+                    "example, in 3 to 5 sentences. Simple chat, such as a "
+                    "greeting or thanks, stays to one or two sentences."
                 ),
             ),
             PersonaOption(

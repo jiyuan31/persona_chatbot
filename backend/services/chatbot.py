@@ -12,7 +12,7 @@ from ..gmmar.analyzer import TurnAnalyzer
 from ..gmmar.caregiving import SupportKind
 from ..gmmar.initiative import Interaction, normalize_frequency
 from ..gmmar.length import word_limit
-from ..gmmar.models import TurnAnalysis
+from ..gmmar.models import Affect, TurnAnalysis
 from ..gmmar.generator import ResponseGenerator
 from ..gmmar.orchestrator import GMMAROrchestrator
 from ..gmmar.state_repository import conversation_state_repository
@@ -196,6 +196,9 @@ class ChatbotService:
         caregiver_context: str | None = None,
         wants_title: bool = False,
         on_text: Callable[[str], Awaitable[None]] | None = None,
+        chosen_affect: Affect | None = None,
+        check_in_allowed: bool = True,
+        care_turns: int | None = None,
         support_nudge: bool = False,
         safety_caution: bool = False,
         strain_flagged: bool = False,
@@ -239,6 +242,9 @@ class ChatbotService:
                 interaction=interaction,
                 caregiver_context=caregiver_context,
                 wants_title=wants_title,
+                chosen_affect=chosen_affect,
+                check_in_allowed=check_in_allowed,
+                care_turns=care_turns,
                 support_nudge=support_nudge,
                 safety_caution=safety_caution,
                 strain_flagged=strain_flagged,

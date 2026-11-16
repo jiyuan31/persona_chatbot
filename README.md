@@ -193,7 +193,40 @@ under *What I keep* on the Memories page (`mood_tracking_enabled`, on by
 default) turns this off: no `affect`, `low_mood`, `caregiver_strain`,
 `support_nudge` or `support_form` is recorded and both checks are skipped.
 Private sessions never record mood. Saved journal sessions show the user
-that mood may be noted; they record `affect` only. Migration `20261025_14`
+that mood may be noted; they record `affect` only. Saved "Help caring for
+someone" conversations show a similar note: mood may be noted, and strain
+over time may lead to a support offer. Every other saved conversation says
+mood may be noted to help notice if things have been hard for a while,
+since low mood is recorded for every user (`moodNoteKind` in
+`frontend-next/lib/caregiving.ts`). These notes appear only while *Mood
+tracking* is on.
+
+**Your mood page.** `/chat/mood`, opened from the *Mood tracking* switch on
+the Memories page (never pushed in a conversation), shows the moods noted
+in saved conversations over the last 30 days: the one the user chose (a
+mood button, or a correction here) or else the assistant's guess, marked
+"my guess", each beside what the user wrote that turn
+(`GET /users/me/mood`, `backend/mood/routes.py`). A guess on a turn only
+about the person they care for ("Mum keeps asking to go home") is left out:
+it is how that turn sounded, not the user's own mood (it still counts toward
+caregiver strain). The list has one row per conversation per day, showing
+its main mood (most common; a chosen one counts twice; a tie goes to the
+latest), with *See the N messages* for the single ones (`conversationMoods`
+in `frontend-next/lib/mood.ts`). Every mood uses the check-in words, *Doing
+okay*, *Tired* or *Struggling*; a guess adds how the message sounded ("my
+guess (sounded worried)"). Times are 12-hour ("8:44 pm"), as in the
+conversation list. A two-week strip compares days (each day's most common
+mood) once at least 3 of its days have one; before that it would be mostly
+blank. A *Good moments* filter shows only the okay ones. Moods use the
+mood chips' emoji and tints, always with a word. *Not right?* corrects a mood
+(`PATCH /users/me/mood/{reply id}`): the guess is kept as `inferred_affect`,
+and the low-mood and caregiver-strain flags follow the correction, so it
+also changes what counts toward a support offer. *Forget this*
+(`DELETE`) removes every mood field from that reply; the conversation
+stays. When at least 3 of the last 7 days were mostly low, the page
+suggests talking with someone they trust or finding a group, never a
+verdict such as "you're in crisis" (CareMirror, Shi et al. 2026, §6.1.3,
+§6.2.2, §7.3.4). Private sessions are never included. Migration `20261025_14`
 adds the column.
 
 Every memory API operation is scoped to the authenticated user. Disabling
@@ -371,13 +404,77 @@ earlier advice.
 
 **Checking on the caregiver.** After 3 turns in a row only about the person
 they care for, the reply uses its one question to ask how the user
-themself is holding up. When no question is allowed that turn, it ends with
+themself is holding up, with a time frame ("today" or "this week"), since
+an open "How are you?" is hard to answer when caregivers' moods swing
+(CareMirror, Shi et al. 2026, §6.1.3). When a question is held back only
+because one was asked recently, the check-in waits up to two more care
+turns (`CHECK_IN_MAX_WAIT_TURNS`) for one where a question is allowed:
+with *Sometimes* follow-up questions (one question in three replies) and a
+check-in every third care turn, it otherwise kept landing on a held-back
+turn, so the question and its mood buttons never came. After the first
+check-in of a conversation (or support raised in its place), the next one
+waits for 10 turns only about the person cared for
+(`CHECK_IN_REPEAT_AFTER_CARE_TURNS`; counted in
+`check_ins_this_conversation`), so a long conversation about them does not
+ask "How are you holding up?" every few turns. Across conversations, after
+a check-in (or support raised in its place) in any saved conversation,
+there is none for 20 hours (`CHECK_IN_COOLDOWN`, looked up with
+`last_check_in_at`), so opening several conversations a day does not mean
+being asked several times; the count keeps going meanwhile, so the
+check-in comes once the wait is over. When no question is
+allowed even then, or follow-up questions are *Only when needed*, it ends with
 one warm sentence instead; when the user is venting, said "not now" or
 asked for a pause, the check-in waits. A turn about the user (`self` or
 `both`) resets the count, and journaling has no check-ins. A turn whose
 turn analysis failed (the models were unavailable) leaves the count unchanged:
-its `self` is only the default, not a judgement. Each check-in is
+its `self` is only the default, not a judgement. In saved conversations the
+count is taken across the user's saved conversations from the last 24
+hours (`CHECK_IN_WINDOW`; `care_turns_in_a_row` in
+`backend/gmmar/caregiving.py`, read from each reply's `subject`), so
+several short conversations about the person cared for add up instead of
+each starting at 0; unclear turns, reply-button presses and turns whose
+analysis failed are skipped, and a turn about the user or a check-in ends
+the run. A private session keeps its own count, since its turns are not
+stored. Each check-in is
 recorded as `caregiver_check_in` (`question` or `statement`).
+
+**Mood buttons.** Under a check-in question, the interface also offers
+*Doing okay*, *Tired* and *Struggling*. A tap sends a short sentence ("I’m
+tired.") with `check_in_mood` in the chat request, so the mood is one the
+caregiver chose rather than one the turn analysis inferred (CareMirror,
+Shi et al. 2026, §3.2). Typing an answer still works as before. The tapped
+mood decides strain on its own (*Tired* and *Struggling* count, *Doing
+okay* does not, whatever the analysis guessed;
+`is_strained_check_in_mood` in `backend/gmmar/caregiving.py`); the safety
+check and turn analysis still run on the sentence. With *Mood tracking* on,
+the reply's metadata keeps it as `self_reported_mood` beside the inferred
+`affect`; with it off, nothing is kept. The user's message is marked with
+`check_in_mood`, so, like a reply-button press, it is not offered for
+editing.
+
+**Mood buttons under the greeting (everyone).** The first new "Talk
+freely" conversation of the day (remembered in the browser,
+`frontend-next/lib/moodGreeting.ts`) asks for the greeting "How are you
+doing today?" (`ask_mood` in the greeting options; `greeting_asks_mood` in
+`backend/conversation/greeting.py`), and the same three mood buttons sit
+under it, for caregivers and everyone else. Not for other session types,
+"Help caring for someone" conversations, or *Only when needed* follow-up
+questions. A tap creates the conversation and sends `check_in_mood` with
+`mood_source: "greeting"`. Such an answer is about the user's own day, so
+*Tired* and *Struggling* count toward low mood but never toward caregiver
+strain. Check-in buttons (`mood_source: "check_in"`, the default) stay
+caregivers only. The reply's metadata keeps `self_reported_mood_source`
+(`greeting` or `check_in`) beside `self_reported_mood`.
+
+**A tapped mood shapes the reply.** On a tapped turn (either kind) the turn
+analysis's mood is replaced by the tapped one before the reply is chosen
+and written (*Doing okay* is `neutral`, *Tired* `tired`, *Struggling* `sad`;
+`CHECK_IN_MOOD_AFFECTS` in `backend/gmmar/caregiving.py`, applied as
+`chosen_affect` in `backend/gmmar/orchestrator.py`, also when the analysis
+failed and fell back to a neutral default), so the GMMAR stage, the reply
+prompt and the stored `affect` all follow what the user chose. The
+analysis's own guess is kept as `inferred_affect` (none when it failed),
+to measure how often the guesses agree with what users choose.
 
 **Mood and strain over time.** Every reply records the user's mood for that
 turn (`affect`: positive, neutral, worried, sad, frustrated, tired, angry
@@ -705,7 +802,12 @@ saved state, game sessions and activity records are deleted. Memories the user
 confirmed are kept (the dialog says so), no longer linked to the deleted
 messages; memory offers they never answered are deleted. Journal entries the
 user saved and safety records (which hold no message text) are kept, detached
-from the conversation. Private sessions are deleted the same way, and lose
+from the conversation. The moods noted in it go with its messages (the mood
+page, strain counts and check-in timing no longer see them); ratings of its
+replies are kept for evaluation, but without their comment or the copy of
+the mood (`affect`) made when they were rated (`MOOD_CONTEXT_KEYS` in
+`backend/feedback/repository.py`). An edited last message drops the old
+reply's mood from its rating the same way. Private sessions are deleted the same way, and lose
 their memories too (they never create any).
 
 The interface no longer offers archiving: for older users and caregivers a
@@ -826,7 +928,11 @@ removed, and its settings (`en-SG`, region `SG`) come back in `country.py`
 if it returns. The same country answer picks the emergency and crisis
 numbers in safety replies (U.S.: 911 and 988; anyone else:
 `DEPLOYMENT_REGION`, which gives no numbers by default;
-`DEPLOYMENT_REGION=SG` gives 995, 999 and Samaritans of Singapore 1767). On SQLite, chunks from the
+`DEPLOYMENT_REGION=SG` gives 995, 999 and Samaritans of Singapore 1767).
+The chat also shows a standing line under the message box: "Not a substitute
+for professional care.", followed by 911 and the 988 crisis line for U.S.
+users and "call local emergency services" for everyone else
+(`chatSafetyNote` in `frontend-next/lib/safetyNote.ts`). On SQLite, chunks from the
 detected topic are always candidates and are ranked by how many query terms
 they contain.
 
@@ -1012,13 +1118,52 @@ Some sites block or rate-limit scripts (nih.gov, hhs.gov and usda.gov returned
 `User-Agent`, waits one second between requests (`--delay`), and reports a
 block as "check by hand".
 
-## Find a group
+## Support and resources (Find a group)
 
-*Find a group* (sidebar, `/chat/groups`) lists real groups and friendly
-phone lines run by other organizations, where people can meet or talk with
-others in person, by phone or online. Users never talk to each other inside
-the app, and nothing about the user is sent to these groups: the list is
-the same for everyone in a country.
+*Support and resources* (sidebar *Support*, `/chat/groups`) lists help from
+outside the app, sorted by what the person needs, as in CareMirror's
+resources page (Shi et al. 2026, Fig. 2d). Users never talk to each other
+inside the app, and nothing about the user is sent to these organizations:
+the page is the same for everyone in a country. The chat's *Find a group*
+offer still opens it. In order:
+
+1. *If you need help now* (below).
+2. *People to talk with*: groups and phone lines led by an organization.
+3. *Learn about caregiving* (caregivers only): approved health sources a
+   reviewer opted in with `metadata.browse_section: "learn"`, shown as a
+   title, publisher, the first sentence of our own summary, the date checked
+   and a *Read on nia.nih.gov*-style link. `GET /community/articles`
+   (`backend/knowledge/browse.py`) returns them under the same rules as chat
+   grounding: `approved`, the user's locale and not past `review_due_at`.
+   Resources without `browse_section` (nutrition, sleep and so on) stay
+   chat-only.
+4. *A break and practical help*: articles tagged `"respite"` (caregivers
+   only) and groups tagged `"practical"` (Eldercare Locator). People who are
+   not caregivers see this as *Practical help*, with the groups only.
+5. *Online communities*: message boards and Reddit, with *Staying safe*.
+
+Each group's section comes from `metadata.browse_section`
+(`support`/`practical`/`community`), or by default `community` for message
+boards and `support` for everything else (`group_section` in
+`backend/community/models.py`; returned as `section`). Jump links under the
+help box lead to each section that has something in it, and a section shows
+three items before *Show N more*. The page has no format filter: each card
+still says how people meet.
+
+To keep the page short to scan, a group card shows only the first sentence
+of its description, plus any sentence starting "Run by" (who runs or pays
+for it), and the rest goes under *More details* (`splitDescription` in
+`frontend-next/lib/groups.ts`; a test checks that no reviewed word is lost).
+When every guide in *Learn about caregiving* was checked in the same month,
+that date is said once under the heading instead of on each card.
+
+Above the groups, an *If you need help now* box comes first, even when the
+groups fail to load. For U.S. users it has call buttons for 911, the 988
+Suicide & Crisis Lifeline and the Alzheimer's Association 24/7 Helpline
+(800.272.3900, the number already approved in
+`resources/groups/alzheimers-caregiver-support-groups-en-us.json`); everyone
+else is told to call local emergency services (`urgentHelp` in
+`frontend-next/lib/safetyNote.ts`).
 
 Groups are reviewed the same way as approved health sources. Each group is
 one JSON file under `resources/groups/` (`CommunityGroupInput` in
@@ -1055,10 +1200,12 @@ checked for their country.
 2026-10-29) are communities where members post and may message each other.
 The page calls them *Message boards* and `online` groups *Online meetings*
 (at set times, by video), so the two are not confused. It lists them in
-their own *Message boards* section, with one note above them (posts come from other members, who may
-message the user); the advice on money and moving to another app is in
-*Staying safe*, right under that note (or at the end of the list when no
-message boards are shown). Communities on reddit.com (any
+the *Online communities* section, under one *Staying safe* note: other
+members, not staff, write the posts and may message the user; a real group
+never asks for money, gift cards or bank details; and anyone who does, or
+wants to move the chat to another app, is a reason to stop and talk to
+someone they trust. With no message boards shown, the note goes at the end
+of the list. Communities on reddit.com (any
 group whose `website` is on reddit.com) are listed together in one last card
 in the section, *Message boards on Reddit*. The card always shows one note
 on how Reddit
@@ -1067,11 +1214,10 @@ private messages from other users), so their files only describe the
 community itself; their cards leave out the facts line, *Run by* and *How to
 join*, which would be the same on every one (the note says volunteer
 moderators run each community). Under the note, *Show n communities* opens
-the list in place: closed by default to keep the page short, opened by
-itself when a *Show* option is picked. Their files also record in `metadata` whether the forum is
+the list in place, closed by default to keep the page short. Their files also record in `metadata` whether the forum is
 moderated, allows private messages and needs an account. Prefer moderated
 forums run by charities. Each card is tagged with its formats and, for the
-`caregivers` topic, *For caregivers*; the *Show* list filters by these tags.
+`caregivers` topic, *For caregivers*.
 
 **The offer under a reply.** The turn analyzer sets `feels_lonely` ("nobody
 calls me anymore") and `asks_about_groups` ("are there any groups I could

@@ -35,7 +35,7 @@ export const APP_FEEDBACK_AREAS: { code: AppFeedbackArea; label: string }[] = [
   { code: "memories", label: "Memories" },
   { code: "reminders", label: "Reminders" },
   { code: "games", label: "Games" },
-  { code: "groups", label: "Find a group" },
+  { code: "groups", label: "Support and resources" },
   { code: "summaries", label: "Summaries" },
   { code: "settings", label: "About you and Settings" },
   { code: "text_and_voice", label: "Text and voice" },

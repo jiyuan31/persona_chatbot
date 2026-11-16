@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLine } from "./LoadingLine";
 import type { InfiniteData } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -9,6 +10,7 @@ import { useConversations } from "@/hooks/useConversations";
 import { usePrefetchPage } from "@/hooks/usePrefetchPage";
 import { api } from "@/lib/api";
 import { groupByDate } from "@/lib/dates";
+import { parseDateSearch } from "@/lib/dateSearch";
 import { pageQueries } from "@/lib/pageQueries";
 import { getLastOpened, setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
@@ -30,9 +32,11 @@ const MENU: { href: string; label: string; icon: MenuIconName }[] = [
   { href: "/chat/memories", label: "Memories", icon: "memories" },
   { href: "/chat/reminders", label: "Reminders", icon: "reminders" },
   { href: "/chat/games", label: "Games", icon: "games" },
-  { href: "/chat/groups", label: "Find a group", icon: "groups" },
+  // "Support and resources" on the page itself; one short word fits the button.
+  { href: "/chat/groups", label: "Support", icon: "groups" },
   { href: "/chat/summaries", label: "Summaries", icon: "summaries" },
-  { href: SETTINGS_HUB, label: "Settings", icon: "settings" },
+  // The gear: Settings as a whole, as on the Settings page; the sliders belong to Your assistant.
+  { href: SETTINGS_HUB, label: "Settings", icon: "gear" },
 ];
 
 /** "page" on the tile's own page; "true" on Settings while one of the pages
@@ -160,7 +164,7 @@ export function ConversationSidebar({
         </p>
       )}
 
-      {list.isPending && <p className="sidebar-note">Loading conversations…</p>}
+      {list.isPending && <LoadingLine className="sidebar-note">Loading conversations…</LoadingLine>}
       {list.isError && (
         <p className="notice error" role="alert">
           We could not load your conversations.{" "}
@@ -179,7 +183,7 @@ export function ConversationSidebar({
             type="search"
             value={query}
             maxLength={100}
-            placeholder="A word you used, e.g. tablets"
+            placeholder="A word or a date, e.g. 3 November"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setQuery("")}
           />
@@ -193,7 +197,11 @@ export function ConversationSidebar({
 
       {list.isSuccess && rows.length === 0 && (
         <p className="sidebar-note" role="status">
-          {search ? `No conversations with “${search}”.` : "No conversations yet. Start a new one!"}
+          {!search
+            ? "No conversations yet. Start a new one!"
+            : parseDateSearch(search)
+              ? `No conversations from “${search}”.`
+              : `No conversations with “${search}”.`}
         </p>
       )}
       {search && rows.length > 0 && (

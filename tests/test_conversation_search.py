@@ -71,3 +71,48 @@ def test_search_finds_conversations_by_the_users_words(monkeypatch):
             await _teardown(main, engine, client)
 
     asyncio.run(run())
+
+
+def test_search_by_date_keeps_the_conversations_last_talked_in_then(monkeypatch):
+    async def run():
+        main, engine, sessions, client, current = await _setup(monkeypatch)
+        try:
+            ids = {}
+            for name in ("nov3", "nov3_late", "nov4", "oct", "private"):
+                body = {"privacy_mode": "ephemeral"} if name == "private" else {}
+                ids[name] = (await client.post("/conversations", json=body)).json()["id"]
+            last_talked = {
+                "nov3": datetime(2026, 11, 3, 9, 0, tzinfo=UTC),
+                "nov3_late": datetime(2026, 11, 3, 23, 30, tzinfo=UTC),
+                "nov4": datetime(2026, 11, 4, 0, 0, tzinfo=UTC),
+                "oct": datetime(2026, 10, 20, 12, 0, tzinfo=UTC),
+                "private": datetime(2026, 11, 3, 10, 0, tzinfo=UTC),
+            }
+            async with sessions() as session, session.begin():
+                for name, moment in last_talked.items():
+                    (await session.get(Conversation, ids[name])).last_message_at = moment
+
+            async def found(**params):
+                response = await client.get("/conversations", params=params)
+                assert response.status_code == 200
+                return [c["id"] for c in response.json()["conversations"]]
+
+            # One day: from its start, up to (not including) the next day's start.
+            day = await found(since="2026-11-03T00:00:00Z", until="2026-11-04T00:00:00Z")
+            assert day == [ids["nov3_late"], ids["nov3"]]
+            # A month; private sessions never appear.
+            month = await found(since="2026-11-01T00:00:00Z", until="2026-12-01T00:00:00Z")
+            assert set(month) == {ids["nov3"], ids["nov3_late"], ids["nov4"]}
+            # The user's own time zone: 3 November in UTC+8 starts at 16:00 UTC on the 2nd.
+            local = await found(since="2026-11-03T00:00:00+08:00", until="2026-11-04T00:00:00+08:00")
+            assert local == [ids["nov3"]]
+            # A time without a zone is UTC; either end can be left open.
+            assert await found(since="2026-11-04T00:00:00") == [ids["nov4"]]
+            assert await found(until="2026-11-01T00:00:00Z") == [ids["oct"]]
+            # Not a date: rejected, not ignored.
+            response = await client.get("/conversations", params={"since": "3 November"})
+            assert response.status_code == 422
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())

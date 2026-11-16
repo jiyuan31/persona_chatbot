@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { claimAccountHint } from "@/lib/accountHint";
 import { pageQueries } from "@/lib/pageQueries";
+import { MenuIcon } from "./MenuIcons";
 
 /**
  * Under the confirmation of a guest's first saved memory, reminder or
@@ -33,9 +34,12 @@ export function AccountHint({ when }: { when: boolean }) {
   const days = config.data?.guest_data_retention_days;
   return (
     <aside className="account-hint" aria-label="Keep what you save" ref={box}>
-      <p role="status">
-        You are using the app as a guest, so this is kept only in this browser
-        {days ? `, and deleted after ${days} days without use` : ""}. Sign in to keep it on all your devices.
+      <p className="chat-card-lead" role="status">
+        <MenuIcon name="account" />
+        <span>
+          You are not signed in, so you can only see this in this browser
+          {days ? `, and it’s deleted after ${days} days without use` : ""}. Sign in to keep it on all your devices.
+        </span>
       </p>
       <div className="actions">
         {/* "from=hint": a sign-in started there is counted as coming from this note. */}

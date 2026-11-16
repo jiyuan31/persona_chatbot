@@ -13,6 +13,20 @@ GroupTopic = Literal[
 ]
 GroupCost = Literal["free", "low_cost", "varies"]
 GroupStatus = Literal["draft", "under_review", "approved", "retired"]
+# The part of *Support and resources* a group is shown in: people to talk
+# with ("support"), practical help such as finding respite ("practical"), or
+# member-run message boards ("community").
+GroupSection = Literal["support", "practical", "community"]
+_SECTIONS: tuple[str, ...] = ("support", "practical", "community")
+
+
+def group_section(formats: list[str], metadata: dict[str, Any] | None) -> GroupSection:
+    """``metadata.browse_section`` when a reviewer set one; otherwise message
+    boards are "community" and everything else "support"."""
+    chosen = (metadata or {}).get("browse_section")
+    if chosen in _SECTIONS:
+        return chosen
+    return "community" if "forum" in formats else "support"
 
 
 class CommunityGroupInput(BaseModel):
@@ -72,6 +86,8 @@ class CommunityGroupOut(BaseModel):
     hours: str | None = None
     eligibility: str | None = None
     reviewed_at: datetime | None = None
+    # Which part of *Support and resources* it goes in (group_section).
+    section: GroupSection = "support"
 
 
 class CommunityGroupList(BaseModel):

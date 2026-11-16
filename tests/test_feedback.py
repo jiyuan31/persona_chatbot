@@ -160,6 +160,40 @@ def test_a_rating_outlives_its_private_session_without_the_comment(monkeypatch):
     asyncio.run(run())
 
 
+def test_deleting_a_conversation_also_drops_the_mood_kept_with_its_ratings(monkeypatch):
+    """Deleting a conversation deletes the moods noted in it, so the copy a
+    rating keeps for evaluation goes too; the rest of the rating stays."""
+
+    async def run():
+        main, engine, sessions, client, current = await _setup(monkeypatch)
+        try:
+            created = await client.post("/conversations", json={})
+            conversation_id = created.json()["id"]
+            async with sessions() as session:
+                async with session.begin():
+                    reply = await main.conversation_repository.append(
+                        session=session,
+                        user_id="user-a",
+                        conversation_id=conversation_id,
+                        role="assistant",
+                        content="That sounds hard.",
+                        metadata={**REPLY_METADATA, "affect": "sad", "subject": "self"},
+                    )
+            await client.put(f"/messages/{reply['id']}/feedback", json={"rating": 1})
+            [rated] = await _rows(sessions)
+            assert rated.context["affect"] == "sad"
+
+            assert (await client.delete(f"/conversations/{conversation_id}")).status_code == 204
+            [row] = await _rows(sessions)
+            assert row.rating == 1
+            assert "affect" not in row.context
+            assert row.context["gmmar_stage"] == "mirror" and row.context["subject"] == "self"
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
 def test_editing_the_last_message_keeps_the_old_replys_rating(monkeypatch):
     async def run():
         main, engine, sessions, client, current = await _setup(monkeypatch)

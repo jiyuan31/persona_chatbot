@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLine } from "./LoadingLine";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import { formatDay } from "@/lib/dates";
 import { keys } from "@/lib/queryKeys";
 import type { JournalEntry } from "@/lib/types";
 import { AccountHint } from "./AccountHint";
+import { MenuIcon } from "./MenuIcons";
 
 /**
  * `earlier`: the latest summary already saved from this conversation, if any;
@@ -123,9 +125,12 @@ export function JournalSummaryCard({
     }
   };
 
+  // Close (the cross), Esc and "Don't save" are one choice: nothing is saved,
+  // screen readers hear so, and "Save summary" stays offered to try again.
+  // A summary still being written is dropped.
   const dismiss = () => {
     attempt.current += 1;
-    setState({ step: "idle" });
+    setState({ step: "done", saved: false, message: "Nothing was saved." });
   };
 
   const save = async (kind: "summary" | "entry") => {
@@ -195,11 +200,11 @@ export function JournalSummaryCard({
       {state.step === "done" &&
         (state.saved ? (
           <p className="summary-notice" role="status" ref={notice}>
-            <span aria-hidden="true">✓ </span>
+            <MenuIcon name="check" />
             {state.message} <Link href="/chat/summaries">Open Saved summaries</Link>
           </p>
         ) : (
-          // They just chose "Don't save": no need to show it, only to say it for screen readers.
+          // They closed it without saving: no need to show it, only to say it for screen readers.
           <p className="sr-only" role="status">
             {state.message}
           </p>
@@ -208,12 +213,12 @@ export function JournalSummaryCard({
 
       <SummaryDialog
         open={open}
-        // Esc or the close button: nothing is saved, and the button is offered again.
+        // Esc or the close button: the same as "Don't save" (dismiss).
         onDismiss={() => state.step !== "saving" && dismiss()}
       >
         <h3 id="journal-summary-title">Your private summary</h3>
         {state.step === "loading" ? (
-          <p role="status">Writing a private summary…</p>
+          <LoadingLine>Writing a private summary…</LoadingLine>
         ) : state.step === "ready" || state.step === "saving" || state.step === "rewriting" ? (
           <>
             <p className="hint">
@@ -312,7 +317,7 @@ export function JournalSummaryCard({
               <button
                 className="btn"
                 disabled={busy}
-                onClick={() => setState({ step: "done", saved: false, message: "Nothing was saved." })}
+                onClick={dismiss}
               >
                 Don’t save
               </button>
@@ -357,7 +362,7 @@ function SummaryDialog({
       }}
     >
       <button type="button" className="btn dialog-close" aria-label="Close without saving" onClick={onDismiss}>
-        ✕
+        <MenuIcon name="close" />
       </button>
       {children}
     </dialog>

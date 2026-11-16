@@ -9,6 +9,8 @@ type Props = {
   dirty: boolean;
   saving: boolean;
   saveLabel: string;
+  /** The bar's sentence, when the page has a more useful one than "You have unsaved changes." */
+  note?: string;
   /** Saves the form; false when it stopped (an error, or a question to answer first). */
   onSave: () => Promise<boolean>;
   /** Puts the answers back to the saved ones. */
@@ -23,7 +25,7 @@ type Props = {
  * prompt for closing the tab, this dialog for a link inside the app.
  * Renders inside the form, so the Save button submits it.
  */
-export function UnsavedChanges({ dirty, saving, saveLabel, onSave, onUndo }: Props) {
+export function UnsavedChanges({ dirty, saving, saveLabel, note = "You have unsaved changes.", onSave, onUndo }: Props) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
@@ -81,15 +83,18 @@ export function UnsavedChanges({ dirty, saving, saveLabel, onSave, onUndo }: Pro
   return (
     <>
       <div className={dirty ? "save-bar unsaved" : "save-bar"}>
-        {dirty && <p className="save-bar-note">You have unsaved changes.</p>}
-        <button ref={saveButton} type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? "Saving…" : saveLabel}
-        </button>
-        {dirty && (
-          <button type="button" className="btn" onClick={undo} disabled={saving}>
-            Undo changes
+        {dirty && <p className="save-bar-note">{note}</p>}
+        {/* The two buttons move together: beside the sentence, or both on the row below. */}
+        <div className="save-bar-actions">
+          <button ref={saveButton} type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? "Saving…" : saveLabel}
           </button>
-        )}
+          {dirty && (
+            <button type="button" className="btn" onClick={undo} disabled={saving}>
+              Undo changes
+            </button>
+          )}
+        </div>
       </div>
 
       <dialog

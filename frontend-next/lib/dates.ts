@@ -12,6 +12,7 @@ const dayMonthYear = new Intl.DateTimeFormat(APP_LOCALE, {
   month: "long",
   year: "numeric",
 });
+const monthYear = new Intl.DateTimeFormat(APP_LOCALE, { month: "long", year: "numeric" });
 
 function startOfDay(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -44,12 +45,13 @@ export function formatDay(iso: string | null | undefined, now = new Date()): str
   return d.getFullYear() === now.getFullYear() ? dayMonth.format(d) : dayMonthYear.format(d);
 }
 
-/** Headings for the conversation list, newest first. */
-export const DATE_GROUPS = ["Today", "Yesterday", "Last 7 days", "Last 30 days", "Older"] as const;
-export type DateGroup = (typeof DATE_GROUPS)[number];
-
-/** Which heading a conversation goes under, by calendar day in local time. */
-export function dateGroup(iso: string | null | undefined, now = new Date()): DateGroup {
+/**
+ * Which heading a conversation goes under, by calendar day in local time:
+ * "Today", "Yesterday", "Last 7 days", "Last 30 days", then one per month
+ * ("October 2026"), so an older conversation can be found by when it was.
+ * (Everything past 30 days used to share one "Older" heading.)
+ */
+export function dateGroup(iso: string | null | undefined, now = new Date()): string {
   const d = iso ? parseUtc(iso) : null;
   if (!d || Number.isNaN(d.getTime())) return "Older";
   const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
@@ -57,19 +59,22 @@ export function dateGroup(iso: string | null | undefined, now = new Date()): Dat
   if (days === 1) return "Yesterday";
   if (days < 7) return "Last 7 days";
   if (days < 30) return "Last 30 days";
-  return "Older";
+  return monthYear.format(d);
 }
 
-/** Items under their headings, keeping their order; empty headings are left out. */
+/**
+ * Items under their headings, in the order the headings first appear: the
+ * list comes newest first, so the headings do too. Empty headings are left out.
+ */
 export function groupByDate<T>(
   items: T[],
   when: (item: T) => string | null | undefined,
   now = new Date(),
-): { label: DateGroup; items: T[] }[] {
-  const groups = new Map<DateGroup, T[]>();
+): { label: string; items: T[] }[] {
+  const groups = new Map<string, T[]>();
   for (const item of items) {
     const label = dateGroup(when(item), now);
     groups.set(label, [...(groups.get(label) ?? []), item]);
   }
-  return DATE_GROUPS.filter((label) => groups.has(label)).map((label) => ({ label, items: groups.get(label)! }));
+  return [...groups].map(([label, grouped]) => ({ label, items: grouped }));
 }

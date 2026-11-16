@@ -13,7 +13,7 @@
   "review_due_at": "2027-10-01",
   "reviewed_by": "developer",
   "license_notes": "U.S. federal government work (generally public domain). Drafted on 2026-10-31 from the 'Managing medicines for a person with Alzheimer's' section of NIA's page 'Common Medical Problems in Alzheimer's Disease: Information for Caregivers' (page shows 'Content reviewed: July 11, 2024'); the old URL .../medicines-and-medication-management/managing-medicines-person-alzheimers redirects there. Summarized closely in our own words. Only the medicines section is used: the page's sections on respiratory illness, dehydration, falls, bowel changes, incontinence, dental problems and doctor visits are left out, as is the 'Managing Medications and Supplements' worksheet. The page does not cover a person who refuses to take their medicines, so replies about refusal should say that this source does not cover it.",
-  "metadata": {"region": "US", "source_page_date": "2024-07-11", "source_checked_on": "2026-10-31"},
+  "metadata": {"browse_section": "learn", "region": "US", "source_page_date": "2024-07-11", "source_checked_on": "2026-10-31"},
   "sections": [
     {
       "heading": "Why help with medicines matters",

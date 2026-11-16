@@ -1,13 +1,23 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { ChatPanel } from "@/components/ChatPanel";
 
 /** `?from=<journal entry id>`: start from a saved summary ("New chat from this summary" on Saved summaries). */
 function NewConversation() {
   const from = useSearchParams().get("from");
-  return <ChatPanel key={from ?? "new"} conversationId={null} contextEntryId={from} />;
+  // The panel stays on this page after its first message, showing the new
+  // conversation at /chat/<id>. Coming back to /chat/new ("New chat") must
+  // then start a fresh panel, not keep that conversation.
+  const pathname = usePathname();
+  const [seenPath, setSeenPath] = useState(pathname);
+  const [round, setRound] = useState(0);
+  if (pathname !== seenPath) {
+    setSeenPath(pathname);
+    if (pathname === "/chat/new") setRound((r) => r + 1);
+  }
+  return <ChatPanel key={`${from ?? "new"}-${round}`} conversationId={null} contextEntryId={from} />;
 }
 
 export default function NewConversationPage() {

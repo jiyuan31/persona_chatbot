@@ -113,7 +113,9 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
             ),
             ProfileOption(
                 value="mandarin",
-                label="中文",
+                # English first for whoever sets it up (the app is in English);
+                # the characters so a Chinese reader spots it at a glance.
+                label="Chinese (中文)",
                 prompt_value=(
                     "Respond in Mandarin Chinese (simplified characters), even "
                     "when the user writes in English, unless they ask you to switch."

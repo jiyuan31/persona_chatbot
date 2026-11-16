@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { MenuIcon } from "./MenuIcons";
 
 /** The visible area the menu must fit in: the nearest scrolling ancestor, or the window. */
 function visibleArea(el: HTMLElement): { top: number; bottom: number } {
@@ -75,7 +76,7 @@ export function ConversationMenu({ title, onRename, onDelete }: Props) {
         aria-label={`Options for ${title}`}
         onClick={() => setOpen((v) => !v)}
       >
-        <span aria-hidden="true">⋯</span>
+        <MenuIcon name="more" />
       </button>
       {open && (
         <div ref={menu} className={upward ? "menu menu-up" : "menu"} role="menu">

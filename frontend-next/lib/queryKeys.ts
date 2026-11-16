@@ -11,6 +11,7 @@ export const keys = {
     ["greeting", sessionType, localHour, variant, focus, askMood] as const,
   journal: ["journal"] as const,
   groups: ["community-groups"] as const,
+  articles: ["community-articles"] as const,
   authConfig: ["auth-config"] as const,
   me: ["me"] as const,
   profile: ["profile"] as const,
@@ -24,8 +25,6 @@ export const keys = {
   memoryOffers: (conversationId: string) => ["memory-offers", conversationId] as const,
   /** Memories saved at the user's request in this conversation, for Undo. Client-only. */
   savedMemories: (conversationId: string) => ["saved-memories", conversationId] as const,
-  /** One-shot flag: open the game menu once this (just created) conversation mounts. */
-  openGame: (conversationId: string) => ["open-game", conversationId] as const,
   /** One-shot flag: this conversation was just created by sending from "New conversation". Client-only. */
   justStarted: (conversationId: string) => ["just-started", conversationId] as const,
 };

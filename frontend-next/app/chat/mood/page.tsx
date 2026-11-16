@@ -1,23 +1,57 @@
 "use client";
 
+import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/BackLink";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
+import { MenuIcon } from "@/components/MenuIcons";
 import { ReportProblem } from "@/components/ReportProblem";
 import { api } from "@/lib/api";
 import { CHECK_IN_MOOD_OPTIONS } from "@/lib/caregiving";
 import { APP_LOCALE } from "@/lib/dates";
-import { dailyMoods, GROUP_EMOJI, groupClass, hardStretch, isGoodMoment, shownMood } from "@/lib/mood";
+import {
+  conversationMoods,
+  dailyMoods,
+  DAY_WORD,
+  GROUP_EMOJI,
+  GROUP_WORD,
+  groupClass,
+  hardStretch,
+  mainMood,
+  monthCalendar,
+  monthSentence,
+  type DayMood,
+  isGoodMoment,
+  shownMood,
+  stripWorthShowing,
+  type ConversationMood,
+} from "@/lib/mood";
 import { localDay } from "@/lib/moodGreeting";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { CheckInMood, MoodEntry, MoodHistory } from "@/lib/types";
 
-const DAYS_SHOWN = 30;
+/** This month and the one before, so both have a month view: 31 to 62 days. */
+function daysShown(now: Date): number {
+  const firstOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return Math.ceil((now.getTime() - firstOfLastMonth.getTime()) / 86_400_000) + 1;
+}
 
-const GROUP_WORD = { okay: "mostly okay", tired: "mostly tired", low: "mostly low" } as const;
+/** What the box above the list shows: the two-week strip, or a month calendar. */
+type View = "weeks" | "month" | "lastMonth";
+
+const MONTH_NAME = new Intl.DateTimeFormat(APP_LOCALE, { month: "long" });
+// Sunday first, as the calendar (lib/mood.ts monthCalendar); 4 Jan 2026 was a Sunday.
+const WEEKDAYS = Array.from({ length: 7 }, (_, i) => new Date(2026, 0, 4 + i)).map((d) => ({
+  short: d.toLocaleDateString(APP_LOCALE, { weekday: "short" }),
+  long: d.toLocaleDateString(APP_LOCALE, { weekday: "long" }),
+}));
+
+/** "8:44 pm", as in the conversation list (lib/dates.ts), not "20:44". */
+const TIME = new Intl.DateTimeFormat(APP_LOCALE, { hour: "numeric", minute: "2-digit", hour12: true });
+const timeOf = (iso: string) => TIME.format(new Date(iso));
 
 function dayHeading(day: string, now: Date): string {
   const today = localDay(now);
@@ -35,9 +69,13 @@ function dayHeading(day: string, now: Date): string {
  */
 export default function MoodPage() {
   const qc = useQueryClient();
-  const history = useQuery({ queryKey: keys.mood, queryFn: () => api.moodHistory(DAYS_SHOWN) });
+  const history = useQuery({ queryKey: keys.mood, queryFn: () => api.moodHistory(daysShown(new Date())) });
   const settings = useQuery(pageQueries.memories);
   const [goodOnly, setGoodOnly] = useState(false);
+  // null until the user picks one: then the first view that has something to show.
+  const [chosenView, setChosenView] = useState<View | null>(null);
+  // Days the user opened or closed in the list; the rest follow the default (only the newest open).
+  const [openDays, setOpenDays] = useState<Record<string, boolean>>({});
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -85,14 +123,161 @@ export default function MoodPage() {
   const now = new Date();
   const entries = history.data?.entries ?? [];
   const shown = goodOnly ? entries.filter(isGoodMoment) : entries;
-  const byDay: { day: string; entries: MoodEntry[] }[] = [];
-  for (const entry of shown) {
-    const day = localDay(new Date(entry.created_at));
+  // One row per conversation per day, grouped under the day.
+  const byDay: { day: string; rows: ConversationMood[] }[] = [];
+  for (const row of conversationMoods(shown)) {
     const last = byDay.at(-1);
-    if (last?.day === day) last.entries.push(entry);
-    else byDay.push({ day, entries: [entry] });
+    if (last?.day === row.day) last.rows.push(row);
+    else byDay.push({ day: row.day, rows: [row] });
   }
   const days = dailyMoods(entries, 14, now);
+  const thisMonth = monthCalendar(entries, now.getFullYear(), now.getMonth(), now);
+  const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastMonth = monthCalendar(entries, lastMonthStart.getFullYear(), lastMonthStart.getMonth(), now);
+  const noted = (weeks: ReturnType<typeof monthCalendar>) => weeks.flat().filter((d) => d?.group).length;
+  // The strip needs a few marked days to say anything (it was mostly dots); a
+  // calendar reads fine with blanks, so a month is offered from its first marked day.
+  const views: Record<View, boolean> = {
+    weeks: stripWorthShowing(days),
+    month: noted(thisMonth) > 0,
+    lastMonth: noted(lastMonth) > 0,
+  };
+  const view: View | undefined = chosenView ?? (["weeks", "month", "lastMonth"] as const).find((v) => views[v]);
+  const VIEW_LABEL: Record<View, string> = { weeks: "Two weeks", month: "This month", lastMonth: "Last month" };
+  const monthHeading =
+    view === "lastMonth" ? MONTH_NAME.format(lastMonthStart) : `${MONTH_NAME.format(now)} so far`;
+  // "So far": weeks of this month that are all still to come are left out.
+  const shownMonth =
+    view === "lastMonth" ? lastMonth : thisMonth.filter((week) => week.some((d) => d && !d.future));
+
+  /** A marked day in the strip or calendar opens that day in the list below and moves there. */
+  const showDay = (day: string) => {
+    if (goodOnly && !shown.some((e) => localDay(new Date(e.created_at)) === day)) setGoodOnly(false);
+    setOpenDays((o) => ({ ...o, [day]: true }));
+    // After React has drawn the opened day.
+    setTimeout(() => {
+      const group = document.getElementById(`mood-day-${day}`);
+      group?.scrollIntoView({ block: "start" });
+      group?.querySelector("summary")?.focus();
+    }, 0);
+  };
+
+  /**
+   * One day's mark: a button to that day when something was noted, otherwise a blank.
+   * In the calendar (``number`` given) the date is inside the mark, so a week is one row.
+   */
+  const dayMark = (d: DayMood, future = false, number?: number) => {
+    const label = d.date.toLocaleDateString(APP_LOCALE, { weekday: "short", month: "short", day: "numeric" });
+    const inCalendar = number !== undefined;
+    const date = inCalendar && (
+      <span className="mood-cal-num" aria-hidden="true">
+        {number}
+      </span>
+    );
+    if (d.group) {
+      return (
+        <button
+          type="button"
+          className={`mood-day mood-chip-${groupClass(d.group)}${inCalendar ? " mood-cal-day" : ""}`}
+          aria-label={`${label}: ${DAY_WORD[d.group]}. Show this day.`}
+          title={`${label}: ${DAY_WORD[d.group]}`}
+          onClick={() => showDay(d.day)}
+        >
+          {date}
+          <span aria-hidden="true">{GROUP_EMOJI[d.group]}</span>
+        </button>
+      );
+    }
+    const words = future ? "still to come" : "nothing noted";
+    return (
+      <span
+        className={`mood-day mood-day-empty${future ? " mood-day-future" : ""}${inCalendar ? " mood-cal-day" : ""}`}
+        role="img"
+        aria-label={`${label}: ${words}`}
+        title={`${label}: ${words}`}
+      >
+        {date}
+      </span>
+    );
+  };
+
+  // A key to the marks: each one kept whole on its line (a mark never apart from its word),
+  // in a row under the strip and one per line beside a month.
+  const legend = (
+    <ul className="mood-legend" aria-label="What the marks mean">
+      {(["okay", "tired", "low"] as const).map((g) => (
+        <li key={g}>
+          <span aria-hidden="true">{GROUP_EMOJI[g]}</span> {GROUP_WORD[g]}
+        </li>
+      ))}
+      <li>
+        <span className="mood-legend-blank" aria-hidden="true" /> Nothing noted
+      </li>
+    </ul>
+  );
+
+  /** What the user wrote, and Change / Not right? / Forget this, for one message. */
+  const entryActions = (entry: MoodEntry) => {
+    const mood = shownMood(entry);
+    if (!mood) return null;
+    return (
+      <>
+        {entry.user_words && <p className="mood-words">You wrote: “{entry.user_words}”</p>}
+        {correcting === entry.id ? (
+          <div className="check-in-moods" role="group" aria-label="How were you really?">
+            <p className="check-in-moods-label">How were you, really?</p>
+            {CHECK_IN_MOOD_OPTIONS.map((o) => (
+              <button
+                key={o.mood}
+                type="button"
+                className={`mood-chip mood-chip-${o.mood}`}
+                disabled={busy === entry.id}
+                onClick={() => correct(entry, o.mood)}
+              >
+                <span className="mood-emoji" aria-hidden="true">
+                  {o.emoji}
+                </span>
+                {o.label}
+              </button>
+            ))}
+            <button type="button" className="btn" onClick={() => setCorrecting(null)}>
+              Cancel
+            </button>
+          </div>
+        ) : (
+          // Buttons as on Summaries and Reminders; each one names its entry for screen readers,
+          // since every row has the same two.
+          <div className="actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={busy === entry.id}
+              aria-label={`${mood.guess ? "Not right?" : "Change"} ${mood.word}, ${timeOf(entry.created_at)}`}
+              onClick={() => setCorrecting(entry.id)}
+            >
+              {mood.guess ? "Not right?" : "Change"}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={busy === entry.id}
+              aria-label={`Forget ${mood.word}, ${timeOf(entry.created_at)}`}
+              onClick={() => forget(entry)}
+            >
+              Forget this
+            </button>
+          </div>
+        )}
+      </>
+    );
+  };
+
+  /** "my guess (sounded worried)" or "you chose". */
+  const whose = (entry: MoodEntry) => {
+    const mood = shownMood(entry);
+    if (!mood) return "";
+    return mood.guess ? `my guess${mood.sounded ? ` (sounded ${mood.sounded})` : ""}` : "you chose";
+  };
 
   return (
     <>
@@ -111,17 +296,17 @@ export default function MoodPage() {
       )}
 
       <div className="messages mood-page">
-        <p className="mood-intro">
-          How you’ve felt in your saved conversations over the last {DAYS_SHOWN} days: the moods you chose, and my
+        <p className="page-intro">
+          How you’ve felt in your saved conversations this month and last month: the moods you chose, and my
           guesses. Only you can see this, and you can correct or forget any of them.
         </p>
         {settings.data && !settings.data.mood_tracking_enabled && (
-          <p className="mood-intro">
+          <p className="page-intro">
             Mood tracking is off, so nothing new is noted. You can turn it on in <Link href="/chat/memories">Memories</Link>.
           </p>
         )}
 
-        {history.isPending && <p className="empty">Loading your mood…</p>}
+        {history.isPending && <LoadingLine className="empty">Loading your mood…</LoadingLine>}
         {history.isError && (
           <div className="empty" role="alert">
             <p>
@@ -149,36 +334,99 @@ export default function MoodPage() {
               </div>
             )}
 
-            <section aria-labelledby="mood-days-title">
-              <h3 id="mood-days-title">The last two weeks</h3>
-              <ol className="mood-days">
-                {days.map((d) => {
-                  const label = d.date.toLocaleDateString(APP_LOCALE, { weekday: "short", month: "short", day: "numeric" });
-                  return (
+            {/* Once a day has a mood: a month calendar first, the strip from a few marked days. */}
+            {view && (
+            <section aria-labelledby="mood-days-title" className="memory-group memory-group-mood">
+              <div className="section-head mood-box-head">
+                <div className="memory-group-title">
+                  <span className="memory-group-icon" aria-hidden="true">
+                    <MenuIcon name="calendar" />
+                  </span>
+                  <div>
+                    <h3 id="mood-days-title">{view === "weeks" ? "The last two weeks" : monthHeading}</h3>
+                    <p className="memory-group-sub">One mark for each day. Choose a day to see it below.</p>
+                  </div>
+                </div>
+                {/* Only the views with something in them; one alone needs no switch. */}
+                {Object.values(views).filter(Boolean).length > 1 && (
+                  <div className="mood-filter" role="group" aria-label="Show">
+                    {(["weeks", "month", "lastMonth"] as const)
+                      .filter((v) => views[v])
+                      .map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className="btn"
+                          aria-pressed={view === v}
+                          onClick={() => setChosenView(v)}
+                        >
+                          {VIEW_LABEL[v]}
+                        </button>
+                      ))}
+                  </div>
+                )}
+              </div>
+              {view === "weeks" ? (
+                <ol className="mood-days">
+                  {days.map((d) => (
                     <li key={d.day} className="mood-day-item">
-                      <span
-                        className={`mood-day ${d.group ? `mood-chip-${groupClass(d.group)}` : "mood-day-empty"}`}
-                        role="img"
-                        aria-label={`${label}: ${d.group ? GROUP_WORD[d.group] : "nothing noted"}`}
-                        title={`${label}: ${d.group ? GROUP_WORD[d.group] : "nothing noted"}`}
-                      >
-                        <span aria-hidden="true">{d.group ? GROUP_EMOJI[d.group] : "·"}</span>
-                      </span>
+                      {dayMark(d)}
                       <span className="mood-day-label" aria-hidden="true">
                         {d.date.toLocaleDateString(APP_LOCALE, { weekday: "narrow" })}
                       </span>
                     </li>
-                  );
-                })}
-              </ol>
-              <p className="mood-legend">
-                <span>🙂 okay</span> <span>😴 tired</span> <span>😞 low</span> · days with nothing noted are blank
-              </p>
+                  ))}
+                </ol>
+              ) : (
+                // The sentence and legend beside the calendar where there is room, under it on a phone.
+                <div className="mood-month-layout">
+                  <div className="mood-month-side">
+                    {/* A plain sentence first: what the calendar shows, in words. */}
+                    <p className="mood-month-sentence">
+                      {monthSentence(shownMonth.flat().filter((d) => d !== null))}
+                    </p>
+                    {legend}
+                  </div>
+                  <div className="mood-month-cal">
+                  <table className="mood-month" aria-labelledby="mood-days-title">
+                    <thead>
+                      <tr>
+                        {WEEKDAYS.map((w) => (
+                          <th key={w.long} scope="col" abbr={w.long}>
+                            {w.short}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shownMonth.map((week, i) => (
+                        <tr key={i}>
+                          {week.map((d, j) => (
+                            <td key={d?.day ?? `blank-${j}`}>{d && dayMark(d, d.future, d.date.getDate())}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  </div>
+                </div>
+              )}
+              {view === "weeks" && legend}
             </section>
+            )}
 
-            <section aria-labelledby="mood-list-title">
+            <section aria-labelledby="mood-list-title" className="memory-group memory-group-mood">
               <div className="section-head">
-                <h3 id="mood-list-title">Each time</h3>
+                <div className="memory-group-title">
+                  <span className="memory-group-icon" aria-hidden="true">
+                    {/* The speech bubble also used for Send feedback: here, a conversation. */}
+                    <MenuIcon name="feedback" />
+                  </span>
+                  <div>
+                    <h3 id="mood-list-title">By conversation</h3>
+                    <p className="memory-group-sub">Newest first. Correct or forget any of them.</p>
+                  </div>
+                </div>
                 <div className="mood-filter" role="group" aria-label="Show">
                   <button type="button" className="btn" aria-pressed={!goodOnly} onClick={() => setGoodOnly(false)}>
                     All
@@ -189,78 +437,86 @@ export default function MoodPage() {
                 </div>
               </div>
 
-              {shown.length === 0 && <p>No good moments noted in the last {DAYS_SHOWN} days.</p>}
+              {shown.length === 0 && <p>No good moments noted this month or last month.</p>}
 
-              {byDay.map(({ day, entries: dayEntries }) => (
-                <div key={day} className="mood-day-group">
-                  <h4>{dayHeading(day, now)}</h4>
+              {/* One line per day, only the newest open: a busy month stays a short list.
+                  A day's conversations are one click away, and a mark above opens its day. */}
+              {byDay.map(({ day, rows }, index) => {
+                const dayMood = mainMood(rows.flatMap((r) => r.entries));
+                return (
+                <details
+                  key={day}
+                  id={`mood-day-${day}`}
+                  className="mood-day-group"
+                  open={openDays[day] ?? index === 0}
+                  onToggle={(e) => {
+                    const open = e.currentTarget.open;
+                    setOpenDays((o) => (o[day] === open ? o : { ...o, [day]: open }));
+                  }}
+                >
+                  <summary>
+                    <MenuIcon name="chevron" className="toggle-chevron" />
+                    <h4>{dayHeading(day, now)}</h4>
+                    <span className="mood-day-summary">
+                      {rows.length} {rows.length === 1 ? "conversation" : "conversations"}
+                      {dayMood && (
+                        <>
+                          {" · "}
+                          <span className={`mood-badge mood-chip-${groupClass(dayMood.group)}`}>
+                            <span aria-hidden="true">{GROUP_EMOJI[dayMood.group]}</span> {DAY_WORD[dayMood.group]}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </summary>
                   <ul className="mood-entries">
-                    {dayEntries.map((entry) => {
-                      const mood = shownMood(entry);
-                      if (!mood) return null;
-                      const time = new Date(entry.created_at).toLocaleTimeString(APP_LOCALE, {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      });
+                    {rows.map((row) => {
+                      const single = row.entries.length === 1 ? row.entries[0] : null;
                       return (
-                        <li key={entry.id} className="mood-entry">
+                        <li key={row.key} className="memory-row mood-entry">
                           <div className="mood-entry-head">
-                            <span className={`mood-badge mood-chip-${groupClass(mood.group)}`}>
-                              <span aria-hidden="true">{GROUP_EMOJI[mood.group]}</span> {mood.word}
+                            <span className={`mood-badge mood-chip-${groupClass(row.mood.group)}`}>
+                              <span aria-hidden="true">{GROUP_EMOJI[row.mood.group]}</span> {row.mood.word}
                             </span>
                             <span className="mood-entry-meta">
-                              {mood.guess ? "my guess" : "you chose"} · {time} ·{" "}
-                              <Link href={`/chat/${entry.conversation_id}`}>{entry.conversation_title || "Conversation"}</Link>
+                              {single ? whose(single) : row.mood.guess ? "my guess" : "you chose"} ·{" "}
+                              {timeOf(row.entries[0].created_at)} ·{" "}
+                              <Link href={`/chat/${row.conversationId}`}>{row.title || "Conversation"}</Link>
                             </span>
                           </div>
-                          {entry.user_words && <p className="mood-words">You wrote: “{entry.user_words}”</p>}
-                          {correcting === entry.id ? (
-                            <div className="check-in-moods" role="group" aria-label="How were you really?">
-                              <p className="check-in-moods-label">How were you, really?</p>
-                              {CHECK_IN_MOOD_OPTIONS.map((o) => (
-                                <button
-                                  key={o.mood}
-                                  type="button"
-                                  className={`mood-chip mood-chip-${o.mood}`}
-                                  disabled={busy === entry.id}
-                                  onClick={() => correct(entry, o.mood)}
-                                >
-                                  <span className="mood-emoji" aria-hidden="true">
-                                    {o.emoji}
-                                  </span>
-                                  {o.label}
-                                </button>
-                              ))}
-                              <button type="button" className="btn-link" onClick={() => setCorrecting(null)}>
-                                Cancel
-                              </button>
-                            </div>
+                          {single ? (
+                            entryActions(single)
                           ) : (
-                            <div className="mood-entry-actions">
-                              <button
-                                type="button"
-                                className="btn-link"
-                                disabled={busy === entry.id}
-                                onClick={() => setCorrecting(entry.id)}
-                              >
-                                {mood.guess ? "Not right?" : "Change"}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-link"
-                                disabled={busy === entry.id}
-                                onClick={() => forget(entry)}
-                              >
-                                Forget this
-                              </button>
-                            </div>
+                            // Several messages: the conversation's mood first, each message one click away.
+                            <details className="group-more mood-messages">
+                              <summary className="toggle-pill">
+                                See the {row.entries.length} messages
+                                <MenuIcon name="chevron" className="toggle-chevron" />
+                              </summary>
+                              <ul className="mood-entries">
+                                {row.entries.map((entry) => {
+                                  const mood = shownMood(entry);
+                                  if (!mood) return null;
+                                  return (
+                                    <li key={entry.id} className="memory-row mood-entry mood-message">
+                                      <p className="mood-entry-meta">
+                                        <span aria-hidden="true">{GROUP_EMOJI[mood.group]}</span> {mood.word} ·{" "}
+                                        {whose(entry)} · {timeOf(entry.created_at)}
+                                      </p>
+                                      {entryActions(entry)}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </details>
                           )}
                         </li>
                       );
                     })}
                   </ul>
-                </div>
-              ))}
+                </details>
+                );
+              })}
             </section>
           </>
         )}

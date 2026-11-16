@@ -39,6 +39,15 @@ describe("source note", () => {
     expect(note?.citations.map((c) => c.source_id)).toEqual(["S1", "S2"]);
     expect(note?.notes).toEqual([]);
     expect(note?.announcement).toBe("From approved sources: CDC, NHLBI.");
+    // Two publishers: each source in the list keeps its own.
+    expect(note?.samePublisher).toBe(false);
+  });
+
+  it("names a single publisher only once, in the summary", () => {
+    const note = describeSources({ grounding: "sourced", citations: [cdc, { ...cdc, source_id: "S3", url: "https://www.cdc.gov/other" }] });
+    expect(note?.summary).toBe("From approved sources: CDC");
+    expect(note?.citations).toHaveLength(2);
+    expect(note?.samePublisher).toBe(true);
   });
 
   it("adds what the sources do not cover for a partial reply", () => {

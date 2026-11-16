@@ -351,6 +351,12 @@ def _other_person_response(
                 "可以检查是否受伤，并帮助预防再次摔倒。"
             )
 
+        if category == SafetyCategory.CONFUSION:
+            return (
+                f"如果糊涂或走失的情况是新出现的、突然发生的，或越来越严重，请告诉{their}"
+                "医生：突然的变化有时是由可以治疗的原因引起的，比如感染。"
+            )
+
         return (
             f"这件事值得和{their}医生或其他专业医护人员讨论。"
             "我仍然可以提供一般性的信息，但无法诊断问题。"

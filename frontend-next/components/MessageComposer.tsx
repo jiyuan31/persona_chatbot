@@ -17,6 +17,8 @@ type Props = {
   /** The text of the message being edited, or null when not editing. */
   editText?: string | null;
   onCancelEdit?: () => void;
+  /** A standing line under the box (the safety note); omitted while it is unknown. */
+  note?: string;
 };
 
 export function MessageComposer({
@@ -27,6 +29,7 @@ export function MessageComposer({
   onSend,
   editText = null,
   onCancelEdit,
+  note,
 }: Props) {
   const [text, setText] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -187,6 +190,7 @@ export function MessageComposer({
           {editing ? "Send edit" : "Send"}
         </button>
       </form>
+      {note && <p className="composer-note">{note}</p>}
     </div>
   );
 }

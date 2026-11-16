@@ -42,6 +42,10 @@ def test_medical_concerns_keep_the_medical_note():
 def test_a_concern_about_someone_else_is_worded_for_them():
     assert "someone is being treated badly" in caution(SafetyCategory.ABUSE, PersonAtRisk.CARE_RECIPIENT)
     assert "prevent another fall" in caution(SafetyCategory.FALL_OR_INJURY, PersonAtRisk.CARE_RECIPIENT)
+    # "My mother has dementia and keeps wandering at night."
+    wandering = caution(SafetyCategory.CONFUSION, PersonAtRisk.CARE_RECIPIENT)
+    assert "treatable cause" in wandering and "diagnose" not in wandering
+    assert "诊断" not in caution(SafetyCategory.CONFUSION, PersonAtRisk.CARE_RECIPIENT, language="mandarin")
 
 
 def test_the_abuse_note_does_not_accuse_anyone():

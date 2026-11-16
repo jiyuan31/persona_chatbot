@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
@@ -9,6 +10,7 @@ import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { OnboardingStatus, PersonaFieldValue, PersonaSchema } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { MenuIcon } from "@/components/MenuIcons";
 import { UnsavedChanges } from "@/components/UnsavedChanges";
 import { hasUnsavedChanges } from "@/lib/unsaved";
 import { ReportProblem } from "@/components/ReportProblem";
@@ -30,7 +32,7 @@ export default function AssistantSettingsPage() {
         </h2>
       </header>
       <div className="messages settings">
-        {(schema.isPending || onboarding.isPending) && <p className="empty">Loading your settings…</p>}
+        {(schema.isPending || onboarding.isPending) && <LoadingLine className="empty">Loading your settings…</LoadingLine>}
         {(schema.isError || onboarding.isError) && (
           <div className="empty" role="alert">
             <p>We could not load your settings. <ReportProblem area="settings" /></p>
@@ -115,7 +117,19 @@ function SettingsForm({ schema, status }: { schema: PersonaSchema; status: Onboa
       }}
       noValidate
     >
-      <PersonaFields fields={schema.fields} values={values} errors={errors} onChange={setValue} />
+      {/* The questions in the grey settings box; Save stays outside it, at the bottom. */}
+      <section className="memory-group memory-group-keep settings-section" aria-labelledby="assistant-heading">
+        <div className="memory-group-title settings-box-head">
+          <span className="memory-group-icon" aria-hidden="true">
+            <MenuIcon name="assistant" />
+          </span>
+          <div>
+            <h3 id="assistant-heading">How I talk</h3>
+            <p className="memory-group-sub">My name, style and how long my replies are.</p>
+          </div>
+        </div>
+        <PersonaFields fields={schema.fields} values={values} errors={errors} onChange={setValue} />
+      </section>
       {formError && (
         <p className="notice error" role="alert">
           {formError}

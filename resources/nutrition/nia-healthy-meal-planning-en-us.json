@@ -1,0 +1,39 @@
+{
+ "external_id": "nia-healthy-meal-planning-en-us",
+ "title": "Healthy Meal Planning: Tips for Older Adults",
+ "publisher": "National Institute on Aging (NIA), U.S. National Institutes of Health",
+ "source_url": "https://www.nia.nih.gov/health/healthy-eating-nutrition-and-diet/healthy-meal-planning-tips-older-adults",
+ "topic": "nutrition",
+ "locale": "en-US",
+ "audience": "older_adults",
+ "status": "approved",
+ "version": 1,
+ "published_date": "2021-11-23",
+ "reviewed_at": "2026-11-01",
+ "review_due_at": "2027-11-01",
+ "reviewed_by": "developer",
+ "license_notes": "U.S. federal government work (generally public domain). Summarized in our own words from the NIA page (content reviewed November 23, 2021), read on 2026-11-15. Meal names are from the page's sample menu; no recipe steps are reproduced. Set status to approved only after a person has checked it against the page.",
+ "metadata": {
+  "region": "US",
+  "source_page_date": "2021-11-23",
+  "source_checked_on": "2026-11-15"
+ },
+ "sections": [
+  {
+   "heading": "Getting started with cooking and meal planning",
+   "content": "Planning meals ahead takes the guesswork out of eating and helps you eat a variety of nutritious foods through the day. Writing a shopping list before you go helps you stick to a budget. Think about preparation time: some meals take as little as five minutes, while people who enjoy cooking, or who cook with or for friends and family, may want to try something more involved. Looking for recipes that sound good to you is a good place to start; the USDA's MyPlate Kitchen website has healthy recipes and can make a shopping list."
+  },
+  {
+   "heading": "Simple meal ideas",
+   "content": "Some meals can be put together without a recipe. Breakfast: a vegetable omelet with whole-grain toast, or a smoothie with spinach, fruit and yogurt. Lunch: a chicken, tomato and avocado sandwich on whole-grain bread, or quinoa with stir-fried vegetables. Dinner: chicken breast with roasted vegetables and hummus, roasted salmon with zucchini and sweet potato, or whole-wheat pasta with ground turkey and tomato sauce. Snacks: baby carrots and hummus, celery with peanut butter, or fruit and yogurt."
+  },
+  {
+   "heading": "Making healthy food easier to prepare",
+   "content": "Add sliced or chopped fruit and vegetables to meals and snacks; pre-cut fruit and vegetables help if slicing and chopping are hard. Season food with herbs and citrus such as lemon juice instead of salt. Include protein at meals, such as seafood, dairy, fortified soy products, beans, peas and lentils. Choose foods with little or no added sugar, saturated fat and sodium, and drink water rather than sugary drinks. Calorie needs differ from person to person, so talk with a health care provider before making big changes to weight or diet."
+  },
+  {
+   "heading": "Keeping basics in the kitchen",
+   "content": "When making a shopping list, include nutritious basics such as fresh fruit and vegetables and whole-grain bread, so there is always something simple to cook with."
+  }
+ ]
+}

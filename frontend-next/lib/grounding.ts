@@ -16,6 +16,13 @@ export type SourceNote = {
   /** One line shown under the reply, e.g. "From approved sources: CDC". */
   summary: string | null;
   citations: KnowledgeCitation[];
+  /**
+   * Every listed source has the same publisher, already named in the
+   * summary: the list then gives only each source's title and review date
+   * (the long name twice in a row, the second time after the title, said
+   * nothing new). With several publishers, each source keeps its own.
+   */
+  samePublisher: boolean;
   /** Plain-language limits of the answer, shown below the summary. */
   notes: string[];
   /** Read out after the reply by the live region. */
@@ -66,9 +73,9 @@ export function describeSources(
   const citations = status === "unsourced" ? [] : uniqueByUrl((metadata.citations ?? []).filter((c) => isWebUrl(c.url)));
   const notes: string[] = [];
   let summary: string | null = null;
+  const publishers = [...new Set(citations.map((c) => c.publisher))];
 
   if (status && citations.length) {
-    const publishers = [...new Set(citations.map((c) => c.publisher))];
     summary = `From approved sources: ${publishers.join(", ")}`;
     if (status === "partial" && metadata.not_covered) notes.push(metadata.not_covered);
   } else if (status && shownBefore.has(UNSOURCED_NOTE)) {
@@ -88,6 +95,7 @@ export function describeSources(
     status,
     summary,
     citations,
+    samePublisher: publishers.length === 1,
     notes,
     announcement: [summary && `${summary}.`, ...notes].filter(Boolean).join(" "),
   };

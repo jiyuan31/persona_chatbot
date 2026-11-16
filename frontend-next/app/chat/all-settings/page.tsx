@@ -31,10 +31,22 @@ export default function SettingsHubPage() {
       </header>
       <div className="messages settings-hub">
         {SETTINGS_SECTIONS.map((section) => (
-          <section key={section.heading} aria-labelledby={`hub-${section.heading}`}>
-            <h3 className="settings-hub-heading" id={`hub-${section.heading}`}>
-              {section.heading}
-            </h3>
+          // Each group in the box style of the other pages: grey (settings),
+          // on a light grey so the white rows stand out like list items.
+          <section
+            key={section.heading}
+            aria-labelledby={`hub-${section.heading}`}
+            className="memory-group memory-group-hub"
+          >
+            <div className="memory-group-title settings-hub-head">
+              <span className="memory-group-icon" aria-hidden="true">
+                <MenuIcon name={section.icon} />
+              </span>
+              <div>
+                <h3 id={`hub-${section.heading}`}>{section.heading}</h3>
+                <p className="memory-group-sub">{section.summary}</p>
+              </div>
+            </div>
             <ul className="settings-hub-list">
               {section.pages.map((page) => (
                 <li key={page.href}>
@@ -50,7 +62,7 @@ export default function SettingsHubPage() {
                       <span className="settings-hub-description">{page.description}</span>
                     </span>
                     <span className="settings-hub-arrow" aria-hidden="true">
-                      →
+                      <MenuIcon name="forward" />
                     </span>
                   </Link>
                 </li>

@@ -108,7 +108,7 @@ ACCESSIBILITY_FIELDS: tuple[AccessibilityField, ...] = (
         # States; saved values are converted by LEGACY_VALUES (validation.py).
         options=(
             AccessibilityOption("en-US", "English"),
-            AccessibilityOption("zh-CN", "中文"),
+            AccessibilityOption("zh-CN", "Chinese (中文)"),
         ),
     ),
     AccessibilityField(

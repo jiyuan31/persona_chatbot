@@ -19,6 +19,7 @@ from ..database.models import (
     User,
     UserMemory,
 )
+from .mood_titles import is_mood_title
 from .privacy import ConversationPrivacyMode, private_expiry
 from ..feedback.repository import detach_feedback
 from ..gmmar.session_modes import SessionType
@@ -29,6 +30,11 @@ VISIBLE_STATUSES = ("active", "completed")
 
 class ConversationNotFoundError(LookupError):
     """Raised when a conversation is missing, deleted, or owned by someone else."""
+
+
+def _as_utc(moment: datetime) -> datetime:
+    """A time in UTC, as stored; a time without a zone is taken as UTC."""
+    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
 
 
 def _contains(text: str) -> str:
@@ -364,6 +370,38 @@ class ConversationRepository:
             .limit(1)
         )
 
+    async def last_check_in_at(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        since: datetime,
+    ) -> datetime | None:
+        """When a reply in a saved conversation last checked on a caregiver
+        (a check-in, or support raised in its place), if since ``since``.
+
+        Across all saved conversations, so opening a new conversation does
+        not mean being asked again (gmmar/caregiving.py, CHECK_IN_COOLDOWN).
+        """
+        metadata = Message.message_metadata
+        return await session.scalar(
+            select(Message.created_at)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(
+                Message.user_id == user_id,
+                Message.role == "assistant",
+                Message.created_at >= since,
+                or_(
+                    metadata["caregiver_check_in"].as_string().is_not(None),
+                    metadata["support_form"].as_string().is_not(None),
+                ),
+                Conversation.privacy_mode == ConversationPrivacyMode.SAVED.value,
+                Conversation.status != "deleted",
+            )
+            .order_by(Message.created_at.desc())
+            .limit(1)
+        )
+
     async def last_group_offer_at(
         self,
         *,
@@ -398,11 +436,17 @@ class ConversationRepository:
         offset: int = 0,
         status: Literal["active", "archived"] = "active",
         search: str | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
     ) -> list[dict[str, Any]]:
         """``search`` keeps the conversations whose title, or one of the
         user's own messages, contains it (ignoring case). Replies are not
         searched: the user looks for what they talked about, and the
-        assistant's wording would match almost any common word."""
+        assistant's wording would match almost any common word.
+
+        ``since`` / ``until`` keep the conversations last talked in within
+        that period, the date the list shows for each one (a search such as
+        "3 November"). A time without a zone is taken as UTC."""
         message_count = (
             select(func.count(Message.id))
             .where(
@@ -432,6 +476,10 @@ class ConversationRepository:
             .offset(offset)
             .limit(limit)
         )
+        if since is not None:
+            statement = statement.where(Conversation.last_message_at >= _as_utc(since))
+        if until is not None:
+            statement = statement.where(Conversation.last_message_at < _as_utc(until))
         if search and search.strip():
             pattern = _contains(search)
             said_it = (
@@ -594,7 +642,8 @@ class ConversationRepository:
         """Give an untitled conversation its generated topic; return the title.
 
         A title the user typed is never replaced, including one set while
-        this turn was being answered.
+        this turn was being answered. A stand-in title from a mood button
+        (mood_titles.py) is replaced by the first topic.
         """
         conversation = await self.get_owned(
             session=session,
@@ -604,7 +653,7 @@ class ConversationRepository:
         if conversation is None:
             return None
         await session.refresh(conversation, attribute_names=["title"])
-        if conversation.title:
+        if conversation.title and not is_mood_title(conversation.title):
             return conversation.title
         conversation.title = " ".join(title.split())[:200]
         # updated_at and last_message_at are untouched, like a rename.

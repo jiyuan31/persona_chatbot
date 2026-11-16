@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { dismissOffer, groupOfferText, isOfferDismissed } from "@/lib/groups";
 import type { GroupOfferKind } from "@/lib/types";
+import { MenuIcon } from "./MenuIcons";
 
 /** "Find a group" under a reply: the user opens it or says "Not now". Never part of the reply text. */
 export function GroupOffer({ messageId, kind }: { messageId: string; kind: GroupOfferKind }) {
@@ -14,7 +15,10 @@ export function GroupOffer({ messageId, kind }: { messageId: string; kind: Group
 
   return (
     <div className="group-offer" role="group" aria-label="Find a group">
-      <p>{groupOfferText(kind)}</p>
+      <p className="chat-card-lead">
+        <MenuIcon name="groups" />
+        <span>{groupOfferText(kind)}</span>
+      </p>
       <div className="group-offer-actions">
         <Link className="btn btn-primary" href="/chat/groups">
           Show groups

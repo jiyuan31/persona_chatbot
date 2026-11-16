@@ -1,9 +1,11 @@
 "use client";
 
+import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
+import { MenuIcon } from "@/components/MenuIcons";
 import { Switch } from "@/components/Switch";
 import { api, ApiError } from "@/lib/api";
 import { isCaregiver } from "@/lib/caregiving";
@@ -38,6 +40,19 @@ export default function MemoriesPage() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), []);
+  // Opened at the Mood tracking switch (#mood-tracking): once the switches are
+  // on the page, bring that one into view and put the focus on it, instead
+  // of the page heading.
+  const loaded = Boolean(memories.data);
+  // Marked by the page, not CSS :target, which in-app navigation does not set.
+  const [markMood, setMarkMood] = useState(false);
+  useEffect(() => {
+    if (!loaded || window.location.hash !== "#mood-tracking") return;
+    setMarkMood(true);
+    const setting = document.getElementById("mood-tracking");
+    setting?.scrollIntoView({ block: "center" });
+    setting?.querySelector<HTMLElement>('[role="switch"]')?.focus();
+  }, [loaded]);
 
   useEffect(() => {
     // Not when already open: older Chrome throws on a second showModal().
@@ -139,7 +154,7 @@ export default function MemoriesPage() {
       )}
 
       <div className="messages memories">
-        {memories.isPending && <p className="empty">Loading your memories…</p>}
+        {memories.isPending && <LoadingLine className="empty">Loading your memories…</LoadingLine>}
         {memories.isError && (
           <div className="empty" role="alert">
             <p>We could not load your memories. <ReportProblem area="memories" /></p>
@@ -152,9 +167,18 @@ export default function MemoriesPage() {
         {data && groups && (
           <>
             {/* Both switches control what is kept about the user across
-                conversations, so they share one section. */}
-            <section className="memory-setting keep-settings" aria-labelledby="keep-settings-title">
-              <h3 id="keep-settings-title">What I keep</h3>
+                conversations, so they share one section. The same box as the
+                two lists below, in grey: the settings for the page, not a list. */}
+            <section className="memory-group memory-group-keep keep-settings" aria-labelledby="keep-settings-title">
+              <div className="memory-group-title keep-settings-head">
+                <span className="memory-group-icon" aria-hidden="true">
+                  <MenuIcon name="settings" />
+                </span>
+                <div>
+                  <h3 id="keep-settings-title">What I keep</h3>
+                  <p className="memory-group-sub">Choose what I may remember.</p>
+                </div>
+              </div>
               <div className="keep-setting">
                 <div className="keep-setting-head">
                   <h4 id="memory-setting-title">Memory</h4>
@@ -172,7 +196,9 @@ export default function MemoriesPage() {
                     : "I won’t use or save new memories. Saved ones stay below."}
                 </p>
               </div>
-              <div className="keep-setting">
+              {/* Opened from a conversation's "Turn this off in Memories"
+                  (PrivacyMode MOOD_SETTING_HREF): shown and focused, lightly marked. */}
+              <div className={markMood ? "keep-setting is-target" : "keep-setting"} id="mood-tracking">
                 <div className="keep-setting-head">
                   <h4 id="mood-setting-title">Mood tracking</h4>
                   <Switch
@@ -188,17 +214,38 @@ export default function MemoriesPage() {
                     ? "I note how you seem to feel in saved conversations, and may gently check in if you’ve seemed low for a while. Private sessions are never tracked."
                     : "I won’t note how you feel. Earlier notes aren’t used."}
                 </p>
-                {/* Opened only when the user chooses to look (CareMirror, §7.3.2). */}
-                <p>
-                  <Link href="/chat/mood">See your mood over time</Link>, and correct or forget what was noted.
+                {/* Opened only when the user chooses to look (CareMirror, §7.3.2):
+                    a quiet button, easy to find but not pressing anyone to look. */}
+                <p className="keep-mood-link">
+                  <Link className="btn btn-quiet btn-with-icon" href="/chat/mood">
+                    <MenuIcon name="chart" />
+                    See your mood over time
+                    <MenuIcon name="forward" />
+                  </Link>
                 </p>
+                <p className="keep-mood-hint">You can correct or forget anything noted.</p>
               </div>
             </section>
 
-            <section aria-labelledby="memory-list-title">
+            {/* Two lists about two different people: each in its own box with
+                its own colour and icon, so a memory is not added to the wrong one. */}
+            <section aria-labelledby="memory-list-title" className="memory-group memory-group-self">
               <div className="section-head">
-                <h3 id="memory-list-title">Things you asked me to remember</h3>
-                <AddMemory subject="self" onAdd={add} disabled={!data.memory_enabled} />
+                <div className="memory-group-title">
+                  <span className="memory-group-icon" aria-hidden="true">
+                    <MenuIcon name="profile" />
+                  </span>
+                  <div>
+                    <h3 id="memory-list-title">{showCareSection ? "About you" : "Things you asked me to remember"}</h3>
+                    {showCareSection && <p className="memory-group-sub">Things you asked me to remember.</p>}
+                  </div>
+                </div>
+                <AddMemory
+                  subject="self"
+                  label={showCareSection ? "Add a memory about you" : "Add a memory"}
+                  onAdd={add}
+                  disabled={!data.memory_enabled}
+                />
               </div>
               {groups.self.length === 0 ? (
                 <p>{showCareSection ? "I don’t have any saved memories about you." : "I don’t have any saved memories."}</p>
@@ -211,16 +258,29 @@ export default function MemoriesPage() {
                 they know it exists; after caregiver mode ends, only while
                 something is left in it to review or forget. */}
             {showCareSection && (
-              <section aria-labelledby="care-memory-list-title">
+              <section aria-labelledby="care-memory-list-title" className="memory-group memory-group-care">
                 <div className="section-head">
-                  <h3 id="care-memory-list-title">About the person you care for</h3>
+                  <div className="memory-group-title">
+                    <span className="memory-group-icon" aria-hidden="true">
+                      <MenuIcon name="care" />
+                    </span>
+                    <div>
+                      <h3 id="care-memory-list-title">About the person you care for</h3>
+                      <p className="memory-group-sub">Practical things you asked me to remember about them.</p>
+                    </div>
+                  </div>
                   {caregiver && (
-                    <AddMemory subject="care_recipient" onAdd={add} disabled={!data.memory_enabled} />
+                    <AddMemory
+                      subject="care_recipient"
+                      label="Add a memory about them"
+                      onAdd={add}
+                      disabled={!data.memory_enabled}
+                    />
                   )}
                 </div>
-                <p>
-                  Practical things you asked me to remember about them. They never agreed to be remembered, so please
-                  keep these brief and forget anything you no longer need.
+                {/* A reminder, not part of the list: shaded. */}
+                <p className="memory-note">
+                  They never agreed to be remembered, so please keep these brief and forget anything you no longer need.
                 </p>
                 {groups.careRecipient.length === 0 ? (
                   <p>I don’t have any saved memories about them.</p>
@@ -259,13 +319,16 @@ export default function MemoriesPage() {
   );
 }
 
-/** "+ Add a memory" and its form, for one section: about the user, or about the person they care for. */
+/** "Add a memory" (with a drawn plus) and its form, for one section: about the user, or about the person they care for. */
 function AddMemory({
   subject,
+  label,
   onAdd,
   disabled = false,
 }: {
   subject: MemorySubject;
+  /** Says whose memory it adds ("Add a memory about them"), so the two buttons differ. */
+  label: string;
   onAdd: (memory: { value: string; memory_type: string; subject: MemorySubject }) => Promise<void>;
   /** Memory is off: the button stays in place (nothing on the page moves); the Memory switch's text says why. */
   disabled?: boolean;
@@ -311,13 +374,13 @@ function AddMemory({
   return (
     <>
       <button
-        className="btn"
+        className="btn btn-with-icon"
         onClick={open}
         disabled={disabled}
         aria-describedby={disabled ? "memory-setting-text" : undefined}
-        aria-label={aboutThem ? "Add a memory about the person you care for" : undefined}
       >
-        + Add a memory
+        <MenuIcon name="plus" />
+        {label}
       </button>
       <dialog ref={dialog} className="add-memory" aria-labelledby={id("title")}>
         <h2 id={id("title")}>{aboutThem ? "Add a memory about them" : "Add a memory"}</h2>

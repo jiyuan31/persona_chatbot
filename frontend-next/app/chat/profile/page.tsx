@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
@@ -12,6 +13,7 @@ import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { ProfileFieldValue, ProfileSchema, UserProfile } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
+import { MenuIcon } from "@/components/MenuIcons";
 import { UnsavedChanges } from "@/components/UnsavedChanges";
 import { hasUnsavedChanges } from "@/lib/unsaved";
 import { ReportProblem } from "@/components/ReportProblem";
@@ -33,7 +35,7 @@ export default function ProfilePage() {
         </h2>
       </header>
       <div className="messages settings">
-        {(schema.isPending || profile.isPending) && <p className="empty">Loading your answers…</p>}
+        {(schema.isPending || profile.isPending) && <LoadingLine className="empty">Loading your answers…</LoadingLine>}
         {(schema.isError || profile.isError) && (
           <div className="empty" role="alert">
             <p>We could not load your answers. <ReportProblem area="settings" /></p>
@@ -183,8 +185,21 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
       }}
       noValidate
     >
-      <p>{schema.introduction}</p>
-      <ProfileFields fields={schema.fields} values={values} errors={errors} onChange={setValue} />
+      {/* As on the other settings pages: the explanation above the box, a short line in it. */}
+      <p className="page-intro">{schema.introduction}</p>
+      {/* The questions in the grey settings box; Save stays outside it, at the bottom. */}
+      <section className="memory-group memory-group-keep settings-section" aria-labelledby="profile-heading">
+        <div className="memory-group-title settings-box-head">
+          <span className="memory-group-icon" aria-hidden="true">
+            <MenuIcon name="profile" />
+          </span>
+          <div>
+            <h3 id="profile-heading">Your details</h3>
+            <p className="memory-group-sub">Your name, language, country and what you would like help with.</p>
+          </div>
+        </div>
+        <ProfileFields fields={schema.fields} values={values} errors={errors} onChange={setValue} />
+      </section>
       {formError && (
         <p className="notice error" role="alert">
           {formError}

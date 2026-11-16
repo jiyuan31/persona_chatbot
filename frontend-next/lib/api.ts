@@ -3,6 +3,7 @@ import type {
   AccessibilityValues,
   AppFeedback,
   AuthConfig,
+  BrowseArticleList,
   CommunityGroupList,
   AvatarCatalog,
   ChatInteraction,
@@ -45,6 +46,7 @@ import type {
   SignInSource,
   SpeechTranscript,
 } from "./types";
+import { parseDateSearch } from "./dateSearch";
 import { browserTimeZone } from "./reminders";
 import { readEvents } from "./sse";
 
@@ -152,11 +154,19 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ persona_values: personaValues, catalog_avatar_id: catalogAvatarId }),
     }),
-  listConversations: (offset = 0, status: "active" | "archived" = "active", limit = 20, search = "") =>
-    request<ConversationList>(
+  // A search that is a date ("yesterday", "3 November") asks for that day or
+  // period (lib/dateSearch.ts); anything else is a word search.
+  listConversations: (offset = 0, status: "active" | "archived" = "active", limit = 20, search = "") => {
+    const dates = search ? parseDateSearch(search) : null;
+    return request<ConversationList>(
       `/conversations?offset=${offset}&limit=${limit}&status=${status}` +
-        (search ? `&q=${encodeURIComponent(search)}` : ""),
-    ),
+        (dates
+          ? `&since=${encodeURIComponent(dates.since.toISOString())}&until=${encodeURIComponent(dates.until.toISOString())}`
+          : search
+            ? `&q=${encodeURIComponent(search)}`
+            : ""),
+    );
+  },
   createConversation: (
     privacyMode: PrivacyMode = "saved",
     sessionType: SessionType = "talk",
@@ -188,6 +198,7 @@ export const api = {
   journalFor: (conversationId: string) =>
     request<{ entries: JournalEntry[] }>(`/users/me/summaries?conversation_id=${enc(conversationId)}`),
   communityGroups: () => request<CommunityGroupList>("/community/groups"),
+  browseArticles: () => request<BrowseArticleList>("/community/articles"),
   saveJournalEntry: (entry: {
     conversation_id: string;
     kind: "summary" | "entry";

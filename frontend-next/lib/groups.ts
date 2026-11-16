@@ -1,24 +1,58 @@
-import type { CommunityGroup, GroupFormat, GroupOfferKind } from "./types";
+import type { BrowseArticle, CommunityGroup, GroupFormat, GroupOfferKind } from "./types";
 
 /** A tag on a group card: how people meet, or "caregivers" (for people caring for someone). */
 export type GroupTag = GroupFormat | "caregivers";
-/** What the page shows: every group, one of its two sections ("led": groups and
- * phone lines; "forum": message boards), or those with one tag (the "Show" list). */
-export type GroupFilter = GroupTag | "all" | "led";
 
-/** The "Show" list, in order: everything, each section, then each tag. */
-export const FILTER_OPTIONS: { value: GroupFilter; label: string }[] = [
-  // Not "All groups": that read as "all of Groups and phone lines", not the whole page.
-  { value: "all", label: "Everything" },
-  { value: "led", label: "Groups and phone lines" },
-  { value: "forum", label: "Message boards" },
-  { value: "in_person", label: "In person" },
-  { value: "phone", label: "By phone" },
-  // "Online meetings" (at set times, by video) vs "Message boards" (post any time):
-  // "Online" and "Online forums" side by side were easy to confuse.
-  { value: "online", label: "Online meetings" },
-  { value: "caregivers", label: "For caregivers" },
-];
+/** The page's name: it holds more than groups (the route stays /chat/groups). */
+export const SUPPORT_PAGE_TITLE = "Support and resources";
+
+/** A section of Support and resources, by what the person needs (CareMirror, Fig. 2d). */
+export type SupportSectionId = "talk" | "learn" | "break" | "communities";
+
+export type SupportSections = {
+  /** Groups and phone lines: people to talk with. */
+  talk: CommunityGroup[];
+  /** Articles to read (caregivers only). */
+  learn: BrowseArticle[];
+  /** A break and practical help: respite articles (caregivers only) and practical services. */
+  breakArticles: BrowseArticle[];
+  breakGroups: CommunityGroup[];
+  /** Member-run message boards. */
+  communities: CommunityGroup[];
+};
+
+/** Where a group goes: the server's section, or by format for an older response. */
+export function groupSection(group: CommunityGroup): NonNullable<CommunityGroup["section"]> {
+  return group.section ?? (isForum(group) ? "community" : "support");
+}
+
+/** Sorts groups and articles into the page's sections. Articles are for caregivers, so others get none. */
+export function supportSections(
+  groups: CommunityGroup[],
+  articles: BrowseArticle[],
+  caregiver: boolean,
+): SupportSections {
+  const shownArticles = caregiver ? articles : [];
+  return {
+    talk: groups.filter((g) => groupSection(g) === "support"),
+    learn: shownArticles.filter((a) => a.section === "learn"),
+    breakArticles: shownArticles.filter((a) => a.section === "respite"),
+    breakGroups: groups.filter((g) => groupSection(g) === "practical"),
+    communities: groups.filter((g) => groupSection(g) === "community"),
+  };
+}
+
+/** How many items a section shows before "Show N more". */
+export const SHORT_LIST = 3;
+
+/** The site an article link opens, for its button ("Read on nia.nih.gov"). */
+export function siteName(url: string): string | null {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
 
 export const TAG_LABELS: Record<GroupTag, string> = {
   in_person: "In person",
@@ -53,9 +87,27 @@ export function shortArea(area: string): string {
   return area.replace(/\s*\([^)]*\)\s*$/, "").trim() || area;
 }
 
-/** Shown once above the message boards: there, strangers can message the user. The advice is in "Staying safe". */
-export const FORUM_NOTE =
-  "Posts come from other members, not from staff, and other members may message you.";
+/**
+ * A group's description, split for a short card: the first sentence on the card, the rest under
+ * "More details", so nothing reviewed is lost. A sentence about who runs or pays for it ("Run by …")
+ * stays on the card: people should see that before they join. "U.S." and similar do not end a sentence.
+ */
+export function splitDescription(text: string): { lead: string; rest: string } {
+  const sentences: string[] = [];
+  let start = 0;
+  const end = /[.!?]\s+(?=[A-Z"“])/g;
+  for (let m = end.exec(text); m; m = end.exec(text)) {
+    const upto = text.slice(start, m.index + 1);
+    // An abbreviation such as "U.S." or "e.g." is not the end of a sentence.
+    if (/\b(?:[A-Za-z]\.){2,}$|\be\.g\.$|\bi\.e\.$/.test(upto)) continue;
+    sentences.push(upto.trim());
+    start = m.index + m[0].length;
+  }
+  sentences.push(text.slice(start).trim());
+  const lead = sentences.filter((s, i) => i === 0 || /^Run by\b/.test(s));
+  const rest = sentences.filter((s, i) => i > 0 && !/^Run by\b/.test(s));
+  return { lead: lead.join(" "), rest: rest.join(" ") };
+}
 
 export function isForum(group: CommunityGroup): boolean {
   return group.formats.includes("forum");
@@ -66,17 +118,6 @@ export const COST_LABELS: Record<CommunityGroup["cost"], string> = {
   low_cost: "Low cost",
   varies: "Cost varies",
 };
-
-export function filterGroups(groups: CommunityGroup[], filter: GroupFilter): CommunityGroup[] {
-  if (filter === "all") return groups;
-  if (filter === "led") return groups.filter((g) => !isForum(g));
-  return groups.filter((g) => groupTags(g).includes(filter));
-}
-
-/** Groups led by an organization first, then member-run forums, each in a section of its own. */
-export function splitForums(groups: CommunityGroup[]): { led: CommunityGroup[]; forums: CommunityGroup[] } {
-  return { led: groups.filter((g) => !isForum(g)), forums: groups.filter(isForum) };
-}
 
 /** A community on reddit.com: they all work the same way, so they are listed together under one note. */
 export function isReddit(group: CommunityGroup): boolean {

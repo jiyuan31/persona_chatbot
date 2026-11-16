@@ -2,6 +2,7 @@
 
 import { toggleChoice, visibleProfileFields } from "@/lib/profile";
 import type { ProfileField, ProfileFieldValue } from "@/lib/types";
+import { LabelText } from "./LabelText";
 
 type Props = {
   fields: ProfileField[];
@@ -72,7 +73,9 @@ export function ProfileFields({ fields, values, errors, onChange }: Props) {
                       disabled={full && !chosen.includes(o.value)}
                       onChange={() => onChange(f.key, toggleChoice(f, chosen, o.value))}
                     />
-                    <span className="choice-label">{o.label}</span>
+                    <span className="choice-label">
+                      <LabelText text={o.label} />
+                    </span>
                   </label>
                 ))}
               </div>
@@ -125,7 +128,9 @@ export function ProfileFields({ fields, values, errors, onChange }: Props) {
                     checked={values[f.key] === o.value}
                     onChange={() => onChange(f.key, o.value)}
                   />
-                  <span className="choice-label">{o.label}</span>
+                  <span className="choice-label">
+                    <LabelText text={o.label} />
+                  </span>
                 </label>
               ))}
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import type { PersonaField, PersonaFieldValue } from "@/lib/types";
+import { LabelText } from "./LabelText";
 
 type Props = {
   fields: PersonaField[];
@@ -64,7 +65,9 @@ export function PersonaFields({ fields, values, errors, onChange }: Props) {
                     checked={values[f.key] === o.value}
                     onChange={() => onChange(f.key, o.value)}
                   />
-                  <span className="choice-label">{o.label}</span>
+                  <span className="choice-label">
+                    <LabelText text={o.label} />
+                  </span>
                   {o.description && <span className="choice-description">{o.description}</span>}
                 </label>
               ))}

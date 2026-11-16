@@ -58,6 +58,15 @@ class ChatRequest(BaseModel):
     # Set when the user pressed a reply control instead of typing
     # (see backend/gmmar/initiative.py). The message holds its label.
     interaction: Literal["keep_talking", "suggestions", "pause"] | None = None
+    # Set when the user answered a caregiver check-in with a mood button
+    # ("Doing okay", "Tired", "Struggling"). The message holds the sentence
+    # the button sends; this is the mood the user chose themself
+    # (gmmar/caregiving.py, CHECK_IN_MOODS).
+    check_in_mood: Literal["okay", "tired", "struggling"] | None = None
+    # Where the mood button was: under a caregiver check-in question (counts
+    # as caregiver strain; caregivers only) or under the "How are you doing
+    # today?" greeting (the user's own day, low mood only; anyone).
+    mood_source: Literal["check_in", "greeting"] = "check_in"
     # Set when the user edited their last message: that message and its
     # reply are replaced by this one (only the latest user message).
     replaces_message_id: str | None = Field(default=None, min_length=1, max_length=64)
@@ -130,6 +139,9 @@ class GreetingOptions(BaseModel):
     local_hour: int | None = Field(default=None, ge=0, le=23)
     # Which wording to use; wraps around the available templates.
     variant: int = Field(default=0, ge=0, le=1000)
+    # Ask how the user is ("How are you doing today?"), with mood buttons
+    # under it; the client asks at most once a day (greeting.py).
+    ask_mood: bool = False
 
 
 class ConversationCreateRequest(BaseModel):
@@ -147,6 +159,8 @@ class ConversationCreateRequest(BaseModel):
 
 class GreetingPreview(BaseModel):
     message: str
+    # The greeting asks how the user is, so mood buttons are shown under it.
+    asks_mood: bool = False
 
 
 class ConversationCreatedResponse(ConversationSummary):

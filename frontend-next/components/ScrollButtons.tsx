@@ -38,6 +38,23 @@ const samePlacement = (a: Placement, b: Placement) =>
   a.atTop === b.atTop &&
   a.atBottom === b.atBottom;
 
+/** A wide head on a short line: the font's ↑ / ↓ were mostly line, with a
+    small head that was hard to see. Drawn in the text colour. */
+function ScrollArrow({ direction }: { direction: "up" | "down" }) {
+  return (
+    <svg className="scroll-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d={direction === "up" ? "M12 18V6M5 12l7-7 7 7" : "M12 6v12M5 12l7 7 7-7"}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /**
  * Round ↑ / ↓ buttons over the current page's scroll area, shown while the
  * page is long enough to scroll. They are arrows only; the label shows on
@@ -129,7 +146,7 @@ export function ScrollButtons({ container }: { container: React.RefObject<HTMLEl
         aria-label="Go to top of the page"
         title="Go to top of the page"
       >
-        <span aria-hidden="true">↑</span>
+        <ScrollArrow direction="up" />
       </button>
       <button
         ref={down}
@@ -140,7 +157,7 @@ export function ScrollButtons({ container }: { container: React.RefObject<HTMLEl
         aria-label={placement.bottomLabel}
         title={placement.bottomLabel}
       >
-        <span aria-hidden="true">↓</span>
+        <ScrollArrow direction="down" />
       </button>
     </div>
   );

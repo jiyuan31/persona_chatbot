@@ -111,6 +111,13 @@ Health topics (used to look up approved health sources):
   to take my pills. Any tips?", "Can my medicines make me more likely to
   fall?", "I've been forgetting people's names lately. Is that normal at
   my age?".
+- Set other_health_question to true when the user asks for health or
+  medical information that none of the health topics above covers, e.g.
+  "what are the early signs of shingles?", "should I get the flu shot?",
+  "do I need hearing aids?", "what helps with dry eyes?". Leave it false
+  when health_topics is not empty, for health news or feelings shared
+  without a question ("my knee hurts today"), and for anything not about
+  health.
 
 Connection with other people:
 - Set feels_lonely to true when the user says they themself feel lonely,

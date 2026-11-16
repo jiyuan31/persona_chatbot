@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { FEEDBACK_REASONS, MAXIMUM_COMMENT_LENGTH } from "@/lib/feedback";
 import { keys } from "@/lib/queryKeys";
+import { MenuIcon } from "./MenuIcons";
 import type { ConversationDetail, FeedbackReason, MessageFeedback } from "@/lib/types";
 
 type Props = {
@@ -108,7 +109,7 @@ export function FeedbackControls({ conversationId, messageId, feedback }: Props)
           onClick={thumbsUp}
           disabled={save.isPending}
         >
-          <span aria-hidden="true">👍</span>
+          <MenuIcon name="thumbUp" />
         </button>
         <button
           type="button"
@@ -119,7 +120,7 @@ export function FeedbackControls({ conversationId, messageId, feedback }: Props)
           onClick={thumbsDown}
           disabled={save.isPending}
         >
-          <span aria-hidden="true">👎</span>
+          <MenuIcon name="thumbDown" />
         </button>
       </div>
 

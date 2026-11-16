@@ -387,3 +387,164 @@ def test_groups_endpoint_lists_the_users_country(monkeypatch):
             await engine.dispose()
 
     asyncio.run(run())
+
+
+# --- Support and resources: sections and browsable articles -----------------
+
+from backend.community.models import group_section
+from backend.knowledge.browse import first_sentence, list_articles
+from backend.knowledge.ingestion import ingest_resource
+from backend.knowledge.models import KnowledgeResourceInput
+
+RESOURCES_DIRECTORY = GROUPS_DIRECTORY.parent
+
+
+def article(**fields) -> KnowledgeResourceInput:
+    values = {
+        "external_id": "respite-en-us",
+        "title": "What Is Respite Care?",
+        "publisher": "Example Institute",
+        "source_url": "https://example.org/respite",
+        "topic": "caregiving",
+        "locale": "en-US",
+        "audience": "caregivers",
+        "status": "approved",
+        "version": 1,
+        "reviewed_at": "2026-10-01T00:00:00Z",
+        "review_due_at": "2027-10-01T00:00:00Z",
+        "reviewed_by": "Study team",
+        "metadata": {"browse_section": "respite"},
+        "sections": [
+            {"heading": "What it is", "content": "Respite care gives a caregiver a short break. It can last hours."}
+        ],
+    }
+    values.update(fields)
+    return KnowledgeResourceInput.model_validate(values)
+
+
+async def _add_articles(sessions, *articles):
+    async with sessions() as session:
+        async with session.begin():
+            for item in articles:
+                await ingest_resource(session=session, resource_input=item)
+
+
+def test_group_section_uses_the_reviewer_choice_then_the_format():
+    assert group_section(["phone"], {}) == "support"
+    assert group_section(["online", "forum"], None) == "community"
+    assert group_section(["phone"], {"browse_section": "practical"}) == "practical"
+    # An unknown value falls back rather than inventing a section.
+    assert group_section(["forum"], {"browse_section": "games"}) == "community"
+
+
+def test_shown_groups_carry_their_section():
+    async def run():
+        engine, sessions = await _sessions()
+        try:
+            await _add(
+                sessions,
+                group(),
+                group(external_id="board", name="Board", formats=["online", "forum"]),
+                group(external_id="locator", name="Locator", metadata={"browse_section": "practical"}),
+            )
+            async with sessions() as session:
+                shown = await CommunityGroupRepository().list_shown(session=session, locale="en-US", now=NOW)
+            assert {item.id: item.section for item in shown} == {
+                "board": "community",
+                "friendly-calls-en-us": "support",
+                "locator": "practical",
+            }
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_only_tagged_approved_current_articles_are_listed():
+    async def run():
+        engine, sessions = await _sessions()
+        try:
+            await _add_articles(
+                sessions,
+                article(),
+                article(external_id="learn-en-us", title="Wandering", metadata={"browse_section": "learn"}),
+                # Chat-only: no browse_section.
+                article(external_id="sleep-en-us", title="Sleep", metadata={}),
+                article(external_id="draft-en-us", title="Draft", status="draft"),
+                article(external_id="sg", title="Singapore", locale="en-SG"),
+                article(external_id="stale-en-us", title="Stale", review_due_at="2026-10-01T00:00:00Z"),
+            )
+            async with sessions() as session:
+                listed = await list_articles(session=session, locale="en-US", now=NOW)
+            assert [(a.id, a.section) for a in listed] == [
+                ("learn-en-us", "learn"),
+                ("respite-en-us", "respite"),
+            ]
+            assert listed[1].summary == "Respite care gives a caregiver a short break."
+            assert listed[1].source_url == "https://example.org/respite"
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_first_sentence():
+    assert first_sentence("One. Two.") == "One."
+    assert first_sentence("Is it? Yes.") == "Is it?"
+    assert first_sentence("Only one sentence") == "Only one sentence"
+
+
+def test_tagged_resource_files_use_known_sections():
+    """Every browse_section in resources/ is one the page knows how to show."""
+    import json
+
+    for path in RESOURCES_DIRECTORY.rglob("*.json"):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            continue
+        chosen = (raw.get("metadata") or {}).get("browse_section")
+        if chosen is None:
+            continue
+        allowed = {"support", "practical", "community"} if "groups" in path.parts else {"learn", "respite"}
+        assert chosen in allowed, path
+
+
+def test_articles_endpoint_lists_the_users_country(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    import backend.main as main
+    from backend.database.session import get_db_session
+    from backend.dependencies import get_current_user_id
+
+    async def get_profile(_user_id):
+        return {"values": {"country": "united_states"}}
+
+    monkeypatch.setattr(main.user_profile_repository, "get_by_user", get_profile)
+
+    async def run():
+        engine, sessions = await _sessions()
+
+        async def override_session():
+            async with sessions() as session:
+                yield session
+
+        async def override_user():
+            return "guest-user"
+
+        await _add_articles(sessions, article(), article(external_id="sg", locale="en-SG"))
+        main.app.dependency_overrides[get_db_session] = override_session
+        main.app.dependency_overrides[get_current_user_id] = override_user
+        client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://test")
+        try:
+            response = await client.get("/community/articles")
+            assert response.status_code == 200
+            body = response.json()
+            assert body["locale"] == "en-US"
+            assert [item["id"] for item in body["articles"]] == ["respite-en-us"]
+            assert "reviewed_by" not in body["articles"][0]
+            assert "license_notes" not in body["articles"][0]
+        finally:
+            await client.aclose()
+            main.app.dependency_overrides.clear()
+            await engine.dispose()
+
+    asyncio.run(run())

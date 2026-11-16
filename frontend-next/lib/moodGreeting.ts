@@ -5,6 +5,8 @@
  * buttons as a caregiver check-in, so anyone can answer with one tap. Being
  * asked every time would turn it into a chore (CareMirror, Shi et al. 2026,
  * §6.1.2), so it is offered on the first new conversation of the day only.
+ * It counts once a conversation starts from it; one opened and left without
+ * a word, or a private session (moods are not noted there), does not use it.
  * Remembered in this browser; if storage is unavailable, it is not offered.
  */
 
@@ -36,7 +38,7 @@ export function moodGreetingDue(now: Date = new Date(), storage: Store | null = 
   }
 }
 
-/** Remember that the mood greeting was shown today. */
+/** Remember that a conversation started from today's mood greeting. */
 export function markMoodGreetingShown(now: Date = new Date(), storage: Store | null = store()): void {
   try {
     storage?.setItem(KEY, localDay(now));

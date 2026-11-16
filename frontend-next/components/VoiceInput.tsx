@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { type RecorderError, useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { api, ApiError } from "@/lib/api";
 import { stopSpeaking } from "@/lib/speech";
+import { MenuIcon } from "./MenuIcons";
 import type { SpeechTranscript } from "@/lib/types";
 
 const RECORDER_MESSAGES: Record<RecorderError, string> = {
@@ -81,7 +82,8 @@ export function useVoiceInput({ language, disabled, onSend, onEdit }: Props) {
   const mic = recorder.recording ? (
     <>
       <button type="button" className="btn btn-danger mic-button recording" onClick={recorder.stop}>
-        <span aria-hidden="true">■</span> Stop <span className="sr-only">recording</span>
+        <MenuIcon name="stop" />
+        Stop <span className="sr-only">recording</span>
         <span className="mic-clock">{clock(recorder.seconds)}</span>
       </button>
       <button type="button" className="btn" onClick={recorder.cancel}>
@@ -91,13 +93,13 @@ export function useVoiceInput({ language, disabled, onSend, onEdit }: Props) {
   ) : (
     <button
       type="button"
-      className="btn mic-button"
+      className="btn btn-with-icon mic-button"
       onClick={startRecording}
       disabled={transcribing}
       aria-label="Record a voice message"
       title="Record a voice message"
     >
-      <span aria-hidden="true">🎤</span>
+      <MenuIcon name="voice" />
     </button>
   );
 

@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { AppLoading } from "@/components/AppLoading";
 import { checkPersonaValues, PersonaFields, personaValuesToSave } from "@/components/PersonaFields";
 import { focusCountryQuestion, PlaceConfirm, placeMismatchMessage } from "@/components/PlaceConfirm";
 import { ProfileFields } from "@/components/ProfileFields";
@@ -11,7 +12,8 @@ import { useSignInFlow } from "@/hooks/useSignInFlow";
 import { api, ApiError } from "@/lib/api";
 import { mediaUrl } from "@/lib/media";
 import { pageQueries } from "@/lib/pageQueries";
-import { SIGN_IN_NOT_STARTED, startSignIn } from "@/lib/signIn";
+import { SIGN_IN_NOT_STARTED, startSignIn, WELCOME_ANSWERED_KEY } from "@/lib/signIn";
+import { SWITCH_ACCOUNT_PARAM } from "@/lib/signOut";
 import { checkProfileValues, initialProfileValues, profileValuesToSave } from "@/lib/profile";
 import { keys } from "@/lib/queryKeys";
 import type {
@@ -87,7 +89,7 @@ export default function SetupPage() {
   }, [setup.data, router]);
 
   if (setup.isPending || config.isPending || welcomeAnswered === null) {
-    return <p className="page">Getting things ready…</p>;
+    return <AppLoading />;
   }
   if (setup.isError) {
     return (
@@ -110,6 +112,7 @@ export default function SetupPage() {
       <Welcome
         pictures={setup.data.catalog.avatars.filter((a) => a.enabled && a.thumbnail_url).slice(0, 3)}
         provider={config.data.account_login_provider}
+        retentionDays={config.data.guest_data_retention_days}
         notice={signInNotice}
         onGuest={() => {
           // Only counted; setup goes on whether or not it reaches the server.
@@ -146,8 +149,8 @@ const STEPS: Step[] = ["assistant", "you"];
 const STEP_TITLES: Record<Step, string> = { assistant: "Your assistant", you: "About you" };
 
 // Set once a visitor chose "Start without signing in", so the welcome is not
-// asked again (a reload, or setup left halfway).
-const WELCOME_KEY = "pb.welcomeAnswered";
+// asked again (a reload, or setup left halfway). Cleared on sign-out.
+const WELCOME_KEY = WELCOME_ANSWERED_KEY;
 
 function readWelcomeAnswered() {
   try {
@@ -187,12 +190,15 @@ function claimOnce(key: string) {
 function Welcome({
   pictures,
   provider,
+  retentionDays,
   notice,
   onGuest,
 }: {
   /** A few of the assistant's pictures, to show who they will talk to. */
   pictures: AvatarCatalog["avatars"];
   provider?: string | null;
+  /** How long an unused guest's data is kept (the server's setting). */
+  retentionDays?: number | null;
   notice: { text: string; error: boolean } | null;
   onGuest: () => void;
 }) {
@@ -205,16 +211,30 @@ function Welcome({
     if (claimOnce(WELCOME_COUNTED_KEY)) api.welcomeEvent("shown").catch(() => {});
   }, []);
 
-  const signIn = async () => {
+  const signIn = async (source: "welcome" | "account" = "welcome") => {
     setError(null);
     setBusy(true);
     try {
-      await startSignIn("/setup", "welcome");
+      await startSignIn("/setup", source);
     } catch {
       setError(SIGN_IN_NOT_STARTED);
       setBusy(false);
     }
   };
+
+  // "Switch account" on Account signed out and came here: go
+  // straight on to the provider's account picker. The flag is removed first,
+  // so Back from the provider shows this screen instead of starting again.
+  const switching = useRef(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (switching.current || url.searchParams.get(SWITCH_ACCOUNT_PARAM) !== "1") return;
+    switching.current = true;
+    url.searchParams.delete(SWITCH_ACCOUNT_PARAM);
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    signIn("account");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
 
   const shown = error ? { text: error, error: true } : notice;
   return (
@@ -231,7 +251,7 @@ function Welcome({
         <h1 ref={heading} tabIndex={-1}>
           Welcome
         </h1>
-        <p className="welcome-lead">Someone to talk to, any time.</p>
+        <p className="welcome-lead">An AI companion to talk to, any time.</p>
         <ul className="welcome-features">
           <li>
             <MenuIcon name="memories" />
@@ -243,7 +263,7 @@ function Welcome({
           </li>
           <li>
             <MenuIcon name="games" />
-            Games and groups to stay connected
+            Games to enjoy, and groups to stay connected
           </li>
         </ul>
       </section>
@@ -256,17 +276,17 @@ function Welcome({
 
       <h2 className="welcome-question">How would you like to start?</h2>
       <div className="welcome-choices">
-        <button className="welcome-choice" disabled={busy} onClick={signIn}>
+        <button className="welcome-choice" disabled={busy} onClick={() => signIn()}>
           <span className="welcome-choice-title">
             <MenuIcon name="account" />
             {busy ? "Starting…" : provider ? `Sign in with ${provider}` : "Sign in"}
             <span className="welcome-choice-arrow" aria-hidden="true">
-              →
+              <MenuIcon name="forward" />
             </span>
           </span>
           <span className="welcome-choice-text">
-            Keep your conversations, memories and reminders on all your devices. Used the app before? This brings
-            them back.
+            Keep your conversations, memories and reminders on all your devices. Signed in before? This brings them
+            back.
           </span>
         </button>
         <button className="welcome-choice" disabled={busy} onClick={onGuest}>
@@ -274,11 +294,13 @@ function Welcome({
             <MenuIcon name="profile" />
             Start without signing in
             <span className="welcome-choice-arrow" aria-hidden="true">
-              →
+              <MenuIcon name="forward" />
             </span>
           </span>
           <span className="welcome-choice-text">
-            Start chatting right away. Everything stays in this browser only. You can sign in later from Account.
+            Start chatting right away. Without an account, you can only see your conversations in this browser
+            {retentionDays ? `, and they’re removed after ${retentionDays} days without use` : ""}. You can sign in later
+            in Settings, under Account.
           </span>
         </button>
       </div>
@@ -292,9 +314,9 @@ function SignInPending({ url, onCancel }: { url: string; onCancel: () => void })
     <main id="main" className="page setup welcome">
       <h1>Welcome</h1>
       <div role="status">
-        <p>Finishing sign-in… This page updates by itself.</p>
+        <p>Finishing sign-in… Please wait. This page updates by itself.</p>
         <p>
-          Left the sign-in page before the end? <a href={url}>Continue signing in</a>
+          Closed the sign-in page too early? <a href={url}>Continue signing in</a>
         </p>
       </div>
       <button className="btn" onClick={onCancel}>
@@ -492,7 +514,7 @@ function SetupForm({
               >
                 <span className="setup-step-pill">
                   <span className="setup-step-number" aria-hidden="true">
-                    {done ? "✓" : index + 1}
+                    {done ? <MenuIcon name="check" /> : index + 1}
                   </span>
                   <span>
                     <span className="sr-only">
@@ -506,9 +528,16 @@ function SetupForm({
             );
           })}
         </ol>
-        <h1 ref={heading} tabIndex={-1}>
-          {STEP_TITLES[step]}
-        </h1>
+        {/* The step's picture, larger than the boxes' icons: the smiling bubble
+            for the assistant, the person for you. */}
+        <div className="setup-title">
+          <span className="setup-title-icon" aria-hidden="true">
+            <MenuIcon name={step === "assistant" ? "assistant" : "profile"} />
+          </span>
+          <h1 ref={heading} tabIndex={-1}>
+            {STEP_TITLES[step]}
+          </h1>
+        </div>
         <p>{step === "assistant" ? schema.introduction : profileSchema.introduction}</p>
       </header>
 
@@ -516,7 +545,15 @@ function SetupForm({
         {step === "assistant" && (
           <>
             <section className="setup-card" aria-labelledby="setup-who">
-              <h2 id="setup-who">Who they are</h2>
+              <div className="memory-group-title setup-card-head">
+                <span className="memory-group-icon" aria-hidden="true">
+                  <MenuIcon name="assistant" />
+                </span>
+                <div>
+                  <h2 id="setup-who">Who they are</h2>
+                  <p className="memory-group-sub">How they speak, their picture and their name.</p>
+                </div>
+              </div>
               {/* 1. How the assistant talks (the persona). */}
               {styleField && (
                 <PersonaFields fields={[styleField]} values={values} errors={errors} onChange={setValue} />
@@ -542,7 +579,7 @@ function SetupForm({
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           {src && <img src={src} alt={a.alt_text} width={120} height={120} />}
                           <span className="avatar-check" aria-hidden="true">
-                            ✓
+                            <MenuIcon name="check" />
                           </span>
                         </span>
                         <span className="choice-label">{a.label}</span>
@@ -563,7 +600,7 @@ function SetupForm({
                           —
                         </span>
                         <span className="avatar-check" aria-hidden="true">
-                          ✓
+                          <MenuIcon name="check" />
                         </span>
                       </span>
                       <span className="choice-label">No picture</span>
@@ -583,7 +620,15 @@ function SetupForm({
 
             {replyFields.length > 0 && (
               <section className="setup-card" aria-labelledby="setup-replies">
-                <h2 id="setup-replies">How they reply</h2>
+                <div className="memory-group-title setup-card-head">
+                  <span className="memory-group-icon" aria-hidden="true">
+                    <MenuIcon name="feedback" />
+                  </span>
+                  <div>
+                    <h2 id="setup-replies">How they reply</h2>
+                    <p className="memory-group-sub">How long their answers are, advice, and follow-up questions.</p>
+                  </div>
+                </div>
                 <PersonaFields fields={replyFields} values={values} errors={errors} onChange={setValue} />
               </section>
             )}
@@ -591,7 +636,17 @@ function SetupForm({
         )}
 
         {step === "you" && (
-          <section className="setup-card" aria-label={STEP_TITLES.you}>
+          <section className="setup-card" aria-labelledby="setup-you">
+            {/* The same head as the About you settings page. */}
+            <div className="memory-group-title setup-card-head">
+              <span className="memory-group-icon" aria-hidden="true">
+                <MenuIcon name="profile" />
+              </span>
+              <div>
+                <h2 id="setup-you">Your details</h2>
+                <p className="memory-group-sub">Your name, language, country and what you would like help with.</p>
+              </div>
+            </div>
             <ProfileFields
               fields={profileSchema.fields}
               values={profileValues}
@@ -608,8 +663,9 @@ function SetupForm({
         )}
         <div className="setup-actions">
           {step === "you" && (
-            <button type="button" className="btn" disabled={saving} onClick={() => goTo("assistant")}>
-              ← Back
+            <button type="button" className="btn btn-with-icon" disabled={saving} onClick={() => goTo("assistant")}>
+              <MenuIcon name="back" />
+              Back
             </button>
           )}
           <button type="submit" className="btn btn-primary" disabled={saving}>

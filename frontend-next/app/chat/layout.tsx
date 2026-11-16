@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { AppLoading } from "@/components/AppLoading";
 import { ConversationSidebar } from "@/components/ConversationSidebar";
 import { DueReminders } from "@/components/DueReminders";
 import { ScrollButtons } from "@/components/ScrollButtons";
@@ -11,6 +12,15 @@ import { useEndPrivateSessionOnLeave } from "@/hooks/usePrivateSession";
 import { useReminderPush } from "@/hooks/useReminderPush";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/queryKeys";
+
+/**
+ * A conversation started on /chat/new stays on that page while the address
+ * shows /chat/<id> (ChatPanel), so the route has no conversationId param.
+ */
+function startedHere(pathname: string): string | undefined {
+  const id = /^\/chat\/([0-9a-f-]{36})$/i.exec(pathname)?.[1];
+  return id ? decodeURIComponent(id) : undefined;
+}
 
 /** Startup gate + two-column shell. The sidebar stays mounted across routes. */
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
@@ -51,7 +61,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
     if (gate.data && !gate.data.completed) router.replace("/setup");
   }, [gate.data, router]);
 
-  if (gate.isPending) return <p className="page">Getting things ready…</p>;
+  if (gate.isPending) return <AppLoading />;
   if (gate.isError) {
     return (
       <main className="page" id="main">
@@ -71,7 +81,10 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
 
   return (
     <div className="shell" data-has-selection={hasSelection ? "true" : "false"}>
-      <ConversationSidebar selectedId={params.conversationId} reminderSlot={setListSlot} />
+      <ConversationSidebar
+        selectedId={params.conversationId ?? startedHere(pathname)}
+        reminderSlot={setListSlot}
+      />
       <main id="main" className="panel" tabIndex={-1} ref={main}>
         {refreshed && (
           <p className="notice" role="status">
