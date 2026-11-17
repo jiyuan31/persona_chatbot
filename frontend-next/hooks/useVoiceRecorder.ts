@@ -1,15 +1,31 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type LevelMeter, startLevelMeter } from "@/lib/voiceLevel";
 
 /** Same cap as the backend (MAX_AUDIO_BYTES) and Chainlit. */
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 export const MAX_RECORDING_SECONDS = 120;
+/**
+ * Shorter recordings are dropped, not transcribed: the Stop button appears
+ * where the microphone button was, so a double-click starts and stops at
+ * once, and a speech model given near-silence may invent words ("Thank
+ * you.") that would then be sent. Saying even "yes" takes longer.
+ */
+export const MIN_RECORDING_MS = 1000;
 
 // Opus/WebM in Chrome, Edge and Firefox; MP4/AAC in Safari. The backend accepts both.
 const PREFERRED_TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
 
-export type RecorderError = "unsupported" | "denied" | "no-microphone" | "too-large" | "empty" | "failed";
+export type RecorderError =
+  | "unsupported"
+  | "denied"
+  | "no-microphone"
+  | "too-large"
+  | "too-short"
+  | "no-speech"
+  | "empty"
+  | "failed";
 
 export function isVoiceSupported() {
   return (
@@ -30,10 +46,14 @@ export function useVoiceRecorder({ onAudio }: { onAudio: (audio: Blob) => void }
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const discard = useRef(false);
+  const startedAt = useRef(0);
+  const meter = useRef<LevelMeter | null>(null);
   const onAudioRef = useRef(onAudio);
   onAudioRef.current = onAudio;
 
   const release = useCallback(() => {
+    meter.current?.close();
+    meter.current = null;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     recorder.current = null;
@@ -81,8 +101,12 @@ export function useVoiceRecorder({ onAudio }: { onAudio: (audio: Blob) => void }
       chunks.push(e.data);
     };
     rec.onstop = () => {
+      const heard = meter.current?.heardSpeech() ?? null;
       release();
       if (discard.current) return;
+      if (Date.now() - startedAt.current < MIN_RECORDING_MS) return setError("too-short");
+      // Nothing at speaking level: transcription would invent a sentence.
+      if (heard === false) return setError("no-speech");
       const audio = new Blob(chunks, { type: rec.mimeType || mimeType || "audio/webm" });
       if (!audio.size) return setError("empty");
       onAudioRef.current(audio);
@@ -93,7 +117,9 @@ export function useVoiceRecorder({ onAudio }: { onAudio: (audio: Blob) => void }
       release();
     };
     recorder.current = rec;
+    meter.current = startLevelMeter(stream.current);
     rec.start(250);
+    startedAt.current = Date.now();
     setSeconds(0);
     setRecording(true);
   }, [release]);
@@ -115,6 +141,7 @@ export function useVoiceRecorder({ onAudio }: { onAudio: (audio: Blob) => void }
     () => () => {
       discard.current = true;
       if (recorder.current?.state === "recording") recorder.current.stop();
+      meter.current?.close();
       stream.current?.getTracks().forEach((t) => t.stop());
     },
     [],

@@ -8,6 +8,7 @@ import { keys } from "@/lib/queryKeys";
 import { describeSchedule } from "@/lib/reminders";
 import type { ConversationDetail, ReminderProposal } from "@/lib/types";
 import { AccountHint } from "./AccountHint";
+import { ReminderForm } from "./ReminderForm";
 import { MenuIcon } from "./MenuIcons";
 
 /**
@@ -29,14 +30,19 @@ export function ReminderProposalCard({
   // Set here, not just shown again from the saved conversation.
   const [setNow, setSetNow] = useState(false);
 
-  const setState = (state: ReminderProposal["state"]) => {
+  const [editing, setEditing] = useState(false);
+
+  const setState = (state: ReminderProposal["state"], changes: Partial<ReminderProposal> = {}) => {
     if (!conversationId) return;
     qc.setQueryData<ConversationDetail>(keys.detail(conversationId), (d) =>
       d && {
         ...d,
         messages: d.messages.map((m) =>
           m.id === messageId && m.metadata.reminder_proposal
-            ? { ...m, metadata: { ...m.metadata, reminder_proposal: { ...m.metadata.reminder_proposal, state } } }
+            ? {
+                ...m,
+                metadata: { ...m.metadata, reminder_proposal: { ...m.metadata.reminder_proposal, ...changes, state } },
+              }
             : m,
         ),
       },
@@ -101,6 +107,11 @@ export function ReminderProposalCard({
         <button className="btn btn-primary" disabled={busy} onClick={() => decide(true)}>
           Set reminder
         </button>
+        {/* The time, date or title may have been read wrong ("2:30" as
+            2:30 PM): fix it here rather than set it wrong or start over. */}
+        <button className="btn" disabled={busy} onClick={() => setEditing(true)}>
+          Edit
+        </button>
         <button className="btn" disabled={busy} onClick={() => decide(false)}>
           Not now
         </button>
@@ -109,6 +120,29 @@ export function ReminderProposalCard({
         <p className="field-error" role="alert">
           {error}
         </p>
+      )}
+      {editing && (
+        <ReminderForm
+          reminder={null}
+          draft={{
+            kind: proposal.kind,
+            title: proposal.title,
+            repeat: proposal.repeat,
+            days_of_week: proposal.days_of_week,
+            time_of_day: proposal.time_of_day,
+            start_date: proposal.start_date,
+            timezone: proposal.timezone,
+          }}
+          proposalMessageId={messageId}
+          onClose={() => setEditing(false)}
+          onSaved={(_title, _isNew, saved) => {
+            setEditing(false);
+            qc.invalidateQueries({ queryKey: keys.reminders });
+            setSetNow(true);
+            // The card now shows what was set, not what was first offered.
+            setState("accepted", { title: saved.title });
+          }}
+        />
       )}
     </section>
   );

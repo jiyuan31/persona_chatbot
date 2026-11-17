@@ -19,15 +19,15 @@ import {
 import { keys } from "@/lib/queryKeys";
 import {
   browserTimeZone,
-  DAY_NAMES,
   describeSchedule,
   KIND_LABELS,
   notificationsWanted,
   setNotificationsWanted,
 } from "@/lib/reminders";
-import type { Reminder, ReminderInput, ReminderKind, ReminderRepeat } from "@/lib/types";
+import type { Reminder } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
 import { ReportProblem } from "@/components/ReportProblem";
+import { ReminderForm } from "@/components/ReminderForm";
 
 const CHECK_IN_TITLE = "Daily check-in";
 
@@ -416,168 +416,5 @@ function NotificationSetting() {
         {message && <p role="status">{message}</p>}
       </div>
     </section>
-  );
-}
-
-function ReminderForm({
-  reminder,
-  onClose,
-  onSaved,
-}: {
-  reminder: Reminder | null;
-  onClose: () => void;
-  onSaved: (title: string, isNew: boolean) => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [title, setTitle] = useState(reminder?.title ?? "");
-  const [kind, setKind] = useState<ReminderKind>(reminder?.kind ?? "medication");
-  const [repeat, setRepeat] = useState<ReminderRepeat>(reminder?.repeat ?? "daily");
-  const [days, setDays] = useState<number[]>(reminder?.days_of_week ?? []);
-  const [time, setTime] = useState(reminder?.time_of_day ?? "08:00");
-  const [startDate, setStartDate] = useState(reminder?.start_date ?? "");
-  const [notes, setNotes] = useState(reminder?.notes ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    // Not when already open: the effect runs twice in development, and
-    // older Chrome (Android) throws on a second showModal(), crashing the page.
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, []);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = title.trim();
-    if (!text) return setError("Please write what you’d like to be reminded about.");
-    if (!time) return setError("Please choose a time.");
-    if (repeat === "weekly" && days.length === 0) return setError("Please choose at least one day.");
-    if (repeat === "none" && !startDate) return setError("Please choose a date.");
-    const values: ReminderInput = {
-      kind,
-      title: text,
-      notes: notes.trim() || null,
-      repeat,
-      days_of_week: repeat === "weekly" ? days : [],
-      time_of_day: time,
-      start_date: startDate || null,
-      timezone: browserTimeZone(),
-    };
-    setSaving(true);
-    setError(null);
-    try {
-      if (reminder) await api.updateReminder(reminder.id, values);
-      else await api.createReminder(values);
-      onSaved(text, reminder === null);
-    } catch (err) {
-      setError((err as ApiError).message || "We could not save this reminder. Please try again.");
-      setSaving(false);
-    }
-  };
-
-  return (
-    <dialog ref={dialog} className="add-memory reminder-form" aria-labelledby="reminder-form-title" onClose={onClose}>
-      <h2 id="reminder-form-title">{reminder ? "Change reminder" : "Add a reminder"}</h2>
-      <form onSubmit={submit}>
-        <label htmlFor="reminder-title">What to remind you about</label>
-        <input
-          id="reminder-title"
-          className="text-input"
-          value={title}
-          maxLength={120}
-          onChange={(e) => setTitle(e.target.value)}
-          autoFocus
-        />
-
-        <label htmlFor="reminder-kind">Kind</label>
-        <select
-          id="reminder-kind"
-          className="text-input"
-          value={kind}
-          onChange={(e) => setKind(e.target.value as ReminderKind)}
-        >
-          {/* The daily check-in has its own switch; only an older check-in
-              made here before that still shows it as its kind. */}
-          {(Object.keys(KIND_LABELS) as ReminderKind[])
-            .filter((k) => k !== "check_in" || reminder?.kind === "check_in")
-            .map((k) => (
-            <option key={k} value={k}>
-              {KIND_LABELS[k]}
-            </option>
-          ))}
-        </select>
-
-        <label htmlFor="reminder-repeat">How often</label>
-        <select
-          id="reminder-repeat"
-          className="text-input"
-          value={repeat}
-          onChange={(e) => setRepeat(e.target.value as ReminderRepeat)}
-        >
-          <option value="none">Once</option>
-          <option value="daily">Every day</option>
-          <option value="weekly">On certain days each week</option>
-        </select>
-
-        {repeat === "weekly" && (
-          <fieldset className="reminder-days">
-            <legend>Days</legend>
-            {DAY_NAMES.map((name, day) => (
-              <label key={name} className="reminder-day">
-                <input
-                  type="checkbox"
-                  checked={days.includes(day)}
-                  onChange={(e) =>
-                    setDays((list) => (e.target.checked ? [...list, day] : list.filter((d) => d !== day)))
-                  }
-                />
-                {name}
-              </label>
-            ))}
-          </fieldset>
-        )}
-
-        <label htmlFor="reminder-date">{repeat === "none" ? "Date" : "Starting on (optional)"}</label>
-        <input
-          id="reminder-date"
-          type="date"
-          className="text-input"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-        />
-
-        <label htmlFor="reminder-time">Time</label>
-        <input
-          id="reminder-time"
-          type="time"
-          className="text-input"
-          value={time}
-          onChange={(e) => setTime(e.target.value)}
-        />
-
-        <label htmlFor="reminder-notes">Notes (optional)</label>
-        <textarea
-          id="reminder-notes"
-          className="text-input"
-          value={notes}
-          maxLength={500}
-          rows={2}
-          onChange={(e) => setNotes(e.target.value)}
-        />
-
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="actions">
-          <button type="button" className="btn" onClick={() => dialog.current?.close()}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            {saving ? "Saving…" : "Save reminder"}
-          </button>
-        </div>
-      </form>
-    </dialog>
   );
 }

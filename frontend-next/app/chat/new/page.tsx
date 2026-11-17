@@ -1,8 +1,9 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { ChatPanel } from "@/components/ChatPanel";
+import { onNewConversation } from "@/lib/newConversation";
 
 /** `?from=<journal entry id>`: start from a saved summary ("New chat from this summary" on Saved summaries). */
 function NewConversation() {
@@ -17,6 +18,9 @@ function NewConversation() {
     setSeenPath(pathname);
     if (pathname === "/chat/new") setRound((r) => r + 1);
   }
+  // "New conversation" clicked while this page is open: the address does not
+  // change, so start afresh here (lib/newConversation.ts).
+  useEffect(() => onNewConversation(() => setRound((r) => r + 1)), []);
   return <ChatPanel key={`${from ?? "new"}-${round}`} conversationId={null} contextEntryId={from} />;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatSafetyNote, urgentHelp } from "@/lib/safetyNote";
+import { chatSafetyNote, chatSafetyNoteShort, urgentHelp } from "@/lib/safetyNote";
 
 describe("urgentHelp", () => {
   it("lists only the emergency lines, 911 and 988, for the United States", () => {
@@ -34,5 +34,25 @@ describe("chatSafetyNote", () => {
 
   it("stays short enough for two lines on a phone", () => {
     for (const country of ["united_states", "other"]) expect(chatSafetyNote(country).length).toBeLessThanOrEqual(90);
+  });
+});
+
+describe("chatSafetyNoteShort (one line on a phone)", () => {
+  it("keeps the U.S. numbers in view", () => {
+    const note = chatSafetyNoteShort("united_states");
+    expect(note).toContain("Not professional care");
+    expect(note).toContain("911");
+    expect(note).toContain("988");
+  });
+
+  it.each(["other", "prefer_not_to_say", undefined, null])("points to local services for %s", (country) => {
+    const note = chatSafetyNoteShort(country);
+    expect(note).toContain("Not professional care");
+    expect(note).toMatch(/Emergency/);
+    expect(note).not.toMatch(/\d/);
+  });
+
+  it("is short enough for one line", () => {
+    for (const country of ["united_states", "other"]) expect(chatSafetyNoteShort(country).length).toBeLessThanOrEqual(50);
   });
 });

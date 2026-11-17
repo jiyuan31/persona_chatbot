@@ -1,7 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import type { ConversationFocus, SessionType } from "@/lib/types";
 import { MenuIcon, type MenuIconName } from "./MenuIcons";
+
+/**
+ * About you, opened at "Who are you looking for support for?" (marked and
+ * focused there, app/chat/profile/page.tsx). Caregiver support is that one
+ * answer, fifth on a page whose name does not mention caring.
+ */
+export const CAREGIVER_SETTING_HASH = "#caregiver-role";
+export const CAREGIVER_SETTING_HREF = `/chat/profile${CAREGIVER_SETTING_HASH}`;
 
 export const SESSION_LABELS: Record<SessionType, string> = {
   talk: "Talk freely",
@@ -67,11 +76,14 @@ export function PurposeChoice({
   onChoose,
   onPlayGame,
   showCare = false,
+  offerCare = false,
 }: {
   onChoose: (type: SessionType, focus: ConversationFocus) => void;
   /** Offer "Play a game" for people who came for a game, not a chat. */
   onPlayGame?: () => void;
   showCare?: boolean;
+  /** Not set up as a caregiver: say where caregiver support is turned on. */
+  offerCare?: boolean;
 }) {
   return (
     <section className="privacy-choice" aria-labelledby="purpose-choice-title">
@@ -89,6 +101,21 @@ export function PurposeChoice({
           </button>
         ))}
       </div>
+      {/* Someone who answered "Just me" at setup and later starts caring for
+          someone had no sign that "Help caring for someone" exists. */}
+      {offerCare && (
+        // A quiet pill rather than a text link: as grey text with an underline
+        // it read like fine print and was a one-line target. The heart is the
+        // icon of "Help caring for someone", which it turns on.
+        <p className="care-offer">
+          <Link className="btn btn-quiet btn-with-icon" href={CAREGIVER_SETTING_HREF}>
+            <MenuIcon name="care" />
+            <span>
+              Caring for someone? <strong className="care-offer-action">Turn on caregiver support</strong>
+            </span>
+          </Link>
+        </p>
+      )}
       {onPlayGame && (
         // Set apart from the conversation types above: it opens the Games
         // page instead of starting a conversation.

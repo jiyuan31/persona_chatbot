@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { detectDisclosures, suggestRedaction } from "@/lib/disclosure";
 import { readDraft, writeDraft } from "@/lib/drafts";
 import { DisclosureCheck, type DisclosureState } from "./DisclosureCheck";
@@ -19,6 +19,8 @@ type Props = {
   onCancelEdit?: () => void;
   /** A standing line under the box (the safety note); omitted while it is unknown. */
   note?: string;
+  /** The same line, short enough for one line on a phone, shown there instead. */
+  shortNote?: string;
 };
 
 export function MessageComposer({
@@ -30,11 +32,22 @@ export function MessageComposer({
   editText = null,
   onCancelEdit,
   note,
+  shortNote,
 }: Props) {
   const [text, setText] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef({ key: draftKey, text: "" });
   const input = useRef<HTMLTextAreaElement>(null);
+
+  // The box is as tall as what is in it: one line on a phone (two elsewhere,
+  // styles/layout.css) growing as you type, up to its max-height, then it
+  // scrolls. A fixed three-line box took room the conversation needed.
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [text]);
 
   // Editing the last message puts its text in the box; whatever was typed
   // before comes back when the edit is sent or cancelled.
@@ -76,6 +89,8 @@ export function MessageComposer({
   );
 
   const change = (value: string) => {
+    // Typing is moving on: "I didn't hear anything..." stayed up otherwise.
+    if (value) voice.clearNotice();
     setText(value);
     latest.current = { key: draftKey, text: value };
     clearTimeout(timer.current);
@@ -111,6 +126,7 @@ export function MessageComposer({
   const submit = () => {
     const value = text.trim();
     if (!value || disabled || check) return;
+    voice.clearNotice();
     sendChecked(value);
   };
 
@@ -170,7 +186,7 @@ export function MessageComposer({
         <textarea
           ref={input}
           id="composer-input"
-          rows={2}
+          rows={1}
           value={text}
           disabled={Boolean(check)}
           maxLength={10_000}
@@ -190,7 +206,18 @@ export function MessageComposer({
           {editing ? "Send edit" : "Send"}
         </button>
       </form>
-      {note && <p className="composer-note">{note}</p>}
+      {note && (
+        <p className="composer-note">
+          {shortNote ? (
+            <>
+              <span className="wide-only">{note}</span>
+              <span className="phone-only">{shortNote}</span>
+            </>
+          ) : (
+            note
+          )}
+        </p>
+      )}
     </div>
   );
 }

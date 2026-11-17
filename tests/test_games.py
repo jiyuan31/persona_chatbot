@@ -926,10 +926,12 @@ def test_what_comes_next_content_and_flow():
         assert [level.id for level in game.definition.levels] == ["gentle", "harder"]
         state = await game.validate_state(await game.create_initial_state(user_id="u", preferences={}))
         view = await game.render(state=state, user_context={})
-        assert view.type == "choice" and view.message.endswith("What comes next?")
+        puzzle = PUZZLES[[p["id"] for p in PUZZLES].index(state["puzzle_ids"][0])]
+        # The puzzles are drawn at random, and colour and shape ones come as pictures.
+        assert view.type == ("image_choice" if puzzle.get("pictures") else "choice")
+        assert view.message.endswith("What comes next?")
         assert len(view.options) == 3 and view.progress_text == "Pattern 1 of 5"
 
-        puzzle = PUZZLES[[p["id"] for p in PUZZLES].index(state["puzzle_ids"][0])]
         state = await act(game, state, type="choose", option_id=puzzle["answer"])
         assert state["feedback_correct"] is True and state["feedback"].startswith("That’s right!")
         wrong = next(o for o in state["option_orders"][1] if o != PUZZLES[[p["id"] for p in PUZZLES].index(state["puzzle_ids"][1])]["answer"])

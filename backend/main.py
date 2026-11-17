@@ -149,6 +149,8 @@ from .reminders.push import log_push_status
 from .reminders.extractor import ReminderExtractor
 from .reminders.policy import (
     asks_for_reminder,
+    awaiting_reminder_time,
+    missing_time,
     proposal_from_extraction,
     reminder_note,
 )
@@ -553,7 +555,8 @@ async def wait_for_background_work() -> None:
 REMEMBER_WAIT_SECONDS = 8.0
 # The same for "Remind me to ...": the reply says a reminder is waiting to be
 # confirmed only if one could be read from the message.
-REMINDER_WAIT_SECONDS = 8.0
+# Room for a first model that fails (5 s each, llm/config.py) and a backup.
+REMINDER_WAIT_SECONDS = 12.0
 
 
 def _reminder_timezone(name: str | None) -> str:
@@ -585,13 +588,19 @@ async def _propose_reminder(
     if extraction.cancelled() or extraction.exception() is not None:
         logger.warning("Requested reminder could not be extracted.")
         return "unavailable", None
+    now = datetime.now(UTC)
     proposal = proposal_from_extraction(
         extraction.result(),
         user_message=message,
         timezone=timezone,
-        now=datetime.now(UTC),
+        now=now,
     )
-    return ("proposed", proposal) if proposal is not None else ("unclear", None)
+    if proposal is not None:
+        return "proposed", proposal
+    # Only the time is missing: ask for just that. The "missing_time" note
+    # gets what it is about, not a card (nothing is offered yet).
+    about = missing_time(extraction.result(), user_message=message, timezone=timezone, now=now)
+    return ("missing_time", about) if about is not None else ("unclear", None)
 
 # What the reply is told about the request. Values are quoted as data.
 _NOT_KEPT = "Do not say you noted, saved or will remember it"
@@ -1938,7 +1947,17 @@ async def _chat_turn(
     # card the user must confirm (backend/reminders/policy.py). Never in a
     # private session. Checked first: "don't forget to remind me" is a
     # reminder, not a memory.
-    reminder_request = interaction is None and asks_for_reminder(request.message)
+    # Also the answer to "What time would you like it?" ("2:30"), which does
+    # not say "remind me": it got "I have successfully set your reminder"
+    # with no card. The extractor reads the time with the earlier turns.
+    reminder_follow_up = (
+        interaction is None
+        and not asks_for_reminder(request.message)
+        and awaiting_reminder_time(stored_history)
+    )
+    reminder_request = interaction is None and (
+        asks_for_reminder(request.message) or reminder_follow_up
+    )
     reminder_timezone = _reminder_timezone(request.timezone)
     requested_reminder: asyncio.Task | None = None
     if reminder_request and not is_private:
@@ -2156,18 +2175,25 @@ async def _chat_turn(
     _discard_task(requested_memory)
 
     reminder_outcome: str | None = None
-    reminder_proposal: dict | None = None
+    reminder_proposal: dict | None = None  # the card; only for "proposed"
+    reminder_details: dict | None = None  # what the note is told about
     if reminder_request:
         if is_private:
             reminder_outcome = "private"
         elif safety is None or safety.level == SafetyLevel.NONE:
             # A flagged turn ("I missed a dose, should I take two?") is
             # answered by the safety path alone, with no reminder offer.
-            reminder_outcome, reminder_proposal = await _propose_reminder(
+            reminder_outcome, reminder_details = await _propose_reminder(
                 message=request.message,
                 extraction=requested_reminder,
                 timezone=reminder_timezone,
             )
+            if reminder_outcome == "proposed":
+                reminder_proposal = reminder_details
+            elif reminder_follow_up and reminder_outcome in ("missing_time", "unclear"):
+                # Still no time ("never mind", or something else): say
+                # nothing was set, and do not ask a second time.
+                reminder_outcome, reminder_details = "not_set", None
     _discard_task(requested_reminder)
 
     active_memories: list[dict] = []
@@ -2175,7 +2201,7 @@ async def _chat_turn(
     if remember_outcome is not None:
         approved_context.append(_remember_note(remember_outcome, remembered))
     if reminder_outcome is not None:
-        approved_context.append(reminder_note(reminder_outcome, reminder_proposal))
+        approved_context.append(reminder_note(reminder_outcome, reminder_details))
     if is_private:
         # Without this the model may promise to "remember" things.
         approved_context.append(
@@ -2918,6 +2944,10 @@ async def _chat_turn(
         # its state changes when the user confirms or dismisses it.
         assistant_metadata["reminder_proposal"] = reminder_proposal
         result.reminder_proposal = reminder_proposal
+    if reminder_outcome is not None:
+        # "proposed", "unclear", "unavailable" or "private": why a reminder
+        # request did or did not get a card, for evaluation.
+        assistant_metadata["reminder_outcome"] = reminder_outcome
     if group_offer is not None:
         # "Find a group" card under the reply, also when reopened; "lonely"
         # offers start a cooldown (backend/community/offer.py).
@@ -3036,6 +3066,10 @@ async def _chat_turn(
         and not user_asked_not_to_remember(request.message)
         # Already handled above, before the reply.
         and not remember_request
+        # A reminder (or the time for one) belongs on the Reminders page,
+        # not in memories: "Set me a reminder about a meeting on November
+        # 20th" was also offered as "Has a meeting on November 20th".
+        and not reminder_request
     )
     # The turn analysis already says whether the message states anything
     # lasting; when it says no, the extraction call is skipped. Without an

@@ -79,8 +79,10 @@ def load_model_routes(
         LLMTask.SUMMARIZATION: 40.0,
         LLMTask.ACTIVITY_SELECTION: 10.0,
         LLMTask.AUDIO_TRANSCRIPTION: 45.0,
-        # "Remind me to ..." waits for this before the reply.
-        LLMTask.REMINDER_EXTRACTION: 8.0,
+        # "Remind me to ..." waits for this before the reply (main.py,
+        # REMINDER_WAIT_SECONDS). Short, so a backup model still fits: one
+        # 503 took 7.5 s of an 8 s wait, and no card was offered.
+        LLMTask.REMINDER_EXTRACTION: 5.0,
     }
 
     for task in LLMTask:

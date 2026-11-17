@@ -12,7 +12,7 @@ export function splitMemoriesBySubject(memories: MemoryCandidate[]) {
 
 const CAREGIVER_ROLES = new Set(["caregiver", "both"]);
 
-/** Whether a profile save turned caregiver mode off ("Someone I care for"/"Both" → "Myself"). */
+/** Whether a profile save turned caregiver mode off ("Me and someone I care for" → "Just me"). */
 export function stoppedBeingCaregiver(before: unknown, after: unknown): boolean {
   return CAREGIVER_ROLES.has(String(before)) && !CAREGIVER_ROLES.has(String(after));
 }

@@ -50,3 +50,13 @@ export function chatSafetyNote(country: unknown): string {
   if (country === "united_states") return `${base} Emergency: 911 · Crisis line: 988`;
   return `${base} In an emergency, call local emergency services.`;
 }
+
+/**
+ * The same note for a phone, one line at the usual text size: the full note
+ * took three lines there, under a message box that never scrolls away, and
+ * left the conversation under half the screen. The numbers stay in view.
+ */
+export function chatSafetyNoteShort(country: unknown): string {
+  if (country === "united_states") return "Not professional care · 911 · Crisis line 988";
+  return "Not professional care · Emergency: local services";
+}

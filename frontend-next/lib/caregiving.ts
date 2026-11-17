@@ -36,7 +36,8 @@ export function moodNoteKind(
 
 const CAREGIVER_ROLES = new Set(["caregiver", "both"]);
 
-/** Whether the profile says the user cares for someone ("Someone I care for" or "Both"). */
+/** Whether the profile says the user cares for someone ("Me and someone I care for";
+    "both" is an old answer the backend now reads as "caregiver"). */
 export function isCaregiver(profileValues: Record<string, unknown> | null | undefined): boolean {
   return CAREGIVER_ROLES.has(String(profileValues?.caregiver_role));
 }

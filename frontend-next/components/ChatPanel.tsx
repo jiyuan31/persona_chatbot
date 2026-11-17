@@ -21,7 +21,7 @@ import { setLastOpened } from "@/lib/lastOpened";
 import { keys } from "@/lib/queryKeys";
 import { plainText, profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import { asksHowCaregiverIs, conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
-import { chatSafetyNote } from "@/lib/safetyNote";
+import { chatSafetyNote, chatSafetyNoteShort } from "@/lib/safetyNote";
 import { markMoodGreetingShown, moodGreetingDue } from "@/lib/moodGreeting";
 import type {
   ChatInteraction,
@@ -269,7 +269,22 @@ export function ChatPanel({
   const prepending = useRef(false);
   // Set from sending until the reply has been placed in view.
   const followingReply = useRef(false);
+  // "What would you like to do?" and the saved / private choice are menus read
+  // from the top: on a phone they opened scrolled to the last option, the
+  // question and the first options out of view. Each opens at the top; once
+  // the conversation begins, the latest message is followed again.
+  const startScreen = conversationId === null && (chosenPurpose === null || chosenMode === null);
+  const wasStartScreen = useRef(false);
   useLayoutEffect(() => {
+    if (startScreen) {
+      if (scroller.current) scroller.current.scrollTop = 0;
+      wasStartScreen.current = true;
+      return;
+    }
+    if (wasStartScreen.current) {
+      wasStartScreen.current = false;
+      nearBottom.current = true;
+    }
     if (prepending.current) return; // keep position while older messages load
     // Scrolled up to read: stay put; the "Latest" button brings the reply into view.
     if (!nearBottom.current) return;
@@ -292,7 +307,7 @@ export function ChatPanel({
       if (!sending) followingReply.current = false;
     }
     scrollToBottom();
-  }, [messageCount, sending, streamedLength, scrollToBottom]);
+  }, [messageCount, sending, streamedLength, scrollToBottom, startScreen, chosenPurpose]);
 
   const onScroll = () => {
     const el = scroller.current;
@@ -382,10 +397,11 @@ export function ChatPanel({
     setPausedGame(conversationId ? getActiveGame(conversationId) : null);
   }, [conversationId, game]);
 
-  // The message list remounts when a game closes: show the latest messages again.
+  // The message list remounts when a game closes: show the latest messages
+  // again (not on the start screens, which open at the top).
   useLayoutEffect(() => {
-    if (!game) scrollToBottom();
-  }, [game, scrollToBottom]);
+    if (!game && !startScreen) scrollToBottom();
+  }, [game, startScreen, scrollToBottom]);
 
   const closeGames = () => {
     setGame(null);
@@ -556,7 +572,7 @@ export function ChatPanel({
     conversationId === null && chosenPurpose === null ? undefined : focus,
     caregiver ? data?.messages : undefined,
   );
-  const choosing = conversationId === null && (chosenPurpose === null || chosenMode === null);
+  const choosing = startScreen;
   // The line under the title says what the conversation is: its type, since
   // each answers differently (Talk freely, the ordinary kind, needs no label),
   // and who it is about. It was in the privacy banner, whose job is saved or private.
@@ -715,6 +731,8 @@ export function ChatPanel({
             (chosenPurpose === null ? (
               <PurposeChoice
                 showCare={caregiver}
+                // Only once the profile has loaded, so caregivers never see it flash.
+                offerCare={profile.isSuccess && !caregiver}
                 onChoose={(type, chosen) => {
                   setChosenFocus(chosen);
                   setChosenPurpose(type);
@@ -846,6 +864,7 @@ export function ChatPanel({
           // Shown once the profile has loaded, so U.S. users never see the
           // generic wording flash first.
           note={profile.isPending ? undefined : chatSafetyNote(profile.data?.values?.country)}
+          shortNote={profile.isPending ? undefined : chatSafetyNoteShort(profile.data?.values?.country)}
         />
       )}
 

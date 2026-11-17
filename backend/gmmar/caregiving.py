@@ -589,8 +589,9 @@ CHECK_IN_MOOD_AFFECTS = {
 
 
 def is_caregiver_profile(profile_values: dict | None) -> bool:
-    """Whether the profile says the user cares for someone ("Someone I care
-    for" or "Both"), as ``caregiver_profile_context`` in gmmar/analyzer.py."""
+    """Whether the profile says the user cares for someone ("Me and someone
+    I care for"; "both" is an old answer that means the same), as
+    ``caregiver_profile_context`` in gmmar/analyzer.py."""
     return bool(profile_values) and profile_values.get("caregiver_role") in ("caregiver", "both")
 
 

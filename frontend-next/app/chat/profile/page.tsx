@@ -17,6 +17,7 @@ import { MenuIcon } from "@/components/MenuIcons";
 import { UnsavedChanges } from "@/components/UnsavedChanges";
 import { hasUnsavedChanges } from "@/lib/unsaved";
 import { ReportProblem } from "@/components/ReportProblem";
+import { CAREGIVER_SETTING_HASH } from "@/components/SessionStart";
 
 /** "About you": who the support is for, language, country and so on (/users/me/profile). */
 export default function ProfilePage() {
@@ -24,7 +25,10 @@ export default function ProfilePage() {
   const schema = useQuery(pageQueries.profileSchema);
   const profile = useQuery(pageQueries.profile);
 
-  useEffect(() => heading.current?.focus(), []);
+  // Opened at the caregiver question, focus goes there instead (ProfileForm).
+  useEffect(() => {
+    if (window.location.hash !== CAREGIVER_SETTING_HASH) heading.current?.focus();
+  }, []);
 
   return (
     <>
@@ -73,6 +77,22 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
   const forgetDialog = useRef<HTMLDialogElement>(null);
   // Set when the country and city seem to disagree; the save waits for an answer.
   const [placeQuestion, setPlaceQuestion] = useState<string | null>(null);
+
+  // Opened from "Caring for someone? Turn on caregiver support" (#caregiver-role):
+  // bring "Who are you looking for support for?" into view, mark it, and put
+  // the focus on its current answer. Marked by the page, not CSS :target,
+  // which in-app navigation does not set.
+  const [markedKey, setMarkedKey] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (window.location.hash === CAREGIVER_SETTING_HASH) setMarkedKey("caregiver_role");
+  }, []);
+  // Once marked (the mark can change what is drawn around the question).
+  useEffect(() => {
+    if (!markedKey) return;
+    const question = document.getElementById(`question-${markedKey}`);
+    question?.scrollIntoView({ block: "center" });
+    question?.querySelector<HTMLElement>("input:checked, input")?.focus();
+  }, [markedKey]);
 
   useEffect(() => {
     // Not when already open: older Chrome throws on a second showModal().
@@ -198,7 +218,13 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
             <p className="memory-group-sub">Your name, language, country and what you would like help with.</p>
           </div>
         </div>
-        <ProfileFields fields={schema.fields} values={values} errors={errors} onChange={setValue} />
+        <ProfileFields
+          fields={schema.fields}
+          values={values}
+          errors={errors}
+          onChange={setValue}
+          markedKey={markedKey}
+        />
       </section>
       {formError && (
         <p className="notice error" role="alert">

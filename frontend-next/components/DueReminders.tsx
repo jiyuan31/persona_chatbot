@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAccessibilityValues } from "@/hooks/useAccessibility";
 import { api } from "@/lib/api";
+import { announceNewConversation } from "@/lib/newConversation";
 import { keys } from "@/lib/queryKeys";
 import { canNotify, formatTimeOfDay, reminderAnnouncement } from "@/lib/reminders";
 import type { DueReminder } from "@/lib/types";
@@ -111,7 +112,7 @@ export function DueReminders({ showIn = null }: { showIn?: HTMLElement | null })
           Skip
         </button>
         {current.kind === "check_in" && (
-          <Link className="btn" href="/chat/new">
+          <Link className="btn" href="/chat/new" onClick={announceNewConversation}>
             Start a chat
           </Link>
         )}

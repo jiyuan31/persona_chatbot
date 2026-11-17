@@ -521,7 +521,7 @@ function SetupForm({
                       Step {index + 1} of {STEPS.length}
                       {done ? ", done" : ""}:{" "}
                     </span>
-                    {STEP_TITLES[s]}
+                    <span className="setup-step-label">{STEP_TITLES[s]}</span>
                   </span>
                 </span>
               </li>
@@ -546,8 +546,9 @@ function SetupForm({
           <>
             <section className="setup-card" aria-labelledby="setup-who">
               <div className="memory-group-title setup-card-head">
+                {/* A name badge: the step heading above has the assistant's own icon. */}
                 <span className="memory-group-icon" aria-hidden="true">
-                  <MenuIcon name="assistant" />
+                  <MenuIcon name="badge" />
                 </span>
                 <div>
                   <h2 id="setup-who">Who they are</h2>
@@ -637,10 +638,10 @@ function SetupForm({
 
         {step === "you" && (
           <section className="setup-card" aria-labelledby="setup-you">
-            {/* The same head as the About you settings page. */}
+            {/* A name badge, as on "Who they are": the step heading above has the person. */}
             <div className="memory-group-title setup-card-head">
               <span className="memory-group-icon" aria-hidden="true">
-                <MenuIcon name="profile" />
+                <MenuIcon name="badge" />
               </span>
               <div>
                 <h2 id="setup-you">Your details</h2>

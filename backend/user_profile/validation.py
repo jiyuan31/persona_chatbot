@@ -4,6 +4,7 @@ from .definition import (
     USER_PROFILE_FIELDS,
     USER_PROFILE_FIELDS_BY_KEY,
     get_profile_defaults,
+    upgrade_retired_choices,
 )
 from .places import country_code_for
 
@@ -24,6 +25,9 @@ def validate_user_profile(
     """Validate profile values and normalize them before saving."""
     errors: dict[str, str] = {}
     validated = get_profile_defaults()
+    # An answer no longer offered (a page opened before the change) is saved
+    # as the one that replaced it.
+    submitted = upgrade_retired_choices(submitted)
 
     if reject_unknown_fields:
         unknown = (

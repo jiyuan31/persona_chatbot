@@ -509,7 +509,8 @@ export interface ProfileField {
   required: boolean;
   sensitive: boolean;
   include_in_onboarding: boolean;
-  options: { value: string; label: string; prompt_value: string | null }[];
+  /** `description`: a line shown under the answer (what it turns on). */
+  options: { value: string; label: string; prompt_value: string | null; description?: string | null }[];
   max_length: number | null;
   maximum_selections: number | null;
   /** A single choice with many options (countries): shown as a drop-down list. */

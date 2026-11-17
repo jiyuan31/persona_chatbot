@@ -13,6 +13,7 @@ import { groupByDate } from "@/lib/dates";
 import { parseDateSearch } from "@/lib/dateSearch";
 import { pageQueries } from "@/lib/pageQueries";
 import { getLastOpened, setLastOpened } from "@/lib/lastOpened";
+import { announceNewConversation } from "@/lib/newConversation";
 import { keys } from "@/lib/queryKeys";
 import { foundMessage } from "@/lib/search";
 import { isSettingsPath, SETTINGS_HUB } from "@/lib/settingsHub";
@@ -153,7 +154,13 @@ export function ConversationSidebar({
             Text size
           </Link>
         </div>
-        <Link className="btn btn-primary" href="/chat/new" style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
+        <Link
+          className="btn btn-primary"
+          href="/chat/new"
+          // Already on /chat/new, the page starts afresh (lib/newConversation.ts).
+          onClick={announceNewConversation}
+          style={{ display: "grid", placeItems: "center", textDecoration: "none" }}
+        >
           <LinkPending whilePending="Opening…">New conversation</LinkPending>
         </Link>
       </div>

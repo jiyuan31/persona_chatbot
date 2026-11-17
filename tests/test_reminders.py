@@ -481,11 +481,16 @@ def test_a_proposal_never_adds_numbers_the_user_did_not_say():
     assert proposal_from_extraction(vague, user_message="remind me", timezone=NY, now=now) is None
 
 
-def run_chat(monkeypatch, message, *, extracted, privacy_mode=ConversationPrivacyMode.SAVED):
+MEMORY_CALLS: list = []
+
+
+def run_chat(monkeypatch, message, *, extracted, privacy_mode=ConversationPrivacyMode.SAVED, history=()):
+    """``history``: earlier (role, content, metadata) turns in the conversation."""
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     import backend.main as main
 
     calls, extractions = [], []
+    MEMORY_CALLS.clear()
 
     async def get_persona(_user_id, session=None):
         return {"values": {}, "onboarding_completed": True}
@@ -505,6 +510,9 @@ def run_chat(monkeypatch, message, *, extracted, privacy_mode=ConversationPrivac
         return extracted
 
     async def no_memory(**kwargs):
+        # Recorded, not raised: memory offers run in the background, where
+        # an exception is only logged.
+        MEMORY_CALLS.append(kwargs)
         raise AssertionError("A reminder request is not a memory request.")
 
     monkeypatch.setattr(main.persona_repository, "get_by_user", get_persona)
@@ -529,6 +537,15 @@ def run_chat(monkeypatch, message, *, extracted, privacy_mode=ConversationPrivac
                         conversation_id="conversation",
                         privacy_mode=privacy_mode,
                     )
+                    for role, content, metadata in history:
+                        await main.conversation_repository.append(
+                            session=session,
+                            user_id="user",
+                            conversation_id="conversation",
+                            role=role,
+                            content=content,
+                            metadata=metadata,
+                        )
                 response = await main.chat(
                     ChatRequest(conversation_id="conversation", message=message, timezone=NY),
                     user_id="user",
@@ -559,6 +576,7 @@ def test_remind_me_in_chat_is_a_proposal_until_confirmed(monkeypatch):
         monkeypatch, "Don't forget to remind me to take my pills at 8 every morning", extracted=PILLS
     )
     assert extractions[0]["timezone"] == NY
+    assert MEMORY_CALLS == [], "a reminder is not offered as a memory too"
     proposal = response.reminder_proposal
     assert proposal["state"] == "pending" and proposal["title"] == "Take my pills"
     assert response.assistant_message.metadata["reminder_proposal"] == proposal
@@ -566,6 +584,82 @@ def test_remind_me_in_chat_is_a_proposal_until_confirmed(monkeypatch):
     assert saved == []
     [note] = reminder_notes(calls[0])
     assert "NOT set" in note and "every day at 08:00" in note
+
+
+def test_a_request_without_a_time_asks_for_just_the_time(monkeypatch):
+    # Seen live: "Set me a reminder about a meeting that will have tomorrow at
+    # um November 20th" got "would you like to provide those details here?".
+    meeting = ReminderExtraction(
+        found=False, kind="appointment", title="Meeting", start_date="2099-11-20", time_of_day=None
+    )
+    response, saved, calls, _ = run_chat(
+        monkeypatch, "Set me a reminder about a meeting on November 20th", extracted=meeting
+    )
+    assert response.reminder_proposal is None and saved == []
+    assert "reminder_proposal" not in response.assistant_message.metadata
+    assert response.assistant_message.metadata["reminder_outcome"] == "missing_time"
+    [note] = reminder_notes(calls[0])
+    assert "'Meeting'" in note and "Friday 20 November" in note and "what time" in note
+    assert "{" not in note  # every placeholder filled
+
+    # Without a date, it asks for the time alone.
+    _, _, calls, _ = run_chat(
+        monkeypatch,
+        "Set me a reminder to call Margaret",
+        extracted=meeting.model_copy(update={"title": "Call Margaret", "start_date": None}),
+    )
+    [note] = reminder_notes(calls[0])
+    assert "about 'Call Margaret', but gave" in note and "and the day" not in note
+
+    # Nothing clear about what it is for: the general question, as before.
+    _, _, calls, _ = run_chat(
+        monkeypatch, "Set me a reminder", extracted=meeting.model_copy(update={"title": ""})
+    )
+    assert "not clear what or when" in reminder_notes(calls[0])[0]
+
+
+ASKED_FOR_TIME = (
+    ("user", "Set me a reminder about a meeting on November 20th", None),
+    ("assistant", "What time is your meeting on Friday 20 November?", {"reminder_outcome": "missing_time"}),
+)
+
+
+def test_the_answer_to_what_time_gets_the_card(monkeypatch):
+    # Seen live: "2:30" got "I have successfully set your reminder" with no
+    # card, and nothing on the Reminders page.
+    meeting = ReminderExtraction(
+        found=True, kind="appointment", title="Meeting", start_date="2099-11-20", time_of_day="14:30"
+    )
+    response, saved, calls, extractions = run_chat(
+        monkeypatch, "2:30", extracted=meeting, history=ASKED_FOR_TIME
+    )
+    assert extractions, "the time answer is sent to the reminder extractor"
+    assert MEMORY_CALLS == [], "a reminder turn is not offered as a memory"
+    assert "What time is your meeting" in str(extractions[0]["recent_history"])
+    assert response.reminder_proposal["time_of_day"] == "14:30"
+    assert saved == []  # still only a card until Confirm
+    assert "NOT set" in reminder_notes(calls[0])[0]
+
+
+def test_a_follow_up_without_a_time_is_not_asked_again(monkeypatch):
+    response, _, calls, _ = run_chat(
+        monkeypatch,
+        "Actually, never mind",
+        extracted=ReminderExtraction(found=False, title="Meeting", start_date="2099-11-20"),
+        history=ASKED_FOR_TIME,
+    )
+    assert response.reminder_proposal is None
+    [note] = reminder_notes(calls[0])
+    assert "Do not ask for the time again" in note and "Never say a reminder is set" in note
+
+
+def test_an_ordinary_message_after_a_card_is_not_a_reminder(monkeypatch):
+    # Only the "what time?" question makes the next message a reminder answer.
+    history = (("assistant", "Confirm it below.", {"reminder_outcome": "proposed"}),)
+    _, _, calls, extractions = run_chat(
+        monkeypatch, "Thanks, 2:30 is fine", extracted=PILLS, history=history
+    )
+    assert extractions == [] and reminder_notes(calls[0]) == []
 
 
 def test_no_reminder_is_offered_in_a_private_session(monkeypatch):

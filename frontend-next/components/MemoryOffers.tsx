@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { memoryOfferQuestion } from "@/lib/memories";
 import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate } from "@/lib/types";
@@ -44,6 +44,13 @@ export function MemoryOffers({ conversationId }: { conversationId: string }) {
         <SavedMemoryNote
           key={memory.id}
           memory={memory}
+          onEdited={(value) => {
+            qc.setQueryData<MemoryCandidate[]>(savedKey, (list = []) =>
+              list.map((m) => (m.id === memory.id ? { ...m, value } : m)),
+            );
+            qc.invalidateQueries({ queryKey: keys.memories });
+            setConfirmation("Memory updated.");
+          }}
           onUndone={() => {
             qc.setQueryData<MemoryCandidate[]>(savedKey, (list = []) => list.filter((m) => m.id !== memory.id));
             qc.invalidateQueries({ queryKey: keys.memories });
@@ -80,9 +87,40 @@ export function MemoryOffers({ conversationId }: { conversationId: string }) {
   );
 }
 
-function SavedMemoryNote({ memory, onUndone }: { memory: MemoryCandidate; onUndone: () => void }) {
+function SavedMemoryNote({
+  memory,
+  onEdited,
+  onUndone,
+}: {
+  memory: MemoryCandidate;
+  onEdited: (value: string) => void;
+  onUndone: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The saved phrase is the extractor's reading of what was said; it can be
+  // corrected here, as on the Memories page, without undoing and repeating it.
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(memory.value);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = draft.trim();
+    if (!value) return setError("Please enter the detail to remember.");
+    if (value === memory.value) return setEditing(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateMemory(memory.id, value);
+      onEdited(value);
+      setEditing(false);
+    } catch (err) {
+      // The backend refuses sensitive details with a readable message.
+      setError((err as ApiError).message || "We could not change this memory. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const undo = async () => {
     setBusy(true);
@@ -105,10 +143,50 @@ function SavedMemoryNote({ memory, onUndone }: { memory: MemoryCandidate; onUndo
           {memory.subject === "care_recipient" && " about the person you care for"}:
         </span>
       </p>
-      <p className="memory-value">{memory.value}</p>
-      <button className="btn" disabled={busy} onClick={undo} aria-label={`Undo: ${memory.value}`}>
-        Undo
-      </button>
+      {editing ? (
+        <form className="rename-form" onSubmit={save}>
+          <label htmlFor={`saved-memory-${memory.id}`}>Change this memory</label>
+          <input
+            id={`saved-memory-${memory.id}`}
+            className="text-input"
+            value={draft}
+            maxLength={500}
+            autoFocus
+            aria-invalid={Boolean(error)}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
+          />
+          <div className="actions">
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              Save
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="memory-value">{memory.value}</p>
+          <div className="actions">
+            <button
+              className="btn"
+              disabled={busy}
+              aria-label={`Edit: ${memory.value}`}
+              onClick={() => {
+                setDraft(memory.value);
+                setError(null);
+                setEditing(true);
+              }}
+            >
+              Edit
+            </button>
+            <button className="btn" disabled={busy} onClick={undo} aria-label={`Undo: ${memory.value}`}>
+              Undo
+            </button>
+          </div>
+        </>
+      )}
       {error && (
         <p className="field-error" role="alert">
           {error}

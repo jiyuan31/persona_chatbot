@@ -3,6 +3,7 @@ import pytest
 from backend.user_profile.definition import (
     get_profile_defaults,
     get_public_profile_schema,
+    upgrade_retired_choices,
 )
 from backend.user_profile.renderer import render_user_profile
 from backend.user_profile.validation import (
@@ -44,6 +45,41 @@ def test_care_recipient_fields_publish_their_show_if_rule():
             "field": "caregiver_role",
             "values": ["caregiver", "both"],
         }
+
+
+def test_who_the_support_is_for_has_two_answers():
+    fields = {field["key"]: field for field in get_public_profile_schema()}
+
+    options = fields["caregiver_role"]["options"]
+    assert [(o["value"], o["label"]) for o in options] == [
+        ("self", "Just me"),
+        ("caregiver", "Me and someone I care for"),
+    ]
+
+
+def test_the_caregiver_answer_says_what_it_turns_on():
+    fields = {field["key"]: field for field in get_public_profile_schema()}
+    caregiver = next(o for o in fields["caregiver_role"]["options"] if o["value"] == "caregiver")
+
+    assert "Help caring for someone" in caregiver["description"]
+    assert "caregiving guides on Support" in caregiver["description"]
+    # Shown to the person only: the assistant gets the prompt value.
+    prompt = render_user_profile({"caregiver_role": "caregiver"})
+    assert "Adds" not in prompt
+
+
+def test_an_old_both_answer_reads_and_saves_as_caregiver():
+    # "Both" was merged into "Me and someone I care for".
+    assert upgrade_retired_choices({"caregiver_role": "both", "x": 1}) == {
+        "caregiver_role": "caregiver",
+        "x": 1,
+    }
+    assert upgrade_retired_choices({"caregiver_role": "self"}) == {"caregiver_role": "self"}
+
+    validated = validate_user_profile({**CAREGIVER_ANSWERS, "caregiver_role": "both"})
+    assert validated["caregiver_role"] == "caregiver"
+    # The questions about the person cared for are kept, as for "caregiver".
+    assert validated["care_recipient_relationship"] == "parent"
 
 
 def test_caregiver_answers_are_validated_and_kept():
@@ -98,7 +134,7 @@ def test_invalid_new_values_are_rejected(key, value):
 def test_prompt_includes_caregiver_context_and_rules():
     prompt = render_user_profile(CAREGIVER_ANSWERS)
 
-    assert "The user is a caregiver looking for support" in prompt
+    assert "The user is a caregiver, looking for support with caring for someone" in prompt
     assert "- Person the user cares for: A parent" in prompt
     assert "Dementia or memory problems, Moving around or falls" in prompt
     assert "- Where the care recipient lives: With me" in prompt

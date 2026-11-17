@@ -16,6 +16,15 @@ names, and medication names exactly as heard. Do not answer, summarize,
 correct, or provide advice. If speech cannot be understood, return no text.
 """
 
+# "<noise>", "[silence]", "(inaudible)": the model labelling the sound, not
+# words the user said. Treated as no words, so nothing is sent.
+_SOUND_LABEL = re.compile(r"^\s*(?:[<\[(][^<>\[\]()]{0,40}[>\])]\s*)+$")
+
+
+def spoken_words(text: str) -> str:
+    """The transcript, or "" when it is only labels for sounds."""
+    return "" if _SOUND_LABEL.match(text) else text.strip()
+
 
 def prepare_audio_for_gemini(
     *,
@@ -65,4 +74,4 @@ class GeminiSpeechToText:
             temperature=0.0,
             required_capabilities={"text", "audio"},
         )
-        return SpeechTranscript(text=routed.value, language=language)
+        return SpeechTranscript(text=spoken_words(routed.value), language=language)

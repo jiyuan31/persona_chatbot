@@ -36,6 +36,17 @@ def asks_for_reminder(message: str) -> bool:
     return bool(_REMINDER_REQUEST.search(message)) and not _NO_REMINDER.search(message)
 
 
+def awaiting_reminder_time(stored_history: list[dict[str, Any]]) -> bool:
+    """The last reply asked what time a reminder should be (outcome
+    "missing_time"), so this message may be the answer: "2:30" got "I have
+    successfully set your reminder" with no card, because it does not say
+    "remind me"."""
+    for turn in reversed(stored_history):
+        if turn.get("role") == "assistant":
+            return (turn.get("metadata") or {}).get("reminder_outcome") == "missing_time"
+    return False
+
+
 def _invents_numbers(title: str, user_message: str) -> bool:
     """A number in the title the user never wrote ("Take 2 tablets"):
     a reminder restates the user's own words and never adds a dose."""
@@ -100,6 +111,38 @@ def proposal_from_extraction(
     return proposal
 
 
+def missing_time(
+    extraction: ReminderExtraction,
+    *,
+    user_message: str,
+    timezone: str,
+    now: datetime,
+) -> dict[str, str] | None:
+    """What a request that only lacks a time is about, so the reply can ask
+    for just the time: "Set me a reminder about a meeting on November 20th"
+    got "would you like to provide those details here?". None when more
+    than the time is unclear (what it is for, or a date in the past)."""
+    title = " ".join(extraction.title.split())
+    if not title or _invents_numbers(title, user_message):
+        return None
+    if extraction.time_of_day is not None:
+        try:
+            parse_time_of_day(extraction.time_of_day)
+            return None  # a time was read, so something else was unclear
+        except ValueError:
+            pass
+    when = ""
+    if extraction.start_date:
+        try:
+            start = date.fromisoformat(extraction.start_date)
+        except ValueError:
+            return None
+        if start < local_date(now, timezone):
+            return None
+        when = f"{DAY_NAMES[start.weekday()]} {start.day} {start.strftime('%B')}"
+    return {"title": title, "when": when}
+
+
 def describe_schedule(proposal: dict[str, Any]) -> str:
     """"every day at 08:00", "on Mondays and Thursdays at 14:30", "on 2026-11-05 at 09:00"."""
     at = f"at {proposal['time_of_day']}"
@@ -116,27 +159,55 @@ _NO_ADVICE = (
     "Never give advice about doses, timing changes or missed medicine; a "
     "reminder only repeats the user's own schedule."
 )
+# Without it, the reply said "I am unable to set reminders... add this to
+# your device's calendar" even when told why this one could not be set.
+_THIS_APP_SETS_REMINDERS = (
+    "This app does set reminders (here in chat, or on its Reminders page): "
+    "never say you cannot set reminders, and never suggest a phone "
+    "calendar or another app instead. "
+)
 
 REMINDER_NOTES = {
     "proposed": (
-        "The user asked for a reminder. A card under your reply asks them to "
+        _THIS_APP_SETS_REMINDERS
+        + "The user asked for a reminder. A card under your reply asks them to "
         "confirm it: {title!r}, {schedule}. It is NOT set until they press "
         "Confirm, so never say it is set or saved; say briefly that they can "
         "confirm it below. " + _NO_ADVICE
     ),
     "unclear": (
-        "The user asked for a reminder, but it was not clear what or when, so "
+        _THIS_APP_SETS_REMINDERS
+        + "The user asked for a reminder, but it was not clear what or when, so "
         "no reminder was offered. Ask briefly what they would like to be "
         "reminded of and at what time, or mention they can add one on the "
         "Reminders page. Never say a reminder is set. " + _NO_ADVICE
     ),
+    "missing_time": (
+        _THIS_APP_SETS_REMINDERS
+        + "The user asked for a reminder about {title!r}{when_text}, but gave "
+        "no time of day, so no reminder was offered yet. Ask only what time "
+        "they would like it, naming what it is for{when_ask} so they can "
+        "correct it if that is wrong, e.g. \"What time is your meeting on "
+        "Friday 20 November?\". Ask nothing else about it. Never say a "
+        "reminder is set. " + _NO_ADVICE
+    ),
+    "not_set": (
+        _THIS_APP_SETS_REMINDERS
+        + "Your last reply asked what time a reminder should be, and this "
+        "message did not give one, so no reminder was set. Never say a "
+        "reminder is set. Do not ask for the time again; if it fits, mention "
+        "once that they can tell you the time or add it on the Reminders page. "
+        + _NO_ADVICE
+    ),
     "unavailable": (
-        "The user asked for a reminder, but it could not be prepared just "
+        _THIS_APP_SETS_REMINDERS
+        + "The user asked for a reminder, but it could not be prepared just "
         "now. Nothing was set: say so, and that they can try again or add it "
         "on the Reminders page. " + _NO_ADVICE
     ),
     "private": (
-        "The user asked for a reminder. Reminders cannot be set from a "
+        _THIS_APP_SETS_REMINDERS
+        + "The user asked for a reminder. Reminders cannot be set from a "
         "private session, so nothing was set. Say so kindly, and that they "
         "can add it on the Reminders page or ask in a saved conversation."
     ),
@@ -144,7 +215,16 @@ REMINDER_NOTES = {
 
 
 def reminder_note(outcome: str, proposal: dict[str, Any] | None = None) -> dict[str, str]:
+    """``proposal`` is the card for "proposed", or what the request is about
+    ({"title", "when"}) for "missing_time"."""
     content = REMINDER_NOTES[outcome]
-    if proposal is not None:
+    if outcome == "missing_time" and proposal is not None:
+        when = proposal.get("when", "")
+        content = content.format(
+            title=proposal["title"],
+            when_text=f" on {when}" if when else "",
+            when_ask=" and the day" if when else "",
+        )
+    elif proposal is not None:
         content = content.format(title=proposal["title"], schedule=describe_schedule(proposal))
     return {"type": "reminder_request", "content": content}

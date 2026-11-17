@@ -369,9 +369,13 @@ Migration `20261019_10` adds `conversations.session_type` and `journal_entries`.
 
 ## Caregiver mode
 
-A user is a caregiver when their profile says they care for "Someone I care
-for" or "Both". The logic lives in `backend/gmmar/caregiving.py`; everything
-below is off for other users.
+A user is a caregiver when their profile answers "Who are you looking for
+support for?" with "Me and someone I care for" (`caregiver`; the other
+answer is "Just me"). It used to offer "Someone I care for" and "Both",
+which behaved alike; migration `20261117_29` turned saved `both` answers into
+`caregiver`, and an old `both` still reads as `caregiver`
+(`RETIRED_CHOICES` in `backend/user_profile/definition.py`). The logic lives
+in `backend/gmmar/caregiving.py`; everything below is off for other users.
 
 **Starting a conversation.** Caregivers also see **Help caring for
 someone** when starting. It creates a `talk` conversation with

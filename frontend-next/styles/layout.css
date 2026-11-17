@@ -256,6 +256,12 @@ a.btn-danger {
   display: flex;
   gap: 8px;
 }
+/* The labelled Clear button does this; the browser's small × in a search
+   box (Chrome, Edge) was a second control for the same thing. */
+.conversation-search input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
 .conversation-search .text-input {
   flex: 1;
   min-width: 0;
@@ -560,7 +566,11 @@ a.btn-danger {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.back-link {
+/* Phones only: on a wider screen the conversation list is beside the page,
+   and Back only opened the empty "Choose a conversation" panel. `a.btn`
+   (display: inline-flex) is more specific than `.back-link`, so the hiding
+   rule says `a.btn.back-link` to win; the phone rule below does the same. */
+a.btn.back-link {
   display: none;
   /* Between the arrow and "Back", where it shows (phones, below). */
   gap: 6px;
@@ -887,6 +897,42 @@ a.btn-danger {
   background: var(--surface);
   box-shadow: 0 -2px 8px rgb(31 41 51 / 0.04);
 }
+/* A text link that looks the same but is easier to hit: the tappable area
+   reaches 11px above and below the words (at least 44px tall), and a little
+   to each side. For short links in small text, such as the banner's mood
+   "Turn off". */
+.tap-target {
+  position: relative;
+}
+.tap-target::after {
+  content: "";
+  position: absolute;
+  inset: -11px -6px;
+}
+/* In the privacy banner the line sits about 5px under the row that opens
+   "What is kept?": the extra area goes mostly downward, into the space under
+   the line, so the two never overlap (still about 45px tall). */
+.privacy-banner .tap-target {
+  /* Its own box, so the area is measured from the words (as inline text it
+     is measured from the taller line, and reached into the row above). */
+  display: inline-block;
+}
+.privacy-banner .tap-target::after {
+  inset: -4px -6px -18px;
+}
+/* Text in two versions, the shorter one for a phone (the safety note, the
+   mood note). display: none also hides the other version from screen readers. */
+.phone-only {
+  display: none;
+}
+@media (max-width: 480px) {
+  .phone-only {
+    display: inline;
+  }
+  .wide-only {
+    display: none;
+  }
+}
 /* The standing safety note under the message box: quiet, but readable. */
 .composer-note {
   margin: 0;
@@ -900,13 +946,15 @@ a.btn-danger {
 .composer textarea {
   flex: 1;
   min-width: 0;
+  /* Two lines when empty; it grows with what is typed (MessageComposer). */
   min-height: var(--control-height);
+  min-height: calc(2lh + 24px + 2 * var(--border-width));
   max-height: 200px;
   padding: 12px 16px;
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  resize: vertical;
+  resize: none;
 }
 /* On a phone the microphone and Send took half the row and squeezed the
    text box to a few words wide. */
@@ -914,18 +962,34 @@ a.btn-danger {
   .composer {
     gap: 8px;
   }
+  /* One line when empty, up to about five as you type; the microphone and
+     Send are as tall as the empty box. */
   .composer textarea {
+    min-height: var(--control-height);
+    max-height: calc(5lh + 20px);
     padding: 10px;
   }
-  .composer .mic-button {
-    width: 44px;
-    min-width: 44px;
-    min-height: 44px;
+  /* The microphone icon only. Not Stop while recording (also a mic-button):
+     squeezed into the same square, "Stop 0:03" was cut off. */
+  .composer .mic-button:not(.recording) {
+    width: var(--control-height);
+    min-width: var(--control-height);
+    min-height: var(--control-height);
     padding: 0;
   }
+  .composer .mic-button.recording {
+    min-height: var(--control-height);
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
   .composer .btn-primary {
-    min-height: 44px;
+    min-height: var(--control-height);
     padding: 0 14px;
+  }
+  /* One line: a little smaller, and close under the box. */
+  .composer-note {
+    padding: 0 12px 8px;
+    font-size: calc(var(--font-small) * 0.9);
   }
 }
 .notice {
@@ -1107,6 +1171,19 @@ dialog .actions {
     width: 26px;
     height: 26px;
   }
+  /* At full size "Your assistant" took two lines beside the icon, which sat
+     between them. Smaller here, it fits on one line; with the largest text it
+     may still wrap, and then the icon stays beside the first line, the
+     heading's lines close together. */
+  .setup-title {
+    align-items: flex-start;
+  }
+  .setup-header .setup-title h1 {
+    font-size: 1.45em;
+    line-height: 1.2;
+    /* The first line centred on the 46px icon. */
+    padding-top: max(0px, calc((46px - 1.2em) / 2));
+  }
 }
 .setup-header p {
   margin: 0;
@@ -1168,6 +1245,36 @@ dialog .actions {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-text);
+}
+/* On a phone both steps did not fit on one row, and the line joining them
+   started the second row on its own. There, the steps stay on one row: the
+   current one with its name, the other as its number (or check) only. The
+   heading below names the step, and screen readers still hear every name. */
+@media (max-width: 480px) {
+  .setup-steps {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .setup-steps li {
+    gap: 8px;
+    min-width: 0;
+  }
+  .setup-steps li + li::before {
+    flex: none;
+    width: 20px;
+  }
+  .setup-steps li:not(.current) .setup-step-pill {
+    padding: 4px;
+  }
+  .setup-steps li:not(.current) .setup-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
 }
 /* A finished step: a drawn check the size of the step numbers. */
 .setup-step-number .btn-icon {
@@ -1538,6 +1645,7 @@ select.text-input {
   overflow-wrap: anywhere;
 }
 .memory-offer .actions,
+.memory-saved .actions,
 .memory-row .actions {
   display: flex;
   flex-wrap: wrap;
@@ -1553,6 +1661,10 @@ select.text-input {
 }
 .memory-saved p {
   margin: 0 0 8px;
+}
+/* Edit on the saved card: the form sits inside the card's own padding. */
+.memory-saved .rename-form {
+  padding: 0;
 }
 /* A guest's first save: "this is only in this browser; sign in to keep it". */
 .account-hint {
@@ -2967,21 +3079,24 @@ a.btn-quiet {
   margin: 0 0 10px;
 }
 /* Opened, "What is kept?" scrolls in a short box (about a third of the
-   screen) with its toggle pinned on top to close it, on a laptop as on a
-   phone: the full list, about 500px, pushed the conversation out of view.
-   The pinned toggle takes the banner's own colour, white or the private tint. */
-.privacy-banner details[open] {
+   screen) under the row, on a laptop as on a phone: the full list, about
+   500px, pushed the conversation out of view. Only the list scrolls, below a
+   thin rule; the row above stays where it is, so nothing slides under it. */
+.privacy-banner .banner-facts {
   max-height: 35vh;
   overflow-y: auto;
+  margin-bottom: 10px;
+  padding-top: 8px;
+  border-top: var(--border-width) solid var(--border-soft);
 }
-.privacy-banner details[open] > summary {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--surface);
+.privacy-banner .banner-facts > p {
+  margin: 0 0 8px;
 }
-.privacy-banner.private details[open] > summary {
-  background: var(--selected-bg);
+.privacy-banner .banner-facts > ul {
+  margin-top: 0;
+}
+.privacy-banner .banner-facts li:last-child {
+  margin-bottom: 0;
 }
 /* The banner sits above the message list, not in it: on a phone, keep it
    short so the conversation and the message box stay in view. */
@@ -3073,6 +3188,57 @@ a.btn-quiet {
 /* The start screen needs every line on short screens with the largest text. */
 .messages:has(> .privacy-choice) {
   padding-block: 10px;
+}
+/* ...except the room kept for the ↑ ↓ buttons (ScrollButtons), which the
+   10px above overrode: the last option, a full-width card, ended up under
+   the buttons. Where the last row clears them, 10px is enough. */
+.messages[data-scroll-buttons]:has(> .privacy-choice) {
+  padding-bottom: calc(var(--scroll-button-size) + 24px);
+}
+.messages[data-scroll-buttons="clear"]:has(> .privacy-choice) {
+  padding-bottom: 10px;
+}
+/* "Caring for someone? Turn on caregiver support", under the conversation
+   types for people not set up as caregivers. */
+.care-offer {
+  margin: 14px 0 0;
+}
+/* A quiet pill (outlined, not filled like the options above), 44px tall; on
+   a phone its words wrap inside it. */
+.care-offer .btn {
+  min-height: 44px;
+  height: auto;
+  padding: 8px 18px;
+  font-size: var(--font-body);
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+}
+/* "Turn on caregiver support" stays whole, on the next line if it must. */
+.care-offer-action {
+  white-space: nowrap;
+}
+/* A question with the follow-up questions its answer reveals (ProfileFields):
+   no box of its own, so the page lays them out as before... */
+.setup-step-group {
+  display: contents;
+}
+/* ...but About you opened from that link marks the question and its
+   follow-ups as one area, like the mood switch opened from a conversation's
+   "Turn off". (The box is on this wrapper, not the fieldset, whose title is
+   drawn across its top edge and would sit half outside the highlight.) */
+.setup-step-group.is-target {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin-inline: -12px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--selected-bg);
+}
+/* "These are optional…", close above the follow-ups it is about. */
+.setup .follow-up-note {
+  margin: 0 0 -16px;
 }
 /* "Or, for a change of pace": not a kind of conversation, so set apart below a rule. */
 .other-activity {
@@ -3814,7 +3980,7 @@ button.mood-day:hover {
   .shell[data-has-selection="false"] .panel {
     display: none;
   }
-  .back-link {
+  a.btn.back-link {
     display: inline-flex;
     align-items: center;
   }
@@ -3844,6 +4010,11 @@ button.mood-day:hover {
   }
   .composer.recording textarea {
     flex-basis: 100%;
+  }
+  /* Send can't be used mid-recording, and beside Stop and Cancel it wrapped
+     onto a third row; it comes back when the recording ends. */
+  .composer.recording button[type="submit"] {
+    display: none;
   }
 }
 

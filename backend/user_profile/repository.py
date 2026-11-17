@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ..database.models import UserProfile
 from ..database.session import async_session_factory
+from .definition import upgrade_retired_choices
 
 
 class UserProfileRepository:
@@ -89,7 +90,9 @@ class UserProfileRepository:
             "id": str(profile.id),
             "user_id": profile.user_id,
             "version": profile.version,
-            "values": deepcopy(profile.values),
+            # Read with the current answers, so About you shows one chosen
+            # (migration 20261117_29 also rewrites the stored ones).
+            "values": upgrade_retired_choices(deepcopy(profile.values)),
             "onboarding_completed": profile.onboarding_completed,
             "created_at": profile.created_at,
             "updated_at": profile.updated_at,

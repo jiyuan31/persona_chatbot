@@ -17,6 +17,9 @@ class ProfileOption:
     value: str
     label: str
     prompt_value: str | None = None
+    # Shown under the answer (not sent to the assistant), e.g. what an answer
+    # turns on.
+    description: str | None = None
 
 
 @dataclass(frozen=True)
@@ -190,26 +193,30 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
             "talking about. You can change this later."
         ),
         prompt_label="Who the support is for",
+        # Two answers. "Someone I care for" and "Both" were merged: the app
+        # treated them alike, and caregivers get support for themselves too
+        # (check-ins ask how they are). A saved "both" reads as "caregiver"
+        # (RETIRED_CHOICES); the "both" in show_if and elsewhere stays only
+        # for such old answers.
         options=(
             ProfileOption(
                 "self",
-                "Myself",
+                "Just me",
                 "The user is looking for support for themself.",
             ),
             ProfileOption(
                 "caregiver",
-                "Someone I care for",
+                "Me and someone I care for",
                 (
-                    "The user is a caregiver looking for support "
-                    "in caring for someone else."
+                    "The user is a caregiver, looking for support with "
+                    "caring for someone and possibly for themself too."
                 ),
-            ),
-            ProfileOption(
-                "both",
-                "Both",
-                (
-                    "The user is a caregiver and also wants "
-                    "support for themself."
+                # What caregiver mode adds that can be seen: support groups
+                # and boards, caregiver ones included, are there for everyone.
+                description=(
+                    "Adds “Help caring for someone”, occasional "
+                    "check-ins on how you are doing, and caregiving guides "
+                    "on Support."
                 ),
             ),
         ),
@@ -339,6 +346,21 @@ USER_PROFILE_FIELDS_BY_KEY = {
     field.key: field
     for field in USER_PROFILE_FIELDS
 }
+
+
+# Answers no longer offered, and the answer each now means, per field.
+RETIRED_CHOICES: dict[str, dict[str, str]] = {
+    "caregiver_role": {"both": "caregiver"},
+}
+
+
+def upgrade_retired_choices(values: dict[str, Any]) -> dict[str, Any]:
+    """Return ``values`` with any retired answer replaced by its successor."""
+    upgraded = dict(values)
+    for key, replacements in RETIRED_CHOICES.items():
+        if upgraded.get(key) in replacements:
+            upgraded[key] = replacements[upgraded[key]]
+    return upgraded
 
 
 def get_profile_defaults() -> dict[str, Any]:

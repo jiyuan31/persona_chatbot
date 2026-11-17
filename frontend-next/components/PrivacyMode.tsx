@@ -110,6 +110,8 @@ export function PrivacyBanner({
   const guestDays = me.data?.user?.account_type === "guest" ? authConfig.data?.guest_data_retention_days : undefined;
   const [confirming, setConfirming] = useState(false);
   const [ending, setEnding] = useState(false);
+  // "What is kept?" opened: the notes move into the list (below).
+  const [open, setOpen] = useState(false);
 
   const journalNote = sessionType === "journal" && (
     <p className="journal-note">
@@ -117,24 +119,28 @@ export function PrivacyBanner({
       {mode === "saved" && settings.data?.mood_tracking_enabled && (
         <>
           {" "}
-          Your mood may be noted to show trends over time. <Link href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
+          Your mood may be noted to show trends over time. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
         </>
       )}
     </p>
   );
   // Caregivers should know what is recorded before they talk (CareMirror,
-  // Shi et al. 2026, §7.2.1: not knowing makes people hold back).
-  const careNote = moodNote === "care" && settings.data?.mood_tracking_enabled && (
+  // Shi et al. 2026, §7.2.1: not knowing makes people hold back). Everyone
+  // else's saved conversations note mood too, and a long low run can lead to a
+  // gentle support offer (backend/gmmar/caregiving.py, low mood). On a phone
+  // the note is one line, "Mood may be noted · Turn off": two lines there
+  // pushed the greeting's answers below the screen.
+  const moodLine = (moodNote === "care" || moodNote === "general") && settings.data?.mood_tracking_enabled && (
     <p className="journal-note">
-      Mood may be noted to offer support. <Link href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
-    </p>
-  );
-
-  // Everyone else's saved conversations note mood too, and a long low run can
-  // lead to a gentle support offer (backend/gmmar/caregiving.py, low mood).
-  const generalNote = moodNote === "general" && settings.data?.mood_tracking_enabled && (
-    <p className="journal-note">
-      Mood may be noted to offer support. <Link href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
+      <span className="wide-only">
+        Mood may be noted to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
+      </span>
+      <span className="phone-only">
+        Mood may be noted ·{" "}
+        <Link className="tap-target" href={MOOD_SETTING_HREF} aria-label="Turn off mood noting in Memories">
+          Turn off
+        </Link>
+      </span>
     </p>
   );
 
@@ -178,7 +184,7 @@ export function PrivacyBanner({
         ))}
       {withMood && moodNote !== "journal" && settings.data?.mood_tracking_enabled && (
         <li>
-          <strong>Mood may be noted</strong> to offer support. <Link href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
+          <strong>Mood may be noted</strong> to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
         </li>
       )}
       {sharedFacts}
@@ -236,6 +242,7 @@ export function PrivacyBanner({
   // differed in where "What is kept?" sat and how it looked. A private one
   // keeps its tint and edge, and its End button at the end of the row.
   const isPrivate = mode !== "saved";
+  const folded = compact || open;
   const detail = isPrivate
     ? compact
       ? ": deleted when you leave it"
@@ -250,7 +257,7 @@ export function PrivacyBanner({
       role="note"
       aria-label={isPrivate ? "Private session" : undefined}
     >
-      <details>
+      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
           <span>
             <strong>{isPrivate ? "Private session" : "Saved conversation"}</strong>
@@ -262,19 +269,22 @@ export function PrivacyBanner({
             <MenuIcon name="chevron" className="toggle-chevron" />
           </span>
         </summary>
-        {/* After the first message the notes fold into the list: they were shown
-            before the person started talking, which is when they matter, and
-            the conversation needs the room. */}
-        {compact && journalNote}
-        {isPrivate ? privateFacts : savedFacts(compact)}
+        {/* The list scrolls in its own box under the row, which stays put. The
+            whole banner used to scroll, with the row pinned on top: the list
+            slid under it and showed through as a cut-off line. After the first
+            message, and whenever the list is open, the notes are in it: shown
+            under an open list they came after the whole list, apart from it. */}
+        <div className="banner-facts">
+          {folded && journalNote}
+          {isPrivate ? privateFacts : savedFacts(folded)}
+        </div>
       </details>
       {/* Before the first message, what is recorded is in view (CareMirror, Shi
           et al. 2026, §7.2.1: not knowing makes people hold back). */}
-      {!compact && (
+      {!folded && (
         <>
           {journalNote}
-          {careNote}
-          {generalNote}
+          {moodLine}
         </>
       )}
       {endControls}

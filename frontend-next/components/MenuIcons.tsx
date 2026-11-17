@@ -38,7 +38,8 @@ export type MenuIconName =
   | "plus"
   | "more"
   | "history"
-  | "private";
+  | "private"
+  | "badge";
 
 const STROKE = {
   fill: "none",
@@ -80,6 +81,17 @@ const PATHS: Record<Exclude<MenuIconName, "games">, React.ReactNode> = {
     <>
       <circle cx="12" cy="8" r="3.6" {...STROKE} />
       <path d="M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7" {...STROKE} />
+    </>
+  ),
+  // A name badge: a card with a portrait and two lines. Someone's details
+  // (name, picture, language), on setup's "Who they are" and "Your details"
+  // cards, apart from the step headings' own icons.
+  badge: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" {...STROKE} />
+      <circle cx="8.5" cy="10.5" r="2" {...STROKE} />
+      <path d="M5.5 16c.4-1.5 1.6-2.4 3-2.4s2.6.9 3 2.4" {...STROKE} />
+      <path d="M14 10.5h4M14 14.5h3" {...STROKE} />
     </>
   ),
   // Sliders.

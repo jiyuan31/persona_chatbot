@@ -12,6 +12,9 @@ const RECORDER_MESSAGES: Record<RecorderError, string> = {
   denied: "Microphone access is blocked. Allow the microphone in your browser settings, or type instead.",
   "no-microphone": "No microphone was found. You can type instead.",
   "too-large": "That recording was too large. Please record a shorter message or type instead.",
+  "too-short": "That was too short to hear anything. Press the microphone, speak, then press Stop.",
+  "no-speech":
+    "I didn’t hear anything. Please try again, speaking close to the microphone, or type instead. Nothing was sent.",
   empty: "I couldn’t hear a message. Please try again or type instead.",
   failed: "The recording stopped unexpectedly. Please try again or type instead.",
 };
@@ -43,6 +46,13 @@ export function useVoiceInput({ language, disabled, onSend, onEdit }: Props) {
     setTranscribing(true);
     try {
       const t = await api.transcribe(audio, language);
+      // Silence or noise: never send an empty message.
+      if (!t.text.trim()) {
+        setError(
+          "I couldn’t hear any words. Please try again, speaking a little closer to the microphone, or type instead.",
+        );
+        return;
+      }
       if (t.requires_confirmation || disabled) setReview(t);
       else {
         setSentText(t.text);
@@ -171,5 +181,14 @@ export function useVoiceInput({ language, disabled, onSend, onEdit }: Props) {
     );
   }
 
-  return { mic, panel, recording: recorder.recording };
+  /** The user moved on (typed or sent a message): an old voice error or
+   *  "Transcript: ..." note no longer applies. A transcript waiting for
+   *  "Is this correct?" stays until it is answered. */
+  const clearNotice = () => {
+    setError(null);
+    setSentText(null);
+    recorder.clearError();
+  };
+
+  return { mic, panel, recording: recorder.recording, clearNotice };
 }
