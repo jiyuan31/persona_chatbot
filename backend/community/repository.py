@@ -4,6 +4,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.models import CommunityGroup
+from .local import area_rank, is_local, serves_location
 from .models import CommunityGroupInput, CommunityGroupOut, group_section
 
 
@@ -26,14 +27,18 @@ class CommunityGroupRepository:
         session: AsyncSession,
         locale: str,
         now: datetime | None = None,
+        location: str | None = None,
     ) -> list[CommunityGroupOut]:
+        """Country-wide groups, plus local groups that serve ``location``
+        (the city or region in the user's profile). Local ones come first,
+        smallest area first (town, county, region, state), then by name."""
         result = await session.execute(
             select(CommunityGroup)
             .where(*_shown(locale, now or datetime.now(UTC)))
             .order_by(CommunityGroup.name)
         )
-        return [
-            CommunityGroupOut(
+        shown = [
+            (area_rank(group.group_metadata), CommunityGroupOut(
                 id=group.external_id,
                 name=group.name,
                 organization=group.organization,
@@ -49,9 +54,13 @@ class CommunityGroupRepository:
                 eligibility=group.eligibility,
                 reviewed_at=group.reviewed_at,
                 section=group_section(list(group.formats or []), group.group_metadata),
-            )
+                local=is_local(group.group_metadata),
+            ))
             for group in result.scalars()
+            if serves_location(group.group_metadata, location)
         ]
+        # Stable sort: still by name within each area size.
+        return [item for _rank, item in sorted(shown, key=lambda pair: pair[0])]
 
     async def any_shown(
         self,
@@ -59,13 +68,15 @@ class CommunityGroupRepository:
         session: AsyncSession,
         locale: str,
         now: datetime | None = None,
+        location: str | None = None,
     ) -> bool:
-        found = await session.scalar(
-            select(CommunityGroup.id)
+        result = await session.execute(
+            select(CommunityGroup.group_metadata)
             .where(*_shown(locale, now or datetime.now(UTC)))
-            .limit(1)
         )
-        return found is not None
+        return any(
+            serves_location(metadata, location) for metadata in result.scalars()
+        )
 
     async def retire_missing(
         self,

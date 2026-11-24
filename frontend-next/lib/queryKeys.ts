@@ -7,6 +7,9 @@ export const keys = {
   accessibility: ["accessibility"] as const,
   memories: ["memories"] as const,
   mood: ["mood"] as const,
+  /** Optional questionnaires; `questionnaireHistory` is one questionnaire's past results. */
+  wellbeing: ["wellbeing"] as const,
+  questionnaireHistory: (id: string) => ["wellbeing", "history", id] as const,
   greeting: (sessionType: string, localHour: number, variant: number, focus = "self", askMood = false) =>
     ["greeting", sessionType, localHour, variant, focus, askMood] as const,
   journal: ["journal"] as const,

@@ -1,0 +1,53 @@
+{
+  "external_id": "pa-211-en-us",
+  "name": "PA 211",
+  "organization": "United Way of Pennsylvania",
+  "description": "A free, confidential helpline that connects you to local programs and services, including support for older adults and people with disabilities, food, housing and health care. Run by United Way of Pennsylvania.",
+  "formats": [
+    "phone",
+    "online"
+  ],
+  "topics": [],
+  "cost": "free",
+  "how_to_join": "Dial 211 from anywhere in Pennsylvania, or text your ZIP code to 898-211. If 211 does not work on your phone, call 1-855-567-5341. You can also search their directory on the website.",
+  "phone": "211",
+  "website": "https://www.pa211.org/",
+  "area": "Anywhere in Pennsylvania",
+  "hours": "24 hours a day, 7 days a week",
+  "eligibility": "Anyone in Pennsylvania",
+  "locale": "en-US",
+  "source_url": "https://www.pa211.org/faqs/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-11-23",
+  "review_due_at": "2027-05-23",
+  "reviewed_by": "developer",
+  "metadata": {
+    "browse_section": "practical",
+    "serves_places": [
+      "Pennsylvania",
+      "PA",
+      "Lehigh Valley",
+      "Lehigh County",
+      "Northampton County",
+      "Bethlehem",
+      "Allentown",
+      "Easton",
+      "Emmaus",
+      "Whitehall",
+      "Macungie",
+      "Coopersburg",
+      "Nazareth",
+      "Hellertown",
+      "Bangor",
+      "Philadelphia",
+      "Pittsburgh",
+      "Harrisburg"
+    ],
+    "serves_state": "Pennsylvania",
+    "area_scope": "state",
+    "details_checked_on": "2026-11-23",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "Statewide, so listed as local for Pennsylvania: serves_places has 'Pennsylvania' and 'PA' (anyone who typed their state), the Lehigh Valley places (people who typed only a city there) and three large Pennsylvania cities. From the FAQ page: 'Dial 211', 'Text your zip code to 898-211', '24 hours a day, 7 days a week', 'No, the call to 211 is a free call', 'free, confidential access to thousands of programs and services', '211 conversations are confidential, can be made anonymously'; help includes 'Support for Older Adults and Persons with Disabilities'. From the contact page: 'If you are having difficulties using the 211 number, dial 1-855-567-5341' and 'We cannot provide assistance via email.' The site is not for emergencies (it says to dial 911 or 988). Lehigh and Northampton counties are served by PA 211 East."
+  }
+}

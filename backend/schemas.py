@@ -65,8 +65,12 @@ class ChatRequest(BaseModel):
     check_in_mood: Literal["okay", "tired", "struggling"] | None = None
     # Where the mood button was: under a caregiver check-in question (counts
     # as caregiver strain; caregivers only) or under the "How are you doing
-    # today?" greeting (the user's own day, low mood only; anyone).
-    mood_source: Literal["check_in", "greeting"] = "check_in"
+    # today?" greeting (the user's own day, low mood only; anyone), or on
+    # the daily check-in card asking the same: "welcome_back" in an older
+    # conversation, "new_conversation" under a greeting that asked something
+    # else (like "greeting", with the card's question put before it for the
+    # reply; conversation/greeting.py, check_in_card_question).
+    mood_source: Literal["check_in", "greeting", "welcome_back", "new_conversation"] = "check_in"
     # Set when the user edited their last message: that message and its
     # reply are replaced by this one (only the latest user message).
     replaces_message_id: str | None = Field(default=None, min_length=1, max_length=64)
@@ -140,7 +144,8 @@ class GreetingOptions(BaseModel):
     # Which wording to use; wraps around the available templates.
     variant: int = Field(default=0, ge=0, le=1000)
     # Ask how the user is ("How are you doing today?"), with mood buttons
-    # under it; the client asks at most once a day (greeting.py).
+    # under it; the client asks at most once a day (greeting.py). Ignored in
+    # private sessions and while *Mood tracking* is off.
     ask_mood: bool = False
 
 

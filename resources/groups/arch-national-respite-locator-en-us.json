@@ -1,0 +1,32 @@
+{
+  "external_id": "arch-national-respite-locator-en-us",
+  "name": "National Respite Locator",
+  "organization": "ARCH National Respite Network and Resource Center",
+  "description": "An online search for respite care, a short break for caregivers, in your state and local area. It lists mainly home care agencies, assisted living and community agencies, and it is not a complete list. ARCH does not provide care itself.",
+  "formats": [
+    "online"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "varies",
+  "how_to_join": "Open the locator on the website and choose \"Find respite care\" to search for your area. It also points to your state's respite programme.",
+  "phone": null,
+  "website": "https://archrespite.org/caregiver-resources/respitelocator/",
+  "area": "Across the U.S.",
+  "hours": null,
+  "eligibility": null,
+  "locale": "en-US",
+  "source_url": "https://archrespite.org/caregiver-resources/respitelocator/",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-11-23",
+  "review_due_at": "2027-11-23",
+  "reviewed_by": "developer",
+  "metadata": {
+    "browse_section": "practical",
+    "details_checked_on": "2026-11-23",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "A referral search, not a provider. From the locator page: 'ARCH does not provide respite care, but we may be able to help you find it in your local community through your State Respite Coalition or Lifespan Respite Program'; 'The National Respite Locator database is not a complete list of all the respite programs that exist'; it 'lists primarily home care agencies, assisted living, or state or community-based agencies'; a listing 'does not represent an endorsement'. The 'Find respite care' link goes to https://arch.gnosishosting.net/Portal/Registry. The only 'free service' wording on the page is in the section for providers, so cost is 'varies' (providers set their own costs) and the description does not say free. A phone number (703.256.2084) appeared only in an unverified part of the page, so phone is null. For Pennsylvania the page lists 'PA CareKit' (https://www.pa.gov/agencies/aging/pa-carekit), not checked."
+  }
+}

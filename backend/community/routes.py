@@ -23,18 +23,28 @@ def groups_locale(profile_values: dict[str, Any] | None) -> str:
     )
 
 
+def profile_location(profile_values: dict[str, Any] | None) -> str:
+    """The city or region the user typed in their profile, or ""."""
+    value = (profile_values or {}).get("location")
+    return value.strip() if isinstance(value, str) else ""
+
+
 @router.get("/groups", response_model=CommunityGroupList)
 async def list_groups(
     request: Request,
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
 ) -> CommunityGroupList:
-    """Reviewed groups for the user's country. Nothing about the user is
-    recorded: the list is the same for everyone in that country."""
+    """Reviewed groups for the user's country, plus local groups for the
+    city or region in their profile. Nothing about the user is recorded or
+    sent anywhere: the place is matched here (backend/community/local.py)."""
     profile = await request.app.state.user_profile_repository.get_by_user(user_id)
-    locale = groups_locale(profile["values"] if profile is not None else None)
+    values = profile["values"] if profile is not None else None
+    locale = groups_locale(values)
     async with session.begin():
-        groups = await repository.list_shown(session=session, locale=locale)
+        groups = await repository.list_shown(
+            session=session, locale=locale, location=profile_location(values)
+        )
     return CommunityGroupList(locale=locale, groups=groups)
 
 

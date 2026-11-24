@@ -589,7 +589,7 @@ a.btn.back-link {
   flex-direction: column;
   gap: 16px;
 }
-/* The other pages (settings, memories, support, account, games, mood): one
+/* The other pages (settings, memories, support, account, games, mood, wellbeing): one
    column of comfortable reading width (44rem, about 70 characters a line),
    centred, so on a laptop the spare room is shared on both sides instead of
    all on the right. The side padding grows with the screen; the scroll
@@ -602,6 +602,7 @@ a.btn.back-link {
   .messages.memories,
   .messages.account,
   .messages.mood-page,
+  .messages.wellbeing-page,
   .messages.game {
     padding-inline: max(20px, calc((100% - 44rem) / 2));
   }
@@ -2894,6 +2895,34 @@ a.btn-quiet {
   flex-wrap: wrap;
   gap: 8px;
 }
+/* A voice warning or the "Transcript:" note, with ✕ to close it on the right.
+   Warnings stay until closed or until the user records, types or sends. */
+.voice-notice {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding-right: 12px;
+}
+.voice-notice p {
+  flex: 1;
+  margin: 0;
+  align-self: center;
+}
+.voice-close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+.voice-close:hover:not(:disabled) {
+  border-color: currentColor;
+  background: var(--surface);
+}
 /* Top / Bottom buttons over a page's scroll area (components/ScrollButtons.tsx). */
 .panel {
   position: relative;
@@ -3527,6 +3556,26 @@ dialog.summary-dialog .actions {
 .mood-chip:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+/* "Welcome back" in an older conversation reopened on a later day
+   (components/ChatPanel.tsx): the day's mood question, set apart from the
+   earlier messages above it, with "Not now" under the moods. */
+.welcome-back {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(46rem, 100%);
+  margin-top: 8px;
+  padding: 12px 16px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.welcome-back-question {
+  margin: 0;
+  font-weight: 600;
 }
 
 /* The mood page (app/chat/mood): tints come from the mood chips above. */
@@ -4179,6 +4228,44 @@ button.mood-day:hover {
 .short-list-more {
   margin-top: 8px;
 }
+/* "Near you" (NearYou in app/chat/groups/page.tsx): open, in the accent
+   colour, above the closed sections, so local help is the first thing seen. */
+.support-nearby {
+  margin-top: 14px;
+  padding: 14px 16px 16px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.nearby-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.support-nearby .nearby-head h3 {
+  margin: 0;
+  font-size: var(--font-sidebar-title);
+}
+.support-nearby > p {
+  margin: 8px 0 12px;
+}
+.nearby-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.nearby-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.nearby-none {
+  margin: 14px 0 0;
+}
 /* The cards it reveals sit below the toggle with the same spacing as the ones above. */
 .short-list-more > .group-list {
   margin-top: 8px;
@@ -4766,4 +4853,521 @@ a.btn-danger.urgent-call {
 /* The saved-summary pop-up: the same edge as the app's other pop-ups. */
 dialog.journal-summary {
   border: var(--border-width) solid var(--border-soft);
+}
+
+/* Wellbeing (app/chat/wellbeing, the Wellbeing tile): short, optional
+   check-ins, one question at a time, and a coloured result. Each check-in
+   takes a Support-page section colour (--wb-color/--wb-bg); results take the
+   mood colours: good = okay, mild = tired, concern = struggling. */
+.wellbeing-accent-talk { --wb-color: var(--section-talk); --wb-bg: var(--section-talk-bg); }
+.wellbeing-accent-learn { --wb-color: var(--section-learn); --wb-bg: var(--section-learn-bg); }
+.wellbeing-accent-community { --wb-color: var(--section-community); --wb-bg: var(--section-community-bg); }
+.wellbeing-accent-break { --wb-color: var(--section-break); --wb-bg: var(--section-break-bg); }
+.tone-good { --tone-bg: var(--mood-okay-bg); --tone-border: var(--mood-okay-border); }
+.tone-mild { --tone-bg: var(--mood-tired-bg); --tone-border: var(--mood-tired-border); }
+.tone-concern { --tone-bg: var(--mood-struggling-bg); --tone-border: var(--mood-struggling-border); }
+
+.wellbeing-page {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+
+/* The two tabs: Check-ins, Your mood. */
+.wellbeing-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  justify-self: start;
+  width: fit-content;
+}
+.wellbeing-tab {
+  padding: 8px 18px;
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.wellbeing-tab:hover {
+  background: var(--accent-soft);
+}
+.wellbeing-tab[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.mood-page .wellbeing-tabs {
+  margin-bottom: 12px;
+}
+
+/* "How are you, really?" */
+.wellbeing-hero {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, var(--section-talk-bg), var(--section-community-bg));
+  box-shadow: var(--shadow-sm);
+}
+.wellbeing-hero h3 {
+  margin: 0 0 6px;
+  font-size: 1.5em;
+}
+.wellbeing-hero p {
+  margin: 0 0 6px;
+}
+.wellbeing-hero-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--section-talk);
+  box-shadow: var(--shadow-xs);
+}
+.wellbeing-hero-icon .btn-icon {
+  width: 30px;
+  height: 30px;
+}
+/* On a phone the icon goes above the words, which keep the full width. */
+@media (max-width: 480px) {
+  .wellbeing-hero {
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px;
+  }
+  .wellbeing-hero-icon {
+    width: 44px;
+    height: 44px;
+  }
+}
+.wellbeing-private {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.wellbeing-private .btn-icon {
+  width: 16px;
+  height: 16px;
+}
+.wellbeing-hero-status {
+  font-weight: 600;
+}
+
+/* The check-in cards: two across where there is room. */
+.wellbeing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+.wellbeing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px 18px;
+  border: var(--border-width) solid var(--border-soft);
+  border-top: 6px solid var(--wb-color);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.wellbeing-card-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.wellbeing-card h3 {
+  margin: 0;
+  font-size: var(--font-sidebar-title);
+}
+.wellbeing-emoji {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--wb-bg);
+  font-size: 24px;
+}
+.wellbeing-card-meta,
+.wellbeing-card-about,
+.wellbeing-source,
+.wellbeing-step-count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+/* "Next suggested 7 December": a quiet line. Only "suggested now" is a pill. */
+.wellbeing-status {
+  align-self: flex-start;
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.wellbeing-status.is-due {
+  padding: 3px 12px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  background: var(--wb-bg);
+  color: var(--wb-color);
+  box-shadow: inset 0 0 0 1.5px var(--wb-color);
+}
+.wellbeing-last {
+  margin: 0;
+  font-size: var(--font-small);
+}
+/* Every button row on the page (cards, questions, result): a clear gap
+   between buttons, and between rows when they wrap. Without it two buttons
+   that wrapped in a narrow card sat almost touching. */
+.wellbeing-page .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.wellbeing-card-actions {
+  margin-top: auto;
+  padding-top: 6px;
+}
+/* On a card they share the row; when they wrap, each takes the full width,
+   so the two are the same size instead of a short one under a long one. */
+.wellbeing-card-actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.wellbeing-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1.5px solid var(--tone-border);
+  border-radius: var(--radius-pill);
+  background: var(--tone-bg);
+  font-weight: 600;
+}
+.wellbeing-history-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wellbeing-history-list li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: var(--border-width) solid var(--border-soft);
+}
+.wellbeing-history-day {
+  min-width: 64px;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.wellbeing-history-list .wellbeing-delete {
+  margin-left: auto;
+}
+
+/* One question at a time, as wide as the page's centred column. */
+.wellbeing-stepper {
+  display: grid;
+  gap: 12px;
+  padding: 18px 22px 20px;
+  border: var(--border-width) solid var(--border-soft);
+  border-top: 6px solid var(--wb-color);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.wellbeing-stepper-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.wellbeing-stepper-title {
+  margin: 0;
+  font-weight: 700;
+}
+.wellbeing-close {
+  margin-left: auto;
+}
+.wellbeing-progress {
+  height: 10px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+}
+.wellbeing-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--wb-color);
+  transition: width 250ms ease;
+}
+.wellbeing-prompt {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+}
+.wellbeing-question-text {
+  margin: 0 0 4px;
+  font-size: 1.35em;
+  line-height: 1.3;
+}
+.wellbeing-answers {
+  display: grid;
+  gap: 10px;
+}
+.wellbeing-answer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  padding: 10px 16px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.wellbeing-answer:hover:not(:disabled) {
+  border-color: var(--wb-color);
+  background: var(--wb-bg);
+}
+.wellbeing-answer:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.wellbeing-answer-dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.wellbeing-answer[aria-pressed="true"] {
+  border-color: var(--wb-color);
+  background: var(--wb-bg);
+}
+.wellbeing-answer[aria-pressed="true"] .wellbeing-answer-dot {
+  border-color: var(--wb-color);
+  background: var(--wb-color);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+.wellbeing-stepper-nav {
+  min-height: var(--control-height);
+}
+
+/* The result, in its tone's colour. */
+.wellbeing-result {
+  display: grid;
+  gap: 10px;
+  padding: 20px 22px;
+  border: 2px solid var(--tone-border);
+  border-radius: var(--radius-lg);
+  background: var(--tone-bg);
+  box-shadow: var(--shadow-sm);
+}
+.wellbeing-result h3 {
+  margin: 0;
+  font-size: 1.6em;
+}
+.wellbeing-result p {
+  margin: 0;
+}
+.wellbeing-result-eyebrow {
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+.wellbeing-meter {
+  padding: 4px 0;
+}
+.wellbeing-meter-bar {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  height: 14px;
+}
+.wellbeing-meter-band {
+  border-radius: var(--radius-pill);
+  background: var(--tone-bg);
+  box-shadow: inset 0 0 0 1.5px var(--tone-border);
+  opacity: 0.55;
+}
+.wellbeing-meter-band.is-current {
+  background: var(--tone-border);
+  opacity: 1;
+}
+.wellbeing-meter-marker {
+  position: absolute;
+  top: -5px;
+  width: 6px;
+  height: 24px;
+  border-radius: 3px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translateX(-50%);
+}
+.wellbeing-meter-labels {
+  display: flex;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.wellbeing-meter-labels span {
+  text-align: center;
+}
+.wellbeing-meter-labels .is-current {
+  color: var(--text);
+  font-weight: 700;
+}
+.wellbeing-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wellbeing-chips li {
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+.wellbeing-support {
+  padding: 12px 16px;
+  border-left: 5px solid var(--section-community);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.wellbeing-support ul {
+  margin: 6px 0 8px;
+  padding-left: 22px;
+}
+.wellbeing-support-title {
+  font-weight: 700;
+}
+
+/* The Wellbeing tile: across the whole row above the six tiles, icon and
+   label side by side, with how many check-ins are suggested. */
+.sidebar-footer .menu-link.menu-link-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 8px;
+  border-color: var(--section-talk);
+  background: var(--section-talk-bg);
+  font-weight: 700;
+}
+.sidebar-footer .menu-link.menu-link-wide .btn-icon {
+  color: var(--section-talk);
+}
+.menu-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--section-talk);
+  color: var(--surface);
+  font-size: var(--font-small);
+  font-weight: 700;
+}
+
+/* "A quick check-in" on the New conversation screen. */
+.check-in-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: var(--border-width) solid var(--wb-color);
+  border-radius: var(--radius);
+  background: var(--wb-bg);
+}
+.check-in-prompt-emoji {
+  font-size: 28px;
+}
+.check-in-prompt-text {
+  flex: 1 1 220px;
+}
+.check-in-prompt-title {
+  margin: 0;
+  font-weight: 700;
+}
+.check-in-prompt-meta {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.check-in-prompt-actions {
+  display: flex;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wellbeing-progress span {
+    transition: none;
+  }
+}
+
+/* Mood tracking on Wellbeing's Your mood tab: the switch beside the moods it
+   controls, in a box of its own (Memories only lists its state). */
+.mood-tracking-setting {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.mood-tracking-setting h3 {
+  margin: 0;
+  font-size: inherit;
+}
+.mood-tracking-setting .keep-mood-hint {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.keep-setting.mood-tracking-setting.is-target {
+  margin-inline: 0;
+  padding-inline: 16px;
+}
+/* "On" / "Off" where Memories used to have the switch. */
+.keep-setting-state {
+  padding: 2px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-alt);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+/* "Skip today" at the end of the daily mood chips: a .mood-chip in shape and
+   height, so the row reads as four choices, but grey (no tint, no emoji), so
+   the moods stay the main ones. Not underlined: underlined text in this app
+   goes to another page. */
+.mood-chip.mood-skip {
+  padding: 0 18px;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+.mood-chip.mood-skip:hover:not(:disabled) {
+  filter: none;
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+.mood-chip.mood-skip:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }

@@ -18,6 +18,7 @@ import { keys } from "@/lib/queryKeys";
 import { foundMessage } from "@/lib/search";
 import { isSettingsPath, SETTINGS_HUB } from "@/lib/settingsHub";
 import type { ConversationList, ConversationSummary } from "@/lib/types";
+import { dueCount, WELLBEING_HREF, wellbeingCurrent } from "@/lib/wellbeing";
 import { ConversationListItem } from "./ConversationListItem";
 import { LinkPending, LinkSpinner } from "./LinkPending";
 import { MenuIcon, type MenuIconName } from "./MenuIcons";
@@ -77,6 +78,8 @@ export function ConversationSidebar({
   const me = useQuery(pageQueries.me);
   const authConfig = useQuery(pageQueries.authConfig);
   const isGuest = me.data?.user?.account_type === "guest" && authConfig.data?.account_login_enabled === true;
+  const wellbeing = useQuery(pageQueries.wellbeing);
+  const checkInsDue = wellbeing.data ? dueCount(wellbeing.data.questionnaires) : 0;
   const [pendingDelete, setPendingDelete] = useState<ConversationSummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -251,6 +254,26 @@ export function ConversationSidebar({
       </div>
 
       <div className="sidebar-footer">
+        {/* Wellbeing (mood and check-ins) across the whole row, above the
+            six tiles, so it stands out without a seventh tile alone on a
+            row; the number is how many check-ins are suggested now. */}
+        <Link
+          className="btn-link menu-link menu-link-wide"
+          href={WELLBEING_HREF}
+          {...prefetch(WELLBEING_HREF)}
+          aria-current={wellbeingCurrent(pathname)}
+        >
+          <LinkPending whilePending={<LinkSpinner />}>
+            <MenuIcon name="wellbeing" />
+          </LinkPending>
+          Wellbeing
+          {checkInsDue > 0 && (
+            <span className="menu-count">
+              {checkInsDue}
+              <span className="sr-only"> check-in{checkInsDue === 1 ? "" : "s"} suggested</span>
+            </span>
+          )}
+        </Link>
         {MENU.map((item) => (
           <Link
             key={item.href}

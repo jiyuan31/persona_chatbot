@@ -18,6 +18,13 @@ import { UnsavedChanges } from "@/components/UnsavedChanges";
 import { hasUnsavedChanges } from "@/lib/unsaved";
 import { ReportProblem } from "@/components/ReportProblem";
 import { CAREGIVER_SETTING_HASH } from "@/components/SessionStart";
+import { LOCATION_SETTING_HASH } from "@/lib/groups";
+
+/** Links that open this page at one question (the focus goes there, not to the heading). */
+const QUESTION_HASHES: Record<string, string> = {
+  [CAREGIVER_SETTING_HASH]: "caregiver_role",
+  [LOCATION_SETTING_HASH]: "location",
+};
 
 /** "About you": who the support is for, language, country and so on (/users/me/profile). */
 export default function ProfilePage() {
@@ -27,7 +34,7 @@ export default function ProfilePage() {
 
   // Opened at the caregiver question, focus goes there instead (ProfileForm).
   useEffect(() => {
-    if (window.location.hash !== CAREGIVER_SETTING_HASH) heading.current?.focus();
+    if (!(window.location.hash in QUESTION_HASHES)) heading.current?.focus();
   }, []);
 
   return (
@@ -84,7 +91,9 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
   // which in-app navigation does not set.
   const [markedKey, setMarkedKey] = useState<string | undefined>(undefined);
   useEffect(() => {
-    if (window.location.hash === CAREGIVER_SETTING_HASH) setMarkedKey("caregiver_role");
+    // Also "Add your city" on Support and resources (#location).
+    const key = QUESTION_HASHES[window.location.hash];
+    if (key) setMarkedKey(key);
   }, []);
   // Once marked (the mark can change what is drawn around the question).
   useEffect(() => {
@@ -162,6 +171,8 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
       const saved = await api.saveProfile(profileValuesToSave(schema.fields, values), { confirmPlace });
       setPlaceQuestion(null);
       qc.setQueryData(keys.profile, saved);
+      // The city and country decide which groups Support and resources lists.
+      qc.invalidateQueries({ queryKey: keys.groups });
       const savedNow = initialProfileValues(schema, saved.values);
       setSavedValues(savedNow);
       setValues(savedNow);

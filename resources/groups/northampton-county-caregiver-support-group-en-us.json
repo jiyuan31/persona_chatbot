@@ -1,0 +1,43 @@
+{
+  "external_id": "northampton-county-caregiver-support-group-en-us",
+  "name": "Caregiver Support Group (Northampton County)",
+  "organization": "Northampton County Area Agency on Aging",
+  "description": "A monthly group in Bethlehem where people caring for an older adult meet to talk and share. Run by Northampton County's Area Agency on Aging.",
+  "formats": [
+    "in_person"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "varies",
+  "how_to_join": "Call the Area Agency on Aging to ask about the next meeting. It meets at the Human Services Building, 2801 Emrick Blvd, Bethlehem, PA 18020.",
+  "phone": "(610) 829-4540",
+  "website": "https://www.norcopa.gov/area-agency-on-aging",
+  "area": "Northampton County, PA (Lehigh Valley)",
+  "hours": "1st Thursday of every month, 2:15 to 3:30 pm",
+  "eligibility": null,
+  "locale": "en-US",
+  "source_url": "https://www.norcopa.gov/area-agency-on-aging",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-11-23",
+  "review_due_at": "2027-05-23",
+  "reviewed_by": "developer",
+  "metadata": {
+    "browse_section": "support",
+    "serves_places": [
+      "Northampton County",
+      "Bethlehem",
+      "Easton",
+      "Nazareth",
+      "Hellertown",
+      "Bangor",
+      "Lehigh Valley"
+    ],
+    "serves_state": "Pennsylvania",
+    "area_scope": "county",
+    "details_checked_on": "2026-11-23",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "Meeting day, time and address are from the county's Area Agency on Aging page ('Caregiver Support Group: 1st Thursday of every month 2:15pm-3:30pm', Human Services Building, 2801 Emrick Blvd, Bethlehem, PA 18020). The page links a flyer that was not opened. (610) 829-4540 is the page's 'Contact Area Agency on Aging' number, not a group-specific line. Cost and registration are not stated, so cost is 'varies' and the description does not say free. The same page lists a Grandparent Support Group (3rd Thursday, 9:15-10:30am) that is not included. Review sooner than a year: local meeting schedules change."
+  }
+}

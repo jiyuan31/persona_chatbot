@@ -9,7 +9,18 @@ export const SUPPORT_PAGE_TITLE = "Support and resources";
 /** A section of Support and resources, by what the person needs (CareMirror, Fig. 2d). */
 export type SupportSectionId = "talk" | "learn" | "break" | "communities";
 
+/** Opens About you at the city question (app/chat/profile/page.tsx). */
+export const LOCATION_SETTING_HASH = "#location";
+
+/** The city or region the user typed on About you, or "". */
+export function profileCity(values: Record<string, unknown> | null | undefined): string {
+  const city = values?.location;
+  return typeof city === "string" ? city.trim() : "";
+}
+
 export type SupportSections = {
+  /** Groups for the user's own area (backend/community/local.py), shown first and open. */
+  nearby: CommunityGroup[];
   /** Groups and phone lines: people to talk with. */
   talk: CommunityGroup[];
   /** Articles to read (caregivers only). */
@@ -33,12 +44,15 @@ export function supportSections(
   caregiver: boolean,
 ): SupportSections {
   const shownArticles = caregiver ? articles : [];
+  // Local groups go only in "Near you", so they are not repeated lower down.
+  const countryWide = groups.filter((g) => !g.local);
   return {
-    talk: groups.filter((g) => groupSection(g) === "support"),
+    nearby: groups.filter((g) => g.local),
+    talk: countryWide.filter((g) => groupSection(g) === "support"),
     learn: shownArticles.filter((a) => a.section === "learn"),
     breakArticles: shownArticles.filter((a) => a.section === "respite"),
-    breakGroups: groups.filter((g) => groupSection(g) === "practical"),
-    communities: groups.filter((g) => groupSection(g) === "community"),
+    breakGroups: countryWide.filter((g) => groupSection(g) === "practical"),
+    communities: countryWide.filter((g) => groupSection(g) === "community"),
   };
 }
 
@@ -78,7 +92,11 @@ export function cardTags(group: CommunityGroup): GroupTag[] {
 
 /** The one line of facts on a card, e.g. "By phone · Free · California": how, cost and where. */
 export function cardFacts(group: CommunityGroup): string[] {
-  return [...cardTags(group).map((tag) => TAG_LABELS[tag]), COST_LABELS[group.cost] ?? group.cost, shortArea(group.area)];
+  return [
+    ...cardTags(group).map((tag) => TAG_LABELS[tag]),
+    COST_LABELS[group.cost] ?? group.cost,
+    shortArea(group.area),
+  ];
 }
 
 /** The area without a note in brackets ("Across the U.S. (groups are local; …)" → "Across the U.S."),
@@ -142,6 +160,9 @@ export const REDDIT_NOTE =
 export function telHref(phone: string | null | undefined): string | null {
   if (!phone) return null;
   const digits = phone.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
+  // Three-digit helplines such as 211 and 988 dial as they are; other short
+  // numbers are more likely a typo than a real line.
+  if (/^[2-9]11$|^988$/.test(digits)) return `tel:${digits}`;
   return digits.replace("+", "").length >= 6 ? `tel:${digits}` : null;
 }
 

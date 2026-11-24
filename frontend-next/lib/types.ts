@@ -39,8 +39,8 @@ export interface GreetingOptions {
   ask_mood?: boolean;
 }
 
-/** Where a mood button was: under a caregiver check-in, or under the greeting. */
-export type MoodSource = "check_in" | "greeting";
+/** Where a mood button was: under a caregiver check-in, under the greeting, or on a daily check-in card (lib/moodGreeting.ts). */
+export type MoodSource = "check_in" | "greeting" | "welcome_back" | "new_conversation";
 
 /** One noted mood (backend/mood/routes.py): what the user chose, and what was guessed. */
 export interface MoodEntry {
@@ -57,6 +57,55 @@ export interface MoodEntry {
 
 export interface MoodHistory {
   entries: MoodEntry[];
+}
+
+/** A score band's colour: fine, some strain, or worth support. */
+export type QuestionnaireTone = "good" | "mild" | "concern";
+
+/** One scored questionnaire (backend/wellbeing/routes.py ResponseView). */
+export interface QuestionnaireResult {
+  id: string;
+  questionnaire: string;
+  created_at: string;
+  total: number;
+  subscores: Record<string, number>;
+  band: string;
+  /** "Little", "Some", "Often lonely"…: a plain label, never a clinical one. */
+  band_label: string;
+  tone: QuestionnaireTone;
+  /** What the answers suggest, in plain words; never a diagnosis. */
+  summary: string;
+  /** Show where support can be found. */
+  support: boolean;
+  /** A questionnaire worth offering next (GAD-7 after worried PHQ-4 answers). */
+  follow_up: string | null;
+  /** Items that stood out (unmet caregiver needs). */
+  highlights: string[];
+}
+
+export interface Questionnaire {
+  id: string;
+  title: string;
+  about: string;
+  sections: { prompt: string; items: string[] }[];
+  options: { label: string; value: number }[];
+  /** Days between suggested check-ins; null for a follow-up. */
+  every_days: number | null;
+  citation: string;
+  follow_up_only: boolean;
+  /** About how long it takes. */
+  minutes: number;
+  score_min: number;
+  score_max: number;
+  /** Score bands for the meter; `low`/`high` null when a band comes from single items. */
+  bands: { key: string; label: string; tone: QuestionnaireTone; low: number | null; high: number | null }[];
+  last: QuestionnaireResult | null;
+  due: boolean;
+  next_due: string | null;
+}
+
+export interface WellbeingOverview {
+  questionnaires: Questionnaire[];
 }
 
 /** What the user chose to do: talk freely, reflect (journal), ask, or plan a small step. */
@@ -554,6 +603,8 @@ export interface CommunityGroup {
   reviewed_at?: string | null;
   /** Where it goes on Support and resources (group_section in backend/community/models.py). */
   section?: "support" | "practical" | "community";
+  /** Serves only the area in the user's profile (backend/community/local.py); listed first. */
+  local?: boolean;
 }
 
 export interface CommunityGroupList {

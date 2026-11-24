@@ -22,7 +22,7 @@ import { keys } from "@/lib/queryKeys";
 import { plainText, profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import { asksHowCaregiverIs, conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
 import { chatSafetyNote, chatSafetyNoteShort } from "@/lib/safetyNote";
-import { markMoodGreetingShown, moodGreetingDue } from "@/lib/moodGreeting";
+import { checkInCard, checkInCardQuestion, markMoodGreetingShown, moodGreetingDue } from "@/lib/moodGreeting";
 import type {
   ChatInteraction,
   ChatMessage,
@@ -46,6 +46,7 @@ import { JournalSummaryCard } from "./JournalSummaryCard";
 import { PrivacyBanner, PrivacyChoice } from "./PrivacyMode";
 import { isAdviceReply, MoodChips, PlayGameButton, ReplyControls } from "./ReplyControls";
 import { PurposeChoice, SESSION_LABELS } from "./SessionStart";
+import { CheckInPrompt } from "./CheckInPrompt";
 import { BackLink } from "./BackLink";
 import { ReportProblem } from "./ReportProblem";
 import { ThinkingBubble } from "./ThinkingBubble";
@@ -432,6 +433,8 @@ export function ChatPanel({
       setNotice("There isn’t a paused game to resume.");
       return;
     }
+    // Typing instead of tapping answers the check-in card too.
+    if (checkInKind) markMoodGreetingShown();
 
     if (editing && conversationId) {
       const target = editing;
@@ -591,22 +594,94 @@ export function ChatPanel({
     staleTime: Infinity,
   });
   const greetingText = conversationId === null ? greetingPreview.data?.message : undefined;
-  // Read the greeting out once it appears (after the privacy choice).
-  useEffect(() => {
-    if (!greetingText) return;
-    setAnnouncement(`${isPrivate ? "Private session. " : ""}${assistantName} says: ${greetingText}`);
-  }, [greetingText, assistantName, isPrivate]);
   // The greeting asks how the user is (mood buttons under it). Counted as
-  // asked for today once the conversation is created (createConversation).
+  // asked for today once the conversation is created (createConversation),
+  // or when its "Skip today" is pressed.
+  const [greetingMoodSkipped, setGreetingMoodSkipped] = useState(false);
   const greetingAsksMood = conversationId === null && Boolean(greetingPreview.data?.asks_mood);
   // Reply controls follow the latest reply, never a safety message.
   const lastMessage = data?.messages.filter((m) => m.role !== "system").at(-1);
+  // The day's mood question, wherever the user writes first today
+  // (lib/moodGreeting.ts): a new conversation's greeting may ask it itself;
+  // otherwise it comes on a check-in card ("Welcome back" in an older
+  // conversation). Gone once anything is sent or on "Skip today"; either
+  // uses the day's question.
+  const memorySettings = useQuery({
+    queryKey: keys.memories,
+    queryFn: api.memories,
+    enabled: conversationId === null ? chosenMode === "saved" : data?.privacy_mode === "saved",
+  });
+  const [checkInSkipped, setCheckInSkipped] = useState<string | null>(null);
+  const cardKey = conversationId ?? "new";
+  const checkInKind =
+    !sending &&
+    !game &&
+    checkInSkipped !== cardKey &&
+    (conversationId === null ? Boolean(greetingText) : data !== undefined)
+      ? checkInCard({
+          privacyMode: mode,
+          isNew: conversationId === null,
+          greetingAsksMood,
+          messages: data?.messages,
+          moodTracking: memorySettings.data?.mood_tracking_enabled,
+          followUpFrequency: (onboarding.data?.persona?.values as { follow_up_frequency?: unknown } | undefined)
+            ?.follow_up_frequency,
+        })
+      : null;
+  const checkInQuestion = checkInKind ? checkInCardQuestion(checkInKind) : null;
+  const skipCheckIn = () => {
+    markMoodGreetingShown();
+    setCheckInSkipped(cardKey);
+    document.getElementById("composer-input")?.focus(); // the pressed button is gone
+  };
+  const skipGreetingMood = () => {
+    markMoodGreetingShown();
+    setGreetingMoodSkipped(true);
+    document.getElementById("composer-input")?.focus();
+  };
+  // Read the greeting out once it appears (after the privacy choice), with
+  // the check-in card's question when one sits under it.
+  useEffect(() => {
+    if (!greetingText) return;
+    const card = conversationId === null && checkInQuestion ? ` ${assistantName} asks: ${checkInQuestion}` : "";
+    setAnnouncement(`${isPrivate ? "Private session. " : ""}${assistantName} says: ${greetingText}${card}`);
+  }, [greetingText, assistantName, isPrivate, conversationId, checkInQuestion]);
+  // In an opened conversation it can appear after the messages (once the
+  // mood setting has loaded): bring it into view unless the user has
+  // scrolled up to read.
+  useLayoutEffect(() => {
+    if (checkInKind && conversationId !== null && nearBottom.current) scrollToBottom();
+  }, [checkInKind, conversationId, scrollToBottom]);
+  // Said once when it appears, after "Opened conversation".
+  const announcedCheckIn = useRef<string | null>(null);
+  useEffect(() => {
+    if (!checkInQuestion || conversationId === null || announcedCheckIn.current === conversationId) return;
+    announcedCheckIn.current = conversationId;
+    setAnnouncement(`${assistantName} asks: ${checkInQuestion}`);
+  }, [checkInQuestion, conversationId, assistantName]);
   const showReplyControls =
     conversationId !== null &&
     !sending &&
+    !checkInKind && // the card's question comes first; "Skip today" brings them back
     lastMessage?.role === "assistant" &&
     !lastMessage.metadata?.greeting && // nothing to continue yet
     (lastMessage.metadata?.safety_level ?? "none") === "none";
+  // Today's mood question, answered with one tap like the greeting's, or skipped.
+  const checkInCardView = checkInKind && checkInQuestion && (
+    <section className="welcome-back" aria-labelledby="check-in-card-question">
+      <p id="check-in-card-question" className="welcome-back-question">
+        {checkInQuestion}
+      </p>
+      <MoodChips
+        disabled={sending}
+        onChoose={(mood, text) => {
+          markMoodGreetingShown();
+          replyWithMood(mood, text, checkInKind);
+        }}
+        onSkip={skipCheckIn}
+      />
+    </section>
+  );
   const justPaused = lastMessage?.role === "assistant" && lastMessage.metadata?.interaction === "pause";
   // The reply asked a caregiver how they are: mood chips answer it, and the
   // reply buttons shrink to "Pause here" so the row is not crowded.
@@ -727,6 +802,7 @@ export function ChatPanel({
             <LoadingLine className="empty">Opening conversation…</LoadingLine>
           )}
 
+          {choosing && chosenPurpose === null && <CheckInPrompt />}
           {choosing &&
             (chosenPurpose === null ? (
               <PurposeChoice
@@ -760,8 +836,14 @@ export function ChatPanel({
                 onRemove={() => {}}
               />
               {/* "How are you doing today?" (at most once a day): one tap answers it, for anyone. */}
-              {greetingAsksMood ? (
-                <MoodChips disabled={sending} onChoose={(mood, text) => replyWithMood(mood, text, "greeting")} />
+              {greetingAsksMood && !greetingMoodSkipped ? (
+                <MoodChips
+                  disabled={sending}
+                  onChoose={(mood, text) => replyWithMood(mood, text, "greeting")}
+                  onSkip={skipGreetingMood}
+                />
+              ) : checkInCardView ? (
+                checkInCardView
               ) : (
                 <p className="greeting-hint">Type your message below to begin.</p>
               )}
@@ -808,6 +890,9 @@ export function ChatPanel({
           ))}
 
           {conversationId !== null && <MemoryOffers conversationId={conversationId} />}
+
+          {/* The user's first message of the day here: today's mood question. */}
+          {conversationId !== null && checkInCardView}
 
           {/* After a caregiver check-in question: one tap answers with a mood the user
               chose (CareMirror, Shi et al. 2026, §3.2). Typing still works as usual. */}

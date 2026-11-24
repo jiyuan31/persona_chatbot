@@ -1,0 +1,52 @@
+{
+  "external_id": "pa-link-en-us",
+  "name": "PA Link to Aging and Disability Resources",
+  "organization": "Commonwealth of Pennsylvania",
+  "description": "A free state helpline that helps older adults and people with disabilities find services and support in their community, such as home care and respite. Run by the Commonwealth of Pennsylvania.",
+  "formats": [
+    "phone"
+  ],
+  "topics": [],
+  "cost": "free",
+  "how_to_join": "Call the toll-free helpline, or email carelink@pa.gov. They connect you with partner agencies near you, such as your county's Area Agency on Aging.",
+  "phone": "800-753-8827",
+  "website": "https://www.pa.gov/en/services/aging/request-aging-and-disability-resources-through-pa-link.html",
+  "area": "Anywhere in Pennsylvania",
+  "hours": null,
+  "eligibility": "Older adults and people with disabilities in Pennsylvania, and their families",
+  "locale": "en-US",
+  "source_url": "https://www.pa.gov/en/services/aging/request-aging-and-disability-resources-through-pa-link.html",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-11-23",
+  "review_due_at": "2027-05-23",
+  "reviewed_by": "developer",
+  "metadata": {
+    "browse_section": "practical",
+    "serves_places": [
+      "Pennsylvania",
+      "PA",
+      "Lehigh Valley",
+      "Lehigh County",
+      "Northampton County",
+      "Bethlehem",
+      "Allentown",
+      "Easton",
+      "Emmaus",
+      "Whitehall",
+      "Macungie",
+      "Coopersburg",
+      "Nazareth",
+      "Hellertown",
+      "Bangor",
+      "Philadelphia",
+      "Pittsburgh",
+      "Harrisburg"
+    ],
+    "serves_state": "Pennsylvania",
+    "area_scope": "state",
+    "details_checked_on": "2026-11-23",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "Statewide, listed as local for Pennsylvania the same way as PA 211. From the pa.gov page: PA Link 'helps people with disabilities and older adults in Pennsylvania find information about services and support in their community'; toll-free helpline '800-753-8827'; email 'carelink@pa.gov'; 'There is no charge for information and assistance provided by any PA Link or PA Link partner agency.' Its Home Care Directory covers 'personal care, assistance with activities of daily living, companionship, respite and habilitation'. Hours are not stated. 'Their families' in eligibility comes from 'Consumers and family members can access a Home Care Directory'."
+  }
+}

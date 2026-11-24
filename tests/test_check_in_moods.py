@@ -419,6 +419,74 @@ def test_a_greeting_tap_is_kept_for_anyone_and_counts_toward_low_mood(monkeypatc
     assert user["check_in_mood"] == "tired" and user["mood_source"] == "greeting"
 
 
+def test_a_welcome_back_tap_counts_like_the_greeting_and_is_answered_as_one(monkeypatch):
+    # An older conversation reopened on a later day: the card above the
+    # message box asks the greeting's question (frontend-next/lib/moodGreeting.ts).
+    from backend.conversation.greeting import WELCOME_BACK_QUESTION
+
+    responses, calls = run_turns(
+        monkeypatch,
+        [
+            ("My garden is full of tomatoes this year.", None, analysis(Subject.SELF, Affect.NEUTRAL)),
+            ("I’m tired.", "tired", analysis(Subject.SELF, Affect.NEUTRAL), "welcome_back"),
+        ],
+        profile=OTHER_USER,
+    )
+    tapped = replies(responses)[1]
+    assert tapped["self_reported_mood"] == "tired" and tapped["low_mood"] is True
+    assert tapped["self_reported_mood_source"] == "greeting"
+    user = responses[1].user_message.metadata
+    assert user["check_in_mood"] == "tired" and user["mood_source"] == "welcome_back"
+    # The reply reads "I'm tired." as the answer to the card's question, not
+    # to the old topic; the question itself is not saved.
+    history = [(turn.role, turn.text) for turn in calls[1]["recent_history"]]
+    assert history[-1] == ("model", WELCOME_BACK_QUESTION)
+    assert ("model", WELCOME_BACK_QUESTION) not in [(t.role, t.text) for t in calls[0]["recent_history"]]
+
+
+@pytest.mark.parametrize("profile", [CAREGIVER, OTHER_USER], ids=["caregiver", "other user"])
+def test_a_tap_on_the_new_conversation_card_counts_like_the_greeting(monkeypatch, profile):
+    # A new conversation whose greeting asked something else (Information,
+    # Planning, "Help caring for someone"): the day's question comes on a card
+    # under it (frontend-next/lib/moodGreeting.ts, checkInCard).
+    from backend.conversation.greeting import NEW_CONVERSATION_CHECK_IN_QUESTION
+
+    responses, calls = run_turns(
+        monkeypatch,
+        [("I’m struggling.", "struggling", analysis(Subject.SELF, Affect.NEUTRAL), "new_conversation")],
+        profile=profile,
+    )
+    tapped = replies(responses)[0]
+    assert tapped["self_reported_mood"] == "struggling" and tapped["low_mood"] is True
+    assert tapped["self_reported_mood_source"] == "greeting"
+    # About the user's own day, so never caregiver strain, even for a caregiver.
+    assert "caregiver_strain" not in tapped
+    user = responses[0].user_message.metadata
+    assert user["check_in_mood"] == "struggling" and user["mood_source"] == "new_conversation"
+    assert [(t.role, t.text) for t in calls[0]["recent_history"]][-1] == ("model", NEW_CONVERSATION_CHECK_IN_QUESTION)
+
+
+def test_a_card_tap_with_mood_tracking_off_keeps_nothing(monkeypatch):
+    # The card is not shown with Mood tracking off; an old tab could still send one.
+    responses, _ = run_turns(
+        monkeypatch,
+        [("I’m tired.", "tired", analysis(Subject.SELF, Affect.NEUTRAL), "welcome_back")],
+        profile=OTHER_USER,
+        mood_tracking=False,
+    )
+    reply = replies(responses)[0]
+    assert not {"self_reported_mood", "self_reported_mood_source", "affect", "low_mood"} & set(reply)
+
+
+def test_a_greeting_tap_adds_no_question_to_the_history(monkeypatch):
+    from backend.conversation.greeting import WELCOME_BACK_QUESTION
+
+    _, calls = run_turns(
+        monkeypatch, [("I’m tired.", "tired", analysis(Subject.SELF, Affect.NEUTRAL), "greeting")], profile=OTHER_USER
+    )
+    assert all(turn.text != WELCOME_BACK_QUESTION for turn in calls[0]["recent_history"])
+
+
 def test_greeting_taps_lead_to_support_in_general_words(monkeypatch):
     tapped = ("I’m struggling.", "struggling", analysis(Subject.SELF, Affect.NEUTRAL), "greeting")
     responses, calls = run_turns(monkeypatch, [tapped] * STRAIN_RUN, profile=OTHER_USER)

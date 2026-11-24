@@ -13,11 +13,12 @@ import type { ConversationFocus, PrivacyMode, SessionType } from "@/lib/types";
 import { OptionBody } from "./SessionStart";
 
 /**
- * Memories, opened at its Mood tracking switch (scrolled into view and
- * focused there): the banners' "Turn this off in Memories" says what it is
- * for, and one more tap does it.
+ * Wellbeing's Your mood tab, opened at its Mood tracking switch (scrolled
+ * into view and focused there): the banners' "Turn this off in Wellbeing"
+ * says what it is for, and one more tap does it. The switch sits beside the
+ * moods it controls; Memories only points to it.
  */
-export const MOOD_SETTING_HREF = "/chat/memories#mood-tracking";
+export const MOOD_SETTING_HREF = "/chat/mood#mood-tracking";
 
 const hoursText = (hours: number | null) =>
   hours === null ? "a few hours" : hours === 1 ? "1 hour" : `${hours} hours`;
@@ -119,7 +120,7 @@ export function PrivacyBanner({
       {mode === "saved" && settings.data?.mood_tracking_enabled && (
         <>
           {" "}
-          Your mood may be noted to show trends over time. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
+          Your mood may be noted to show trends over time. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Wellbeing</Link>.
         </>
       )}
     </p>
@@ -133,11 +134,11 @@ export function PrivacyBanner({
   const moodLine = (moodNote === "care" || moodNote === "general") && settings.data?.mood_tracking_enabled && (
     <p className="journal-note">
       <span className="wide-only">
-        Mood may be noted to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
+        Mood may be noted to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Wellbeing</Link>.
       </span>
       <span className="phone-only">
         Mood may be noted ·{" "}
-        <Link className="tap-target" href={MOOD_SETTING_HREF} aria-label="Turn off mood noting in Memories">
+        <Link className="tap-target" href={MOOD_SETTING_HREF} aria-label="Turn off mood noting in Wellbeing">
           Turn off
         </Link>
       </span>
@@ -184,7 +185,7 @@ export function PrivacyBanner({
         ))}
       {withMood && moodNote !== "journal" && settings.data?.mood_tracking_enabled && (
         <li>
-          <strong>Mood may be noted</strong> to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Memories</Link>.
+          <strong>Mood may be noted</strong> to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Wellbeing</Link>.
         </li>
       )}
       {sharedFacts}

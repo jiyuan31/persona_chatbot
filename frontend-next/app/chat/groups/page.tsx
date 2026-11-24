@@ -7,11 +7,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isCaregiver } from "@/lib/caregiving";
 import { formatReviewed } from "@/lib/grounding";
 import {
+  LOCATION_SETTING_HASH,
   REDDIT_NOTE,
   SHORT_LIST,
   SUPPORT_PAGE_TITLE,
   cardFacts,
   isReddit,
+  profileCity,
   shortArea,
   safeWebsite,
   siteName,
@@ -77,6 +79,10 @@ export default function GroupsPage() {
               Try again
             </button>
           </div>
+        )}
+        {/* Local help first and open: closed in a section further down, nobody noticed it. */}
+        {groups.data && profile.isSuccess && (
+          <NearYou groups={sections.nearby} city={profileCity(profile.data?.values)} />
         )}
         {groups.data && groups.data.groups.length === 0 && (
           <p>
@@ -180,6 +186,68 @@ export default function GroupsPage() {
         {sections.communities.length === 0 && sections.talk.length > 0 && <StayingSafe headingLevel={3} />}
       </div>
     </>
+  );
+}
+
+/**
+ * Groups for the user's own area, open at the top of the page. Without a city
+ * on About you it asks for one instead: people did not know local groups
+ * depend on it. With a city but nothing checked there yet, it says so, so the
+ * national services below do not look like the only answer by mistake.
+ */
+function NearYou({ groups, city }: { groups: CommunityGroup[]; city: string }) {
+  const changeCity = (
+    <Link href={`/chat/profile${LOCATION_SETTING_HASH}`}>{city ? "Change your city" : "Add your city"}</Link>
+  );
+  if (groups.length > 0) {
+    return (
+      <section className="support-nearby" aria-labelledby="nearby-title">
+        <div className="nearby-head">
+          <PinIcon />
+          <h3 id="nearby-title">Near you</h3>
+        </div>
+        <p>
+          Groups and programs checked for <b>{city}</b>. {changeCity}
+        </p>
+        {/* Open, but three at first like the sections below, so it does not push them off screen. */}
+        <ShortList items={groups} noun="services" render={(g) => <GroupCard key={g.id} group={g} />} />
+      </section>
+    );
+  }
+  if (!city) {
+    return (
+      <section className="support-nearby" aria-labelledby="nearby-title">
+        <div className="nearby-head">
+          <PinIcon />
+          <h3 id="nearby-title">See help near you</h3>
+        </div>
+        <p>
+          Tell us your city or region and we&apos;ll show local groups and programs where we have checked them. We
+          only use it to find help near you, and we don&apos;t share it.
+        </p>
+        <Link className="btn btn-primary" href={`/chat/profile${LOCATION_SETTING_HASH}`}>
+          Add your city
+        </Link>
+      </section>
+    );
+  }
+  return (
+    <p className="nearby-none">
+      We haven&apos;t checked any local groups for <b>{city}</b> yet. The services below can help you find one
+      nearby. {changeCity}
+    </p>
+  );
+}
+
+/** A map pin, for "Near you". Decorative: the heading says it. */
+function PinIcon() {
+  return (
+    <span className="nearby-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21Z" {...ICON_STROKE} />
+        <circle cx="12" cy="9.8" r="2.4" {...ICON_STROKE} />
+      </svg>
+    </span>
   );
 }
 

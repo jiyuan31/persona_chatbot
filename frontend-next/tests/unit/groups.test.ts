@@ -12,6 +12,7 @@ import {
   isForum,
   isOfferDismissed,
   isReddit,
+  profileCity,
   siteName,
   splitDescription,
   splitReddit,
@@ -63,12 +64,29 @@ describe("support and resources", () => {
 
   it("sorts groups and articles by what the person needs", () => {
     expect(supportSections([calls, forum, locator, centre], [learn, respite], true)).toEqual({
+      nearby: [],
       talk: [calls, centre],
       learn: [learn],
       breakArticles: [respite],
       breakGroups: [locator],
       communities: [forum],
     });
+  });
+
+  it("puts local groups in Near you only, not again lower down", () => {
+    const localGroup: CommunityGroup = { ...centre, id: "local-group", local: true };
+    const localProgram: CommunityGroup = { ...locator, id: "local-program", local: true };
+    const sections = supportSections([calls, localGroup, locator, localProgram], [], false);
+    expect(sections.nearby).toEqual([localGroup, localProgram]);
+    expect(sections.talk).toEqual([calls]);
+    expect(sections.breakGroups).toEqual([locator]);
+  });
+
+  it("reads the city from the profile", () => {
+    expect(profileCity({ location: "  Bethlehem, PA " })).toBe("Bethlehem, PA");
+    expect(profileCity({ location: "" })).toBe("");
+    expect(profileCity({})).toBe("");
+    expect(profileCity(null)).toBe("");
   });
 
   it("shows the articles to caregivers only, but practical help to everyone", () => {
@@ -137,6 +155,12 @@ describe("support and resources", () => {
     // The one line of facts on a short card: how, cost, where.
     expect(cardFacts({ ...calls, area: "California" })).toEqual(["By phone", "Free", "California"]);
     expect(cardFacts(forum)).toEqual(["For caregivers", "Free", "Anywhere in the U.S."]);
+    // A local group's card names its area like any other; the "Near you" box says it is local.
+    expect(cardFacts({ ...calls, local: true, area: "Lehigh County, PA (Lehigh Valley)" })).toEqual([
+      "By phone",
+      "Free",
+      "Lehigh County, PA",
+    ]);
     // A note in brackets is left for "More details".
     expect(shortArea("Across the U.S. (groups are local; online groups also offered)")).toBe("Across the U.S.");
     expect(shortArea("Online (Facebook), open to anyone")).toBe("Online (Facebook), open to anyone");
@@ -161,6 +185,11 @@ describe("support and resources", () => {
     expect(telHref("+65 6259 0802")).toBe("tel:+6562590802");
     expect(telHref(null)).toBeNull();
     expect(telHref("call us")).toBeNull();
+    // Three-digit helplines (PA 211) dial; other short numbers do not.
+    expect(telHref("211")).toBe("tel:211");
+    expect(telHref("988")).toBe("tel:988");
+    expect(telHref("123")).toBeNull();
+    expect(telHref("4567")).toBeNull();
   });
 
   it("only links to web pages", () => {

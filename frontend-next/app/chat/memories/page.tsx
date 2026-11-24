@@ -15,6 +15,8 @@ import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate, MemoryList, MemorySubject } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
 import { ReportProblem } from "@/components/ReportProblem";
+import { MOOD_SETTING_HREF } from "@/components/PrivacyMode";
+import { useRouter } from "next/navigation";
 
 /** What a user can add by hand (mirrors ADDABLE_MEMORY_TYPES in the backend). */
 const ADD_TYPES = [
@@ -40,19 +42,12 @@ export default function MemoriesPage() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), []);
-  // Opened at the Mood tracking switch (#mood-tracking): once the switches are
-  // on the page, bring that one into view and put the focus on it, instead
-  // of the page heading.
-  const loaded = Boolean(memories.data);
-  // Marked by the page, not CSS :target, which in-app navigation does not set.
-  const [markMood, setMarkMood] = useState(false);
+  // The Mood tracking switch moved to Wellbeing's Your mood tab: an old link
+  // to it here (#mood-tracking) goes on to the switch there.
+  const router = useRouter();
   useEffect(() => {
-    if (!loaded || window.location.hash !== "#mood-tracking") return;
-    setMarkMood(true);
-    const setting = document.getElementById("mood-tracking");
-    setting?.scrollIntoView({ block: "center" });
-    setting?.querySelector<HTMLElement>('[role="switch"]')?.focus();
-  }, [loaded]);
+    if (window.location.hash === "#mood-tracking") router.replace(MOOD_SETTING_HREF);
+  }, [router]);
 
   useEffect(() => {
     // Not when already open: older Chrome throws on a second showModal().
@@ -72,20 +67,6 @@ export default function MemoriesPage() {
       setAnnouncement(res.memory_enabled ? "Memory is turned on." : "Memory is turned off.");
     } catch {
       setNotice("We could not change the memory setting. Please try again.");
-    } finally {
-      setSwitching(false);
-    }
-  };
-
-  const setMoodTracking = async (enabled: boolean) => {
-    setSwitching(true);
-    setNotice(null);
-    try {
-      const res = await api.setMoodTracking(enabled);
-      update((d) => ({ ...d, mood_tracking_enabled: res.mood_tracking_enabled }));
-      setAnnouncement(res.mood_tracking_enabled ? "Mood tracking is turned on." : "Mood tracking is turned off.");
-    } catch {
-      setNotice("We could not change the mood tracking setting. Please try again.");
     } finally {
       setSwitching(false);
     }
@@ -196,34 +177,27 @@ export default function MemoriesPage() {
                     : "I won’t use or save new memories. Saved ones stay below."}
                 </p>
               </div>
-              {/* Opened from a conversation's "Turn this off in Memories"
-                  (PrivacyMode MOOD_SETTING_HREF): shown and focused, lightly marked. */}
-              <div className={markMood ? "keep-setting is-target" : "keep-setting"} id="mood-tracking">
+              {/* Listed here so "What I keep" stays complete, but the switch
+                  itself is on Wellbeing's Your mood tab, beside the moods it
+                  controls: one switch in one place. */}
+              <div className="keep-setting">
                 <div className="keep-setting-head">
                   <h4 id="mood-setting-title">Mood tracking</h4>
-                  <Switch
-                    checked={data.mood_tracking_enabled}
-                    onChange={setMoodTracking}
-                    labelledBy="mood-setting-title"
-                    describedBy="mood-setting-text"
-                    disabled={switching}
-                  />
+                  <span className="keep-setting-state">{data.mood_tracking_enabled ? "On" : "Off"}</span>
                 </div>
-                <p id="mood-setting-text">
+                <p>
                   {data.mood_tracking_enabled
-                    ? "I note how you seem to feel in saved conversations, and may gently check in if you’ve seemed low for a while. Private sessions are never tracked."
+                    ? "I note how you seem to feel in saved conversations. Private sessions are never tracked."
                     : "I won’t note how you feel. Earlier notes aren’t used."}
                 </p>
-                {/* Opened only when the user chooses to look (CareMirror, §7.3.2):
-                    a quiet button, easy to find but not pressing anyone to look. */}
                 <p className="keep-mood-link">
-                  <Link className="btn btn-quiet btn-with-icon" href="/chat/mood">
-                    <MenuIcon name="chart" />
-                    See your mood over time
+                  <Link className="btn btn-quiet btn-with-icon" href={MOOD_SETTING_HREF}>
+                    <MenuIcon name="wellbeing" />
+                    Change it in Wellbeing
                     <MenuIcon name="forward" />
                   </Link>
                 </p>
-                <p className="keep-mood-hint">You can correct or forget anything noted.</p>
+                <p className="keep-mood-hint">There you can also see, correct or forget what was noted.</p>
               </div>
             </section>
 

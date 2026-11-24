@@ -3,6 +3,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 
+from .local import check_area_metadata
+
 
 # "forum": an online community where members post and message each other,
 # run by its members rather than led by the organization. The page shows
@@ -68,6 +70,8 @@ class CommunityGroupInput(BaseModel):
             raise ValueError(
                 "An approved group needs reviewed_by, reviewed_at and review_due_at."
             )
+        # A local group's places (backend/community/local.py).
+        check_area_metadata(self.metadata)
         return self
 
 
@@ -88,6 +92,9 @@ class CommunityGroupOut(BaseModel):
     reviewed_at: datetime | None = None
     # Which part of *Support and resources* it goes in (group_section).
     section: GroupSection = "support"
+    # Serves only the area in the user's profile (backend/community/local.py),
+    # shown as "Near you" and listed first.
+    local: bool = False
 
 
 class CommunityGroupList(BaseModel):

@@ -19,6 +19,7 @@ from ..database.models import (
     Message,
     MessageFeedback,
     PushSubscription,
+    QuestionnaireResponse,
     Reminder,
     SafetyEvent,
     User,
@@ -272,6 +273,11 @@ class AuthRepository:
         await session.execute(
             update(Reminder)
             .where(Reminder.user_id == guest_user_id)
+            .values(user_id=account_user_id)
+        )
+        await session.execute(
+            update(QuestionnaireResponse)
+            .where(QuestionnaireResponse.user_id == guest_user_id)
             .values(user_id=account_user_id)
         )
         # The same device keeps getting the moved reminders' notifications.

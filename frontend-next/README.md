@@ -1,41 +1,203 @@
-# frontend-next — two-column interface
+# frontend-next: the interface
 
-Next.js (App Router) front end for the existing FastAPI backend. Chainlit keeps
-working side by side until this app reaches parity.
+The Next.js (App Router) interface for the FastAPI backend, and the main way
+people use the app. The older Chainlit interface (`../frontend/`) still
+works beside it.
 
-## Run
+To run it, see [Getting started](../README.md#getting-started) in the main
+README: start the backend first, then here:
 
 ```powershell
-# backend (note the proxy flags: per-user rate limits depend on them)
-alembic upgrade head
-uvicorn backend.main:app --reload --proxy-headers --forwarded-allow-ips="127.0.0.1"
-
-# this app (first-time setup now runs here at /setup; Chainlit is optional)
-cd frontend-next
-copy .env.local.example .env.local
+copy .env.local.example .env.local   # macOS/Linux: cp
 npm install
 npm run dev        # http://localhost:3000
-npm test           # unit tests
+npm test           # unit tests (Vitest)
 ```
 
-## Status against `Interface Reconstruction v2.md`
+What each feature does on the backend side is in the [main
+README](../README.md); this file says where it lives in the interface.
 
-(The plan is in `../plans/`, outside this repository.)
+## Where things are
 
-| Phase | State |
+| Folder | What it holds |
 |---|---|
-| 4 Scaffold, BFF proxy, session | Done (`app/api/*`, `lib/server/*`, `lib/api.ts`) |
-| 5 Two-column chat core | Done (routes, race-safe send, drafts, live announcer, load earlier). While a reply is on its way an assistant bubble shows pulsing dots and "Thinking…", with calmer words after 10 and 40 seconds (`components/ThinkingBubble.tsx`). The streamed reply is shown word by word at a steady pace rather than in the bursts it arrives in, carrying on into the saved reply until caught up (`hooks/useSmoothText.ts`); where the device asks for reduced motion, the thinking bubble stays until the reply is complete. Tests: `tests/unit/thinking.test.ts`, `tests/unit/smoothText.test.ts`. |
-| 6 Rename / delete (archiving removed, see the main README) | Done (`ConversationSidebar`, `ConversationMenu`) |
-| Session types and journaling | Done: the new-conversation screen asks *What would you like to do?* (`components/SessionStart.tsx`), then saved or private (private is recommended for *Reflect on my day*). Journaling sessions show "A space to reflect, not therapy" in the mode banner. Every session offers *Save summary* (`components/JournalSummaryCard.tsx`): an editable private summary with *Save summary*, *Save whole entry* or *Don't save*. Saved entries are on `/chat/summaries` (*Saved summaries*; `/chat/journal` redirects there). See "Session types and reflective journaling" in the backend README. |
-| Identifying-information check | Done: before a message is sent, `lib/disclosure.ts` looks for full names, phone numbers, emails, street addresses, government/insurance IDs, medical record numbers and detailed health information about another person. If it finds any, `components/DisclosureCheck.tsx` offers *Review and edit* (a suggested redacted version the user can edit), *Send as written* or *Cancel*. It runs in the browser, so removed details never reach the server; typed and voice messages are both checked. Rule-based and deliberately conservative: “my mother” or “my husband has diabetes” never trigger it, and it will miss some identifiers (e.g. a full name whose first name is not in `lib/commonFirstNames.ts` and has no context such as “named …”). Tests: `tests/unit/disclosure.test.ts`. |
-| Private sessions | Done: the new-conversation screen asks *Saved conversation* or *Private session* (`components/PrivacyMode.tsx`). The mode banner is always visible and lists exactly what is kept. Leaving or ending a private session deletes it (`hooks/usePrivateSession.ts`). See "Private sessions" in the backend README. |
-| 7 Setup wizard and settings | **Done.** `/setup` collects the picture, the persona answers and the user-profile questions (`/avatars/catalog`, `/persona/schema`, `/user-profile/schema`). Afterwards they can be changed on *About you* (`app/chat/profile`, the profile, saved to the backend's `user_profiles` table) and *Your assistant* (`app/chat/settings`, the persona). Text size, contrast, voice messages and spoken replies are changed on *Text and voice* (`app/chat/accessibility`) and applied by `hooks/useAccessibility.ts`; spoken replies (`lib/speech.ts`, `hooks/useSpeech.ts`) read each new reply aloud with the browser's voices and add a Listen / Stop button to every reply. Tests: `tests/unit/speech.test.ts`. |
-| 8 Activity/memory cards, safety banner, games, voice, typed commands, sign-in | **Memory done:** "Remember this?" cards after replies (`components/MemoryOffers.tsx`) and `/chat/memories` (view, change, forget, delete all, on/off). **Games done:** a Games page (`app/chat/games`, sidebar link and start-screen option; these games belong to no conversation) plus "Play a game" under each reply for a break inside a chat (`components/GamePanel.tsx`) renders every backend view type, with pause/resume/end, and offers a game's difficulty `levels` (Picture Matching: Easy/Medium/Hard) as one button each. Games: Friendly Quiz, Picture Matching, Odd One Out (`backend/games/plugins/odd_one_out`), Word Unscramble (`backend/games/plugins/word_unscramble`, typed answers with hints; the letters are tiles to tap in order, or the word can be typed, and each letter in the box fades its tile, with *Remove last letter* and *Clear*; attempts at the word need only the rule-based safety check), Everyday Maths (`backend/games/plugins/everyday_maths`, Easy / Harder levels), Memory Lane (`backend/games/plugins/memory_lane`, unscored reminiscence, two levels: *In words*, typed answers that get the full safety check and are never stored; *With pictures*, everyday things from the past (`media/games/memory-lane/pictures`, `pictures.json`) shown large with a question and *Things to ask* for a caregiver and the person they care for to talk about together, with nothing typed), What Comes Next? (`backend/games/plugins/what_comes_next`, finish a sequence of days, months, numbers or patterns; Easy / Harder, 40 each; colour, shape and arrow patterns are shown as pictures with their words), Sort It Out (`backend/games/plugins/sort_it_out`, one picture at a time into one of two groups such as *Fruit or vegetable?*; 15 themes of 12–14 pictures, drawings in `media/games/sort-it-out/items`; one theme a game, 8 of its pictures); and an unfinished game can be resumed after a reload (`lib/activeGame.ts`). A new game takes questions, words, rounds and pictures the player has not met in their last 20 games of that kind first, then the ones seen longest ago (`backend/games/core/variety.py`); pools: Friendly Quiz 47, Picture Matching 12 pairs, Odd One Out 36 rounds, Word Unscramble 47, Everyday Maths 30 per level, Memory Lane 30 topics and 24 pictures. Typing "play a game" or "resume game" works too. **Voice done:** push-to-talk mic in the composer (`components/VoiceInput.tsx`, `hooks/useVoiceRecorder.ts`) → `/speech/transcribe` → transcript always shown, confirmed when the backend's `requires_confirmation` says so; hidden when voice input is off in accessibility settings. Needs HTTPS or localhost for microphone access. **Sign-in done:** optional, on `/chat/account` (sidebar → Settings → Account). Guests see what moves before starting; the provider opens in a new tab (with a link if pop-ups are blocked) and the page polls `app/api/auth/login/poll/[flowId]`, which merges the guest data and swaps the HttpOnly cookie, so the account token never reaches the browser. A sign-in in progress survives leaving the page. Signed-in users can sign out (a new guest session starts). Hidden unless the backend has `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `OIDC_REDIRECT_URI` set. Activity cards and the memory typed commands are **not built**; the backend already returns what they need (`metadata.activity`). |
-| Find a group | Done: *Find a group* in the sidebar (`app/chat/groups/page.tsx`) lists reviewed real groups for the user's country, as short cards: name, one sentence, one line of facts in plain text (e.g. "By phone · Free · California"; message boards leave out "Message board" because their section says so) and one large main button (*Call* when there is a number, else the website). Who runs it, who can join, hours, how to join, the website and the date checked are under *More details*; one *Show* list filters by section (*Groups and phone lines*, *Message boards*) or by tag. Member-run forums are in their own section with one safety note above them, followed by a "Staying safe" note about money requests and private chats; Reddit communities come last, in one last *Message boards on Reddit* card with *Show n communities* (closed by default, opened by itself when a *Show* option is picked) under one note on how Reddit works. The page is capped at a comfortable reading width. A reply can carry a *Find a group* card (`components/GroupOffer.tsx`) when the user sounds lonely or asks about groups; *Not now* hides it on this device (`lib/groups.ts`). See "Find a group" in the backend README. Tests: `tests/unit/groups.test.ts`. |
-| Reminders | Done: *Reminders* in the sidebar (`app/chat/reminders`) lists reminders and the daily check-in; due reminders show as a card (`components/DueReminders.tsx`), a reply can carry *Set this reminder?* (`components/ReminderProposalCard.tsx`), and *Notifications on this device* uses Web Push (`hooks/useReminderPush.ts`, `lib/push.ts`, `public/sw.js`). See "Reminders" in the backend README. Tests: `tests/unit/push.test.ts`. |
-| Reply feedback | Done: 👍 / 👎 with optional reasons under each saved reply (`components/FeedbackControls.tsx`, `lib/feedback.ts`). See "Reply feedback" in the backend README. Tests: `tests/unit/feedback.test.ts`. |
-| Send feedback | Done: *Send feedback* on the Settings page (`app/chat/feedback`) sends a problem or suggestion about the app, with up to 3 pictures (picked or pasted, redrawn without metadata by `lib/images.ts`), and lists what the user has sent (`lib/feedback.ts`). It is also a line under the sidebar tiles, and *Report a problem* (`components/ReportProblem.tsx`) sits beside the errors people cannot fix themselves (a page that would not load, a change that was not saved): it opens the form at *Something went wrong* with that part of the app chosen (`?kind=problem&area=…`, `reportProblemHref` / `feedbackChoicesFrom`). See "Send feedback" in the backend README. Tests: `tests/unit/feedback.test.ts`, `tests/unit/images.test.ts`. |
-| Sidebar menu | Six tiles in two full rows: Memories, Reminders, Games, Find a group, Summaries and **Settings**. Settings (`app/chat/all-settings`, its own path because `/chat/settings` is Your assistant) opens *Text and voice*, *Your assistant*, *About you*, *Account* and *Send feedback* (`lib/settingsHub.ts`), whose paths are unchanged. While one of them is open the Settings tile stays highlighted (`aria-current="true"`) and their phone *Back* returns to Settings. *Guest* is on the Settings tile and on Account. *Text size* (Aa), beside the *Conversations* title, opens *Text and voice* in one tap, since it is what someone who finds the text hard to read needs first. Tests: `tests/unit/settingsHub.test.ts`. |
-| 9 Playwright + axe tests | Not written. Vitest unit tests exist in `tests/unit`. `package.json` already has `npm run e2e` and the Playwright/axe dependencies, but there is no Playwright config or test folder yet, so it does not run. |
-| 10 Cutover | Not started. |
+| `app/` | Pages (one folder per route, below) and the server routes in `app/api/`. |
+| `components/` | Pieces of pages: the chat panel, cards under replies, the sidebar, forms. |
+| `hooks/` | Shared behaviour: sending messages, recording voice, speech, push, sign-in. |
+| `lib/` | Plain logic with no UI (most of it unit-tested): API calls, dates, groups, moods, safety notes. `lib/server/` runs only on the Next.js server. |
+| `styles/` | `tokens.css` (colours, sizes, both themes) and `layout.css`. |
+| `tests/unit/` | Vitest unit tests, one file per `lib/` module mostly. |
+
+## Pages
+
+| Page | Route | Main files | More in the main README |
+|---|---|---|---|
+| Setup and Welcome | `/setup` | `app/setup/page.tsx` | [Accounts and sign-in](../README.md#accounts-and-sign-in) |
+| Chat | `/chat`, `/chat/new`, `/chat/<id>` | `components/ChatPanel.tsx`, `components/ConversationSidebar.tsx` | [Conversations](../README.md#conversations) |
+| Memories | `/chat/memories` | `app/chat/memories/page.tsx`, `components/MemoryOffers.tsx` | [Memory and mood](../README.md#memory-and-mood) |
+| Your mood | `/chat/mood` | `app/chat/mood/page.tsx`, `lib/mood.ts` | [Memory and mood](../README.md#memory-and-mood) |
+| Reminders | `/chat/reminders` | `app/chat/reminders/page.tsx`, `components/ReminderForm.tsx` | [Reminders](../README.md#reminders) |
+| Games | `/chat/games` | `components/GamePanel.tsx` | [Games](../README.md#games) |
+| Support | `/chat/groups` | `app/chat/groups/page.tsx`, `lib/groups.ts` | [Support and resources](../README.md#support-and-resources-find-a-group) |
+| Saved summaries | `/chat/summaries` (`/chat/journal` redirects) | `app/chat/summaries/page.tsx`, `components/JournalSummaryCard.tsx` | [Session types](../README.md#session-types-and-reflective-journaling) |
+| Settings | `/chat/all-settings` | `lib/settingsHub.ts` | (below) |
+| Text and voice | `/chat/accessibility` | `hooks/useAccessibility.ts`, `lib/speech.ts` | [Text and voice](../README.md#text-and-voice-accessibility) |
+| Your assistant | `/chat/settings` | `components/PersonaFields.tsx` | [Follow-up questions](../README.md#follow-up-questions-conversational-initiative) |
+| About you | `/chat/profile` | `components/ProfileFields.tsx` | [Caregiver mode](../README.md#caregiver-mode) |
+| Account | `/chat/account` | `hooks/useSignInFlow.ts`, `lib/signOut.ts` | [Accounts and sign-in](../README.md#accounts-and-sign-in) |
+| Send feedback | `/chat/feedback` | `app/chat/feedback/page.tsx`, `lib/images.ts` | [Feedback](../README.md#feedback) |
+| Sign-in return | `/signin` | `app/signin/page.tsx` | [Accounts and sign-in](../README.md#accounts-and-sign-in) |
+
+**Sidebar.** Six tiles in two full rows: Memories, Reminders, Games,
+Support, Summaries and **Settings**. Settings (`app/chat/all-settings`, its
+own path because `/chat/settings` is Your assistant) opens *Text and voice*,
+*Your assistant*, *About you*, *Account* and *Send feedback*
+(`lib/settingsHub.ts`), whose paths are unchanged. While one of them is open
+the Settings tile stays highlighted (`aria-current="true"`) and their phone
+*Back* returns to Settings. *Guest* is on the Settings tile and on Account.
+*Text size* (Aa), beside the *Conversations* title, opens *Text and voice*
+in one tap, since it is what someone who finds the text hard to read needs
+first. *Send feedback* is also a line under the tiles. Tests:
+`tests/unit/settingsHub.test.ts`.
+
+## How the interface works
+
+**Talking to the backend.** The browser never calls the backend directly:
+`app/api/[...path]/route.ts` passes each request on (`lib/server/backend.ts`)
+and keeps the backend session in an HttpOnly cookie (`lib/server/session.ts`,
+`app/api/session/route.ts`), so the token never reaches page scripts.
+`lib/api.ts` is the client side. For `/users/me/feedback` only, the proxy
+also forwards the browser's User-Agent.
+
+**The chat.** Routes, race-safe sending, unsent drafts, a live region that
+announces replies to screen readers, and *load earlier*. While a reply is on
+its way, an assistant bubble shows pulsing dots and "Thinking…", with calmer
+words after 10 and 40 seconds (`components/ThinkingBubble.tsx`). The
+streamed reply is shown word by word at a steady pace rather than in the
+bursts it arrives in, carrying on into the saved reply until caught up
+(`hooks/useSmoothText.ts`); where the device asks for reduced motion, the
+thinking bubble stays until the reply is complete. Rename and Delete are in
+each conversation's menu (`components/ConversationMenu.tsx`). Tests:
+`tests/unit/thinking.test.ts`, `tests/unit/smoothText.test.ts`.
+
+**Starting a conversation.** *What would you like to do?*
+(`components/SessionStart.tsx`), then *Saved conversation* or *Private
+session* (`components/PrivacyMode.tsx`; private is recommended for *Reflect
+on my day*). The mode banner is always visible and lists exactly what is
+kept; journaling sessions show "A space to reflect, not therapy" there.
+Leaving or ending a private session deletes it
+(`hooks/usePrivateSession.ts`). Every session offers *Save summary*
+(`components/JournalSummaryCard.tsx`): an editable private summary with
+*Save summary*, *Save whole entry* or *Don't save*. Users who are not set up
+as caregivers see *Caring for someone? Turn on caregiver support*, which
+opens About you at that question.
+
+**Identifying-information check.** Before a message is sent,
+`lib/disclosure.ts` looks for full names, phone numbers, emails, street
+addresses, government or insurance IDs, medical record numbers and detailed
+health information about another person. If it finds any,
+`components/DisclosureCheck.tsx` offers *Review and edit* (a suggested
+redacted version the user can edit), *Send as written* or *Cancel*. It runs
+in the browser, so removed details never reach the server; typed and voice
+messages are both checked. It is rule-based and deliberately conservative:
+"my mother" or "my husband has diabetes" never trigger it, and it will miss
+some identifiers (for example a full name whose first name is not in
+`lib/commonFirstNames.ts` and has no context such as "named …"). Tests:
+`tests/unit/disclosure.test.ts`.
+
+**Cards under a reply.**
+
+- *Remember this?* and *Saved to your memories* (with *Edit* and *Undo*):
+  `components/MemoryOffers.tsx`.
+- *Set this reminder?* with *Set reminder*, *Edit* (the Reminders page's own
+  form, `components/ReminderForm.tsx`, to fix a misread time or date first)
+  and *Not now*: `components/ReminderProposalCard.tsx`. Due reminders show
+  as a large card (`components/DueReminders.tsx`).
+- *Find a group*, when the user sounds lonely or asks about groups: opens
+  Support; *Not now* hides it on this device (`components/GroupOffer.tsx`,
+  `lib/groups.ts`).
+- Mood buttons (*Doing okay*, *Tired*, *Struggling*) under a caregiver
+  check-in, and the daily mood check-in on the user's first message of the
+  day in any saved conversation: under a new "Talk freely" or Journal
+  greeting, or on a check-in card (*Welcome back* in an older conversation),
+  each with a quiet grey *Skip today* pill (`components/ReplyControls.tsx`,
+  `lib/moodGreeting.ts`, `checkInCard`).
+- *Keep talking*, *Give advice*, *Pause here* (`components/ReplyControls.tsx`).
+- 👍 / 👎 with optional reasons (`components/FeedbackControls.tsx`,
+  `lib/feedback.ts`).
+- *Play a game*, for a break inside the conversation.
+
+Tests: `tests/unit/mood.test.ts`, `tests/unit/moodGreeting.test.ts`,
+`tests/unit/groups.test.ts`, `tests/unit/feedback.test.ts`.
+
+**Games.** `components/GamePanel.tsx` draws every view type the backend
+sends, with pause, resume and end, and offers a game's difficulty `levels`
+as one button each. In Word Unscramble each letter typed fades its tile;
+colour, shape and arrow patterns in What Comes Next? are shown as pictures
+with their words. An unfinished game can be resumed after a reload
+(`lib/activeGame.ts`). Tests: `tests/unit/letterTiles.test.ts`,
+`tests/unit/boardColumns.test.ts`.
+
+**Voice.** A push-to-talk microphone in the message box
+(`components/VoiceInput.tsx`, `hooks/useVoiceRecorder.ts`) sends the
+recording to `/speech/transcribe`; the transcript is always shown, and
+confirmed first when the backend's `requires_confirmation` says so.
+Recordings under 1 second, or with no sound at speaking level
+(`lib/voiceLevel.ts`), are not sent, nor is a transcript with no words, so
+silence never becomes a made-up message. The microphone is hidden when voice
+input is off in *Text and voice*, and needs HTTPS or localhost. Spoken
+replies (`lib/speech.ts`, `hooks/useSpeech.ts`) read each new reply aloud
+with the browser's voices and add *Listen* / *Stop* to every reply. Tests:
+`tests/unit/voiceLevel.test.ts`, `tests/unit/voiceRecorder.test.ts`,
+`tests/unit/speech.test.ts`.
+
+**Setup and settings.** `/setup` collects the picture, the persona answers
+and the profile questions (`/avatars/catalog`, `/persona/schema`,
+`/user-profile/schema`). Afterwards they are changed on *About you* (the
+profile, saved to the backend's `user_profiles` table) and *Your assistant*
+(the persona). Text size, contrast, voice messages and spoken replies are on
+*Text and voice*, applied by `hooks/useAccessibility.ts`.
+
+**Welcome and sign-in.** When the backend has `OIDC_ISSUER`,
+`OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `OIDC_REDIRECT_URI` set, `/setup`
+opens for a guest with a Welcome screen: sign in (a returning user gets
+their data back) or *Start without signing in*, asked once per browser.
+Sign-in is also on Account; without those settings it is hidden. Guests see
+what moves to the account before starting. The provider opens in the same
+tab; its callback (`app/auth/oidc/callback/route.ts`) returns to `/signin`,
+which sends the tab back to where the sign-in started, and that page polls
+`app/api/auth/login/poll/[flowId]`, which merges the guest data and swaps the
+HttpOnly cookie, so the account token never reaches the browser. The flow
+(start, poll, resume after a reload) is shared by Welcome and Account
+(`lib/signIn.ts`, `hooks/useSignInFlow.ts`, which waits for setup's data
+before polling). Signing out starts a new guest session and clears what the
+browser kept for that person (drafts, unfinished games, last-opened
+conversation, today's mood greeting, the Welcome choice; `lib/signOut.ts`);
+*Switch account* returns to Welcome and opens the provider's account picker.
+Tests: `tests/unit/signIn.test.ts`, `tests/unit/signOut.test.ts`.
+
+**Reminders on the phone.** *Notifications on this device* on the Reminders
+page uses Web Push (`hooks/useReminderPush.ts`, `lib/push.ts`,
+`public/sw.js`). Tests: `tests/unit/push.test.ts`.
+
+**Problem reports.** *Send feedback* sends a problem or suggestion with up to
+3 pictures (picked or pasted, redrawn without metadata by `lib/images.ts`)
+and lists what the user has sent (`lib/feedback.ts`). *Report a problem*
+(`components/ReportProblem.tsx`) sits beside the errors people cannot fix
+themselves (a page that would not load, a change that was not saved): it
+opens the form at *Something went wrong* with that part of the app chosen
+(`?kind=problem&area=…`, `reportProblemHref` / `feedbackChoicesFrom`). Tests:
+`tests/unit/feedback.test.ts`, `tests/unit/images.test.ts`.
+
+## Not built yet
+
+- **Activity cards** and the **typed memory commands** ("What do you
+  remember about me?", which Chainlit has): the backend already returns
+  what activity cards need (`metadata.activity`).
+- **End-to-end tests (Playwright + axe).** `package.json` already has
+  `npm run e2e` and the dependencies, but there is no Playwright config or
+  test folder yet, so it does not run.
+- **Retiring Chainlit.** Not started; both interfaces work for now.
+
+The original build plan (`Interface Reconstruction v2.md`) is in `../plans/`,
+outside this repository.

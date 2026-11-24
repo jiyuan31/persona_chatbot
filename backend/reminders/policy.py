@@ -3,7 +3,8 @@ note that tells the reply what happened.
 
 A reminder from chat is only ever a proposal. It is stored in the reply's
 metadata ("reminder_proposal") and shown as a card; nothing is saved until
-the user presses Confirm (POST /users/me/reminders with the reply's id).
+the user presses "Set reminder" on it (POST /users/me/reminders with the
+reply's id).
 """
 
 import re
@@ -172,8 +173,9 @@ REMINDER_NOTES = {
         _THIS_APP_SETS_REMINDERS
         + "The user asked for a reminder. A card under your reply asks them to "
         "confirm it: {title!r}, {schedule}. It is NOT set until they press "
-        "Confirm, so never say it is set or saved; say briefly that they can "
-        "confirm it below. " + _NO_ADVICE
+        "\"Set reminder\" on the card, so never say it is set or saved; say "
+        "briefly that they can set it with the card below, or change it "
+        "there with \"Edit\". " + _NO_ADVICE
     ),
     "unclear": (
         _THIS_APP_SETS_REMINDERS

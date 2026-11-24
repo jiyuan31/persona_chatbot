@@ -35,6 +35,7 @@ export const pageQueries = {
     queryFn: async () => (await api.reminders()).reminders,
     staleTime: 10_000,
   }),
+  wellbeing: queryOptions({ queryKey: keys.wellbeing, queryFn: api.wellbeing, staleTime: 10_000 }),
   appFeedback: queryOptions({
     queryKey: keys.appFeedback,
     queryFn: async () => (await api.myFeedback()).items,
@@ -74,6 +75,10 @@ export function queriesFor(href: string) {
       return [pageQueries.reminders];
     case "/chat/feedback":
       return [pageQueries.appFeedback];
+    case "/chat/wellbeing": // not a conversation id
+      return [pageQueries.wellbeing];
+    case "/chat/mood": // not a conversation id; the page also reads the Mood tracking setting
+      return [pageQueries.memories];
   }
   const conversation = /^\/chat\/([^/]+)$/.exec(href);
   if (conversation && conversation[1] !== "new") return [pageQueries.conversation(conversation[1])];

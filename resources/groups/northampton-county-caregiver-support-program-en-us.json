@@ -1,0 +1,43 @@
+{
+  "external_id": "northampton-county-caregiver-support-program-en-us",
+  "name": "Caregiver Support Program (Northampton County)",
+  "organization": "Northampton County Area Agency on Aging",
+  "description": "County help for people caring for an older adult, including money back for some caregiving costs such as respite, supplies and home changes. Run by Northampton County's Area Agency on Aging.",
+  "formats": [
+    "phone"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "varies",
+  "how_to_join": "Call the Area Agency on Aging and ask about the Caregiver Support Program.",
+  "phone": "(610) 829-4540",
+  "website": "https://www.norcopa.gov/area-agency-on-aging",
+  "area": "Northampton County, PA (Lehigh Valley)",
+  "hours": "Monday to Friday, 8:30 am to 4:30 pm (county office hours; they vary on holidays)",
+  "eligibility": null,
+  "locale": "en-US",
+  "source_url": "https://www.norcopa.gov/area-agency-on-aging",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-11-23",
+  "review_due_at": "2027-05-23",
+  "reviewed_by": "developer",
+  "metadata": {
+    "browse_section": "practical",
+    "serves_places": [
+      "Northampton County",
+      "Bethlehem",
+      "Easton",
+      "Nazareth",
+      "Hellertown",
+      "Bangor",
+      "Lehigh Valley"
+    ],
+    "serves_state": "Pennsylvania",
+    "area_scope": "county",
+    "details_checked_on": "2026-11-23",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "From the county's Area Agency on Aging page: caregiver support for 'Caregivers providing assistance to older adults', with 'Financial reimbursement for supplies and services related to caregiving- respite, wipes, adult briefs, home modifications'. (610) 829-4540 is the page's 'Contact Area Agency on Aging' number (also listed as (610) 829-4800). Hours are the county's general office hours from the page footer ('M-F 8:30am-4:30pm', 'Hours vary during holidays'), not stated for the agency itself. Eligibility and any cost sharing are not stated on the page, so eligibility is null and cost is 'varies'."
+  }
+}

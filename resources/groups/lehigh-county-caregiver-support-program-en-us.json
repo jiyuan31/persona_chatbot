@@ -1,0 +1,44 @@
+{
+  "external_id": "lehigh-county-caregiver-support-program-en-us",
+  "name": "Caregiver Support Program (Lehigh County)",
+  "organization": "Lehigh County Aging and Adult Services",
+  "description": "County help for unpaid caregivers, including advice, help with benefit forms, money back for some respite and supply costs, and a one-time grant of up to $5,000 for home changes. Run by Lehigh County Aging and Adult Services.",
+  "formats": [
+    "phone"
+  ],
+  "topics": [
+    "caregivers"
+  ],
+  "cost": "varies",
+  "how_to_join": "Call the county's Information and Referral Unit and ask about the Caregiver Support Program.",
+  "phone": "(610) 782-3200",
+  "website": "https://www.lehighcounty.org/departments/human-services/aging-and-adult-services/programs/family-caregiver-support",
+  "area": "Lehigh County, PA (Lehigh Valley)",
+  "hours": "Monday to Friday, 8:30 am to 4:30 pm",
+  "eligibility": "Unpaid main caregivers of someone 60 or older who needs daily help, or of an adult with dementia; also caregivers 55 or older caring for an adult relative with a disability. Household income limits apply.",
+  "locale": "en-US",
+  "source_url": "https://www.lehighcounty.org/departments/human-services/aging-and-adult-services/programs/family-caregiver-support",
+  "status": "approved",
+  "version": 1,
+  "reviewed_at": "2026-11-23",
+  "review_due_at": "2027-05-23",
+  "reviewed_by": "developer",
+  "metadata": {
+    "browse_section": "practical",
+    "serves_places": [
+      "Lehigh County",
+      "Allentown",
+      "Bethlehem",
+      "Emmaus",
+      "Whitehall",
+      "Macungie",
+      "Coopersburg",
+      "Lehigh Valley"
+    ],
+    "serves_state": "Pennsylvania",
+    "area_scope": "county",
+    "details_checked_on": "2026-11-23",
+    "checked_by": "automated web check; a person must confirm before approving",
+    "notes": "From the county's Family Caregiver Support page: advice and counselling, help with benefit paperwork, cost-sharing reimbursement (respite, home health agency services, consumables and supplies; not prescriptions), and a one-time home modification grant 'up to $5,000'. Eligibility: unpaid primary caregivers of an adult 60+ who is functionally dependent or of an adult 18+ with chronic dementia, and caregivers 55+ caring for an adult relative with a disability; care receiver needs at least one ADL deficiency; 'Income limit of 380% of poverty'. Phone and hours: '(610) 782-3200', Information and Referral Unit, 'Monday through Friday, 8:30 AM to 4:30 PM'. Reimbursements are 'subject to cost sharing', so cost is 'varies'. Bethlehem is split between Lehigh and Northampton counties; which county's programme applies depends on where the person cared for lives."
+  }
+}

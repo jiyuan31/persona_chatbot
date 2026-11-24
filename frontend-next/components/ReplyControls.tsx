@@ -8,13 +8,21 @@ import { GameControllerIcon } from "./GameControllerIcon";
  * One-tap mood answers (🙂 Doing okay · 😴 Tired · 😞 Struggling), under a
  * caregiver check-in question or the "How are you doing today?" greeting.
  * Typing an answer still works as usual.
+ *
+ * `onSkip` (the daily mood question): a quiet "Skip today" pill at the end of
+ * the row, shaped like the moods but grey, with no emoji or colour. It was a
+ * full-width "Skip for today" button under the chips, which looked like the
+ * main choice, and then an underlined link, which in this app means "go to
+ * another page".
  */
 export function MoodChips({
   disabled,
   onChoose,
+  onSkip,
 }: {
   disabled: boolean;
   onChoose: (mood: CheckInMood, text: string) => void;
+  onSkip?: () => void;
 }) {
   return (
     <div className="check-in-moods" role="group" aria-labelledby="check-in-moods-label">
@@ -36,6 +44,11 @@ export function MoodChips({
           {o.label}
         </button>
       ))}
+      {onSkip && (
+        <button type="button" className="mood-chip mood-skip" disabled={disabled} onClick={onSkip}>
+          Skip today
+        </button>
+      )}
     </div>
   );
 }

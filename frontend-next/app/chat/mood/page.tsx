@@ -31,7 +31,9 @@ import {
 import { localDay } from "@/lib/moodGreeting";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
-import type { CheckInMood, MoodEntry, MoodHistory } from "@/lib/types";
+import type { CheckInMood, MemoryList, MoodEntry, MoodHistory } from "@/lib/types";
+import { Switch } from "@/components/Switch";
+import { WellbeingTabs } from "@/components/WellbeingTabs";
 
 /** This month and the one before, so both have a month view: 31 to 62 days. */
 function daysShown(now: Date): number {
@@ -64,7 +66,7 @@ function dayHeading(day: string, now: Date): string {
 
 /**
  * The user's mood over time: what they chose and what I guessed, beside their
- * own words, with a way to correct or forget each one. Opened from Memories,
+ * own words, with a way to correct or forget each one. The Wellbeing tile's second tab (and Memories),
  * never pushed in a conversation (CareMirror, Shi et al. 2026, §7.3.2).
  */
 export default function MoodPage() {
@@ -81,8 +83,36 @@ export default function MoodPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
+  const [switching, setSwitching] = useState(false);
+  // Marked by the page, not CSS :target, which in-app navigation does not set.
+  const [markSetting, setMarkSetting] = useState(false);
 
   useEffect(() => heading.current?.focus(), []);
+  // Opened at the Mood tracking switch (#mood-tracking, a conversation's "Turn
+  // this off in Wellbeing", PrivacyMode MOOD_SETTING_HREF): once the switch is
+  // on the page, bring it into view and focus it instead of the heading.
+  const settingLoaded = Boolean(settings.data);
+  useEffect(() => {
+    if (!settingLoaded || window.location.hash !== "#mood-tracking") return;
+    setMarkSetting(true);
+    const setting = document.getElementById("mood-tracking");
+    setting?.scrollIntoView({ block: "center" });
+    setting?.querySelector<HTMLElement>('[role="switch"]')?.focus();
+  }, [settingLoaded]);
+
+  const setMoodTracking = async (enabled: boolean) => {
+    setSwitching(true);
+    setNotice(null);
+    try {
+      const res = await api.setMoodTracking(enabled);
+      qc.setQueryData<MemoryList>(keys.memories, (d) => d && { ...d, mood_tracking_enabled: res.mood_tracking_enabled });
+      setAnnouncement(res.mood_tracking_enabled ? "Mood tracking is turned on." : "Mood tracking is turned off.");
+    } catch {
+      setNotice("We could not change the mood tracking setting. Please try again.");
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   const update = (fn: (entries: MoodEntry[]) => MoodEntry[]) =>
     qc.setQueryData<MoodHistory>(keys.mood, (d) => d && { entries: fn(d.entries) });
@@ -284,7 +314,7 @@ export default function MoodPage() {
       <header className="panel-header">
         <BackLink />
         <h2 ref={heading} tabIndex={-1}>
-          Your mood
+          Wellbeing
         </h2>
       </header>
       <LiveAnnouncer message={announcement} />
@@ -296,15 +326,39 @@ export default function MoodPage() {
       )}
 
       <div className="messages mood-page">
+        {/* The Wellbeing tile's second tab; the check-ins are the first. */}
+        <WellbeingTabs current="mood" />
         <p className="page-intro">
           How you’ve felt in your saved conversations this month and last month: the moods you chose, and my
           guesses. Only you can see this, and you can correct or forget any of them.
         </p>
-        {settings.data && !settings.data.mood_tracking_enabled && (
-          <p className="page-intro">
-            Mood tracking is off, so nothing new is noted. You can turn it on in <Link href="/chat/memories">Memories</Link>.
-          </p>
+        {/* The switch beside the moods it controls (Memories only points here). */}
+        {settings.data && (
+          <div
+            className={`keep-setting mood-tracking-setting${markSetting ? " is-target" : ""}`}
+            id="mood-tracking"
+          >
+            <div className="keep-setting-head">
+              <h3 id="mood-setting-title">Mood tracking</h3>
+              <Switch
+                checked={settings.data.mood_tracking_enabled}
+                onChange={setMoodTracking}
+                labelledBy="mood-setting-title"
+                describedBy="mood-setting-text"
+                disabled={switching}
+              />
+            </div>
+            <p id="mood-setting-text">
+              {settings.data.mood_tracking_enabled
+                ? "I note how you seem to feel in saved conversations, and may gently check in if you’ve seemed low for a while. Private sessions are never tracked."
+                : "Off: I won’t note how you feel, and earlier notes aren’t used. Turn it on to see new moods here."}
+            </p>
+            <p className="keep-mood-hint">
+              Check-ins are separate: they’re saved only when you answer them, whether this is on or off.
+            </p>
+          </div>
         )}
+
 
         {history.isPending && <LoadingLine className="empty">Loading your mood…</LoadingLine>}
         {history.isError && (

@@ -12,6 +12,8 @@ import type {
   MoodEntry,
   MoodHistory,
   MoodSource,
+  QuestionnaireResult,
+  WellbeingOverview,
   ConversationDetail,
   ConversationFocus,
   ConversationList,
@@ -285,6 +287,16 @@ export const api = {
   correctMood: (id: string, mood: CheckInMood) =>
     request<MoodEntry>(`/users/me/mood/${enc(id)}`, { method: "PATCH", body: JSON.stringify({ mood }) }),
   forgetMood: (id: string) => request<void>(`/users/me/mood/${enc(id)}`, { method: "DELETE" }),
+  /** Optional wellbeing questionnaires and their last results (backend/wellbeing/routes.py). */
+  wellbeing: () => request<WellbeingOverview>("/users/me/wellbeing"),
+  answerQuestionnaire: (id: string, answers: number[]) =>
+    request<QuestionnaireResult>(`/users/me/wellbeing/${enc(id)}`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+  questionnaireHistory: (id: string) => request<QuestionnaireResult[]>(`/users/me/wellbeing/${enc(id)}/history`),
+  deleteQuestionnaireResult: (id: string) =>
+    request<void>(`/users/me/wellbeing/responses/${enc(id)}`, { method: "DELETE" }),
   setMoodTracking: (enabled: boolean) =>
     request<MemorySettings>("/users/me/memory-settings", {
       method: "PUT",

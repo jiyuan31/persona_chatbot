@@ -39,7 +39,8 @@ export type MenuIconName =
   | "more"
   | "history"
   | "private"
-  | "badge";
+  | "badge"
+  | "wellbeing";
 
 const STROKE = {
   fill: "none",
@@ -289,6 +290,14 @@ const PATHS: Record<Exclude<MenuIconName, "games">, React.ReactNode> = {
   ),
   // A heart: the person you care for (Memories).
   care: <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z" {...STROKE} />,
+  // A heart with a pulse through it: how the user themself is doing (Wellbeing),
+  // apart from the plain heart, which is the person they care for.
+  wellbeing: (
+    <>
+      <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20Z" {...STROKE} />
+      <path d="M6 12.5h3l1.5-2.5 2 4 1.5-2h4" {...STROKE} />
+    </>
+  ),
 };
 
 /** Decorative: the link's text names the page. */

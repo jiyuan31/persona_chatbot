@@ -1524,3 +1524,35 @@ class ModelCall(Base):
         ),
         Index("ix_model_calls_created", "created_at"),
     )
+
+
+class QuestionnaireResponse(Base):
+    """One completed wellbeing questionnaire (backend/wellbeing): the answers
+    and their score, kept only for the user, who can see and delete them on
+    the Wellbeing check-ins page. Never sent to the model or shown to anyone
+    else. Removed with the user by the cascade on users.id; a guest's move to
+    their account in AuthRepository.merge_guest_into_account.
+    """
+
+    __tablename__ = "questionnaire_responses"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    # A key of backend/wellbeing/questionnaires.py QUESTIONNAIRES ("phq4", ...).
+    questionnaire: Mapped[str] = mapped_column(String(20), nullable=False)
+    # One value per item, in order.
+    answers: Mapped[list[int]] = mapped_column(JSONB, nullable=False)
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+    subscores: Mapped[dict[str, int]] = mapped_column(JSONB, nullable=False, default=dict)
+    band: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("ix_questionnaire_responses_user_kind_created", "user_id", "questionnaire", "created_at"),
+    )

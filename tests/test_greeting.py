@@ -59,14 +59,48 @@ def test_the_mood_greeting_asks_how_you_are_only_where_it_fits():
     assert greet(ask_mood=True) == "Good morning, Jiyuan. I'm Mei. How are you doing today?"
     # Every variant gives the same question, so the mood buttons always fit it.
     assert greet(ask_mood=True, variant=1) == greet(ask_mood=True)
-    # Not for other session types, caregiving conversations or "Only when needed".
-    assert greet(ask_mood=True, session_type=SessionType.JOURNAL) == greet(session_type=SessionType.JOURNAL)
+    # Journal keeps "How was your day?", which the mood buttons answer, in every variant.
+    journal = greet(session_type=SessionType.JOURNAL)
+    assert journal.endswith("How was your day?")
+    assert greet(ask_mood=True, session_type=SessionType.JOURNAL, variant=1) == journal
+    assert greeting_asks_mood(session_type=SessionType.JOURNAL, follow_up_frequency=FollowUpFrequency.SOMETIMES, ask_mood=True)
+    # Not for Information or Planning, caregiving conversations, "Only when
+    # needed", or with Mood tracking off: the check-in card asks there instead
+    # (frontend-next/lib/moodGreeting.ts), or nothing does.
+    for other in (SessionType.INFORMATION, SessionType.PLAN):
+        assert greet(ask_mood=True, session_type=other) == greet(session_type=other)
+        assert not greeting_asks_mood(session_type=other, follow_up_frequency=FollowUpFrequency.OFTEN, ask_mood=True)
     assert greet(ask_mood=True, focus="care") == greet(focus="care")
     quiet = FollowUpFrequency.ONLY_WHEN_NEEDED
     assert greet(ask_mood=True, follow_up_frequency=quiet) == greet(follow_up_frequency=quiet)
+    assert greet(ask_mood=True, mood_tracking=False) == greet()
     assert greeting_asks_mood(session_type=SessionType.TALK, follow_up_frequency=FollowUpFrequency.OFTEN, ask_mood=True)
     assert not greeting_asks_mood(session_type=SessionType.TALK, follow_up_frequency=quiet, ask_mood=True)
     assert not greeting_asks_mood(session_type=SessionType.TALK, follow_up_frequency=FollowUpFrequency.OFTEN)
+    assert not greeting_asks_mood(
+        session_type=SessionType.TALK, follow_up_frequency=FollowUpFrequency.OFTEN, ask_mood=True, mood_tracking=False
+    )
+
+
+def test_the_check_in_card_questions_match_the_mood_sources_that_send_them():
+    from backend.conversation.greeting import (
+        NEW_CONVERSATION_CHECK_IN_QUESTION,
+        WELCOME_BACK_QUESTION,
+        check_in_card_question,
+    )
+
+    assert check_in_card_question("welcome_back") == WELCOME_BACK_QUESTION
+    assert check_in_card_question("new_conversation") == NEW_CONVERSATION_CHECK_IN_QUESTION
+    # The greeting's own question is already saved; a check-in question is the reply's.
+    assert check_in_card_question("greeting") is None
+    assert check_in_card_question("check_in") is None
+    assert check_in_card_question(None) is None
+    # The frontend shows the same words (frontend-next/lib/moodGreeting.ts).
+    from pathlib import Path
+
+    frontend = (Path(__file__).parents[1] / "frontend-next" / "lib" / "moodGreeting.ts").read_text(encoding="utf-8")
+    assert f'WELCOME_BACK_QUESTION = "{WELCOME_BACK_QUESTION}"' in frontend
+    assert f'NEW_CONVERSATION_CHECK_IN_QUESTION = "{NEW_CONVERSATION_CHECK_IN_QUESTION}"' in frontend
 
 
 # --- API ---------------------------------------------------------------------------
@@ -130,13 +164,48 @@ def test_the_mood_greeting_is_flagged_in_the_preview_and_the_saved_greeting(monk
             assert created["greeting_message"]["content"] == preview["message"]
             assert created["greeting_message"]["metadata"]["asks_mood"] is True
 
-            # Not asked for, or not a "Talk freely" conversation: no flag.
+            # Not asked for, or an Information conversation: no flag.
             plain = (await client.get("/conversations/greeting", params={"session_type": "talk"})).json()
             assert plain["asks_mood"] is False
+            information = (
+                await client.get("/conversations/greeting", params={"session_type": "information", "ask_mood": "true"})
+            ).json()
+            assert information["asks_mood"] is False
             journal = (
                 await client.get("/conversations/greeting", params={"session_type": "journal", "ask_mood": "true"})
             ).json()
-            assert journal["asks_mood"] is False
+            assert journal["asks_mood"] is True and journal["message"].endswith("How was your day?")
+
+            # Never saved as asking in a private session: its mood is not kept.
+            private = (
+                await client.post(
+                    "/conversations", json={"session_type": "talk", "privacy_mode": "ephemeral", "greeting": options}
+                )
+            ).json()
+            assert private["greeting_message"]["content"] == plain_text(preview["message"])
+            assert not private["greeting_message"]["metadata"].get("asks_mood")
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+def plain_text(mood_greeting: str) -> str:
+    """The "Talk freely" greeting variant 0 when it does not ask how the user is."""
+    return mood_greeting.replace("How are you doing today?", "What's on your mind today?")
+
+
+def test_the_mood_greeting_is_not_offered_with_mood_tracking_off(monkeypatch):
+    async def run():
+        main, engine, _sessions, client, _current = await _setup(monkeypatch)
+        _fake_context(main, monkeypatch, mood_tracking=False)
+        try:
+            options = {"local_hour": 9, "variant": 0, "ask_mood": True}
+            preview = (await client.get("/conversations/greeting", params={"session_type": "talk", **options})).json()
+            assert preview["asks_mood"] is False
+            assert preview["message"] == "Good morning, Jiyuan. I'm Mei. What's on your mind today?"
+            created = (await client.post("/conversations", json={"session_type": "talk", "greeting": options})).json()
+            assert not created["greeting_message"]["metadata"].get("asks_mood")
         finally:
             await _teardown(main, engine, client)
 

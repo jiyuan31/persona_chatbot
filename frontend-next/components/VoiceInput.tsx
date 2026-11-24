@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type RecorderError, useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { api, ApiError } from "@/lib/api";
 import { stopSpeaking } from "@/lib/speech";
@@ -88,6 +88,23 @@ export function useVoiceInput({ language, disabled, onSend, onEdit }: Props) {
   };
 
   const shownError = error ?? (recorder.error ? RECORDER_MESSAGES[recorder.error] : null);
+  const micButton = useRef<HTMLButtonElement>(null);
+
+  /** ✕ on a warning or the "Transcript:" note. Warnings never fade on their
+   *  own: some need the user to act ("Microphone access is blocked"), and a
+   *  message that vanishes may go before it is read (WCAG 2.2.1). The focus
+   *  goes back to the microphone, the panel's own control, not to the page. */
+  const dismiss = () => {
+    setError(null);
+    setSentText(null);
+    recorder.clearError();
+    micButton.current?.focus();
+  };
+  const closeButton = (
+    <button type="button" className="btn voice-close" aria-label="Close this message" onClick={dismiss}>
+      <MenuIcon name="close" />
+    </button>
+  );
 
   const mic = recorder.recording ? (
     <>
@@ -102,6 +119,7 @@ export function useVoiceInput({ language, disabled, onSend, onEdit }: Props) {
     </>
   ) : (
     <button
+      ref={micButton}
       type="button"
       className="btn btn-with-icon mic-button"
       onClick={startRecording}
@@ -169,15 +187,19 @@ export function useVoiceInput({ language, disabled, onSend, onEdit }: Props) {
     );
   } else if (shownError) {
     panel = (
-      <p className="voice-panel error" role="alert">
-        {shownError}
-      </p>
+      <div className="voice-panel voice-notice error">
+        <p role="alert">{shownError}</p>
+        {closeButton}
+      </div>
     );
   } else if (sentText) {
     panel = (
-      <p className="voice-panel" role="status">
-        <strong>Transcript:</strong> {sentText}
-      </p>
+      <div className="voice-panel voice-notice">
+        <p role="status">
+          <strong>Transcript:</strong> {sentText}
+        </p>
+        {closeButton}
+      </div>
     );
   }
 

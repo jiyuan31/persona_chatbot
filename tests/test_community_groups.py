@@ -389,6 +389,229 @@ def test_groups_endpoint_lists_the_users_country(monkeypatch):
     asyncio.run(run())
 
 
+# --- Local groups: shown only to people in the area they serve ------------
+
+from backend.community.local import local_groups_note, serves_location
+
+LEHIGH = {
+    "serves_places": ["Lehigh County", "Bethlehem", "Allentown", "Lehigh Valley"],
+    "serves_state": "Pennsylvania",
+    "area_scope": "county",
+}
+
+
+def local_group(**fields) -> CommunityGroupInput:
+    values = {
+        "external_id": "lehigh-caregivers-en-us",
+        "name": "Lehigh Caregivers",
+        "area": "Lehigh County, PA",
+        "metadata": dict(LEHIGH),
+    }
+    values.update(fields)
+    return group(**values)
+
+
+@pytest.mark.parametrize(
+    "location",
+    ["Bethlehem", "bethlehem, pa", "Bethlehem, Pennsylvania", "Allentown PA 18101", "the Lehigh Valley"],
+)
+def test_a_local_group_serves_the_places_it_names(location):
+    assert serves_location(LEHIGH, location)
+
+
+@pytest.mark.parametrize(
+    "location",
+    ["", None, "Pittsburgh", "Bethlehem, GA", "Bethlehem Georgia", "Allentown, NJ", "Bethlehemville"],
+)
+def test_a_local_group_is_not_shown_elsewhere(location):
+    assert not serves_location(LEHIGH, location)
+
+
+def test_country_wide_groups_are_shown_wherever_the_user_lives():
+    assert serves_location({}, "")
+    assert serves_location({"browse_section": "support"}, "Bethlehem, GA")
+
+
+def test_a_local_group_file_must_name_its_places_properly():
+    with pytest.raises(ValidationError):
+        local_group(metadata={"serves_places": [], "area_scope": "county"})
+    with pytest.raises(ValidationError):
+        local_group(metadata={"serves_places": "Bethlehem", "area_scope": "county"})
+    with pytest.raises(ValidationError):
+        local_group(
+            metadata={"serves_places": ["Bethlehem"], "serves_state": "PA land", "area_scope": "county"}
+        )
+    with pytest.raises(ValidationError):
+        local_group(metadata={"serves_state": "Pennsylvania"})
+    # How big an area it serves is required, from a fixed list.
+    with pytest.raises(ValidationError):
+        local_group(metadata={"serves_places": ["Bethlehem"]})
+    with pytest.raises(ValidationError):
+        local_group(metadata={"serves_places": ["Bethlehem"], "area_scope": "city"})
+    with pytest.raises(ValidationError):
+        local_group(metadata={"area_scope": "county"})
+
+
+def test_local_groups_are_shown_first_and_only_to_people_in_the_area():
+    async def run():
+        engine, sessions = await _sessions()
+        try:
+            await _add(sessions, group(), local_group())
+            repository = CommunityGroupRepository()
+            async with sessions() as session:
+                nearby = await repository.list_shown(
+                    session=session, locale="en-US", now=NOW, location="Bethlehem, PA"
+                )
+                assert [(item.id, item.local) for item in nearby] == [
+                    ("lehigh-caregivers-en-us", True),
+                    ("friendly-calls-en-us", False),
+                ]
+                for location in (None, "", "Bethlehem, GA"):
+                    elsewhere = await repository.list_shown(
+                        session=session, locale="en-US", now=NOW, location=location
+                    )
+                    assert [item.id for item in elsewhere] == ["friendly-calls-en-us"]
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_local_groups_are_listed_smallest_area_first():
+    async def run():
+        engine, sessions = await _sessions()
+        try:
+            await _add(
+                sessions,
+                group(),
+                # Names chosen so that sorting by name alone would get it wrong.
+                local_group(external_id="state", name="A Statewide Line", metadata={**LEHIGH, "area_scope": "state"}),
+                local_group(external_id="region", name="B Valley Network", metadata={**LEHIGH, "area_scope": "region"}),
+                local_group(external_id="county", name="C County Program"),
+                local_group(external_id="town", name="Z Town Group", metadata={**LEHIGH, "area_scope": "town"}),
+            )
+            async with sessions() as session:
+                shown = await CommunityGroupRepository().list_shown(
+                    session=session, locale="en-US", now=NOW, location="Bethlehem"
+                )
+            assert [item.id for item in shown] == [
+                "town", "county", "region", "state", "friendly-calls-en-us",
+            ]
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_any_shown_ignores_local_groups_for_other_areas():
+    async def run():
+        engine, sessions = await _sessions()
+        try:
+            await _add(sessions, local_group())
+            repository = CommunityGroupRepository()
+            async with sessions() as session:
+                assert await repository.any_shown(
+                    session=session, locale="en-US", now=NOW, location="Allentown"
+                )
+                assert not await repository.any_shown(
+                    session=session, locale="en-US", now=NOW, location="Pittsburgh"
+                )
+        finally:
+            await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_groups_endpoint_adds_local_groups_for_the_profile_city(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    import backend.main as main
+    from backend.database.session import get_db_session
+    from backend.dependencies import get_current_user_id
+
+    async def get_profile(_user_id):
+        return {"values": {"country": "united_states", "location": "Bethlehem"}}
+
+    monkeypatch.setattr(main.user_profile_repository, "get_by_user", get_profile)
+
+    async def run():
+        engine, sessions = await _sessions()
+
+        async def override_session():
+            async with sessions() as session:
+                yield session
+
+        async def override_user():
+            return "guest-user"
+
+        await _add(sessions, group(), local_group())
+        main.app.dependency_overrides[get_db_session] = override_session
+        main.app.dependency_overrides[get_current_user_id] = override_user
+        client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url="http://test")
+        try:
+            response = await client.get("/community/groups")
+            assert response.status_code == 200
+            groups = response.json()["groups"]
+            assert [(item["id"], item["local"]) for item in groups] == [
+                ("lehigh-caregivers-en-us", True),
+                ("friendly-calls-en-us", False),
+            ]
+            # The places a group serves are internal; the card shows its area.
+            assert "metadata" not in groups[0]
+        finally:
+            await client.aclose()
+            main.app.dependency_overrides.clear()
+            await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_the_local_groups_note_names_only_checked_groups():
+    from backend.community.models import CommunityGroupOut
+
+    listed = CommunityGroupOut(
+        id="lehigh-caregivers-en-us",
+        name="Lehigh Caregivers",
+        organization="Example County",
+        description="Help for caregivers.",
+        formats=["phone"],
+        topics=["caregivers"],
+        cost="varies",
+        how_to_join="Call the number.",
+        phone="(610) 000-0000",
+        website="https://example.org/caregivers",
+        area="Lehigh County, PA",
+        local=True,
+    )
+    note = local_groups_note([listed], has_location=True)
+    assert note["type"] == "local_groups"
+    assert "Lehigh Caregivers (Example County)" in note["content"]
+    assert "(610) 000-0000" in note["content"]
+    assert "Do not name any local group" in note["content"]
+    # None for the user's city: say so plainly instead of only listing national ones.
+    none_here = local_groups_note([], has_location=True)["content"]
+    assert "do not have checked local listings" in none_here
+    # No city in the profile: tell them they can add one.
+    no_city = local_groups_note([], has_location=False)["content"]
+    assert "add their city or region to their profile" in no_city
+
+
+def test_the_repo_has_checked_lehigh_valley_groups():
+    groups = {item.external_id: item for item in load_group_files(GROUPS_DIRECTORY)}
+    local = [item for item in groups.values() if item.metadata.get("serves_places")]
+    assert local, "expected at least one local group file"
+    # Every local file covers the Lehigh Valley, and none leaks to another state.
+    assert all(serves_location(item.metadata, "Bethlehem, PA") for item in local)
+    assert all(serves_location(item.metadata, "Bethlehem") for item in local)
+    assert not any(serves_location(item.metadata, "Bethlehem, GA") for item in local)
+    assert not any(serves_location(item.metadata, "Boston") for item in local)
+    # The county programmes stay in their counties; the statewide lines do not.
+    county = [item for item in local if "County" in item.name]
+    assert county and not any(serves_location(item.metadata, "Pittsburgh") for item in county)
+    for statewide in ("pa-211-en-us", "pa-link-en-us"):
+        assert serves_location(groups[statewide].metadata, "Pittsburgh")
+        assert serves_location(groups[statewide].metadata, "Scranton, PA")
+
+
 # --- Support and resources: sections and browsable articles -----------------
 
 from backend.community.models import group_section

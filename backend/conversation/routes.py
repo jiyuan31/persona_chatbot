@@ -133,6 +133,7 @@ async def _greeting_text(
         follow_up_frequency=context["follow_up_frequency"],
         focus=focus,
         ask_mood=ask_mood,
+        mood_tracking=context.get("mood_tracking", True),
     )
     return text, asks
 
@@ -182,7 +183,8 @@ async def create_conversation(
             local_hour=payload.greeting.local_hour,
             variant=payload.greeting.variant,
             focus=payload.focus,
-            ask_mood=payload.greeting.ask_mood,
+            # Never in a private session: its mood is not kept.
+            ask_mood=payload.greeting.ask_mood and payload.privacy_mode == "saved",
         )
     greeting_message = None
     async with session.begin():

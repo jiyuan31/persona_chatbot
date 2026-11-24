@@ -51,10 +51,37 @@ _QUIET = {
 }
 
 
-# The "Talk freely" greeting that asks how the user is, used when the client
-# asks for it (``ask_mood``): mood buttons are shown under it, at most once a
-# day (frontend-next/lib/moodGreeting.ts).
-_MOOD_ASKING = "{hello}. I'm {assistant}. How are you doing today?"
+# The daily mood check-in (frontend-next/lib/moodGreeting.ts): offered once a
+# day, on the user's first message of the day in any saved conversation.
+#
+# In a new "Talk freely" or Journal conversation the greeting itself asks it
+# (``ask_mood``), with mood buttons under it. "Talk freely" switches to this
+# wording; Journal keeps its first one, "How was your day?", which the same
+# buttons answer.
+_MOOD_ASKING = {
+    SessionType.TALK: "{hello}. I'm {assistant}. How are you doing today?",
+    SessionType.JOURNAL: "{hello}. I'm {assistant}. Take your time. How was your day?",
+}
+
+# Everywhere else it comes on a check-in card under the messages instead. The
+# card is not saved, so a mood tapped there is answered as a reply to its
+# question (``check_in_card_question``).
+# - An older conversation carried on today:
+WELCOME_BACK_QUESTION = "Welcome back. How are you doing today?"
+# - A new conversation whose greeting asked something else (Information,
+#   Planning, "Help caring for someone"), or one started today without a word
+#   from the user yet (by a game):
+NEW_CONVERSATION_CHECK_IN_QUESTION = "Before we begin, how are you doing today?"
+
+_CHECK_IN_CARD_QUESTIONS = {
+    "welcome_back": WELCOME_BACK_QUESTION,
+    "new_conversation": NEW_CONVERSATION_CHECK_IN_QUESTION,
+}
+
+
+def check_in_card_question(mood_source: str | None) -> str | None:
+    """The check-in card's question for a mood tapped on it; None for other taps."""
+    return _CHECK_IN_CARD_QUESTIONS.get(mood_source or "")
 
 
 def greeting_asks_mood(
@@ -63,15 +90,18 @@ def greeting_asks_mood(
     follow_up_frequency: FollowUpFrequency,
     focus: str = "self",
     ask_mood: bool = False,
+    mood_tracking: bool = True,
 ) -> bool:
     """Whether the greeting asks how the user is, with mood buttons under it.
 
-    Only a "Talk freely" greeting about the user themself, and never with
+    Only a "Talk freely" or Journal greeting about the user themself, only
+    while *Mood tracking* is on (the answer would not be kept), and never with
     "Only when needed" follow-up questions, whose greetings ask nothing.
     """
     return (
         ask_mood
-        and session_type == SessionType.TALK
+        and mood_tracking
+        and session_type in _MOOD_ASKING
         and focus != "care"
         and follow_up_frequency != FollowUpFrequency.ONLY_WHEN_NEEDED
     )
@@ -109,6 +139,7 @@ def render_greeting(
     variant: int = 0,
     focus: str = "self",
     ask_mood: bool = False,
+    mood_tracking: bool = True,
 ) -> str:
     hello = time_of_day_hello(local_hour)
     name = " ".join((preferred_name or "").split())
@@ -120,8 +151,9 @@ def render_greeting(
         follow_up_frequency=follow_up_frequency,
         focus=focus,
         ask_mood=ask_mood,
+        mood_tracking=mood_tracking,
     ):
-        templates = (_MOOD_ASKING,)
+        templates = (_MOOD_ASKING[session_type],)
     elif focus == "care" and session_type == SessionType.TALK:
         templates = _CARE_QUIET if quiet else _CARE_ASKING
     else:

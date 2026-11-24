@@ -98,8 +98,10 @@ from .conversation.repository import (
 )
 from .community.offer import LONELY_OFFER_COOLDOWN, GroupOffer, decide_group_offer
 from .community.repository import CommunityGroupRepository
-from .community.routes import groups_locale
+from .community.local import local_groups_note
+from .community.routes import groups_locale, profile_location
 from .community.routes import router as community_router
+from .conversation.greeting import check_in_card_question
 from .conversation.mood_titles import is_mood_title, mood_title
 from .conversation.routes import owned_entry
 from .conversation.routes import router as conversation_router
@@ -140,6 +142,8 @@ from .gmmar.initiative import (
 from .journal.routes import router as journal_router
 # The user's mood history: see, correct or forget what was noted.
 from .mood.routes import router as mood_router
+# Optional wellbeing questionnaires, kept only for the user.
+from .wellbeing.routes import router as wellbeing_router
 # Thumbs up/down on replies, for evaluation (backend/feedback/report.py).
 from .feedback.routes import router as feedback_router
 from .journal.summary import JournalSummarizer
@@ -332,12 +336,18 @@ async def _greeting_context(user_id: str) -> dict:
     ).get("display_name")
     profile = await user_profile_repository.get_by_user(user_id)
     profile_values = (profile or {}).get("values") or {}
+    async with async_session_factory() as session:
+        # The mood greeting is not offered while *Mood tracking* is off.
+        mood_tracking = await memory_repository.is_mood_tracking_enabled(
+            session=session, user_id=user_id
+        )
     return {
         "assistant_name": str(assistant_name or ""),
         "preferred_name": profile_values.get("preferred_name"),
         "follow_up_frequency": normalize_frequency(
             persona_values.get("follow_up_frequency")
         ),
+        "mood_tracking": mood_tracking,
     }
 
 
@@ -451,7 +461,10 @@ async def _group_offer_for(
     now = datetime.now(UTC)
     async with session.begin():
         has_groups = await community_group_repository.any_shown(
-            session=session, locale=groups_locale(profile_values), now=now
+            session=session,
+            locale=groups_locale(profile_values),
+            now=now,
+            location=profile_location(profile_values),
         )
         last_lonely_offer_at = await conversation_repository.last_group_offer_at(
             session=session, user_id=user_id, since=now - LONELY_OFFER_COOLDOWN
@@ -466,6 +479,30 @@ async def _group_offer_for(
         has_groups=has_groups,
         last_lonely_offer_at=last_lonely_offer_at,
         now=now,
+    )
+
+
+async def _local_groups_context(
+    *,
+    session: AsyncSession,
+    analysis: TurnAnalysis | None,
+    profile_values: dict[str, Any] | None,
+) -> dict[str, str] | None:
+    """When the user asks about groups, the checked local groups for the
+    city or region in their profile, or a note that there are none, so the
+    reply names real local groups or says plainly it has none
+    (backend/community/local.py)."""
+    if analysis is None or not analysis.asks_about_groups:
+        return None
+    location = profile_location(profile_values)
+    async with session.begin():
+        shown = await community_group_repository.list_shown(
+            session=session,
+            locale=groups_locale(profile_values),
+            location=location,
+        )
+    return local_groups_note(
+        [group for group in shown if group.local], has_location=bool(location)
     )
 
 
@@ -893,6 +930,7 @@ app.include_router(auth_router)
 app.include_router(conversation_router)
 app.include_router(journal_router)
 app.include_router(mood_router)
+app.include_router(wellbeing_router)
 app.include_router(community_router)
 app.include_router(feedback_router)
 app.include_router(reminders_router)
@@ -1789,7 +1827,11 @@ async def _chat_turn(
     # Mood buttons under the "How are you doing today?" greeting are offered
     # to everyone; those under a caregiver check-in question only to
     # caregivers, so a check-in value from anyone else is ignored.
-    from_greeting = request.mood_source == "greeting"
+    # The daily check-in card ("Welcome back", or under a new conversation's
+    # greeting that asked something else) asks the greeting's question, so
+    # its answer counts the same way.
+    card_question = check_in_card_question(request.mood_source)
+    from_greeting = request.mood_source == "greeting" or card_question is not None
     check_in_mood = (
         request.check_in_mood
         if from_greeting or is_caregiver_profile(profile["values"] if profile is not None else None)
@@ -1912,7 +1954,7 @@ async def _chat_turn(
                 {
                     **({"interaction": request.interaction} if request.interaction else {}),
                     **({"check_in_mood": check_in_mood} if check_in_mood else {}),
-                    **({"mood_source": "greeting"} if check_in_mood and from_greeting else {}),
+                    **({"mood_source": request.mood_source} if check_in_mood and from_greeting else {}),
                 }
                 or None
             ),
@@ -1925,6 +1967,11 @@ async def _chat_turn(
         }
         for turn in stored_history
     ]
+    if check_in_mood is not None and card_question is not None:
+        # The card's question is not a saved message. Without it the last
+        # turn is the old topic (or the greeting's own question), and
+        # "I'm tired." could read as tired of that.
+        recent_history.append({"role": "model", "text": card_question})
     safety = None
     interaction = (
         Interaction(request.interaction) if request.interaction else None
@@ -2455,6 +2502,17 @@ async def _chat_turn(
                 exc_info=True,
             )
             knowledge_chunks = []
+        try:
+            local_groups = await _local_groups_context(
+                session=session,
+                analysis=knowledge_analysis,
+                profile_values=profile["values"] if profile is not None else None,
+            )
+        except Exception:
+            logger.warning("Reading local groups failed.", exc_info=True)
+            local_groups = None
+        if local_groups is not None:
+            approved_context.append(local_groups)
     if knowledge_chunks:
         approved_context.append(
             {
