@@ -112,7 +112,16 @@ export function DueReminders({ showIn = null }: { showIn?: HTMLElement | null })
           Skip
         </button>
         {current.kind === "check_in" && (
-          <Link className="btn" href="/chat/new" onClick={announceNewConversation}>
+          // Starting the chat is doing the check-in: it counts as Done, so
+          // the card goes away instead of asking again above the new chat.
+          <Link
+            className="btn"
+            href="/chat/new"
+            onClick={() => {
+              announceNewConversation();
+              void answer("done");
+            }}
+          >
             Start a chat
           </Link>
         )}

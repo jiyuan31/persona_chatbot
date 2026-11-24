@@ -9,8 +9,8 @@ import { keys } from "@/lib/queryKeys";
 import { MenuIcon } from "./MenuIcons";
 import { moodNoteKind } from "@/lib/caregiving";
 import { pageQueries } from "@/lib/pageQueries";
+import { privacySwitch } from "@/lib/privacy";
 import type { ConversationFocus, PrivacyMode, SessionType } from "@/lib/types";
-import { OptionBody } from "./SessionStart";
 
 /**
  * Wellbeing's Your mood tab, opened at its Mood tracking switch (scrolled
@@ -23,67 +23,13 @@ export const MOOD_SETTING_HREF = "/chat/mood#mood-tracking";
 const hoursText = (hours: number | null) =>
   hours === null ? "a few hours" : hours === 1 ? "1 hour" : `${hours} hours`;
 
-/** "Start a new conversation": saved or private. Shown before the first message. */
-export function PrivacyChoice({
-  onChoose,
-  recommended = "saved",
-}: {
-  onChoose: (mode: PrivacyMode) => void;
-  /** Listed first and highlighted (private for journaling). */
-  recommended?: PrivacyMode;
-}) {
-  const hours = usePrivateRetentionHours();
-  // Short titles; what each one means is in its description. "Private
-  // session — do not save after I leave" wrapped beside its description.
-  const options = [
-    {
-      mode: "saved" as const,
-      icon: "history" as const,
-      // The banner's own name for it. Not "Save this conversation": that read
-      // as saving something now, but nothing is kept until the first message.
-      label: "Saved conversation",
-      description: "Kept in your history once you send a message, so you can come back to it.",
-    },
-    {
-      mode: "ephemeral" as const,
-      icon: "private" as const,
-      label: "Private session",
-      description: `Not added to your history. Deleted when you leave it, or ${hoursText(hours)} after your last message.`,
-    },
-  ].sort((a, b) => Number(b.mode === recommended) - Number(a.mode === recommended));
-  return (
-    <section className="privacy-choice" aria-labelledby="privacy-choice-title">
-      <h3 id="privacy-choice-title">Start a new conversation</h3>
-      {/* The start screen's rows: icon, title over description, arrow. Both drawn
-          alike (a dark one read as already chosen); the recommended one is first,
-          and journaling's says why. */}
-      <div className="privacy-options privacy-options-stacked">
-        {options.map((o) => (
-          <button key={o.mode} className="btn privacy-option" onClick={() => onChoose(o.mode)}>
-            <OptionBody
-              icon={o.icon}
-              title={
-                <>
-                  {o.label}
-                  {o.mode === "ephemeral" && recommended === "ephemeral" && (
-                    <span className="option-tag">Recommended for reflecting</span>
-                  )}
-                </>
-              }
-              description={o.description}
-            />
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
 /** Always-visible statement of the current mode, with exactly what is kept. */
 export function PrivacyBanner({
   mode,
   sessionType = "talk",
   focus = "self",
   onEnd,
+  onSwitch,
   compact = false,
 }: {
   mode: PrivacyMode;
@@ -92,6 +38,8 @@ export function PrivacyBanner({
   focus?: ConversationFocus;
   /** Present once a private conversation exists on the server. */
   onEnd?: () => Promise<void>;
+  /** Present until the first message is sent: switches to the other mode. */
+  onSwitch?: () => void;
   /** True once the conversation has a message: the short line shortens and the notes fold into the list. */
   compact?: boolean;
 }) {
@@ -243,6 +191,13 @@ export function PrivacyBanner({
   // differed in where "What is kept?" sat and how it looked. A private one
   // keeps its tint and edge, and its End button at the end of the row.
   const isPrivate = mode !== "saved";
+  // Where End sits, before the first message: saved or private is decided
+  // here, by the message box, not in a step of its own before typing.
+  const switchControl = onSwitch && (
+    <button type="button" className="btn btn-quiet banner-end banner-switch" onClick={onSwitch}>
+      {privacySwitch(mode).label}
+    </button>
+  );
   const folded = compact || open;
   const detail = isPrivate
     ? compact
@@ -254,7 +209,7 @@ export function PrivacyBanner({
         ": added to your history once you send a message";
   return (
     <div
-      className={`privacy-banner${isPrivate ? " private" : ""}${onEnd ? " has-end" : ""}`}
+      className={`privacy-banner${isPrivate ? " private" : ""}${onEnd || onSwitch ? " has-end" : ""}`}
       role="note"
       aria-label={isPrivate ? "Private session" : undefined}
     >
@@ -280,6 +235,8 @@ export function PrivacyBanner({
           {isPrivate ? privateFacts : savedFacts(folded)}
         </div>
       </details>
+      {/* On the first row, beside "What is kept?" (the notes below take full rows). */}
+      {switchControl}
       {/* Before the first message, what is recorded is in view (CareMirror, Shi
           et al. 2026, §7.2.1: not knowing makes people hold back). */}
       {!folded && (

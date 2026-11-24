@@ -6,7 +6,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccessibilityValues } from "@/hooks/useAccessibility";
-import { useConversation } from "@/hooks/useConversations";
+import { useConversation, useConversations } from "@/hooks/useConversations";
+import { continueCandidate } from "@/lib/continueConversation";
+import { formatWhen } from "@/lib/dates";
+import { clearNewConversationRequest, newConversationRequested } from "@/lib/newConversation";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSendMessage, useSendingIds } from "@/hooks/useSendMessage";
 import { useSmoothText } from "@/hooks/useSmoothText";
@@ -35,6 +38,7 @@ import type {
   SessionType,
 } from "@/lib/types";
 import { displayTitle } from "@/lib/titles";
+import { unstartedTitle } from "@/lib/panelTitle";
 import { GamePanel } from "./GamePanel";
 import { LiveAnnouncer } from "./LiveAnnouncer";
 import { describeSources, earlierNotes } from "@/lib/grounding";
@@ -43,7 +47,8 @@ import { MenuIcon } from "./MenuIcons";
 import { MessageBubble } from "./MessageBubble";
 import { MessageComposer } from "./MessageComposer";
 import { JournalSummaryCard } from "./JournalSummaryCard";
-import { PrivacyBanner, PrivacyChoice } from "./PrivacyMode";
+import { PrivacyBanner } from "./PrivacyMode";
+import { defaultPrivacyMode, privacySwitch } from "@/lib/privacy";
 import { isAdviceReply, MoodChips, PlayGameButton, ReplyControls } from "./ReplyControls";
 import { PurposeChoice, SESSION_LABELS } from "./SessionStart";
 import { CheckInPrompt } from "./CheckInPrompt";
@@ -79,6 +84,25 @@ export function ChatPanel({
   const [createdId, setCreatedId] = useState<string | null>(null);
   const conversationId = openedId ?? createdId;
   const detail = useConversation(conversationId ?? undefined);
+  // Coming back to the start screen: offer the recent conversation first
+  // ("Continue … · Yesterday"). Not after a "New conversation" click, which
+  // already asked for something new, and not when starting from a summary.
+  const [askedForNew] = useState(() => openedId === null && newConversationRequested());
+  useEffect(() => {
+    if (openedId === null) clearNewConversationRequest();
+  }, [openedId]);
+  const offerContinue = openedId === null && !askedForNew && !contextEntryId;
+  const recent = useConversations("active", "", offerContinue);
+  const resumeRow = offerContinue
+    ? continueCandidate((recent.data?.pages ?? []).flatMap((p) => p.conversations))
+    : null;
+  const resume = resumeRow
+    ? {
+        href: `/chat/${resumeRow.id}`,
+        title: displayTitle(resumeRow),
+        when: formatWhen(resumeRow.last_message_at ?? resumeRow.updated_at),
+      }
+    : undefined;
   const send = useSendMessage();
   const sendingIds = useSendingIds();
   const [notice, setNotice] = useState<string | null>(null);
@@ -96,12 +120,16 @@ export function ChatPanel({
 
   const data = detail.data;
 
-  // A new conversation starts with a choice: saved, or a private session.
-  const [chosenMode, setChosenMode] = useState<PrivacyMode | null>(null);
+  // A new conversation starts with: what would you like to do?
+  const [chosenPurpose, setChosenPurpose] = useState<SessionType | null>(null);
+  // ...then it is saved, or a private session. No separate step: it starts in
+  // its default mode (lib/privacy.ts), which the banner by the message box can
+  // switch until the first message is sent.
+  const [modeOverride, setModeOverride] = useState<PrivacyMode | null>(null);
+  const chosenMode: PrivacyMode | null =
+    chosenPurpose === null ? null : (modeOverride ?? defaultPrivacyMode(chosenPurpose));
   const mode: PrivacyMode | null = conversationId === null ? chosenMode : (data?.privacy_mode ?? (data ? "saved" : null));
   const isPrivate = mode === "ephemeral";
-  // ...and before that: what would you like to do?
-  const [chosenPurpose, setChosenPurpose] = useState<SessionType | null>(null);
   const sessionType: SessionType = conversationId === null ? (chosenPurpose ?? "talk") : (data?.session_type ?? "talk");
   // Caregivers can start with "Help caring for someone" (focus "care").
   const [chosenFocus, setChosenFocus] = useState<ConversationFocus>("self");
@@ -270,9 +298,9 @@ export function ChatPanel({
   const prepending = useRef(false);
   // Set from sending until the reply has been placed in view.
   const followingReply = useRef(false);
-  // "What would you like to do?" and the saved / private choice are menus read
-  // from the top: on a phone they opened scrolled to the last option, the
-  // question and the first options out of view. Each opens at the top; once
+  // "What would you like to do?" is a menu read from the top: on a phone it
+  // opened scrolled to the last option, the question and the first options
+  // out of view. It opens at the top; once
   // the conversation begins, the latest message is followed again.
   const startScreen = conversationId === null && (chosenPurpose === null || chosenMode === null);
   const wasStartScreen = useRef(false);
@@ -526,12 +554,19 @@ export function ChatPanel({
     );
   };
 
-  const choose = (picked: PrivacyMode) => {
-    setChosenMode(picked);
-    setAnnouncement(picked === "ephemeral" ? "Private session. Not added to your history, and deleted when you leave it." : "Saved conversation.");
+  const switchMode = () => {
+    if (!chosenMode) return;
+    const picked = privacySwitch(chosenMode).to;
+    setModeOverride(picked);
+    setAnnouncement(
+      picked === "ephemeral"
+        ? "Private session. Not added to your history, and deleted when you leave it."
+        : "Saved conversation. Added to your history once you send a message.",
+    );
   };
 
-  // The composer only renders after the choice; move focus to it then.
+  // The composer renders once a purpose is chosen; move focus to it then
+  // (and back to it after switching the mode).
   useEffect(() => {
     if (chosenMode) document.getElementById("composer-input")?.focus();
   }, [chosenMode]);
@@ -545,7 +580,15 @@ export function ChatPanel({
 
   // --- render -----------------------------------------------------------------
   const notFound = (detail.error as ApiError | null)?.status === 404;
-  const title = conversationId === null || !data ? "New conversation" : displayTitle(data);
+  // Not "New conversation" everywhere a conversation has not started: next to
+  // the sidebar's button of that name it read as a step still to take
+  // (lib/panelTitle.ts). An opened one shows "Conversation" until it loads.
+  const title =
+    conversationId === null
+      ? unstartedTitle({ choosing: startScreen, offersContinue: resume !== undefined, sessionType, focus })
+      : data
+        ? displayTitle(data)
+        : "Conversation";
 
   // A saved Journal summary used as background: chosen on Saved summaries for a
   // new conversation (and can be turned down here), or already in use.
@@ -579,8 +622,11 @@ export function ChatPanel({
   // The line under the title says what the conversation is: its type, since
   // each answers differently (Talk freely, the ordinary kind, needs no label),
   // and who it is about. It was in the privacy banner, whose job is saved or private.
+  // Before the first message the title itself names the kind (lib/panelTitle.ts),
+  // so the line would only repeat it.
   const typeLabel = sessionType !== "talk" ? SESSION_LABELS[sessionType] : null;
-  const titleLabel = [typeLabel, aboutLabel].filter(Boolean).join(" · ") || null;
+  const titleLabel =
+    conversationId === null ? null : [typeLabel, aboutLabel].filter(Boolean).join(" · ") || null;
   const greetingPreview = useQuery({
     queryKey: keys.greeting(
       sessionType,
@@ -639,7 +685,7 @@ export function ChatPanel({
     setGreetingMoodSkipped(true);
     document.getElementById("composer-input")?.focus();
   };
-  // Read the greeting out once it appears (after the privacy choice), with
+  // Read the greeting out once it appears (after "What would you like to do?"), with
   // the check-in card's question when one sits under it.
   useEffect(() => {
     if (!greetingText) return;
@@ -734,16 +780,6 @@ export function ChatPanel({
             screen and the buttons under each reply, not in the page frame. */}
       </header>
 
-      {mode && !notFound && (
-        <PrivacyBanner
-          mode={mode}
-          sessionType={sessionType}
-          focus={focus}
-          onEnd={isPrivate && conversationId !== null ? endSession : undefined}
-          compact={lastUserMessage !== undefined}
-        />
-      )}
-
       {usingEntry && !notFound && (
         <div className="notice context-entry">
           <span>
@@ -802,23 +838,21 @@ export function ChatPanel({
             <LoadingLine className="empty">Opening conversation…</LoadingLine>
           )}
 
-          {choosing && chosenPurpose === null && <CheckInPrompt />}
-          {choosing &&
-            (chosenPurpose === null ? (
-              <PurposeChoice
-                showCare={caregiver}
-                // Only once the profile has loaded, so caregivers never see it flash.
-                offerCare={profile.isSuccess && !caregiver}
-                onChoose={(type, chosen) => {
-                  setChosenFocus(chosen);
-                  setChosenPurpose(type);
-                }}
-                // Games have their own page: no conversation is created for them.
-                onPlayGame={() => router.push("/chat/games")}
-              />
-            ) : (
-              <PrivacyChoice onChoose={choose} recommended={chosenPurpose === "journal" ? "ephemeral" : "saved"} />
-            ))}
+          {choosing && <CheckInPrompt />}
+          {choosing && (
+            <PurposeChoice
+              showCare={caregiver}
+              // Only once the profile has loaded, so caregivers never see it flash.
+              offerCare={profile.isSuccess && !caregiver}
+              onChoose={(type, chosen) => {
+                setChosenFocus(chosen);
+                setChosenPurpose(type);
+              }}
+              // Games have their own page: no conversation is created for them.
+              onPlayGame={() => router.push("/chat/games")}
+              resume={resume}
+            />
+          )}
 
           {conversationId === null && !choosing && greetingText && (
             <>
@@ -935,6 +969,21 @@ export function ChatPanel({
             <ThinkingBubble assistantName={assistantName} avatarUrl={avatarUrl} />
           )}
         </div>
+      )}
+
+      {/* Saved or private, just above the message box: in view before the
+          first message is typed (CareMirror, Shi et al. 2026, §7.2.1), and
+          switchable until it is sent. At the top, it asked about saving
+          before anything had been written. */}
+      {mode && !notFound && (
+        <PrivacyBanner
+          mode={mode}
+          sessionType={sessionType}
+          focus={focus}
+          onEnd={isPrivate && conversationId !== null ? endSession : undefined}
+          onSwitch={conversationId === null && !sending ? switchMode : undefined}
+          compact={lastUserMessage !== undefined}
+        />
       )}
 
       {!game && !choosing && !notFound && (

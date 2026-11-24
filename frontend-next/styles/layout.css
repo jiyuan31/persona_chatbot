@@ -3003,8 +3003,9 @@ a.btn-quiet {
 }
 
 /* ---------- Saved / private mode ---------- */
+/* Just above the message box (components/ChatPanel.tsx). */
 .privacy-banner {
-  margin: 12px 20px 0;
+  margin: 10px 20px;
   padding: 0 16px;
   border: var(--border-width) solid var(--border-soft);
   border-radius: var(--radius);
@@ -3127,11 +3128,16 @@ a.btn-quiet {
 .privacy-banner .banner-facts li:last-child {
   margin-bottom: 0;
 }
-/* The banner sits above the message list, not in it: on a phone, keep it
-   short so the conversation and the message box stay in view. */
+/* The list ends with its own edge above the banner: a message scrolled half
+   out of view is then clearly cut off by the list, not hidden behind it. */
+.messages:has(+ .privacy-banner) {
+  border-bottom: var(--border-width) solid var(--border-soft);
+}
+/* The banner sits between the message list and the message box, not in the
+   list: on a phone, keep it short so the conversation stays in view. */
 @media (max-width: 768px) {
   .privacy-banner {
-    margin: 8px 14px 0;
+    margin: 6px 14px;
     padding: 0 12px;
   }
   /* A saved conversation is the usual case: just its name, one line. Screen
@@ -3155,6 +3161,17 @@ a.btn-quiet {
   margin: 0 0 10px;
   font-size: var(--font-sidebar-title);
 }
+/* "Or start something new", under "Pick up where you left off": set apart
+   from the group above it. */
+.privacy-choice .privacy-options + h3 {
+  margin-top: 20px;
+}
+/* "Continue …": the conversation already exists, so it is drawn unlike the
+   kinds of new conversation below (plain, with a blue edge). */
+.privacy-option.continue-option {
+  background: var(--surface);
+  border-color: var(--accent);
+}
 /* Two columns when there is room (one on phones or with very large text), so
    all choices fit without scrolling, caregivers' extra option included. */
 .privacy-options {
@@ -3162,9 +3179,6 @@ a.btn-quiet {
   /* At most two columns (each at least half the width), at least 15em each. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, max(15em, calc((100% - 10px) / 2))), 1fr));
   gap: 10px;
-}
-.privacy-options-stacked {
-  grid-template-columns: 1fr;
 }
 /* Caregivers' "Help caring for someone": first and across the whole row. */
 .privacy-options > .privacy-option-featured {

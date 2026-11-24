@@ -7,9 +7,13 @@ import { keys } from "@/lib/queryKeys";
 
 const PAGE_SIZE = 20;
 
-/** ``search`` keeps the conversations whose title or the user's own messages contain it. */
-export function useConversations(status: "active" | "archived" = "active", search = "") {
+/**
+ * ``search`` keeps the conversations whose title or the user's own messages contain it.
+ * ``enabled`` false: nothing is fetched (the start screen's Continue card only needs it there).
+ */
+export function useConversations(status: "active" | "archived" = "active", search = "", enabled = true) {
   return useInfiniteQuery({
+    enabled,
     queryKey: keys.list(status, search),
     queryFn: ({ pageParam }) => api.listConversations(pageParam, status, PAGE_SIZE, search),
     initialPageParam: 0,

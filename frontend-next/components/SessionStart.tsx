@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ConversationFocus, SessionType } from "@/lib/types";
+import { LinkPending } from "./LinkPending";
 import { MenuIcon, type MenuIconName } from "./MenuIcons";
 
 /**
@@ -77,6 +78,7 @@ export function PurposeChoice({
   onPlayGame,
   showCare = false,
   offerCare = false,
+  resume,
 }: {
   onChoose: (type: SessionType, focus: ConversationFocus) => void;
   /** Offer "Play a game" for people who came for a game, not a chat. */
@@ -84,10 +86,35 @@ export function PurposeChoice({
   showCare?: boolean;
   /** Not set up as a caregiver: say where caregiver support is turned on. */
   offerCare?: boolean;
+  /** Coming back: the recent conversation to pick up (lib/continueConversation.ts). */
+  resume?: { href: string; title: string; when: string };
 }) {
   return (
-    <section className="privacy-choice" aria-labelledby="purpose-choice-title">
-      <h3 id="purpose-choice-title">What would you like to do?</h3>
+    <section
+      className="privacy-choice"
+      aria-labelledby={resume ? "resume-choice-title purpose-choice-title" : "purpose-choice-title"}
+    >
+      {/* Keep going, or start something new: picking up yesterday's
+          conversation was the step people could not find (it was only in the
+          sidebar). Under a heading of its own, so it does not read as one more
+          kind of new conversation (caregivers' "Help caring for someone" is a
+          wide card at the top too). */}
+      {resume && (
+        <>
+          <h3 id="resume-choice-title">Pick up where you left off</h3>
+          <div className="privacy-options">
+            <Link className="btn privacy-option privacy-option-featured continue-option" href={resume.href}>
+              {/* A page change, not a step here: say it is opening until it appears. */}
+              <LinkPending
+                whilePending={<OptionBody icon="history" title={`Continue “${resume.title}”`} description="Opening…" />}
+              >
+                <OptionBody icon="history" title={`Continue “${resume.title}”`} description={resume.when} />
+              </LinkPending>
+            </Link>
+          </div>
+        </>
+      )}
+      <h3 id="purpose-choice-title">{resume ? "Or start something new" : "What would you like to do?"}</h3>
       <div className="privacy-options">
         {/* Only caregivers see this, and it is likely why they came: first, full width. */}
         {showCare && (

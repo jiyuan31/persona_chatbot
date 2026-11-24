@@ -81,10 +81,21 @@ each conversation's menu (`components/ConversationMenu.tsx`). Tests:
 `tests/unit/thinking.test.ts`, `tests/unit/smoothText.test.ts`.
 
 **Starting a conversation.** *What would you like to do?*
-(`components/SessionStart.tsx`), then *Saved conversation* or *Private
-session* (`components/PrivacyMode.tsx`; private is recommended for *Reflect
-on my day*). The mode banner is always visible and lists exactly what is
-kept; journaling sessions show "A space to reflect, not therapy" there.
+(`components/SessionStart.tsx`). Coming back to it (a reload, the `/chat`
+redirect, signing in), it is split in two: *Pick up where you left off*, with
+*Continue "…"* for the most recently active saved conversation if it was
+active in the last 7 days (`lib/continueConversation.ts`), then *Or start
+something new* above the usual choices. The heading is *Welcome back* there,
+*New conversation* only on the start screen a *New conversation* click opens,
+and the chosen kind (*Talk freely*, *Help caring for someone*) until the first
+message (`lib/panelTitle.ts`). A *New conversation* click already asked for
+something new, so that start screen skips it (`lib/newConversation.ts`), as
+does starting from a saved summary. There is no separate saved / private
+step: a conversation starts saved (*Reflect on my day* starts private;
+`lib/privacy.ts`), and the mode banner just above the message box says which,
+with *Make private* / *Save it instead* until the first message is sent
+(`components/PrivacyMode.tsx`). The banner is always visible and lists exactly
+what is kept; journaling sessions show "A space to reflect, not therapy" there.
 Leaving or ending a private session deletes it
 (`hooks/usePrivateSession.ts`). Every session offers *Save summary*
 (`components/JournalSummaryCard.tsx`): an editable private summary with

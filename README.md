@@ -439,8 +439,12 @@ that cleared them, are in [the history notes](docs/history.md#conversations).
 
 A conversation is created with `privacy_mode` `"saved"` (the default) or
 `"ephemeral"` (a private session): `POST /conversations {"privacy_mode": "ephemeral"}`.
-The Next.js app asks which one before the first message and always shows the
-current mode.
+The Next.js app has no separate step for it: a new conversation starts saved
+(a *Reflect on my day* one starts private; `defaultPrivacyMode` in
+`frontend-next/lib/privacy.ts`), and the banner just above the message box
+says which it is, with *Make private* / *Save it instead* to switch until the
+first message is sent. After that the mode is fixed and the banner keeps
+showing it.
 
 A private session:
 
@@ -1492,7 +1496,10 @@ A reminder more than 2 hours late (the server was down) is recorded as
 `missed` and not shown; a repeating one skips ahead to its next future time.
 The app polls `GET /users/me/reminders/due` every minute and shows a large
 card with *Done*, *Snooze 10 min* and *Skip*
-(`POST /users/me/reminders/deliveries/{id}/response`). It is spoken with
+(`POST /users/me/reminders/deliveries/{id}/response`). A check-in reminder
+also has *Start a chat*, which counts as *Done* and opens a new conversation,
+so the card does not stay above the chat it started
+(`frontend-next/components/DueReminders.tsx`). It is spoken with
 `speechSynthesis` only when `spoken_responses_enabled` is on.
 
 **No nagging.** An unanswered reminder is repeated once, gently, after 30
