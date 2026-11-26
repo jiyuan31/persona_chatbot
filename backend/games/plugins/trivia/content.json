@@ -9,7 +9,7 @@
       {"id": "c", "label": "Sparrow"}
     ],
     "answer": "a",
-    "explanation": "A snail carries a shell that protects its body."
+    "explanation": "A snail carries its shell, which protects its body. No rent, but very slow removals."
   },
   {
     "id": "food-001",
@@ -141,7 +141,7 @@
       {"id": "c", "label": "Nectar"}
     ],
     "answer": "c",
-    "explanation": "Bees drink sweet nectar from flowers and turn it into honey back at the hive."
+    "explanation": "Bees turn flower nectar into honey back at the hive. Busy bees indeed!"
   },
   {
     "id": "nature-004",
@@ -153,7 +153,7 @@
       {"id": "c", "label": "Swallow"}
     ],
     "answer": "a",
-    "explanation": "Penguins use their flipper-like wings to 'fly' through the water instead of the air."
+    "explanation": "Penguins 'fly' underwater on flipper-like wings, always in smart black and white."
   },
   {
     "id": "nature-005",
@@ -165,7 +165,7 @@
       {"id": "c", "label": "Maple"}
     ],
     "answer": "b",
-    "explanation": "Acorns are the nuts of the oak tree, and squirrels love to bury them."
+    "explanation": "Acorns are the nuts of the oak tree. Mighty oaks really do start small!"
   },
   {
     "id": "nature-006",
@@ -189,7 +189,7 @@
       {"id": "c", "label": "Ten"}
     ],
     "answer": "b",
-    "explanation": "Spiders have eight legs, which is one way to tell them apart from insects, which have six."
+    "explanation": "Spiders have eight legs; insects have six, which is one way to tell them apart."
   },
   {
     "id": "nature-008",
@@ -225,7 +225,7 @@
       {"id": "c", "label": "Camel"}
     ],
     "answer": "a",
-    "explanation": "Every zebra has its own pattern of stripes, a bit like a fingerprint."
+    "explanation": "Every zebra has its own pattern of stripes, like a fingerprint. No two dress alike!"
   },
   {
     "id": "nature-011",
@@ -261,7 +261,7 @@
       {"id": "c", "label": "Corn"}
     ],
     "answer": "c",
-    "explanation": "Each corn kernel holds a little water that turns to steam when heated and makes it pop."
+    "explanation": "Each kernel holds a little water that turns to steam when heated. Pop goes the corn!"
   },
   {
     "id": "food-005",
@@ -297,7 +297,7 @@
       {"id": "c", "label": "Butter"}
     ],
     "answer": "c",
-    "explanation": "Churning shakes the fat in cream together until it forms butter."
+    "explanation": "Churning shakes the fat in cream together until it forms butter. Well worth the shake!"
   },
   {
     "id": "food-008",
@@ -309,7 +309,7 @@
       {"id": "c", "label": "Plum"}
     ],
     "answer": "b",
-    "explanation": "A strawberry has around two hundred tiny seeds dotted over its skin."
+    "explanation": "A strawberry wears about two hundred tiny seeds on its skin. Quite the show-off!"
   },
   {
     "id": "geography-002",
@@ -369,7 +369,7 @@
       {"id": "c", "label": "Portugal"}
     ],
     "answer": "a",
-    "explanation": "On a map, Italy looks like a boot stepping into the Mediterranean Sea."
+    "explanation": "On a map, Italy looks like a boot, with Sicily as the ball at its toe."
   },
   {
     "id": "geography-007",
@@ -381,7 +381,7 @@
       {"id": "c", "label": "Australia"}
     ],
     "answer": "c",
-    "explanation": "Kangaroos live naturally only in Australia and nearby New Guinea."
+    "explanation": "Kangaroos live wild only in Australia and New Guinea. Joeys travel by pouch!"
   },
   {
     "id": "geography-008",
@@ -489,7 +489,7 @@
       {"id": "c", "label": "364"}
     ],
     "answer": "a",
-    "explanation": "A leap year adds an extra day, 29 February, so it has 366 days."
+    "explanation": "A leap year adds 29 February, so it has 366 days. A bonus day, free of charge!"
   },
   {
     "id": "science-006",
@@ -513,7 +513,7 @@
       {"id": "c", "label": "Six"}
     ],
     "answer": "c",
-    "explanation": "A hexagon has six sides, just like the cells in a honeycomb."
+    "explanation": "A hexagon has six sides, like honeycomb cells. Bees were tiling in hexagons first!"
   },
   {
     "id": "home-001",
@@ -549,7 +549,7 @@
       {"id": "c", "label": "Spanner"}
     ],
     "answer": "a",
-    "explanation": "A hammer drives nails in, while a saw cuts and a spanner turns nuts and bolts."
+    "explanation": "A hammer drives nails in; a saw cuts, a spanner turns bolts. A striking tool!"
   },
   {
     "id": "home-004",
@@ -562,5 +562,101 @@
     ],
     "answer": "c",
     "explanation": "February has 28 days, or 29 in a leap year; every other month has 30 or 31."
+  },
+  {
+    "id": "food-009",
+    "category": "food",
+    "question": "Which vegetable can make your eyes water when you chop it?",
+    "options": [
+      {"id": "a", "label": "Carrot"},
+      {"id": "b", "label": "Onion"},
+      {"id": "c", "label": "Potato"}
+    ],
+    "answer": "b",
+    "explanation": "Chopping an onion releases a gas that stings the eyes. Hankies ready!"
+  },
+  {
+    "id": "food-010",
+    "category": "food",
+    "question": "What is the main ingredient in guacamole?",
+    "options": [
+      {"id": "a", "label": "Avocado"},
+      {"id": "b", "label": "Cucumber"},
+      {"id": "c", "label": "Peas"}
+    ],
+    "answer": "a",
+    "explanation": "Guacamole is mashed avocado, often with lime, onion and a little salt."
+  },
+  {
+    "id": "food-011",
+    "category": "food",
+    "question": "Which drink is made from roasted beans?",
+    "options": [
+      {"id": "a", "label": "Tea"},
+      {"id": "b", "label": "Lemonade"},
+      {"id": "c", "label": "Coffee"}
+    ],
+    "answer": "c",
+    "explanation": "Coffee is brewed from roasted coffee beans; tea comes from leaves."
+  },
+  {
+    "id": "food-012",
+    "category": "food",
+    "question": "Which grain is used to make porridge?",
+    "options": [
+      {"id": "a", "label": "Oats"},
+      {"id": "b", "label": "Rice"},
+      {"id": "c", "label": "Barley"}
+    ],
+    "answer": "a",
+    "explanation": "Porridge is made by cooking oats slowly in milk or water."
+  },
+  {
+    "id": "geography-009",
+    "category": "geography",
+    "question": "Which is the largest continent?",
+    "options": [
+      {"id": "a", "label": "Africa"},
+      {"id": "b", "label": "Asia"},
+      {"id": "c", "label": "Europe"}
+    ],
+    "answer": "b",
+    "explanation": "Asia is the largest continent, both in size and in the number of people."
+  },
+  {
+    "id": "geography-010",
+    "category": "geography",
+    "question": "Which city is famous for its canals and gondolas?",
+    "options": [
+      {"id": "a", "label": "Paris"},
+      {"id": "b", "label": "Madrid"},
+      {"id": "c", "label": "Venice"}
+    ],
+    "answer": "c",
+    "explanation": "Venice is built on islands, with canals where other cities have streets."
+  },
+  {
+    "id": "geography-011",
+    "category": "geography",
+    "question": "Which country has a maple leaf on its flag?",
+    "options": [
+      {"id": "a", "label": "Canada"},
+      {"id": "b", "label": "Ireland"},
+      {"id": "c", "label": "Japan"}
+    ],
+    "answer": "a",
+    "explanation": "Canada's red-and-white flag shows a red maple leaf."
+  },
+  {
+    "id": "geography-012",
+    "category": "geography",
+    "question": "What is the longest river in Africa?",
+    "options": [
+      {"id": "a", "label": "The Congo"},
+      {"id": "b", "label": "The Nile"},
+      {"id": "c", "label": "The Zambezi"}
+    ],
+    "answer": "b",
+    "explanation": "The Nile flows north for over 6,500 km to the Mediterranean Sea."
   }
 ]

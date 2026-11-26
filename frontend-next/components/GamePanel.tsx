@@ -1,16 +1,20 @@
 "use client";
 
 import { LoadingLine } from "./LoadingLine";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Celebration } from "./Celebration";
-import { MenuIcon } from "./MenuIcons";
+import { PlantPicture } from "./PlantPicture";
+import { isMenuIconName, MenuIcon } from "./MenuIcons";
 import { setActiveGame } from "@/lib/activeGame";
+import { DAILY_PUZZLE_ID, doneToday, localDate, markDoneToday } from "@/lib/dailyPuzzle";
+import { APP_LOCALE } from "@/lib/dates";
 import { api, ApiError } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
 import { mediaUrl } from "@/lib/media";
 import type { GameAction, GameDefinition, GameLevel, GameOption, GameSession, GameView } from "@/lib/types";
 import { ReportProblem } from "./ReportProblem";
+import { AlbumCard, StickerNews } from "./StickerAlbums";
 import { OptionBody } from "./SessionStart";
 
 type Props = {
@@ -78,9 +82,19 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
     (row ?? heading.current)?.focus();
   }, [sessionId, resuming, chosenId]);
 
+  const queryClient = useQueryClient();
   const apply = (s: GameSession) => {
     setSession(s);
-    setActiveGame(conversationId, FINISHED.has(s.status) ? null : s.session_id);
+    // An ongoing game (My Garden) is not "a game in progress": it opens again
+    // from its own row, and must not take the one slot a quiz is resumed from.
+    if (!s.view.ongoing) setActiveGame(conversationId, FINISHED.has(s.status) ? null : s.session_id);
+    // A finished game may be a new best: the game's page shows it next time.
+    if (s.status === "completed") {
+      queryClient.invalidateQueries({ queryKey: pageQueries.gameBests.queryKey });
+      queryClient.invalidateQueries({ queryKey: pageQueries.gameCollection.queryKey });
+    }
+    // Played to the end (not stopped early): today's card says it is done.
+    if (s.game_id === DAILY_PUZZLE_ID && s.status === "completed") markDoneToday();
     // Each response replaces the last message: a caution note lasts one question.
     setSafety(s.safety_message ?? null);
   };
@@ -92,8 +106,10 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
     setBusy(true);
     setNotice(null);
     setSafety(null);
+    // Today's puzzle is the player's today, not the server's.
+    const preferences = game.id === DAILY_PUZZLE_ID ? { date: localDate() } : level?.preferences;
     try {
-      apply(await api.startGame(game.id, conversationId, level?.preferences));
+      apply(await api.startGame(game.id, conversationId, preferences));
     } catch {
       setNotice("I couldn’t start that game just now. Please try again.");
     } finally {
@@ -185,7 +201,7 @@ export function GamePanel({ conversationId, resumeSessionId, onClose, closeLabel
         <section className="memory-group memory-group-games" aria-label="Choose a game">
           {bar}
           {notices}
-          <GameMenu games={games} onChoose={(g) => setChosenId(g.id)} />
+          <GameMenu games={games} busy={busy} onChoose={(g) => setChosenId(g.id)} onPlayDaily={(g) => start(g)} />
         </section>
       ) : details ? (
         <>
@@ -229,10 +245,14 @@ const gameRowId = (gameId: string) => `game-row-${gameId}`;
 /** The list of games: name and one line each. Choosing one opens its details. */
 function GameMenu({
   games,
+  busy,
   onChoose,
+  onPlayDaily,
 }: {
   games: UseQueryResult<{ games: GameDefinition[] }>;
+  busy: boolean;
   onChoose: (g: GameDefinition) => void;
+  onPlayDaily: (g: GameDefinition) => void;
 }) {
   if (games.isPending) return <LoadingLine className="empty">Loading games…</LoadingLine>;
   if (games.isError) {
@@ -245,10 +265,16 @@ function GameMenu({
       </div>
     );
   }
-  const list = games.data.games.filter((g) => g.enabled);
-  if (!list.length) return <p className="empty">There are no games available right now.</p>;
+  const enabled = games.data.games.filter((g) => g.enabled);
+  // Today's puzzle has its own card above the list, not a row in it.
+  const daily = enabled.find((g) => g.id === DAILY_PUZZLE_ID);
+  const list = enabled.filter((g) => g.id !== DAILY_PUZZLE_ID);
+  if (!enabled.length) return <p className="empty">There are no games available right now.</p>;
 
   return (
+    <>
+      {daily && <DailyPuzzleCard game={daily} busy={busy} onPlay={() => onPlayDaily(daily)} />}
+      <AlbumCard />
     <ul className="game-list">
       {list.map((g) => {
         const icon = mediaUrl(g.icon_url);
@@ -269,6 +295,46 @@ function GameMenu({
         );
       })}
     </ul>
+    </>
+  );
+}
+
+/**
+ * Today's puzzle, above the list: the date, what it is, and one button that
+ * starts it straight away (it has no levels to choose). Once done on this
+ * device it says so and invites the player back tomorrow; it can still be
+ * played again. No streak to keep or lose.
+ */
+function DailyPuzzleCard({ game, busy, onPlay }: { game: GameDefinition; busy: boolean; onPlay: () => void }) {
+  const icon = mediaUrl(game.icon_url);
+  // Read after mounting: storage is not there on the server render.
+  const [done, setDone] = useState(false);
+  useEffect(() => setDone(doneToday()), []);
+  // The weekday is enough: the card is always today's. With the day and
+  // month too ("Wednesday 25 November") it wrapped onto a line of its own.
+  const today = new Date().toLocaleDateString(APP_LOCALE, { weekday: "long" });
+  return (
+    <section className={done ? "daily-puzzle is-done" : "daily-puzzle"} aria-labelledby="daily-puzzle-title">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {icon && <img src={icon} alt="" width={64} height={64} />}
+      <div className="daily-puzzle-text">
+        <h4 id="daily-puzzle-title">
+          {game.title} <span className="daily-puzzle-date">{today}</span>
+        </h4>
+        <p>
+          {done ? (
+            <>
+              <MenuIcon name="check" /> Done for today. A new one tomorrow.
+            </>
+          ) : (
+            game.description
+          )}
+        </p>
+      </div>
+      <button className={done ? "btn" : "btn btn-primary"} disabled={busy} onClick={onPlay}>
+        {done ? "Play again" : "Play today’s puzzle"}
+      </button>
+    </section>
   );
 }
 
@@ -310,6 +376,7 @@ function GameDetails({
       </div>
       <h4>How to play</h4>
       <p>{game.instructions}</p>
+      <BestScores game={game} />
       {game.levels?.length ? (
         // One row per level, like the start screen's: choosing one starts the
         // game, and the lead says so (three dark buttons in a two-column grid
@@ -333,7 +400,11 @@ function GameDetails({
                 onClick={() => onStart(game, level)}
                 aria-label={`Play ${game.title}, ${level.label}: ${level.description}`}
               >
-                <OptionBody title={level.label} description={level.description} />
+                <OptionBody
+                  icon={isMenuIconName(level.icon) ? level.icon : undefined}
+                  title={level.label}
+                  description={level.description}
+                />
               </button>
             ))}
           </div>
@@ -359,6 +430,32 @@ function GameDetails({
         )}
       </div>
     </section>
+  );
+}
+
+/**
+ * "Your best so far": one score per level or topic played, as something to
+ * beat. Nothing until a game has been played to the end, and no streak.
+ */
+function BestScores({ game }: { game: GameDefinition }) {
+  const bests = useQuery(pageQueries.gameBests);
+  const mine = (bests.data ?? []).filter((b) => b.game_id === game.id);
+  if (!mine.length) return null;
+  const levelName = (key: string) =>
+    game.levels?.find((level) => Object.values(level.preferences ?? {}).includes(key))?.label ?? null;
+  return (
+    <p className="game-bests">
+      <MenuIcon name="star" />
+      <span>
+        <strong>Your best so far:</strong>{" "}
+        {mine
+          .map((b) => {
+            const name = b.key ? levelName(b.key) : null;
+            return `${name ? `${name} ` : ""}${b.right} of ${b.total}`;
+          })
+          .join(" · ")}
+      </span>
+    </p>
   );
 }
 
@@ -409,7 +506,224 @@ function PatternRow({ steps }: { steps: GameOption[] }) {
   );
 }
 
+/**
+ * A looked-after thing's needs (My Garden's water, sunlight, happiness) as
+ * rows of dots: filled for each level reached. Read out as "Water: 3 of 5".
+ */
+function Meters({ meters }: { meters: NonNullable<GameView["meters"]> }) {
+  // With words (My Garden): a picture before each need and a word after its
+  // dots, in four columns lined up across the rows.
+  const worded = meters.some((m) => m.word);
+  return (
+    <ul className={worded ? "game-meters with-words" : "game-meters"}>
+      {meters.map((m) => {
+        const src = mediaUrl(m.icon_url);
+        return (
+          // Each need its own colour (water blue, sunlight yellow, plant food
+          // green); one that is low says so in words, with a soft amber edge
+          // on its empty dots: never red, and never only colour.
+          <li key={m.label} className={`${m.colour ? `meter-${m.colour}` : ""}${m.low ? " is-low" : ""}`}>
+            {worded &&
+              (src ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="game-meter-icon" src={src} alt="" />
+              ) : (
+                <span />
+              ))}
+            <span className="game-meter-label">
+              {m.label}
+              {m.low && !m.word && <span className="game-meter-low"> · a little low</span>}
+            </span>
+            <span
+              className="game-meter-dots"
+              role="img"
+              aria-label={`${m.value} of ${m.max}${m.word ? `, ${m.word.toLowerCase()}` : m.low ? ", a little low" : ""}`}
+            >
+              {Array.from({ length: m.max }, (_, i) => (
+                <span key={i} className={i < m.value ? "is-on" : undefined} />
+              ))}
+            </span>
+            {worded && (
+              <span className="game-meter-word" aria-hidden="true">
+                {m.word}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * My Garden's plant screen: a wide windowsill whose sky follows the player's
+ * time of day, the plant standing on the sill (with its visitors and
+ * effects), and a wooden plaque beside it with the plant's name, how it is
+ * and its needs. On a phone the plaque goes under the scene.
+ */
+function GardenScene({ view, plant }: { view: GameView; plant: React.ReactNode }) {
+  const [title, ...status] = view.message.split("\n");
+  return (
+    <div className="garden-stage">
+      <div className="garden-scene" style={{ backgroundImage: `url("${mediaUrl(view.image_backdrop)}")` }}>
+        {plant}
+      </div>
+      <div className="garden-plaque">
+        <p className="game-message game-question game-title-status">
+          <span className="game-title">{title}</span>
+          {status.length > 0 && <span className="game-status">{status.join(" ")}</span>}
+        </p>
+        {view.meters && view.meters.length > 0 && <Meters meters={view.meters} />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What earlier play has kept (My Garden's picked flowers): a row of small
+ * pictures, each with its name and, under it, what and when. While empty,
+ * it says what will appear there.
+ */
+function Shelf({ view }: { view: GameView }) {
+  const items = view.shelf ?? [];
+  const scene = mediaUrl(view.shelf_scene);
+  if (scene) return <Greenhouse view={view} items={items} scene={scene} />;
+  return (
+    <section className="game-shelf" aria-labelledby="game-shelf-title">
+      <h4 id="game-shelf-title">{view.shelf_title}</h4>
+      {items.length === 0 ? (
+        <p className="game-shelf-empty">{view.shelf_empty}</p>
+      ) : (
+        <ul>
+          {items.map((item) => {
+            const src = mediaUrl(item.image_url);
+            return (
+              <li key={item.id}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {src && <img src={src} alt="" />}
+                <span className="game-shelf-name">{item.label}</span>
+                {item.description && <span className="game-shelf-detail">{item.description}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// The greenhouse picture is 480 x 320: shelves' tops at these heights, four
+// places along each, and a plant picture drawn this size, its pot's base
+// 220/240 of the way down it.
+const GREENHOUSE = { width: 480, height: 320, shelves: [170, 280], places: [75, 185, 295, 405], pot: 104 };
+export const GREENHOUSE_HOLDS = GREENHOUSE.shelves.length * GREENHOUSE.places.length;
+
+/** Where the nth thing on a greenhouse page stands, as percentages of the picture. */
+export function greenhousePlace(n: number): { left: number; top: number; labelLeft: number; labelTop: number } {
+  const { width, height, shelves, places, pot } = GREENHOUSE;
+  const shelf = shelves[Math.floor(n / places.length)];
+  const x = places[n % places.length];
+  return {
+    left: ((x - pot / 2) / width) * 100,
+    top: ((shelf - pot * (220 / 240)) / height) * 100,
+    labelLeft: (x / width) * 100,
+    labelTop: ((shelf + 12) / height) * 100,
+  };
+}
+
+/**
+ * My Garden's greenhouse: every flower picked, potted on its shelves in the
+ * order they were picked, each with a label (its name and the day). Eight to
+ * a greenhouse; more and there are pages, opening on the newest. Screen
+ * readers get the same as a list.
+ */
+function Greenhouse({ view, items, scene }: { view: GameView; items: GameOption[]; scene: string }) {
+  const pages = Math.max(1, Math.ceil(items.length / GREENHOUSE_HOLDS));
+  const [page, setPage] = useState(pages - 1);
+  // A new flower (or a new greenhouse) opens the newest page.
+  useEffect(() => setPage(pages - 1), [pages, items.length]);
+  const shown = items.slice(page * GREENHOUSE_HOLDS, (page + 1) * GREENHOUSE_HOLDS);
+  return (
+    <section className="game-shelf game-greenhouse" aria-labelledby="game-shelf-title">
+      <div className="greenhouse-head">
+        <h4 id="game-shelf-title">{view.shelf_title}</h4>
+        {pages > 1 && (
+          <div className="greenhouse-pages" role="group" aria-label="Greenhouses">
+            <button
+              className="btn btn-quiet"
+              disabled={page === 0}
+              onClick={() => setPage((p) => p - 1)}
+              aria-label="Earlier greenhouse"
+            >
+              ◀
+            </button>
+            <span>
+              Greenhouse {page + 1} of {pages}
+            </span>
+            <button
+              className="btn btn-quiet"
+              disabled={page === pages - 1}
+              onClick={() => setPage((p) => p + 1)}
+              aria-label="Later greenhouse"
+            >
+              ▶
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="greenhouse-scene" aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="greenhouse-backdrop" src={scene} alt="" />
+        {shown.map((item, n) => {
+          const at = greenhousePlace(n);
+          const src = mediaUrl(item.image_url);
+          return (
+            <span key={item.id}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {src && <img className="greenhouse-pot" src={src} alt="" style={{ left: `${at.left}%`, top: `${at.top}%` }} />}
+              <span className="greenhouse-label" style={{ left: `${at.labelLeft}%`, top: `${at.labelTop}%` }}>
+                {item.label}
+                {item.caption && <small>{item.caption}</small>}
+              </span>
+            </span>
+          );
+        })}
+        {items.length === 0 && <span className="greenhouse-empty">{view.shelf_empty}</span>}
+      </div>
+      {/* The same, for screen readers. */}
+      {shown.length > 0 && (
+        <ul className="sr-only">
+          {shown.map((item) => (
+            <li key={item.id}>
+              {item.label}: {item.description}
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length === 0 && <p className="sr-only">{view.shelf_empty}</p>}
+    </section>
+  );
+}
+
 /** Screens whose message is the question to answer: shown larger, as the thing to respond to. */
+// My Garden's seed packets: each coloured all over in its flower's shade
+// (light to deeper), keyed by option id ("seed:poppy").
+const PACKET_COLOURS: Record<string, [string, string]> = {
+  sunflower: ["#f6d36b", "#e9b23a"],
+  poppy: ["#ee8a7e", "#d9574b"],
+  daisy: ["#bfe0a6", "#8dc26f"],
+  rose: ["#f2a9bb", "#de7590"],
+  bluebell: ["#b3bdf0", "#8593e0"],
+  marigold: ["#f8bd74", "#ee9a3c"],
+  surprise: ["#a37ad1", "#7a4fa6"],
+};
+// A slight lean each, so they stand like real packets, not a grid of cards.
+const PACKET_TILTS = ["-1.5deg", "1deg", "-0.5deg", "1.5deg", "1deg", "-1deg", "0.5deg"];
+
+export function packetColours(optionId: string): [string, string] {
+  return PACKET_COLOURS[optionId.replace(/^seed:/, "")] ?? ["#e8dcc0", "#cdb98f"];
+}
+
 const ASKS = new Set<GameView["type"]>(["choice", "image_choice", "text_input"]);
 
 function GameScreen({
@@ -431,6 +745,9 @@ function GameScreen({
   closeLabel: string;
 }) {
   const { view, status } = session;
+  // The board's size while playing, kept for the end screen: drawn afresh
+  // there, the grid jumped to another size when the game finished.
+  const boardFit = useRef<number | null>(null);
   const finished = FINISHED.has(status) || view.type === "summary";
   const image = mediaUrl(view.image_url);
   // A picture to talk about together (Memory Lane's): no result to show.
@@ -438,13 +755,42 @@ function GameScreen({
   // A question with answers below it: the result and the question keep a
   // fixed height (and a picture, Sort It Out's, a fixed size), so the
   // answers stay put.
-  const steady = (ASKS.has(view.type) || view.type === "card_grid") && !finished && !talk;
-  const picture = image && (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img className="game-image" src={image} alt={view.image_alt ?? ""} />
-  );
-  // A picture board's results and instructions are one line each.
-  const board = view.type === "card_grid";
+  const steady = (ASKS.has(view.type) || view.type === "card_grid" || view.type === "board") && !finished && !talk;
+  const layers = (view.image_layers ?? []).map(mediaUrl).filter((src): src is string => !!src);
+  // My Garden's plant screen: the plant standing on a wide windowsill, with
+  // its name, how it is and its needs on a wooden plaque beside it.
+  const scene = view.ongoing && !!view.image_backdrop;
+  const picture =
+    image &&
+    (view.ongoing ? (
+      // My Garden's plant: fades between stages and plays its effects.
+      <PlantPicture
+        src={image}
+        backdrop={scene ? null : mediaUrl(view.image_backdrop)}
+        className={scene ? "garden-plant game-image-stack" : undefined}
+        layers={layers}
+        alt={view.image_alt ?? ""}
+        effects={view.effects ?? []}
+        effectKey={view.effect_key}
+        rememberAs={session.session_id}
+      />
+    ) : layers.length > 0 ? (
+      // Visitors drawn over the picture (My Garden's greenfly, a ladybird); the
+      // first picture's description covers them.
+      <span className="game-image game-image-stack" role="img" aria-label={view.image_alt ?? ""}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={image} alt="" />
+        {layers.map((src) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={src} src={src} alt="" />
+        ))}
+      </span>
+    ) : (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img className="game-image" src={image} alt={view.image_alt ?? ""} />
+    ));
+  // A picture board's or a board game's results and instructions are one line each.
+  const board = view.type === "card_grid" || view.type === "board";
   const feedback = view.feedback && (
     <p className={view.feedback_correct ? "game-feedback is-right" : "game-feedback"}>
       {view.feedback_correct && <MenuIcon name="check" />}
@@ -455,6 +801,13 @@ function GameScreen({
   return (
     <section className="game-screen" aria-label={view.title ?? "Game"}>
       {finished && view.perfect_score && <Celebration />}
+      {/* Beat an earlier best at this level: a small gold note (a perfect
+          score already has its celebration, so it only shows otherwise). */}
+      {finished && view.personal_best && !view.perfect_score && (
+        <p className="game-new-best" role="status">
+          <MenuIcon name="star" /> Your best yet!
+        </p>
+      )}
       {view.progress_text && (
         <div className="game-progress-row">
           <p className="game-progress">{view.progress_text}</p>
@@ -492,12 +845,25 @@ function GameScreen({
           feedback
         )}
         {!finished && view.sequence && view.sequence.length > 0 && <PatternRow steps={view.sequence} />}
-        {steady && picture ? (
+        {scene && picture ? (
+          <GardenScene view={view} plant={picture} />
+        ) : steady && picture ? (
           // Sort It Out: the picture with its name and question beside it,
           // so the picture, the question and both answers fit a laptop screen.
           <div className="game-picture-row">
             {picture}
-            <p className="game-message game-question">{view.message}</p>
+            <div className="game-picture-text">
+              {view.ongoing && view.message.includes("\n") ? (
+                // A plant's name as the title, how it is as a softer line beneath.
+                <p className="game-message game-question game-title-status">
+                  <span className="game-title">{view.message.split("\n")[0]}</span>
+                  <span className="game-status">{view.message.split("\n").slice(1).join(" ")}</span>
+                </p>
+              ) : (
+                <p className="game-message game-question">{view.message}</p>
+              )}
+              {view.meters && view.meters.length > 0 && <Meters meters={view.meters} />}
+            </div>
           </div>
         ) : (
           <p className={ASKS.has(view.type) ? "game-message game-question" : "game-message"}>{view.message}</p>
@@ -526,6 +892,12 @@ function GameScreen({
           ))}
         </ol>
       )}
+      {/* A finished board stays in view (the winning line, every hidden word). */}
+      {finished && view.board_columns && view.options.length > 0 && (
+        <Board view={view} busy fit={boardFit.current} />
+      )}
+      {/* After the result: a sticker for the collection on the Games page. */}
+      {finished && <StickerNews sticker={view.new_sticker} note={view.sticker_note} />}
       {finished || view.type === "message" ? (
         <div className="game-controls">
           {finished && (
@@ -551,10 +923,17 @@ function GameScreen({
         </div>
       ) : (
         <>
-          <GameInput view={view} busy={busy} onAction={onAction} />
+          <GameInput view={view} busy={busy} onAction={onAction} onBoardFit={(fit) => (boardFit.current = fit)} />
           {/* Below a line and quieter than the answers above, so none is
               taken for one more answer; End game in red. */}
           <div className="game-controls game-controls-play">
+            {/* An ongoing game (My Garden) is never ended: leaving keeps it,
+                caught up next time from the days away. */}
+            {view.ongoing && (
+              <button className="btn btn-quiet" disabled={busy} onClick={onPlayAgain}>
+                Done for today
+              </button>
+            )}
             {view.can_hint && (
               <button className="btn btn-quiet" disabled={busy} onClick={() => onAction({ type: "hint" })}>
                 Give me a hint
@@ -580,6 +959,14 @@ function GameScreen({
               </button>
             )}
           </div>
+          {/* Under the buttons, so a growing garden never pushes them down. */}
+          {view.shelf_title ? (
+            <Shelf view={view} />
+          ) : (
+            // Nothing kept yet (My Garden before its first flower): one quiet
+            // line saying what is to come, not an empty scene.
+            view.shelf_empty && <p className="game-shelf-teaser">{view.shelf_empty}</p>
+          )}
         </>
       )}
     </section>
@@ -613,8 +1000,117 @@ export function boardColumns(cards: number): number {
   return [5, 4, 3].find((cols) => cards % cols === 0) ?? 4;
 }
 
+/** The longest answer still set side by side with the others. */
+const SHORT_ANSWER = 14;
+
+/**
+ * Whether a question's answers go side by side on a wide screen ("$6", "$5",
+ * "$7"): two to four short answers in words alone. Full-width bars for a
+ * few characters each sent the eye across the whole screen and pushed the
+ * game's buttons down; longer answers (a quiz's phrases) stay one a line.
+ * On a narrow screen they stay one a line too (layout.css).
+ */
+export function answersInRow(options: GameOption[]): boolean {
+  return (
+    options.length >= 2 &&
+    options.length <= 4 &&
+    options.every((o) => !o.image_url && !o.description && o.label.length <= SHORT_ANSWER)
+  );
+}
+
 /** Cards never get smaller than this to fit: below it the page scrolls instead. */
 const MIN_CARD = 96;
+/** A board square (a nought or a cross): still a comfortable target. */
+const MIN_SQUARE = 44;
+/** A letter in a word search: smaller, so Harder's 10 rows fit a laptop
+    screen with the buttons under it, and still well above the 24px minimum
+    target size in the accessibility guidelines (WCAG 2.2). */
+const MIN_LETTER = 36;
+/** A cross or a nought, drawn the same size, in the square's colour. */
+function BoardMark({ mark }: { mark: "X" | "O" }) {
+  return (
+    <svg className="board-mark" viewBox="0 0 100 100" aria-hidden="true">
+      {mark === "X" ? (
+        <path d="M22 22 L78 78 M78 22 L22 78" />
+      ) : (
+        <circle cx="50" cy="50" r="30" />
+      )}
+    </svg>
+  );
+}
+
+/**
+ * A board: the list of things to find (a word search's words, each ticked
+ * when found), then the grid of squares, each a large button read out by
+ * where it is and what is on it. Finished boards are shown, not played.
+ */
+export function Board({
+  view,
+  busy,
+  onChoose,
+  boardRef,
+  fit,
+}: {
+  view: GameView;
+  busy: boolean;
+  onChoose?: (o: GameOption) => void;
+  boardRef?: React.RefObject<HTMLUListElement | null>;
+  fit?: number | null;
+}) {
+  const cols = view.board_columns ?? 3;
+  return (
+    // With a list of words: the list beside the grid where there is room.
+    <div className={view.checklist?.length ? "board-layout has-list" : "board-layout"}>
+      {view.checklist && view.checklist.length > 0 && (
+        <div className="board-words">
+          <p className="board-words-title" id="board-words-title">
+            Words to find
+          </p>
+          <ul className="board-checklist" aria-labelledby="board-words-title">
+            {view.checklist.map((item) => {
+              const found = item.state === "matched";
+              return (
+                <li key={item.id} className={found ? "is-found" : undefined}>
+                  {found && <MenuIcon name="check" />}
+                  <span>{item.label}</span>
+                  {found && <span className="sr-only"> (found)</span>}
+                </li>
+              );
+            })}
+          </ul>
+          {/* Which ways the words run: players did not look corner to corner until told. */}
+          {view.checklist_note && <p className="board-words-note">{view.checklist_note}</p>}
+        </div>
+      )}
+      <ul
+        ref={boardRef}
+        className={cols > 4 ? "game-board is-letters" : "game-board"}
+        style={{ "--cols": cols, ...(fit ? { "--fit": `${fit}px` } : {}) } as React.CSSProperties}
+      >
+        {view.options.map((cell) => (
+          <li key={cell.id}>
+            <button
+              className={cell.state ? `board-square is-${cell.state}` : "board-square"}
+              disabled={!onChoose || busy || cell.disabled}
+              aria-label={cell.description ?? cell.label}
+              aria-pressed={cell.state === "selected" ? true : undefined}
+              data-mark={cols <= 4 ? cell.label || undefined : undefined}
+              onClick={() => onChoose?.(cell)}
+            >
+              {/* Noughts and crosses draws its marks (the font's ○ came out half
+                  the size of its ✕); the letters X and O are only read out. */}
+              {cols <= 4 && (cell.label === "X" || cell.label === "O") ? (
+                <BoardMark mark={cell.label} />
+              ) : (
+                <span aria-hidden="true">{cell.label}</span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /**
  * The widest the board can be with all of it, and the buttons under it, in
@@ -623,7 +1119,13 @@ const MIN_CARD = 96;
  * when the window (the scroll area) changes size. Null on a phone, where the
  * board takes three across and scrolls, or before it is measured.
  */
-function useBoardFit(ref: React.RefObject<HTMLUListElement | null>, cols: number, rows: number): number | null {
+function useBoardFit(
+  ref: React.RefObject<HTMLUListElement | null>,
+  cols: number,
+  rows: number,
+  /** The smallest cell: a picture card's, or a board square's (a letter needs less). */
+  minCell: number = MIN_CARD,
+): number | null {
   const [fit, setFit] = useState<number | null>(null);
   useEffect(() => {
     const grid = ref.current;
@@ -639,13 +1141,13 @@ function useBoardFit(ref: React.RefObject<HTMLUListElement | null>, cols: number
       const above = g.top - box.top + scroller.scrollTop;
       const below = screen.getBoundingClientRect().bottom - g.bottom + parseFloat(getComputedStyle(scroller).paddingBottom);
       const card = Math.floor((scroller.clientHeight - above - below - (rows - 1) * gap) / rows);
-      setFit(Math.max(MIN_CARD, card) * cols + (cols - 1) * gap);
+      setFit(Math.max(minCell, card) * cols + (cols - 1) * gap);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [ref, cols, rows]);
+  }, [ref, cols, rows, minCell]);
   return fit;
 }
 
@@ -653,10 +1155,13 @@ function GameInput({
   view,
   busy,
   onAction,
+  onBoardFit,
 }: {
   view: GameView;
   busy: boolean;
   onAction: (a: GameAction) => void;
+  /** The board's fitted width, kept for the end screen. */
+  onBoardFit?: (fit: number | null) => void;
 }) {
   const [text, setText] = useState("");
   // Word Unscramble's letter tiles. picked[k] is the tile tapped for the k-th
@@ -665,8 +1170,18 @@ function GameInput({
   const [picked, setPicked] = useState<number[]>([]);
   const tiles = view.type === "text_input" ? view.options.map((o) => o.label) : [];
   const boardRef = useRef<HTMLUListElement>(null);
-  const cols = boardColumns(view.options.length);
-  const fit = useBoardFit(boardRef, view.type === "card_grid" ? cols : 0, Math.ceil(view.options.length / cols));
+  const isBoard = view.type === "board";
+  const cols = isBoard ? view.board_columns ?? 3 : boardColumns(view.options.length);
+  const fit = useBoardFit(
+    boardRef,
+    view.type === "card_grid" || isBoard ? cols : 0,
+    Math.ceil(view.options.length / cols),
+    // A letter square can be smaller than a picture card and still be easy to tap.
+    isBoard ? (cols > 4 ? MIN_LETTER : MIN_SQUARE) : MIN_CARD,
+  );
+  useEffect(() => {
+    if (isBoard) onBoardFit?.(fit);
+  }, [isBoard, fit, onBoardFit]);
   const used = usedTiles(tiles, text, picked);
   const tilesRef = useRef<HTMLDivElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
@@ -685,6 +1200,10 @@ function GameInput({
     (next ?? sendRef.current)?.focus();
   }, [text]);
   const choose = (o: GameOption) => onAction({ type: "choose", option_id: o.id });
+
+  if (isBoard) {
+    return <Board view={view} busy={busy} onChoose={choose} boardRef={boardRef} fit={fit} />;
+  }
 
   if (view.type === "card_grid") {
     return (
@@ -857,22 +1376,86 @@ function GameInput({
     );
   }
 
+  // My Garden's seed screen: paper seed packets standing in a wooden seed box.
+  if (view.type === "image_choice" && view.ongoing) {
+    const rows = [view.options.slice(0, 4), view.options.slice(4)].filter((r) => r.length);
+    return (
+      <div className="seed-box">
+        <span className="seed-box-sign" aria-hidden="true">
+          Seeds
+        </span>
+        {rows.map((row, r) => (
+          <div className="seed-box-row" key={r}>
+            {row.map((o, i) => {
+              const src = mediaUrl(o.image_url);
+              const [c1, c2] = packetColours(o.id);
+              return (
+                <button
+                  key={o.id}
+                  className={o.id === "seed:surprise" ? "seed-packet is-surprise" : "seed-packet"}
+                  disabled={busy || o.disabled}
+                  onClick={() => choose(o)}
+                  // Only the name on the packet; a note ("A mystery seed") is
+                  // still read out, without making its row taller.
+                  aria-label={o.description ? `${o.label}: ${o.description}` : undefined}
+                  style={
+                    {
+                      "--c1": c1,
+                      "--c2": c2,
+                      "--tilt": PACKET_TILTS[(r * 4 + i) % PACKET_TILTS.length],
+                    } as React.CSSProperties
+                  }
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {src && <img src={src} alt="" />}
+                  <span className="seed-packet-name">{o.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   // choice and image_choice
   return (
     <div
       className={
         view.type === "image_choice"
           ? "game-options image-options"
-          : // A picture to put in one of two groups (Sort It Out).
+          : // Things to do for an ongoing game's plant, not answers: side by side.
+            view.ongoing
+            ? "game-options care-actions"
+            : // A picture to put in one of two groups, or three (Sort It Out).
             view.image_url && view.options.length === 2
             ? "game-options two-groups"
-            : "game-options"
+            : view.image_url && view.options.length === 3
+              ? "game-options three-groups"
+              : answersInRow(view.options)
+                ? "game-options answers-row"
+                : "game-options"
       }
+      style={{ "--answers": view.options.length } as React.CSSProperties}
     >
       {view.options.map((o) => {
         const src = mediaUrl(o.image_url);
         return (
-          <button key={o.id} className="btn game-option" disabled={busy} onClick={() => choose(o)}>
+          <button
+            key={o.id}
+            // An answer already tried (Everyday Maths, working it out together):
+            // set aside in its place, so the others do not move.
+            className={
+              o.disabled
+                ? "btn game-option is-ruled-out"
+                : // Care already given (My Garden): quieter, with a tick.
+                  o.state === "done"
+                  ? "btn game-option is-done"
+                  : "btn game-option"
+            }
+            disabled={busy || o.disabled}
+            onClick={() => choose(o)}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {src && <img src={src} alt="" />}
             <span>{o.label}</span>

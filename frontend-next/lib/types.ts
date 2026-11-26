@@ -362,6 +362,8 @@ export interface GameLevel {
   label: string;
   description: string;
   preferences: Record<string, unknown>;
+  /** An icon for the level's button, by name from components/MenuIcons.tsx. */
+  icon?: string | null;
 }
 
 export interface GameDefinition {
@@ -386,16 +388,65 @@ export interface GameOption {
   description: string | null;
   image_url: string | null;
   /** A picture card's state, for how it is drawn; absent from older backends. */
-  state?: "face_down" | "selected" | "mismatch" | "matched" | null;
+  state?: "face_down" | "selected" | "mismatch" | "matched" | "hint" | "done" | null;
+  /** Shown but not choosable (a board square already taken). */
+  disabled?: boolean;
+  /** A few words where room is short, such as on a label ("2 Nov"). */
+  caption?: string | null;
+}
+
+/** One season's sticker album (backend/games/core/collection.py). */
+export interface StickerAlbum {
+  /** "2026-q4" */
+  id: string;
+  year: number;
+  quarter: number;
+  season: "winter" | "spring" | "summer" | "autumn";
+  title: string;
+  /** "October to December" */
+  months: string;
+  total: number;
+  /** The album's first sticker, or the season's picture before any. */
+  cover_url: string;
+  stickers: { id: string; label: string; image_url: string; earned_on: string }[];
+}
+
+/** The sticker albums: this season's, the shelf by year, and what is still to come this year. */
+export interface GameCollection {
+  today: string;
+  /** Today's one new sticker is already earned. */
+  today_earned: boolean;
+  /** The id of this season's album. */
+  current: string;
+  /** Every album with stickers, and this season's, newest first. */
+  albums: StickerAlbum[];
+  /** This year's later albums, not started yet. */
+  coming: { id: string; year: number; quarter: number; season: string; title: string; starts: string }[];
+  anniversary: { id: string; label: string; image_url: string } | null;
+  started_on: string | null;
+  /** Any sticker at all yet (nothing is shown before the first). */
+  has_any: boolean;
+}
+
+/** A best score: `key` is the level or topic ("" for a game without levels). */
+export interface GameBest {
+  game_id: string;
+  key: string;
+  right: number;
+  total: number;
 }
 
 export interface GameView {
-  type: "message" | "choice" | "text_input" | "image_choice" | "card_grid" | "summary";
+  type: "message" | "choice" | "text_input" | "image_choice" | "card_grid" | "board" | "summary";
   title: string | null;
   message: string;
   options: GameOption[];
   image_url: string | null;
   image_alt: string | null;
+  /** Pictures drawn over image_url, the same size (My Garden's greenfly or ladybird). */
+  image_layers?: string[];
+  /** A scene behind image_url (My Garden's windowsill, its sky by the time of day). */
+  image_backdrop?: string | null;
   input_placeholder: string | null;
   /** Show a multi-line answer box; absent from older backends. */
   input_multiline?: boolean;
@@ -403,6 +454,37 @@ export interface GameView {
   talking_points?: string[];
   /** A row of pictures shown with the question, each with its word: a pattern to continue. */
   sequence?: GameOption[];
+  /** Needs shown as rows of dots (My Garden). */
+  meters?: {
+    label: string;
+    value: number;
+    max: number;
+    colour?: string | null;
+    low?: boolean;
+    /** A small picture before the label (the button that fills it). */
+    icon_url?: string | null;
+    /** How it is, in a word after the dots ("Plenty", "Just enough"). */
+    word?: string | null;
+  }[];
+  /** An ongoing game (My Garden): "Done for today" instead of pause and end. */
+  ongoing?: boolean;
+  /** Things kept from earlier play, as small pictures with names (My Garden's picked flowers). */
+  shelf?: GameOption[];
+  shelf_title?: string | null;
+  /** What the shelf will hold, said while it is empty. */
+  shelf_empty?: string | null;
+  /** A scene to stand the shelf's things in (My Garden's greenhouse), eight to a page. */
+  shelf_scene?: string | null;
+  /** Short effects to play over the picture, one after another ("water", "bloom:#d63c3c"). */
+  effects?: string[];
+  /** Changes whenever the effects are new: each set plays once. */
+  effect_key?: number | null;
+  /** A board view's width in squares; its options are the squares, row by row. */
+  board_columns?: number | null;
+  /** Things to find (a word search's words), each "matched" once found. */
+  checklist?: GameOption[];
+  /** A short line with the checklist: which ways the words run. */
+  checklist_note?: string | null;
   can_skip: boolean;
   can_pause: boolean;
   can_end: boolean;
@@ -416,6 +498,12 @@ export interface GameView {
   result_marks?: boolean[] | null;
   /** On a finished game's summary: the player made no mistakes. */
   perfect_score?: boolean;
+  /** On an end screen: this game beat the player's earlier best at this level. */
+  personal_best?: boolean;
+  /** On an end screen: the sticker this game earned for the collection. */
+  new_sticker?: GameOption | null;
+  /** On an end screen when no sticker came: today's is already earned, or the album is full. */
+  sticker_note?: string | null;
   /** The last move's result, shown apart from the next question; absent from older backends. */
   feedback?: string | null;
   /** True: a right answer (a tick). False or null: not right, or neither (a skip). */

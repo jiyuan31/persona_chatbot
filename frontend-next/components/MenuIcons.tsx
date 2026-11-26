@@ -40,6 +40,11 @@ export type MenuIconName =
   | "history"
   | "private"
   | "badge"
+  | "star"
+  | "leaf"
+  | "food"
+  | "globe"
+  | "flask"
   | "wellbeing";
 
 const STROKE = {
@@ -197,6 +202,37 @@ const PATHS: Record<Exclude<MenuIconName, "games">, React.ReactNode> = {
   ),
   // A check mark: something was done (the saved-summary note).
   check: <path d="M5 12.5l4.5 4.5L19 7.5" {...STROKE} strokeWidth={2.5} />,
+  // A five-pointed star: a personal best.
+  star: <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z" {...STROKE} />,
+  // Quiz topics (Friendly Quiz). A leaf: nature and animals.
+  leaf: (
+    <>
+      <path d="M5 19C5 10 10 5 19.5 4.5 19.5 14 15 19 5 19Z" {...STROKE} />
+      <path d="M5 19 13 11" {...STROKE} />
+    </>
+  ),
+  // A cup with steam: food and drink.
+  food: (
+    <>
+      <path d="M4.5 10.5h12v4a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5Z" {...STROKE} />
+      <path d="M16.5 12h1.5a2.2 2.2 0 0 1 0 4.4h-1.8" {...STROKE} />
+      <path d="M8.5 3.5c-1 1 1 2 0 3M12.5 3.5c-1 1 1 2 0 3" {...STROKE} />
+    </>
+  ),
+  // A globe: places.
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="8.5" {...STROKE} />
+      <path d="M3.5 12h17M12 3.5c-3 3-3 14 0 17M12 3.5c3 3 3 14 0 17" {...STROKE} />
+    </>
+  ),
+  // A flask: science and the home.
+  flask: (
+    <>
+      <path d="M9.5 3.5h5M10.5 3.5v6L5 19a1.2 1.2 0 0 0 1 1.5h12a1.2 1.2 0 0 0 1-1.5l-5.5-9.5v-6" {...STROKE} />
+      <path d="M7.5 15.5h9" {...STROKE} />
+    </>
+  ),
   // An arrow pointing down: a show/hide toggle (turned up while open, as the
   // Support sections' arrow; styles/layout.css .toggle-chevron).
   chevron: <path d="M6 9l6 6 6-6" {...STROKE} strokeWidth={2.5} />,
@@ -301,6 +337,11 @@ const PATHS: Record<Exclude<MenuIconName, "games">, React.ReactNode> = {
 };
 
 /** Decorative: the link's text names the page. */
+/** Whether a name from the server (a game level's icon) is one of these icons. */
+export function isMenuIconName(name: string | null | undefined): name is MenuIconName {
+  return !!name && (name === "games" || Object.prototype.hasOwnProperty.call(PATHS, name));
+}
+
 export function MenuIcon({ name, className }: { name: MenuIconName; className?: string }) {
   if (name === "games") return <GameControllerIcon />;
   return (

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A hand in a gardening glove holding a soft cloth">
+  <!-- The soft cloth, held in the fingers (drawn first, so the fingers wrap over it). -->
+  <path d="M22 118 C26 98 50 92 60 102 C72 94 96 100 94 118 C108 124 106 156 88 160 C86 182 58 190 44 176 C22 180 10 156 20 144 C8 134 12 118 22 118 Z" fill="#7fb8e8" stroke="#5b93c7" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M26 132 C40 126 52 128 62 132 M28 152 C40 146 52 148 60 152" fill="none" stroke="#a9d1f2" stroke-width="5" stroke-linecap="round"/>
+  <!-- The cuff, coming in from the right. -->
+  <path d="M168 92 L232 70 L240 132 L176 150 Z" fill="#d9a35b" stroke="#9c6a3c" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M184 90 L190 146 M204 84 L210 140 M222 78 L228 134" stroke="#b5823f" stroke-width="3"/>
+  <!-- The back of the gloved hand, palm down. -->
+  <path d="M96 98 C110 80 150 78 172 90 L180 148 C156 162 116 162 98 150 C86 140 86 110 96 98 Z" fill="#6fa832" stroke="#4d7a1e" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Four fingers, curled over the cloth. -->
+  <g fill="#6fa832" stroke="#4d7a1e" stroke-width="4" stroke-linejoin="round">
+    <path d="M100 102 C82 98 66 102 64 112 C62 122 76 126 98 120 Z"/>
+    <path d="M98 120 C78 120 62 126 62 136 C62 146 76 148 98 140 Z"/>
+    <path d="M100 138 C82 140 68 148 70 158 C72 166 86 166 106 156 Z"/>
+    <path d="M110 152 C96 158 88 168 92 176 C98 182 112 176 122 164 Z"/>
+  </g>
+  <!-- The thumb, along the top. -->
+  <path d="M128 86 C116 70 104 64 94 70 C86 76 92 88 112 98 Z" fill="#7dbb3e" stroke="#4d7a1e" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Stitching on the back of the glove. -->
+  <path d="M120 112 C136 106 152 108 166 116" fill="none" stroke="#4d7a1e" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round"/>
+</svg>

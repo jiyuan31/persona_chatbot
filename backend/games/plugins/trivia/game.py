@@ -8,8 +8,9 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 
 from ...core.base import GamePlugin
+from ...core.reactions import missed_answer, right_answer, run_of_right
 from ...core.variety import pick_fresh, reached
-from ...core.models import GameAction, GameDefinition, GameOption, GameView
+from ...core.models import GameAction, GameDefinition, GameLevel, GameOption, GameView
 from ...core.progress import result_marks, stopped_message
 
 
@@ -24,8 +25,27 @@ QUESTIONS = json.loads(CONTENT_PATH.read_text(encoding="utf-8"))
 QUESTIONS_BY_ID = {question["id"]: question for question in QUESTIONS}
 DEFAULT_QUESTION_COUNT = 5
 
+# Topics to choose from: (id, label, description, categories, icon). None is
+# a bit of everything. Each topic has enough questions for two games or more.
+# Icons are the app's own (frontend-next/components/MenuIcons.tsx).
+TOPICS = (
+    ("mixed", "A bit of everything", "Questions on all sorts of things", None, "help"),
+    ("nature", "Nature and animals", "Animals, plants and the seasons", ("nature",), "leaf"),
+    ("food", "Food and drink", "Cooking, fruit, vegetables and drinks", ("food",), "food"),
+    ("places", "Places", "Countries, cities, rivers and landmarks", ("geography",), "globe"),
+    ("science", "Science and the home", "Everyday science, numbers and handy things", ("science", "home"), "flask"),
+)
+TOPIC_CATEGORIES = {topic[0]: topic[3] for topic in TOPICS}
+
+
+def topic_pool(topic: str) -> list[str]:
+    categories = TOPIC_CATEGORIES[topic]
+    return [q["id"] for q in QUESTIONS if categories is None or q["category"] in categories]
+
 
 class TriviaState(BaseModel):
+    # Games saved before topics were a bit of everything.
+    topic: str = "mixed"
     question_ids: list[str] = Field(min_length=1)
     current_index: int = Field(default=0, ge=0)
     responses: list[dict[str, Any]] = Field(default_factory=list)
@@ -54,6 +74,17 @@ class TriviaGame(GamePlugin):
             icon_url=ICON_URL,
             uses_gemini=False,
             requires_images=False,
+            levels=[
+                GameLevel(
+                    id=topic_id,
+                    label=label,
+                    description=description,
+                    preferences={"topic": topic_id},
+                    icon=icon,
+                )
+                for topic_id, label, description, _, icon in TOPICS
+            ],
+            levels_prompt="Choose a topic:",
         )
 
     async def create_initial_state(
@@ -63,16 +94,20 @@ class TriviaGame(GamePlugin):
         preferences: dict[str, Any],
         recently_seen: Sequence[str] = (),
     ) -> dict[str, Any]:
+        topic = preferences.get("topic", "mixed")
+        if topic not in TOPIC_CATEGORIES:
+            raise ValueError(f"topic must be one of {', '.join(TOPIC_CATEGORIES)}.")
+        pool = topic_pool(topic)
         # 5 questions fits the "about 4 minutes" in the definition.
         question_count = preferences.get("question_count", DEFAULT_QUESTION_COUNT)
         if (
             not isinstance(question_count, int)
             or isinstance(question_count, bool)
-            or not 1 <= question_count <= len(QUESTIONS)
+            or not 1 <= question_count <= len(pool)
         ):
             raise ValueError("question_count is outside the supported range.")
-        question_ids = pick_fresh(QUESTIONS_BY_ID, question_count, recently_seen)
-        return TriviaState(question_ids=question_ids).model_dump()
+        question_ids = pick_fresh(pool, question_count, recently_seen)
+        return TriviaState(topic=topic, question_ids=question_ids).model_dump()
 
     async def render(
         self,
@@ -185,11 +220,17 @@ class TriviaGame(GamePlugin):
         answer_label = next(
             option["label"] for option in question["options"] if option["id"] == question["answer"]
         )
-        current.feedback = (
-            "That is correct. " if correct else f"Good try. The answer was {answer_label}. "
-        ) + question["explanation"]
+        if correct:
+            lead = right_answer(user_context, previous=current.feedback, run=run_of_right(current.responses))
+        else:
+            lead = f"{missed_answer(user_context, previous=current.feedback)} The answer was {answer_label}."
+        current.feedback = f"{lead} {question['explanation']}"
         current.feedback_correct = correct
         return self._advance(current).model_dump()
+
+    def best_key(self, state: dict[str, Any]) -> str:
+        # Quizzes saved before topics were a bit of everything.
+        return str(state.get("topic") or "mixed")
 
     def seen_item_ids(self, state: dict[str, Any]) -> list[str]:
         return reached(state["question_ids"], state.get("current_index", 0), bool(state.get("finished")))
@@ -201,6 +242,8 @@ class TriviaGame(GamePlugin):
             raise ValueError("The saved quiz state is invalid.") from exc
         if any(question_id not in QUESTIONS_BY_ID for question_id in validated.question_ids):
             raise ValueError("The saved quiz references unknown content.")
+        if validated.topic not in TOPIC_CATEGORIES:
+            raise ValueError("The saved quiz has an unknown topic.")
         if validated.current_index > len(validated.question_ids):
             raise ValueError("The saved quiz position is invalid.")
         return validated.model_dump()

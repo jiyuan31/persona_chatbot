@@ -12,7 +12,12 @@ describe("queriesFor", () => {
   });
 
   it("treats the Games page as a page, not a conversation called 'games'", () => {
-    expect(queriesFor("/chat/games").map((q) => q.queryKey)).toEqual([["games"]]);
+    // The games, and the sticker album for its card.
+    expect(queriesFor("/chat/games").map((q) => q.queryKey)).toEqual([["games"], ["game-collection"]]);
+  });
+
+  it("loads the sticker album for its own page", () => {
+    expect(queriesFor("/chat/games/album").map((q) => q.queryKey)).toEqual([["game-collection"]]);
   });
 
   it("has nothing to load for pages without data of their own", () => {

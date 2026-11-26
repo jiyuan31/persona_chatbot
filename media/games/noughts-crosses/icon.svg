@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A noughts and crosses board with crosses and noughts">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <g stroke="#4a5561" stroke-width="8" stroke-linecap="round">
+    <path d="M94 40 V200"/><path d="M146 40 V200"/><path d="M40 94 H200"/><path d="M40 146 H200"/>
+  </g>
+  <g stroke="#1b5e8f" stroke-width="10" stroke-linecap="round">
+    <path d="M52 52 L82 82 M82 52 L52 82"/>
+    <path d="M106 106 L134 134 M134 106 L106 134"/>
+    <path d="M158 158 L188 188 M188 158 L158 188"/>
+  </g>
+  <g fill="none" stroke="#9a5b12" stroke-width="10">
+    <circle cx="172" cy="67" r="16"/>
+    <circle cx="67" cy="172" r="16"/>
+  </g>
+  <path d="M46 46 L194 194" stroke="#1f9d4f" stroke-width="6" stroke-linecap="round" opacity="0.55"/>
+</svg>

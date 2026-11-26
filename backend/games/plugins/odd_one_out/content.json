@@ -1,6 +1,7 @@
 [
   {
     "id": "words-fruit",
+    "level": "easy",
     "items": [
       {"id": "apple", "label": "Apple", "image": "picture-matching/apple.svg"},
       {"id": "banana", "label": "Banana", "image": "odd-one-out/items/banana.svg"},
@@ -12,6 +13,7 @@
   },
   {
     "id": "words-seasons",
+    "level": "easy",
     "items": [
       {"id": "spring", "label": "Spring", "image": "odd-one-out/items/spring.svg"},
       {"id": "summer", "label": "Summer", "image": "odd-one-out/items/summer.svg"},
@@ -23,6 +25,7 @@
   },
   {
     "id": "words-flowers",
+    "level": "easy",
     "items": [
       {"id": "rose", "label": "Rose", "image": "odd-one-out/items/rose.svg"},
       {"id": "tulip", "label": "Tulip", "image": "odd-one-out/items/tulip.svg"},
@@ -34,6 +37,7 @@
   },
   {
     "id": "words-cutlery",
+    "level": "easy",
     "items": [
       {"id": "spoon", "label": "Spoon", "image": "odd-one-out/items/spoon.svg"},
       {"id": "fork", "label": "Fork", "image": "odd-one-out/items/fork.svg"},
@@ -41,10 +45,11 @@
       {"id": "pillow", "label": "Pillow", "image": "odd-one-out/items/pillow.svg"}
     ],
     "answer": "pillow",
-    "explanation": "We eat with a spoon, fork and knife. A pillow is for resting your head."
+    "explanation": "We eat with a spoon, fork and knife. A pillow is for your head, not for soup."
   },
   {
     "id": "words-instruments",
+    "level": "easy",
     "items": [
       {"id": "piano", "label": "Piano", "image": "odd-one-out/items/piano.svg"},
       {"id": "violin", "label": "Violin", "image": "odd-one-out/items/violin.svg"},
@@ -52,10 +57,11 @@
       {"id": "teapot", "label": "Teapot", "image": "odd-one-out/items/teapot.svg"}
     ],
     "answer": "teapot",
-    "explanation": "Piano, violin and guitar are musical instruments. A teapot is for making tea."
+    "explanation": "Piano, violin and guitar are musical instruments. A teapot makes tea, not tunes."
   },
   {
     "id": "words-colours",
+    "level": "easy",
     "items": [
       {"id": "red", "label": "Red", "image": "odd-one-out/items/red.svg"},
       {"id": "blue", "label": "Blue", "image": "odd-one-out/items/blue.svg"},
@@ -67,6 +73,7 @@
   },
   {
     "id": "words-birds",
+    "level": "easy",
     "items": [
       {"id": "sparrow", "label": "Sparrow", "image": "odd-one-out/items/sparrow.svg"},
       {"id": "robin", "label": "Robin", "image": "odd-one-out/items/robin.svg"},
@@ -78,6 +85,7 @@
   },
   {
     "id": "words-clothes",
+    "level": "easy",
     "items": [
       {"id": "shirt", "label": "Shirt", "image": "odd-one-out/items/shirt.svg"},
       {"id": "trousers", "label": "Trousers", "image": "odd-one-out/items/trousers.svg"},
@@ -89,6 +97,7 @@
   },
   {
     "id": "words-transport",
+    "level": "easy",
     "items": [
       {"id": "bus", "label": "Bus", "image": "odd-one-out/items/bus.svg"},
       {"id": "train", "label": "Train", "image": "odd-one-out/items/train.svg"},
@@ -100,6 +109,7 @@
   },
   {
     "id": "words-pets",
+    "level": "easy",
     "items": [
       {"id": "dog", "label": "Dog", "image": "odd-one-out/items/dog.svg"},
       {"id": "cat", "label": "Cat", "image": "odd-one-out/items/cat.svg"},
@@ -111,6 +121,7 @@
   },
   {
     "id": "pictures-garden",
+    "level": "easy",
     "items": [
       {"id": "apple", "label": "Apple", "image": "picture-matching/apple.svg"},
       {"id": "flower", "label": "Flower", "image": "picture-matching/flower.svg"},
@@ -122,6 +133,7 @@
   },
   {
     "id": "pictures-animal",
+    "level": "easy",
     "items": [
       {"id": "bird", "label": "Bird", "image": "picture-matching/bird.svg"},
       {"id": "apple", "label": "Apple", "image": "picture-matching/apple.svg"},
@@ -133,6 +145,7 @@
   },
   {
     "id": "pictures-flying",
+    "level": "easy",
     "items": [
       {"id": "aeroplane", "label": "Aeroplane", "image": "odd-one-out/items/aeroplane.svg"},
       {"id": "car", "label": "Car", "image": "odd-one-out/items/car.svg"},
@@ -144,6 +157,7 @@
   },
   {
     "id": "pictures-vegetables",
+    "level": "easy",
     "items": [
       {"id": "carrot", "label": "Carrot", "image": "odd-one-out/items/carrot.svg"},
       {"id": "potato", "label": "Potato", "image": "odd-one-out/items/potato.svg"},
@@ -155,6 +169,7 @@
   },
   {
     "id": "pictures-weather",
+    "level": "easy",
     "items": [
       {"id": "bicycle", "label": "Bicycle", "image": "odd-one-out/items/bicycle.svg"},
       {"id": "sun", "label": "Sun", "image": "odd-one-out/items/summer.svg"},
@@ -166,6 +181,7 @@
   },
   {
     "id": "pictures-warm-clothes",
+    "level": "easy",
     "items": [
       {"id": "woolly-hat", "label": "Woolly hat", "image": "odd-one-out/items/woolly-hat.svg"},
       {"id": "gloves", "label": "Gloves", "image": "odd-one-out/items/gloves.svg"},
@@ -177,6 +193,7 @@
   },
   {
     "id": "pictures-kitchen",
+    "level": "easy",
     "items": [
       {"id": "kettle", "label": "Kettle", "image": "odd-one-out/items/kettle.svg"},
       {"id": "bed", "label": "Bed", "image": "odd-one-out/items/bed.svg"},
@@ -184,10 +201,11 @@
       {"id": "oven", "label": "Oven", "image": "odd-one-out/items/oven.svg"}
     ],
     "answer": "bed",
-    "explanation": "A kettle, a saucepan and an oven belong in the kitchen. A bed belongs in the bedroom."
+    "explanation": "Kettles, saucepans and ovens belong in the kitchen. A bed would be a tight squeeze."
   },
   {
     "id": "pictures-garden-tools",
+    "level": "easy",
     "items": [
       {"id": "watering-can", "label": "Watering can", "image": "odd-one-out/items/watering-can.svg"},
       {"id": "spade", "label": "Spade", "image": "odd-one-out/items/spade.svg"},
@@ -195,10 +213,11 @@
       {"id": "wheelbarrow", "label": "Wheelbarrow", "image": "odd-one-out/items/wheelbarrow.svg"}
     ],
     "answer": "teacup",
-    "explanation": "A watering can, a spade and a wheelbarrow are garden tools. A teacup is not."
+    "explanation": "A watering can, spade and wheelbarrow are garden tools. A teacup is for tea breaks."
   },
   {
     "id": "pictures-round",
+    "level": "easy",
     "items": [
       {"id": "book", "label": "Book", "image": "odd-one-out/items/book.svg"},
       {"id": "ball", "label": "Ball", "image": "odd-one-out/items/ball.svg"},
@@ -210,6 +229,7 @@
   },
   {
     "id": "pictures-water-animals",
+    "level": "easy",
     "items": [
       {"id": "salmon", "label": "Salmon", "image": "odd-one-out/items/salmon.svg"},
       {"id": "crab", "label": "Crab", "image": "odd-one-out/items/crab.svg"},
@@ -217,10 +237,11 @@
       {"id": "starfish", "label": "Starfish", "image": "odd-one-out/items/starfish.svg"}
     ],
     "answer": "cow",
-    "explanation": "A salmon, a crab and a starfish live in water. A cow lives on land, in a field."
+    "explanation": "A salmon, a crab and a starfish live in water. A cow prefers a nice dry field."
   },
   {
     "id": "pictures-farm",
+    "level": "easy",
     "items": [
       {"id": "cow", "label": "Cow", "image": "odd-one-out/items/cow.svg"},
       {"id": "sheep", "label": "Sheep", "image": "odd-one-out/items/sheep.svg"},
@@ -232,6 +253,7 @@
   },
   {
     "id": "pictures-drinks",
+    "level": "easy",
     "items": [
       {"id": "tea", "label": "Cup of tea", "image": "picture-matching/teacup.svg"},
       {"id": "bread", "label": "Bread", "image": "odd-one-out/items/bread.svg"},
@@ -239,10 +261,11 @@
       {"id": "water", "label": "Glass of water", "image": "odd-one-out/items/glass-of-water.svg"}
     ],
     "answer": "bread",
-    "explanation": "Tea, milk and water are drinks. Bread is something we eat."
+    "explanation": "Tea, milk and water are drinks. Bread is something we eat, and very hard to sip."
   },
   {
     "id": "pictures-listening",
+    "level": "easy",
     "items": [
       {"id": "radio", "label": "Radio", "image": "memory-lane/pictures/radio.svg"},
       {"id": "record-player", "label": "Record player", "image": "memory-lane/pictures/record-player.svg"},
@@ -254,6 +277,7 @@
   },
   {
     "id": "pictures-insects",
+    "level": "easy",
     "items": [
       {"id": "rabbit", "label": "Rabbit", "image": "odd-one-out/items/rabbit.svg"},
       {"id": "bee", "label": "Bee", "image": "odd-one-out/items/bee.svg"},
@@ -265,6 +289,7 @@
   },
   {
     "id": "pictures-tools",
+    "level": "easy",
     "items": [
       {"id": "hammer", "label": "Hammer", "image": "odd-one-out/items/hammer.svg"},
       {"id": "banana", "label": "Banana", "image": "odd-one-out/items/banana.svg"},
@@ -272,10 +297,11 @@
       {"id": "screwdriver", "label": "Screwdriver", "image": "odd-one-out/items/screwdriver.svg"}
     ],
     "answer": "banana",
-    "explanation": "A hammer, a saw and a screwdriver are tools. A banana is a fruit."
+    "explanation": "A hammer, a saw and a screwdriver are tools. A banana is a fruit, not for nails."
   },
   {
     "id": "pictures-time",
+    "level": "easy",
     "items": [
       {"id": "alarm-clock", "label": "Alarm clock", "image": "memory-lane/pictures/alarm-clock.svg"},
       {"id": "watch", "label": "Watch", "image": "odd-one-out/items/wristwatch.svg"},
@@ -283,10 +309,11 @@
       {"id": "camera", "label": "Camera", "image": "memory-lane/pictures/camera.svg"}
     ],
     "answer": "camera",
-    "explanation": "An alarm clock, a watch and an hourglass tell us the time. A camera takes photographs."
+    "explanation": "An alarm clock, a watch and an hourglass tell the time. A camera freezes it."
   },
   {
     "id": "pictures-footwear",
+    "level": "easy",
     "items": [
       {"id": "boot", "label": "Boot", "image": "odd-one-out/items/boot.svg"},
       {"id": "slipper", "label": "Slipper", "image": "odd-one-out/items/slipper.svg"},
@@ -298,6 +325,7 @@
   },
   {
     "id": "pictures-sweet-treats",
+    "level": "easy",
     "items": [
       {"id": "cake", "label": "Cake", "image": "odd-one-out/items/cake.svg"},
       {"id": "potato", "label": "Potato", "image": "odd-one-out/items/potato.svg"},
@@ -309,6 +337,7 @@
   },
   {
     "id": "pictures-bathroom",
+    "level": "easy",
     "items": [
       {"id": "toothbrush", "label": "Toothbrush", "image": "odd-one-out/items/toothbrush.svg"},
       {"id": "soap", "label": "Soap", "image": "odd-one-out/items/soap.svg"},
@@ -320,6 +349,7 @@
   },
   {
     "id": "pictures-more-fruit",
+    "level": "easy",
     "items": [
       {"id": "hammer", "label": "Hammer", "image": "odd-one-out/items/hammer.svg"},
       {"id": "orange", "label": "Orange", "image": "odd-one-out/items/orange.svg"},
@@ -331,6 +361,7 @@
   },
   {
     "id": "pictures-light",
+    "level": "easy",
     "items": [
       {"id": "candle", "label": "Candle", "image": "odd-one-out/items/candle.svg"},
       {"id": "fork", "label": "Fork", "image": "odd-one-out/items/fork.svg"},
@@ -342,6 +373,7 @@
   },
   {
     "id": "pictures-seats",
+    "level": "easy",
     "items": [
       {"id": "chair", "label": "Chair", "image": "odd-one-out/items/chair.svg"},
       {"id": "sofa", "label": "Sofa", "image": "odd-one-out/items/sofa.svg"},
@@ -353,6 +385,7 @@
   },
   {
     "id": "pictures-instruments",
+    "level": "easy",
     "items": [
       {"id": "drum", "label": "Drum", "image": "odd-one-out/items/drum.svg"},
       {"id": "trumpet", "label": "Trumpet", "image": "odd-one-out/items/trumpet.svg"},
@@ -364,6 +397,7 @@
   },
   {
     "id": "pictures-birds",
+    "level": "easy",
     "items": [
       {"id": "owl", "label": "Owl", "image": "odd-one-out/items/owl.svg"},
       {"id": "cat", "label": "Cat", "image": "odd-one-out/items/cat.svg"},
@@ -371,10 +405,11 @@
       {"id": "robin", "label": "Robin", "image": "odd-one-out/items/robin.svg"}
     ],
     "answer": "cat",
-    "explanation": "An owl, a duck and a robin are birds. A cat is a furry pet."
+    "explanation": "An owl, a duck and a robin are birds. A cat is furry, with strong opinions about laps."
   },
   {
     "id": "words-days",
+    "level": "easy",
     "items": [
       {"id": "monday", "label": "Monday", "image": "odd-one-out/items/monday.svg"},
       {"id": "tuesday", "label": "Tuesday", "image": "odd-one-out/items/tuesday.svg"},
@@ -386,6 +421,7 @@
   },
   {
     "id": "pictures-shapes",
+    "level": "easy",
     "items": [
       {"id": "dog", "label": "Dog", "image": "odd-one-out/items/dog.svg"},
       {"id": "square", "label": "Square", "image": "odd-one-out/items/square.svg"},
@@ -394,5 +430,329 @@
     ],
     "answer": "dog",
     "explanation": "A square, a circle and a triangle are shapes. A dog is an animal."
+  },
+  {
+    "id": "pictures-silly-pond",
+    "level": "easy",
+    "items": [
+      {"id": "sofa", "label": "Sofa", "image": "odd-one-out/items/sofa.svg"},
+      {"id": "duck", "label": "Duck", "image": "odd-one-out/items/duck.svg"},
+      {"id": "salmon", "label": "Salmon", "image": "odd-one-out/items/salmon.svg"},
+      {"id": "whale", "label": "Whale", "image": "sort-it-out/items/whale.svg"}
+    ],
+    "answer": "sofa",
+    "explanation": "A duck, a salmon and a whale can all swim. A sofa would rather stay indoors."
+  },
+  {
+    "id": "pictures-silly-picnic",
+    "level": "easy",
+    "items": [
+      {"id": "picnic-basket", "label": "Picnic basket", "image": "memory-lane/pictures/picnic-basket.svg"},
+      {"id": "piano", "label": "Piano", "image": "odd-one-out/items/piano.svg"},
+      {"id": "cake", "label": "Cake", "image": "odd-one-out/items/cake.svg"},
+      {"id": "apple", "label": "Apple", "image": "picture-matching/apple.svg"}
+    ],
+    "answer": "piano",
+    "explanation": "A picnic basket, a cake and an apple are for a picnic. A piano is a lot to carry."
+  },
+  {
+    "id": "pictures-silly-hats",
+    "level": "easy",
+    "items": [
+      {"id": "woolly-hat", "label": "Woolly hat", "image": "odd-one-out/items/woolly-hat.svg"},
+      {"id": "top-hat", "label": "Top hat", "image": "sort-it-out/items/top-hat.svg"},
+      {"id": "cabbage", "label": "Cabbage", "image": "odd-one-out/items/cabbage.svg"},
+      {"id": "flat-cap", "label": "Flat cap", "image": "sort-it-out/items/flat-cap.svg"}
+    ],
+    "answer": "cabbage",
+    "explanation": "Woolly hats, top hats and flat caps are hats. A cabbage is a vegetable, not a hat."
+  },
+  {
+    "id": "pictures-silly-pets",
+    "level": "easy",
+    "items": [
+      {"id": "dog", "label": "Dog", "image": "odd-one-out/items/dog.svg"},
+      {"id": "cat", "label": "Cat", "image": "odd-one-out/items/cat.svg"},
+      {"id": "rabbit", "label": "Rabbit", "image": "odd-one-out/items/rabbit.svg"},
+      {"id": "elephant", "label": "Elephant", "image": "picture-matching/elephant.svg"}
+    ],
+    "answer": "elephant",
+    "explanation": "Dogs, cats and rabbits are pets. An elephant is wild, and won’t fit the cat flap."
+  },
+  {
+    "id": "pictures-silly-breakfast",
+    "level": "easy",
+    "items": [
+      {"id": "wheelbarrow", "label": "Wheelbarrow", "image": "odd-one-out/items/wheelbarrow.svg"},
+      {"id": "fried-egg", "label": "Fried egg", "image": "sort-it-out/items/fried-egg.svg"},
+      {"id": "bread", "label": "Bread", "image": "odd-one-out/items/bread.svg"},
+      {"id": "tea", "label": "Cup of tea", "image": "picture-matching/teacup.svg"}
+    ],
+    "answer": "wheelbarrow",
+    "explanation": "Eggs, bread and tea are for breakfast. A wheelbarrow is not on the menu."
+  },
+  {
+    "id": "pictures-silly-sky",
+    "level": "easy",
+    "items": [
+      {"id": "aeroplane", "label": "Aeroplane", "image": "odd-one-out/items/aeroplane.svg"},
+      {"id": "helicopter", "label": "Helicopter", "image": "sort-it-out/items/helicopter.svg"},
+      {"id": "teapot", "label": "Teapot", "image": "odd-one-out/items/teapot.svg"},
+      {"id": "hot-air-balloon", "label": "Hot air balloon", "image": "sort-it-out/items/hot-air-balloon.svg"}
+    ],
+    "answer": "teapot",
+    "explanation": "An aeroplane, a helicopter and a hot air balloon fly. A teapot prefers the table."
+  },
+  {
+    "id": "harder-red-fruit",
+    "level": "harder",
+    "items": [
+      {"id": "apple", "label": "Apple", "image": "picture-matching/apple.svg"},
+      {"id": "cherries", "label": "Cherries", "image": "odd-one-out/items/cherries.svg"},
+      {"id": "strawberry", "label": "Strawberry", "image": "sort-it-out/items/strawberry.svg"},
+      {"id": "banana", "label": "Banana", "image": "odd-one-out/items/banana.svg"}
+    ],
+    "answer": "banana",
+    "explanation": "Apples, cherries and strawberries are red. A banana is yellow."
+  },
+  {
+    "id": "harder-strings",
+    "level": "harder",
+    "items": [
+      {"id": "guitar", "label": "Guitar", "image": "odd-one-out/items/guitar.svg"},
+      {"id": "violin", "label": "Violin", "image": "odd-one-out/items/violin.svg"},
+      {"id": "harp", "label": "Harp", "image": "sort-it-out/items/harp.svg"},
+      {"id": "drum", "label": "Drum", "image": "odd-one-out/items/drum.svg"}
+    ],
+    "answer": "drum",
+    "explanation": "A guitar, a violin and a harp have strings. A drum is played by tapping it."
+  },
+  {
+    "id": "harder-underground",
+    "level": "harder",
+    "items": [
+      {"id": "carrot", "label": "Carrot", "image": "odd-one-out/items/carrot.svg"},
+      {"id": "potato", "label": "Potato", "image": "odd-one-out/items/potato.svg"},
+      {"id": "onion", "label": "Onion", "image": "sort-it-out/items/onion.svg"},
+      {"id": "cabbage", "label": "Cabbage", "image": "odd-one-out/items/cabbage.svg"}
+    ],
+    "answer": "cabbage",
+    "explanation": "Carrots, potatoes and onions grow under the ground. A cabbage grows on top."
+  },
+  {
+    "id": "harder-engines",
+    "level": "harder",
+    "items": [
+      {"id": "car", "label": "Car", "image": "odd-one-out/items/car.svg"},
+      {"id": "bus", "label": "Bus", "image": "odd-one-out/items/bus.svg"},
+      {"id": "motorbike", "label": "Motorbike", "image": "sort-it-out/items/motorbike.svg"},
+      {"id": "bicycle", "label": "Bicycle", "image": "odd-one-out/items/bicycle.svg"}
+    ],
+    "answer": "bicycle",
+    "explanation": "A car, a bus and a motorbike have engines. A bicycle runs on pedal power."
+  },
+  {
+    "id": "harder-night-bird",
+    "level": "harder",
+    "items": [
+      {"id": "hen", "label": "Hen", "image": "sort-it-out/items/hen.svg"},
+      {"id": "duck", "label": "Duck", "image": "odd-one-out/items/duck.svg"},
+      {"id": "robin", "label": "Robin", "image": "odd-one-out/items/robin.svg"},
+      {"id": "owl", "label": "Owl", "image": "odd-one-out/items/owl.svg"}
+    ],
+    "answer": "owl",
+    "explanation": "Hens, ducks and robins are about in the daytime. An owl comes out at night."
+  },
+  {
+    "id": "harder-clock-hands",
+    "level": "harder",
+    "items": [
+      {"id": "alarm-clock", "label": "Alarm clock", "image": "memory-lane/pictures/alarm-clock.svg"},
+      {"id": "wall-clock", "label": "Wall clock", "image": "sort-it-out/items/wall-clock.svg"},
+      {"id": "pocket-watch", "label": "Pocket watch", "image": "sort-it-out/items/pocket-watch.svg"},
+      {"id": "hourglass", "label": "Hourglass", "image": "odd-one-out/items/hourglass.svg"}
+    ],
+    "answer": "hourglass",
+    "explanation": "Alarm clocks, wall clocks and pocket watches have hands. An hourglass uses sand."
+  },
+  {
+    "id": "harder-electric-light",
+    "level": "harder",
+    "items": [
+      {"id": "lamp", "label": "Lamp", "image": "odd-one-out/items/lamp.svg"},
+      {"id": "light-bulb", "label": "Light bulb", "image": "odd-one-out/items/light-bulb.svg"},
+      {"id": "torch", "label": "Torch", "image": "sort-it-out/items/torch.svg"},
+      {"id": "candle", "label": "Candle", "image": "odd-one-out/items/candle.svg"}
+    ],
+    "answer": "candle",
+    "explanation": "A lamp, a light bulb and a torch use electricity. A candle has a flame."
+  },
+  {
+    "id": "harder-indoor-shoes",
+    "level": "harder",
+    "items": [
+      {"id": "boot", "label": "Wellington boot", "image": "odd-one-out/items/boot.svg"},
+      {"id": "sandals", "label": "Sandals", "image": "odd-one-out/items/sandals.svg"},
+      {"id": "trainer", "label": "Trainer", "image": "sort-it-out/items/trainer.svg"},
+      {"id": "slipper", "label": "Slipper", "image": "odd-one-out/items/slipper.svg"}
+    ],
+    "answer": "slipper",
+    "explanation": "Boots, sandals and trainers are for going out. Slippers stay indoors."
+  },
+  {
+    "id": "harder-frozen-treat",
+    "level": "harder",
+    "items": [
+      {"id": "cake", "label": "Cake", "image": "odd-one-out/items/cake.svg"},
+      {"id": "doughnut", "label": "Doughnut", "image": "sort-it-out/items/doughnut.svg"},
+      {"id": "chocolate", "label": "Chocolate", "image": "odd-one-out/items/chocolate.svg"},
+      {"id": "ice-cream", "label": "Ice cream", "image": "odd-one-out/items/ice-cream.svg"}
+    ],
+    "answer": "ice-cream",
+    "explanation": "Cake, doughnuts and chocolate live in the cupboard. Ice cream needs the freezer."
+  },
+  {
+    "id": "harder-nobody-aboard",
+    "level": "harder",
+    "items": [
+      {"id": "aeroplane", "label": "Aeroplane", "image": "odd-one-out/items/aeroplane.svg"},
+      {"id": "helicopter", "label": "Helicopter", "image": "sort-it-out/items/helicopter.svg"},
+      {"id": "hot-air-balloon", "label": "Hot air balloon", "image": "sort-it-out/items/hot-air-balloon.svg"},
+      {"id": "kite", "label": "Kite", "image": "memory-lane/pictures/kite.svg"}
+    ],
+    "answer": "kite",
+    "explanation": "People ride in aeroplanes, helicopters and balloons. A kite flies with nobody aboard."
+  },
+  {
+    "id": "harder-two-legs",
+    "level": "harder",
+    "items": [
+      {"id": "cow", "label": "Cow", "image": "odd-one-out/items/cow.svg"},
+      {"id": "sheep", "label": "Sheep", "image": "odd-one-out/items/sheep.svg"},
+      {"id": "pig", "label": "Pig", "image": "odd-one-out/items/pig.svg"},
+      {"id": "hen", "label": "Hen", "image": "sort-it-out/items/hen.svg"}
+    ],
+    "answer": "hen",
+    "explanation": "A cow, a sheep and a pig walk on four legs. A hen gets about on two."
+  },
+  {
+    "id": "harder-wings",
+    "level": "harder",
+    "items": [
+      {"id": "bee", "label": "Bee", "image": "odd-one-out/items/bee.svg"},
+      {"id": "butterfly", "label": "Butterfly", "image": "odd-one-out/items/butterfly.svg"},
+      {"id": "dragonfly", "label": "Dragonfly", "image": "sort-it-out/items/dragonfly.svg"},
+      {"id": "ant", "label": "Ant", "image": "sort-it-out/items/ant.svg"}
+    ],
+    "answer": "ant",
+    "explanation": "Bees, butterflies and dragonflies fly about on wings. Most ants walk everywhere."
+  },
+  {
+    "id": "harder-grows-on-trees",
+    "level": "harder",
+    "items": [
+      {"id": "apple", "label": "Apple", "image": "picture-matching/apple.svg"},
+      {"id": "pear", "label": "Pear", "image": "odd-one-out/items/pear.svg"},
+      {"id": "cherries", "label": "Cherries", "image": "odd-one-out/items/cherries.svg"},
+      {"id": "strawberry", "label": "Strawberry", "image": "sort-it-out/items/strawberry.svg"}
+    ],
+    "answer": "strawberry",
+    "explanation": "Apples, pears and cherries grow on trees. Strawberries grow on low plants."
+  },
+  {
+    "id": "harder-for-eating",
+    "level": "harder",
+    "items": [
+      {"id": "knife", "label": "Knife", "image": "odd-one-out/items/knife.svg"},
+      {"id": "fork", "label": "Fork", "image": "odd-one-out/items/fork.svg"},
+      {"id": "spoon", "label": "Spoon", "image": "odd-one-out/items/spoon.svg"},
+      {"id": "hand-whisk", "label": "Whisk", "image": "memory-lane/pictures/hand-whisk.svg"}
+    ],
+    "answer": "hand-whisk",
+    "explanation": "We eat with a knife, fork and spoon. A whisk is for cooking."
+  },
+  {
+    "id": "harder-wheels",
+    "level": "harder",
+    "items": [
+      {"id": "wheelbarrow", "label": "Wheelbarrow", "image": "odd-one-out/items/wheelbarrow.svg"},
+      {"id": "bicycle", "label": "Bicycle", "image": "odd-one-out/items/bicycle.svg"},
+      {"id": "car", "label": "Car", "image": "odd-one-out/items/car.svg"},
+      {"id": "sailing-boat", "label": "Sailing boat", "image": "sort-it-out/items/sailing-boat.svg"}
+    ],
+    "answer": "sailing-boat",
+    "explanation": "A wheelbarrow, a bicycle and a car have wheels. A sailing boat has a sail."
+  },
+  {
+    "id": "harder-everyday-hats",
+    "level": "harder",
+    "items": [
+      {"id": "top-hat", "label": "Top hat", "image": "sort-it-out/items/top-hat.svg"},
+      {"id": "bowler-hat", "label": "Bowler hat", "image": "sort-it-out/items/bowler-hat.svg"},
+      {"id": "flat-cap", "label": "Flat cap", "image": "sort-it-out/items/flat-cap.svg"},
+      {"id": "crown", "label": "Crown", "image": "sort-it-out/items/crown.svg"}
+    ],
+    "answer": "crown",
+    "explanation": "Top hats, bowler hats and flat caps were everyday hats. A crown is for royalty."
+  },
+  {
+    "id": "harder-from-milk",
+    "level": "harder",
+    "items": [
+      {"id": "cheese", "label": "Cheese", "image": "sort-it-out/items/cheese.svg"},
+      {"id": "ice-cream", "label": "Ice cream", "image": "odd-one-out/items/ice-cream.svg"},
+      {"id": "milk-bottles", "label": "Milk", "image": "memory-lane/pictures/milk-bottles.svg"},
+      {"id": "bread", "label": "Bread", "image": "odd-one-out/items/bread.svg"}
+    ],
+    "answer": "bread",
+    "explanation": "Cheese, ice cream and milk all come from milk. Bread is made from flour."
+  },
+  {
+    "id": "harder-sea-creatures",
+    "level": "harder",
+    "items": [
+      {"id": "crab", "label": "Crab", "image": "odd-one-out/items/crab.svg"},
+      {"id": "starfish", "label": "Starfish", "image": "odd-one-out/items/starfish.svg"},
+      {"id": "whale", "label": "Whale", "image": "sort-it-out/items/whale.svg"},
+      {"id": "fish", "label": "Goldfish", "image": "picture-matching/fish.svg"}
+    ],
+    "answer": "fish",
+    "explanation": "Crabs, starfish and whales live in the sea. A goldfish lives in fresh water."
+  },
+  {
+    "id": "harder-savoury",
+    "level": "harder",
+    "items": [
+      {"id": "cheese", "label": "Cheese", "image": "sort-it-out/items/cheese.svg"},
+      {"id": "sausages", "label": "Sausages", "image": "sort-it-out/items/sausages.svg"},
+      {"id": "pizza", "label": "Pizza", "image": "sort-it-out/items/pizza.svg"},
+      {"id": "honey", "label": "Honey", "image": "sort-it-out/items/honey.svg"}
+    ],
+    "answer": "honey",
+    "explanation": "Cheese, sausages and pizza are savoury. Honey is sweet."
+  },
+  {
+    "id": "harder-written-word",
+    "level": "harder",
+    "items": [
+      {"id": "letter", "label": "Letter", "image": "memory-lane/pictures/letter.svg"},
+      {"id": "book", "label": "Book", "image": "odd-one-out/items/book.svg"},
+      {"id": "typewriter", "label": "Typewriter", "image": "memory-lane/pictures/typewriter.svg"},
+      {"id": "radio", "label": "Radio", "image": "memory-lane/pictures/radio.svg"}
+    ],
+    "answer": "radio",
+    "explanation": "A letter, a book and a typewriter are for words on paper. A radio is for listening."
+  },
+  {
+    "id": "harder-summer-things",
+    "level": "harder",
+    "items": [
+      {"id": "sandals", "label": "Sandals", "image": "odd-one-out/items/sandals.svg"},
+      {"id": "sun-hat", "label": "Sun hat", "image": "sort-it-out/items/sun-hat.svg"},
+      {"id": "sunglasses", "label": "Sunglasses", "image": "sort-it-out/items/sunglasses.svg"},
+      {"id": "woolly-hat", "label": "Woolly hat", "image": "odd-one-out/items/woolly-hat.svg"}
+    ],
+    "answer": "woolly-hat",
+    "explanation": "Sandals, a sun hat and sunglasses are for summer. A woolly hat is for the cold."
   }
 ]

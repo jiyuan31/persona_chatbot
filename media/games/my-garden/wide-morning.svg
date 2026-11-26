@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="A wide sunny windowsill in the soft light of morning">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fde7d4"/><stop offset="1" stop-color="#d7e9f7"/>
+    </linearGradient>
+  </defs>
+  <rect width="720" height="240" fill="#f6ecdf"/>
+  <rect x="40" y="12" width="640" height="172" fill="url(#sky)"/>
+  <circle cx="110" cy="124" r="16" fill="#ffe2a8"/>
+  <g fill="#ffffff" opacity="0.85" transform="translate(170 44) scale(0.9)"><ellipse cx="0" cy="0" rx="26" ry="9"/><ellipse cx="14" cy="-6" rx="16" ry="9"/><ellipse cx="-12" cy="-3" rx="12" ry="7"/></g><g fill="#ffffff" opacity="0.85" transform="translate(360 78) scale(0.75)"><ellipse cx="0" cy="0" rx="26" ry="9"/><ellipse cx="14" cy="-6" rx="16" ry="9"/><ellipse cx="-12" cy="-3" rx="12" ry="7"/></g><g fill="#ffffff" opacity="0.85" transform="translate(520 34) scale(0.8)"><ellipse cx="0" cy="0" rx="26" ry="9"/><ellipse cx="14" cy="-6" rx="16" ry="9"/><ellipse cx="-12" cy="-3" rx="12" ry="7"/></g><g fill="#ffffff" opacity="0.85" transform="translate(250 126) scale(0.65)"><ellipse cx="0" cy="0" rx="26" ry="9"/><ellipse cx="14" cy="-6" rx="16" ry="9"/><ellipse cx="-12" cy="-3" rx="12" ry="7"/></g>
+  <g fill="none" stroke="#e8dccb" stroke-width="9"><rect x="40" y="12" width="640" height="172"/><path d="M253 12 V184 M467 12 V184 M40 98 H680"/></g>
+  
+    <path d="M14 4 C44 50 36 150 54 186 L14 186 Z" fill="#cfe0cf"/>
+    <path d="M706 4 C676 50 684 150 666 186 L706 186 Z" fill="#cfe0cf"/>
+    <path d="M24 34 C40 84 34 160 44 180 M696 34 C680 84 686 160 676 180" fill="none" stroke="#b7cdb7" stroke-width="3"/>
+    <rect x="6" y="0" width="708" height="9" rx="3" fill="#d8c3a5"/>
+    <rect x="0" y="184" width="720" height="14" fill="#e3d2b8"/>
+    <rect x="0" y="198" width="720" height="42" fill="#ecdfca"/>
+    <path d="M0 198 H720" stroke="#d4bf9f" stroke-width="2"/>
+</svg>

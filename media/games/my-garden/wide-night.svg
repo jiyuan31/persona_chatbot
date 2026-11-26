@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" role="img" aria-label="A wide windowsill at night, with the moon and stars outside and the room warmly lit">
+  <style>
+    .star { animation: twinkle 3.6s ease-in-out infinite; }
+    @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) { .star { animation: none; } }
+  </style>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26386b"/><stop offset="1" stop-color="#3f5a8f"/>
+    </linearGradient>
+    <radialGradient id="lamp" cx="0.3" cy="0.95" r="0.8">
+      <stop offset="0" stop-color="#fff1d6" stop-opacity="0.9"/><stop offset="1" stop-color="#fff1d6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="720" height="240" fill="#f3e4cc"/>
+  <rect x="40" y="12" width="640" height="172" fill="url(#sky)"/>
+  <circle cx="560" cy="48" r="16" fill="#fbf1cf"/>
+  <circle cx="567" cy="43" r="14" fill="#2f4478"/>
+  <circle class="star" cx="90" cy="34" r="2.4" fill="#fff6d8" style="animation-delay:0.0s"/><circle class="star" cx="150" cy="66" r="1.7" fill="#fff6d8" style="animation-delay:1.2s"/><circle class="star" cx="230" cy="28" r="2.2" fill="#fff6d8" style="animation-delay:2.1s"/><circle class="star" cx="300" cy="100" r="1.8" fill="#fff6d8" style="animation-delay:0.6s"/><circle class="star" cx="380" cy="42" r="2.0" fill="#fff6d8" style="animation-delay:1.7s"/><circle class="star" cx="440" cy="124" r="1.6" fill="#fff6d8" style="animation-delay:2.6s"/><circle class="star" cx="500" cy="72" r="2.3" fill="#fff6d8" style="animation-delay:0.9s"/><circle class="star" cx="560" cy="134" r="1.7" fill="#fff6d8" style="animation-delay:3.0s"/><circle class="star" cx="640" cy="92" r="1.9" fill="#fff6d8" style="animation-delay:1.4s"/><circle class="star" cx="120" cy="142" r="1.6" fill="#fff6d8" style="animation-delay:2.3s"/><circle class="star" cx="340" cy="156" r="1.5" fill="#fff6d8" style="animation-delay:0.3s"/><circle class="star" cx="610" cy="164" r="1.6" fill="#fff6d8" style="animation-delay:1.9s"/>
+  <g fill="none" stroke="#e5d6bf" stroke-width="9"><rect x="40" y="12" width="640" height="172"/><path d="M253 12 V184 M467 12 V184 M40 98 H680"/></g>
+  
+    <path d="M14 4 C44 50 36 150 54 186 L14 186 Z" fill="#c4d7c4"/>
+    <path d="M706 4 C676 50 684 150 666 186 L706 186 Z" fill="#c4d7c4"/>
+    <path d="M24 34 C40 84 34 160 44 180 M696 34 C680 84 686 160 676 180" fill="none" stroke="#adc4ad" stroke-width="3"/>
+    <rect x="6" y="0" width="708" height="9" rx="3" fill="#d8c3a5"/>
+    <rect x="0" y="184" width="720" height="14" fill="#e3d2b8"/>
+    <rect x="0" y="198" width="720" height="42" fill="#ecdfca"/>
+    <path d="M0 198 H720" stroke="#d4bf9f" stroke-width="2"/>
+  <rect width="720" height="240" fill="url(#lamp)" opacity="0.5"/>
+</svg>

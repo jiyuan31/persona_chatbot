@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A pink daisy">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+<style>
+    .sway { transform-origin: 120px 160px; animation: sway 7s ease-in-out infinite; }
+    @keyframes sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+    @media (prefers-reduced-motion: reduce) { .sway { animation: none; } }
+  </style>
+  <path d="M74 168 H166 L156 220 H84 Z" fill="#d9774f"/>
+  <rect x="66" y="158" width="108" height="18" rx="6" fill="#c25f3a"/>
+  <ellipse cx="120" cy="160" rx="48" ry="7" fill="#6b4226"/>
+  <path d="M92 196 H148" stroke="#e8946f" stroke-width="5" stroke-linecap="round"/>
+<g class="sway"><path d="M120 158 C112 120 128 96 120 80" fill="none" stroke="#4f8a3c" stroke-width="9" stroke-linecap="round"/><path d="M120 140 C101.6 119.0 74.0 119.0 74.0 135.8 C87.80000000000001 150.5 106.2 148.4 120 140 Z" fill="#6fb35a"/><path d="M121 126 C139.4 105.0 167.0 105.0 167.0 121.8 C153.2 136.5 134.8 134.4 121 126 Z" fill="#6fb35a"/><path d="M119 108 C102.44 89.1 77.6 89.1 77.6 104.22 C90.02000000000001 117.45 106.58 115.56 119 108 Z" fill="#6fb35a"/><path d="M121 98 C135.72 81.2 157.8 81.2 157.8 94.64 C146.76 106.4 132.04 104.72 121 98 Z" fill="#6fb35a"/><g fill="#f7c3d4" stroke="#e08aa6" stroke-width="1.5"><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(0 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(22 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(44 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(66 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(88 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(110 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(132 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(154 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(176 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(198 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(220 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(242 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(264 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(286 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(308 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(330 120 56)"/><ellipse cx="120" cy="30" rx="7" ry="22" transform="rotate(352 120 56)"/></g><circle cx="120" cy="56" r="13" fill="#f2c14e"/></g>
+</svg>

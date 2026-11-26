@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Pocket watch with an autumn leaf"><defs><clipPath id="stk-clip"><rect width="240" height="240" rx="24"/></clipPath><filter id="stk-rim" x="-8%" y="-8%" width="116%" height="116%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.4" result="grown"/><feFlood flood-color="#2b3440" flood-opacity="0.78"/><feComposite in2="grown" operator="in" result="rim"/><feMerge><feMergeNode in="rim"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g clip-path="url(#stk-clip)"><rect width="240" height="240" fill="#fbe8cf"/><g transform="translate(26 30) rotate(-30) scale(1.0)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#e0893a"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(48 16) rotate(40) scale(0.75)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#c4552e"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(214 34) rotate(25) scale(1.0)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#f2b84b"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(24 212) rotate(60) scale(0.85)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#c4552e"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(214 214) rotate(-50) scale(0.9)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#e0893a"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(21.6 21.6) scale(0.82)"><g filter="url(#stk-rim)"><path d="M130 40 Q170 22 198 46 Q214 62 204 86" stroke="#c9a227" stroke-width="6" fill="none" stroke-dasharray="9 5" stroke-linecap="round"/>
+  <circle cx="120" cy="42" r="12" fill="none" stroke="#c9a227" stroke-width="7"/>
+  <rect x="109" y="52" width="22" height="16" rx="4" fill="#c9a227"/>
+  <circle cx="120" cy="134" r="70" fill="#e0b83a" stroke="#b38f22" stroke-width="5"/>
+  <circle cx="120" cy="134" r="56" fill="#fffaf0"/>
+  <path d="M120 93.7 L120 82.5" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M143 94.2 L145.8 89.4" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M159.8 111 L164.6 108.2" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M160.3 134 L171.5 134" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M159.8 157 L164.6 159.8" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M143 173.8 L145.8 178.6" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 174.3 L120 185.5" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M97 173.8 L94.2 178.6" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M80.2 157 L75.4 159.8" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M79.7 134 L68.5 134" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M80.2 111 L75.4 108.2" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M97 94.2 L94.2 89.4" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 134 L144.2 148" stroke="#1f2933" stroke-width="8" stroke-linecap="round"/>
+  <path d="M120 134 L120 93.7" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="120" cy="134" r="5.6" fill="#1f2933"/></g><g transform="translate(166.0 18.9) rotate(78) scale(1.45)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#f2b84b" stroke="#7a3412" stroke-width="2"/><path d="M0 -14 V18" stroke="#7a3412" stroke-width="1.8"/></g><g transform="translate(224.0 198.0) rotate(60) scale(1.2)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#e0893a" stroke="#7a3412" stroke-width="2"/><path d="M0 -14 V18" stroke="#7a3412" stroke-width="1.8"/></g></g></g><rect x="1" y="1" width="238" height="238" rx="23" fill="none" stroke="#1d2a3a" stroke-opacity=".16" stroke-width="2"/></svg>

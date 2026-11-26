@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A tiny sprout with two small leaves in a flower pot">
+<style>
+    .sway { transform-origin: 120px 160px; animation: sway 7s ease-in-out infinite; }
+    @keyframes sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+    @media (prefers-reduced-motion: reduce) { .sway { animation: none; } }
+  </style>
+  <path d="M74 168 H166 L156 220 H84 Z" fill="#d9774f"/>
+  <rect x="66" y="158" width="108" height="18" rx="6" fill="#c25f3a"/>
+  <ellipse cx="120" cy="160" rx="48" ry="7" fill="#6b4226"/>
+  <path d="M92 196 H148" stroke="#e8946f" stroke-width="5" stroke-linecap="round"/>
+<g class="sway"><path d="M120 158 C118 150 122 140 120 130" fill="none" stroke="#4f8a3c" stroke-width="9" stroke-linecap="round"/><path d="M120 134 C108.96000000000001 121.4 92.4 121.4 92.4 131.48 C100.68 140.3 111.72 139.04 120 134 Z" fill="#6fb35a"/><path d="M120 134 C131.04 121.4 147.6 121.4 147.6 131.48 C139.32 140.3 128.28 139.04 120 134 Z" fill="#6fb35a"/></g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A calendar page with a gold star">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="44" y="52" width="152" height="148" rx="16" fill="#ffffff" stroke="#c9b9a3" stroke-width="5"/>
+  <path d="M44 68 Q44 52 60 52 H180 Q196 52 196 68 V92 H44 Z" fill="#e07a5f"/>
+  <rect x="78" y="36" width="12" height="34" rx="6" fill="#7a4a3a"/>
+  <rect x="150" y="36" width="12" height="34" rx="6" fill="#7a4a3a"/>
+  <path d="M120 106 L132 131 L159 134 L139 152 L145 179 L120 165 L95 179 L101 152 L81 134 L108 131 Z" fill="#f2c14e" stroke="#c9952b" stroke-width="4" stroke-linejoin="round"/>
+</svg>

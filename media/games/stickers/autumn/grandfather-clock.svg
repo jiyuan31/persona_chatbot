@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Grandfather clock with an autumn leaf"><defs><clipPath id="stk-clip"><rect width="240" height="240" rx="24"/></clipPath><filter id="stk-rim" x="-8%" y="-8%" width="116%" height="116%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.6" result="grown"/><feFlood flood-color="#2b3440" flood-opacity="0.45"/><feComposite in2="grown" operator="in" result="rim"/><feMerge><feMergeNode in="rim"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g clip-path="url(#stk-clip)"><rect width="240" height="240" fill="#fbe8cf"/><g transform="translate(26 30) rotate(-30) scale(1.0)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#e0893a"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(48 16) rotate(40) scale(0.75)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#c4552e"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(214 34) rotate(25) scale(1.0)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#f2b84b"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(24 212) rotate(60) scale(0.85)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#c4552e"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(214 214) rotate(-50) scale(0.9)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#e0893a"/><path d="M0 -14 V14" stroke="#8a4a20" stroke-width="1.6" opacity=".55"/></g><g transform="translate(21.6 21.6) scale(0.82)"><g filter="url(#stk-rim)"><rect x="84" y="78" width="72" height="124" rx="6" fill="#8a5530" stroke="#5e3a1f" stroke-width="4"/>
+  <path d="M70 84 V44 Q120 8 170 44 V84 Z" fill="#8a5530" stroke="#5e3a1f" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="120" cy="56" r="25" fill="#ffffff" stroke="#5e3a1f" stroke-width="3"/>
+  <path d="M120 38 L120 33" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M130.2 38.2 L131.5 36.1" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M137.8 45.8 L139.9 44.5" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M138 56 L143 56" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M137.8 66.2 L139.9 67.5" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M130.2 73.8 L131.5 75.9" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 74 L120 79" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M109.8 73.8 L108.5 75.9" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M102.2 66.3 L100.1 67.5" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M102 56 L97 56" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <path d="M102.2 45.8 L100.1 44.5" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M109.7 38.2 L108.5 36.1" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+  <path d="M120 56 L130.8 49.8" stroke="#1f2933" stroke-width="8" stroke-linecap="round"/>
+  <path d="M120 56 L120 38" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="120" cy="56" r="2.5" fill="#1f2933"/>
+  <rect x="100" y="98" width="40" height="88" rx="20" fill="#f3e6c8" stroke="#5e3a1f" stroke-width="3"/>
+  <path d="M120 102 V164" stroke="#c9962a" stroke-width="4"/>
+  <circle cx="120" cy="168" r="12" fill="#f2c14e" stroke="#c9962a" stroke-width="3"/>
+  <rect x="74" y="200" width="92" height="16" rx="4" fill="#5e3a1f"/></g><g transform="translate(118.0 13.8) rotate(78) scale(1.45)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#e0893a" stroke="#7a3412" stroke-width="2"/><path d="M0 -14 V18" stroke="#7a3412" stroke-width="1.8"/></g><g transform="translate(185.0 207.0) rotate(60) scale(1.2)"><path d="M0 -16 C10 -10 10 8 0 16 C-10 8 -10 -10 0 -16Z" fill="#e0893a" stroke="#7a3412" stroke-width="2"/><path d="M0 -14 V18" stroke="#7a3412" stroke-width="1.8"/></g></g></g><rect x="1" y="1" width="238" height="238" rx="23" fill="none" stroke="#1d2a3a" stroke-opacity=".16" stroke-width="2"/></svg>

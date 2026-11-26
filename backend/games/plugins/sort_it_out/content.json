@@ -1,6 +1,7 @@
 [
   {
     "id": "fruit-or-vegetable",
+    "level": "easy",
     "question": "Fruit or vegetable?",
     "groups": [
       {
@@ -25,7 +26,7 @@
         "label": "Banana",
         "image": "odd-one-out/items/banana.svg",
         "group": "fruit",
-        "says": "A banana is a fruit."
+        "says": "A banana is a fruit, and comes in its own wrapper."
       },
       {
         "id": "pear",
@@ -67,7 +68,7 @@
         "label": "Strawberry",
         "image": "sort-it-out/items/strawberry.svg",
         "group": "fruit",
-        "says": "A strawberry is a fruit."
+        "says": "A strawberry is a fruit. It wears its seeds on the outside."
       },
       {
         "id": "carrot",
@@ -109,12 +110,13 @@
         "label": "Peas",
         "image": "sort-it-out/items/pea-pod.svg",
         "group": "vegetable",
-        "says": "Peas are a vegetable."
+        "says": "Peas are a vegetable, sharing a pod like good neighbours."
       }
     ]
   },
   {
     "id": "land-or-water",
+    "level": "easy",
     "question": "Lives on land or in water?",
     "groups": [
       {
@@ -167,7 +169,7 @@
         "label": "Cat",
         "image": "odd-one-out/items/cat.svg",
         "group": "land",
-        "says": "A cat lives on land."
+        "says": "A cat lives on land, and would like to keep it that way."
       },
       {
         "id": "elephant",
@@ -195,7 +197,7 @@
         "label": "Crab",
         "image": "odd-one-out/items/crab.svg",
         "group": "water",
-        "says": "A crab lives in the sea."
+        "says": "A crab lives in the sea, and walks sideways to get about."
       },
       {
         "id": "starfish",
@@ -216,12 +218,13 @@
         "label": "Whale",
         "image": "sort-it-out/items/whale.svg",
         "group": "water",
-        "says": "A whale lives in the sea."
+        "says": "A whale lives in the sea, and is far too big for the bath."
       }
     ]
   },
   {
     "id": "kitchen-or-garden",
+    "level": "easy",
     "question": "Kitchen or garden?",
     "groups": [
       {
@@ -253,7 +256,7 @@
         "label": "Teapot",
         "image": "odd-one-out/items/teapot.svg",
         "group": "kitchen",
-        "says": "A teapot belongs in the kitchen."
+        "says": "A teapot belongs in the kitchen, ready for the next cuppa."
       },
       {
         "id": "oven",
@@ -302,7 +305,7 @@
         "label": "Wheelbarrow",
         "image": "odd-one-out/items/wheelbarrow.svg",
         "group": "garden",
-        "says": "A wheelbarrow is used in the garden."
+        "says": "A wheelbarrow is used in the garden, and does the heavy lifting."
       },
       {
         "id": "tulip",
@@ -323,12 +326,13 @@
         "label": "Daisy",
         "image": "odd-one-out/items/daisy.svg",
         "group": "garden",
-        "says": "Daisies grow in the garden."
+        "says": "Daisies grow in the garden, popping up wherever they please."
       }
     ]
   },
   {
     "id": "feathers-or-fur",
+    "level": "easy",
     "question": "Feathers or fur?",
     "groups": [
       {
@@ -367,14 +371,14 @@
         "label": "Owl",
         "image": "odd-one-out/items/owl.svg",
         "group": "feathers",
-        "says": "An owl is a bird, with feathers."
+        "says": "An owl is a bird, with feathers soft enough for silent flight."
       },
       {
         "id": "duck",
         "label": "Duck",
         "image": "odd-one-out/items/duck.svg",
         "group": "feathers",
-        "says": "A duck is a bird, with feathers."
+        "says": "Ducks have feathers, which keep them dry. Handy, for a duck."
       },
       {
         "id": "hen",
@@ -402,7 +406,7 @@
         "label": "Cat",
         "image": "odd-one-out/items/cat.svg",
         "group": "fur",
-        "says": "A cat has fur."
+        "says": "A cat has fur, and strong opinions about laps."
       },
       {
         "id": "rabbit",
@@ -416,7 +420,7 @@
         "label": "Sheep",
         "image": "odd-one-out/items/sheep.svg",
         "group": "fur",
-        "says": "A sheep has a woolly coat."
+        "says": "A sheep has a woolly coat, and lends it to our jumpers."
       },
       {
         "id": "squirrel",
@@ -436,6 +440,7 @@
   },
   {
     "id": "music-or-tool",
+    "level": "easy",
     "question": "Makes music, or a tool?",
     "groups": [
       {
@@ -474,7 +479,7 @@
         "label": "Drum",
         "image": "odd-one-out/items/drum.svg",
         "group": "music",
-        "says": "A drum makes music."
+        "says": "A drum makes music, and rarely the quiet kind."
       },
       {
         "id": "trumpet",
@@ -495,7 +500,7 @@
         "label": "Tambourine",
         "image": "sort-it-out/items/tambourine.svg",
         "group": "music",
-        "says": "A tambourine makes music."
+        "says": "A tambourine makes music. Give it a shake and it jingles along."
       },
       {
         "id": "hammer",
@@ -523,7 +528,7 @@
         "label": "Spanner",
         "image": "sort-it-out/items/spanner.svg",
         "group": "tool",
-        "says": "A spanner is a tool."
+        "says": "A spanner is a tool, for tightening nuts. Not the walnut kind."
       },
       {
         "id": "pliers",
@@ -543,6 +548,7 @@
   },
   {
     "id": "hot-or-cold-day",
+    "level": "easy",
     "question": "For a hot day or a cold day?",
     "groups": [
       {
@@ -567,7 +573,7 @@
         "label": "Ice cream",
         "image": "odd-one-out/items/ice-cream.svg",
         "group": "hot",
-        "says": "Ice cream is a treat on a hot day."
+        "says": "Ice cream is a treat on a hot day. Best eaten before it melts."
       },
       {
         "id": "sun",
@@ -623,14 +629,14 @@
         "label": "Snowman",
         "image": "sort-it-out/items/snowman.svg",
         "group": "cold",
-        "says": "You build a snowman on a cold, snowy day."
+        "says": "You build a snowman on a cold, snowy day. Carrot nose optional."
       },
       {
         "id": "hot-water-bottle",
         "label": "Hot water bottle",
         "image": "sort-it-out/items/hot-water-bottle.svg",
         "group": "cold",
-        "says": "A hot water bottle keeps you cosy on a cold night."
+        "says": "A hot water bottle keeps you cosy on a cold night, toes included."
       },
       {
         "id": "winter-coat",
@@ -643,6 +649,7 @@
   },
   {
     "id": "food-or-drink",
+    "level": "easy",
     "question": "Food or drink?",
     "groups": [
       {
@@ -695,14 +702,14 @@
         "label": "Cheese",
         "image": "sort-it-out/items/cheese.svg",
         "group": "food",
-        "says": "Cheese is food."
+        "says": "Cheese is food, and the best word for smiling in photos."
       },
       {
         "id": "biscuits",
         "label": "Biscuits",
         "image": "memory-lane/pictures/biscuit-tin.svg",
         "group": "food",
-        "says": "Biscuits are food."
+        "says": "Biscuits are food, and best friends with a cup of tea."
       },
       {
         "id": "water",
@@ -737,7 +744,7 @@
         "label": "Cup of coffee",
         "image": "sort-it-out/items/coffee.svg",
         "group": "drink",
-        "says": "Coffee is a drink."
+        "says": "Coffee is a drink, and a fine way to start the morning."
       },
       {
         "id": "lemonade",
@@ -750,6 +757,7 @@
   },
   {
     "id": "light-or-time",
+    "level": "easy",
     "question": "Gives light, or tells the time?",
     "groups": [
       {
@@ -788,7 +796,7 @@
         "label": "Torch",
         "image": "sort-it-out/items/torch.svg",
         "group": "light",
-        "says": "A torch gives light."
+        "says": "A torch gives light, handy for finding things under the sofa."
       },
       {
         "id": "lantern",
@@ -823,7 +831,7 @@
         "label": "Hourglass",
         "image": "odd-one-out/items/hourglass.svg",
         "group": "time",
-        "says": "An hourglass measures time."
+        "says": "An hourglass measures time, one grain of sand after another."
       },
       {
         "id": "wall-clock",
@@ -837,7 +845,7 @@
         "label": "Grandfather clock",
         "image": "sort-it-out/items/grandfather-clock.svg",
         "group": "time",
-        "says": "A grandfather clock tells the time."
+        "says": "A grandfather clock tells the time, and chimes to make sure you know."
       },
       {
         "id": "pocket-watch",
@@ -850,6 +858,7 @@
   },
   {
     "id": "bedroom-or-bathroom",
+    "level": "easy",
     "question": "Bedroom or bathroom?",
     "groups": [
       {
@@ -895,14 +904,14 @@
         "label": "Teddy bear",
         "image": "sort-it-out/items/teddy-bear.svg",
         "group": "bedroom",
-        "says": "A teddy bear sits on the bed."
+        "says": "A teddy bear sits on the bed, keeping the pillows company."
       },
       {
         "id": "alarm-clock",
         "label": "Alarm clock",
         "image": "memory-lane/pictures/alarm-clock.svg",
         "group": "bedroom",
-        "says": "An alarm clock sits by the bed."
+        "says": "An alarm clock sits by the bed, keen to wake you up."
       },
       {
         "id": "bath",
@@ -916,7 +925,7 @@
         "label": "Soap",
         "image": "odd-one-out/items/soap.svg",
         "group": "bathroom",
-        "says": "Soap belongs in the bathroom."
+        "says": "Soap belongs in the bathroom, if it doesn’t slip away first."
       },
       {
         "id": "toothbrush",
@@ -950,6 +959,7 @@
   },
   {
     "id": "head-or-feet",
+    "level": "easy",
     "question": "Worn on your head or your feet?",
     "groups": [
       {
@@ -1002,14 +1012,14 @@
         "label": "Crown",
         "image": "sort-it-out/items/crown.svg",
         "group": "head",
-        "says": "A crown is worn on the head, by a king or queen."
+        "says": "A crown is worn on the head, by a king or queen. Not ideal for gardening."
       },
       {
         "id": "boot",
         "label": "Wellington boot",
         "image": "odd-one-out/items/boot.svg",
         "group": "feet",
-        "says": "Wellington boots are worn on your feet."
+        "says": "Wellington boots are worn on your feet, perfect for puddles."
       },
       {
         "id": "sandals",
@@ -1037,7 +1047,7 @@
         "label": "Sock",
         "image": "sort-it-out/items/sock.svg",
         "group": "feet",
-        "says": "A sock is worn on your foot."
+        "says": "A sock is worn on your foot. Its partner is often hiding in the wash."
       },
       {
         "id": "trainer",
@@ -1050,6 +1060,7 @@
   },
   {
     "id": "road-or-not",
+    "level": "easy",
     "question": "Travels on the road, or not?",
     "groups": [
       {
@@ -1081,7 +1092,7 @@
         "label": "Bicycle",
         "image": "odd-one-out/items/bicycle.svg",
         "group": "road",
-        "says": "A bicycle travels on the road."
+        "says": "A bicycle travels on the road, and never needs petrol."
       },
       {
         "id": "lorry",
@@ -1137,19 +1148,20 @@
         "label": "Hot air balloon",
         "image": "sort-it-out/items/hot-air-balloon.svg",
         "group": "not-road",
-        "says": "A hot air balloon floats in the sky."
+        "says": "A hot air balloon floats in the sky, far above the traffic."
       },
       {
         "id": "sailing-boat",
         "label": "Sailing boat",
         "image": "sort-it-out/items/sailing-boat.svg",
         "group": "not-road",
-        "says": "A sailing boat travels on the water."
+        "says": "A sailing boat travels on the water, wherever the wind takes it."
       }
     ]
   },
   {
     "id": "sweet-or-savoury",
+    "level": "easy",
     "question": "Sweet or savoury?",
     "groups": [
       {
@@ -1188,7 +1200,7 @@
         "label": "Doughnut",
         "image": "sort-it-out/items/doughnut.svg",
         "group": "sweet",
-        "says": "A doughnut is sweet."
+        "says": "A doughnut is sweet, and hard to eat without licking your lips."
       },
       {
         "id": "lollipop",
@@ -1202,7 +1214,7 @@
         "label": "Honey",
         "image": "sort-it-out/items/honey.svg",
         "group": "sweet",
-        "says": "Honey is sweet."
+        "says": "Honey is sweet, and the bees did all the hard work."
       },
       {
         "id": "cheese",
@@ -1230,7 +1242,7 @@
         "label": "Chips",
         "image": "sort-it-out/items/chips.svg",
         "group": "savoury",
-        "says": "Chips are savoury."
+        "says": "Chips are savoury, especially with salt and vinegar."
       },
       {
         "id": "roast-chicken",
@@ -1250,6 +1262,7 @@
   },
   {
     "id": "grows-or-made",
+    "level": "easy",
     "question": "Grows, or is made?",
     "groups": [
       {
@@ -1267,7 +1280,7 @@
         "label": "Oak tree",
         "image": "odd-one-out/items/oak.svg",
         "group": "grows",
-        "says": "An oak tree grows from an acorn."
+        "says": "An oak tree grows from an acorn. Great oaks from little acorns grow."
       },
       {
         "id": "tulip",
@@ -1330,7 +1343,7 @@
         "label": "Kettle",
         "image": "odd-one-out/items/kettle.svg",
         "group": "made",
-        "says": "A kettle is made in a factory."
+        "says": "A kettle is made in a factory, then put to work making tea."
       },
       {
         "id": "car",
@@ -1344,7 +1357,7 @@
         "label": "Umbrella",
         "image": "odd-one-out/items/umbrella.svg",
         "group": "made",
-        "says": "An umbrella is made by people."
+        "says": "An umbrella is made by people, for days when the weather has other ideas."
       },
       {
         "id": "hammer",
@@ -1357,6 +1370,7 @@
   },
   {
     "id": "bird-or-insect",
+    "level": "easy",
     "question": "Bird or insect?",
     "groups": [
       {
@@ -1388,7 +1402,7 @@
         "label": "Pigeon",
         "image": "odd-one-out/items/pigeon.svg",
         "group": "bird",
-        "says": "A pigeon is a bird."
+        "says": "A pigeon is a bird, and very fond of park benches."
       },
       {
         "id": "owl",
@@ -1430,14 +1444,14 @@
         "label": "Ladybird",
         "image": "odd-one-out/items/ladybird.svg",
         "group": "insect",
-        "says": "A ladybird is an insect."
+        "says": "A ladybird is an insect, dressed in red with black spots."
       },
       {
         "id": "ant",
         "label": "Ant",
         "image": "sort-it-out/items/ant.svg",
         "group": "insect",
-        "says": "An ant is an insect."
+        "says": "An ant is an insect, small but very hard-working."
       },
       {
         "id": "grasshopper",
@@ -1457,6 +1471,7 @@
   },
   {
     "id": "clothes-or-furniture",
+    "level": "easy",
     "question": "Clothes or furniture?",
     "groups": [
       {
@@ -1495,7 +1510,7 @@
         "label": "Gloves",
         "image": "odd-one-out/items/gloves.svg",
         "group": "clothes",
-        "says": "Gloves are something you wear."
+        "says": "Gloves are something you wear, and they always come in pairs."
       },
       {
         "id": "sock",
@@ -1523,7 +1538,7 @@
         "label": "Sofa",
         "image": "odd-one-out/items/sofa.svg",
         "group": "furniture",
-        "says": "A sofa is furniture."
+        "says": "A sofa is furniture, and a favourite spot for a cat nap."
       },
       {
         "id": "stool",
@@ -1551,7 +1566,798 @@
         "label": "Wardrobe",
         "image": "sort-it-out/items/wardrobe.svg",
         "group": "furniture",
-        "says": "A wardrobe is furniture."
+        "says": "A wardrobe is furniture, where your clothes hang out."
+      }
+    ]
+  },
+  {
+    "id": "harder-road-rails-sky",
+    "level": "harder",
+    "question": "On the road, on rails, or in the sky?",
+    "groups": [
+      {
+        "id": "road",
+        "label": "Road"
+      },
+      {
+        "id": "rails",
+        "label": "Rails"
+      },
+      {
+        "id": "sky",
+        "label": "Sky"
+      }
+    ],
+    "items": [
+      {
+        "id": "car",
+        "label": "Car",
+        "image": "odd-one-out/items/car.svg",
+        "group": "road",
+        "says": "A car drives on the road."
+      },
+      {
+        "id": "bus",
+        "label": "Bus",
+        "image": "odd-one-out/items/bus.svg",
+        "group": "road",
+        "says": "A bus drives on the road."
+      },
+      {
+        "id": "lorry",
+        "label": "Lorry",
+        "image": "sort-it-out/items/lorry.svg",
+        "group": "road",
+        "says": "A lorry drives on the road, often with a heavy load."
+      },
+      {
+        "id": "motorbike",
+        "label": "Motorbike",
+        "image": "sort-it-out/items/motorbike.svg",
+        "group": "road",
+        "says": "A motorbike rides on the road."
+      },
+      {
+        "id": "ambulance",
+        "label": "Ambulance",
+        "image": "sort-it-out/items/ambulance.svg",
+        "group": "road",
+        "says": "An ambulance rushes along the road."
+      },
+      {
+        "id": "train",
+        "label": "Train",
+        "image": "odd-one-out/items/train.svg",
+        "group": "rails",
+        "says": "A train runs on rails."
+      },
+      {
+        "id": "steam-train",
+        "label": "Steam train",
+        "image": "memory-lane/pictures/steam-train.svg",
+        "group": "rails",
+        "says": "A steam train runs on rails, puffing as it goes."
+      },
+      {
+        "id": "aeroplane",
+        "label": "Aeroplane",
+        "image": "odd-one-out/items/aeroplane.svg",
+        "group": "sky",
+        "says": "An aeroplane flies in the sky."
+      },
+      {
+        "id": "helicopter",
+        "label": "Helicopter",
+        "image": "sort-it-out/items/helicopter.svg",
+        "group": "sky",
+        "says": "A helicopter flies in the sky, and can hover too."
+      },
+      {
+        "id": "hot-air-balloon",
+        "label": "Hot air balloon",
+        "image": "sort-it-out/items/hot-air-balloon.svg",
+        "group": "sky",
+        "says": "A hot air balloon floats up into the sky."
+      }
+    ]
+  },
+  {
+    "id": "harder-fur-feathers-fins",
+    "level": "harder",
+    "question": "Fur, feathers or fins?",
+    "groups": [
+      {
+        "id": "fur",
+        "label": "Fur"
+      },
+      {
+        "id": "feathers",
+        "label": "Feathers"
+      },
+      {
+        "id": "fins",
+        "label": "Fins"
+      }
+    ],
+    "items": [
+      {
+        "id": "dog",
+        "label": "Dog",
+        "image": "odd-one-out/items/dog.svg",
+        "group": "fur",
+        "says": "A dog has fur."
+      },
+      {
+        "id": "cat",
+        "label": "Cat",
+        "image": "odd-one-out/items/cat.svg",
+        "group": "fur",
+        "says": "A cat has fur."
+      },
+      {
+        "id": "rabbit",
+        "label": "Rabbit",
+        "image": "odd-one-out/items/rabbit.svg",
+        "group": "fur",
+        "says": "A rabbit has soft fur."
+      },
+      {
+        "id": "squirrel",
+        "label": "Squirrel",
+        "image": "sort-it-out/items/squirrel.svg",
+        "group": "fur",
+        "says": "A squirrel has fur, and a bushy tail."
+      },
+      {
+        "id": "mouse",
+        "label": "Mouse",
+        "image": "sort-it-out/items/mouse.svg",
+        "group": "fur",
+        "says": "A mouse has fur."
+      },
+      {
+        "id": "robin",
+        "label": "Robin",
+        "image": "odd-one-out/items/robin.svg",
+        "group": "feathers",
+        "says": "A robin has feathers."
+      },
+      {
+        "id": "owl",
+        "label": "Owl",
+        "image": "odd-one-out/items/owl.svg",
+        "group": "feathers",
+        "says": "An owl has soft feathers."
+      },
+      {
+        "id": "duck",
+        "label": "Duck",
+        "image": "odd-one-out/items/duck.svg",
+        "group": "feathers",
+        "says": "A duck has waterproof feathers."
+      },
+      {
+        "id": "hen",
+        "label": "Hen",
+        "image": "sort-it-out/items/hen.svg",
+        "group": "feathers",
+        "says": "A hen has feathers."
+      },
+      {
+        "id": "salmon",
+        "label": "Salmon",
+        "image": "odd-one-out/items/salmon.svg",
+        "group": "fins",
+        "says": "A salmon swims with fins."
+      },
+      {
+        "id": "fish",
+        "label": "Goldfish",
+        "image": "picture-matching/fish.svg",
+        "group": "fins",
+        "says": "A goldfish swims with fins."
+      },
+      {
+        "id": "whale",
+        "label": "Whale",
+        "image": "sort-it-out/items/whale.svg",
+        "group": "fins",
+        "says": "A whale has fins and a big tail, though it breathes air like us."
+      }
+    ]
+  },
+  {
+    "id": "harder-kitchen-bedroom-bathroom",
+    "level": "harder",
+    "question": "Kitchen, bedroom or bathroom?",
+    "groups": [
+      {
+        "id": "kitchen",
+        "label": "Kitchen"
+      },
+      {
+        "id": "bedroom",
+        "label": "Bedroom"
+      },
+      {
+        "id": "bathroom",
+        "label": "Bathroom"
+      }
+    ],
+    "items": [
+      {
+        "id": "kettle",
+        "label": "Kettle",
+        "image": "odd-one-out/items/kettle.svg",
+        "group": "kitchen",
+        "says": "A kettle lives in the kitchen."
+      },
+      {
+        "id": "saucepan",
+        "label": "Saucepan",
+        "image": "odd-one-out/items/saucepan.svg",
+        "group": "kitchen",
+        "says": "A saucepan is for the kitchen."
+      },
+      {
+        "id": "oven",
+        "label": "Oven",
+        "image": "odd-one-out/items/oven.svg",
+        "group": "kitchen",
+        "says": "An oven is in the kitchen."
+      },
+      {
+        "id": "hand-whisk",
+        "label": "Whisk",
+        "image": "memory-lane/pictures/hand-whisk.svg",
+        "group": "kitchen",
+        "says": "A whisk is for the kitchen."
+      },
+      {
+        "id": "bed",
+        "label": "Bed",
+        "image": "odd-one-out/items/bed.svg",
+        "group": "bedroom",
+        "says": "A bed belongs in the bedroom."
+      },
+      {
+        "id": "pillow",
+        "label": "Pillow",
+        "image": "odd-one-out/items/pillow.svg",
+        "group": "bedroom",
+        "says": "A pillow goes on the bed."
+      },
+      {
+        "id": "wardrobe",
+        "label": "Wardrobe",
+        "image": "sort-it-out/items/wardrobe.svg",
+        "group": "bedroom",
+        "says": "A wardrobe keeps clothes in the bedroom."
+      },
+      {
+        "id": "teddy-bear",
+        "label": "Teddy bear",
+        "image": "sort-it-out/items/teddy-bear.svg",
+        "group": "bedroom",
+        "says": "A teddy bear sits on the bed."
+      },
+      {
+        "id": "bath",
+        "label": "Bath",
+        "image": "odd-one-out/items/bath.svg",
+        "group": "bathroom",
+        "says": "A bath is in the bathroom."
+      },
+      {
+        "id": "soap",
+        "label": "Soap",
+        "image": "odd-one-out/items/soap.svg",
+        "group": "bathroom",
+        "says": "Soap is for the bathroom."
+      },
+      {
+        "id": "toothbrush",
+        "label": "Toothbrush",
+        "image": "odd-one-out/items/toothbrush.svg",
+        "group": "bathroom",
+        "says": "A toothbrush is for the bathroom."
+      },
+      {
+        "id": "shower",
+        "label": "Shower",
+        "image": "sort-it-out/items/shower.svg",
+        "group": "bathroom",
+        "says": "A shower is in the bathroom."
+      }
+    ]
+  },
+  {
+    "id": "harder-fruit-vegetable-treat",
+    "level": "harder",
+    "question": "Fruit, vegetable or sweet treat?",
+    "groups": [
+      {
+        "id": "fruit",
+        "label": "Fruit"
+      },
+      {
+        "id": "vegetable",
+        "label": "Vegetable"
+      },
+      {
+        "id": "treat",
+        "label": "Sweet treat"
+      }
+    ],
+    "items": [
+      {
+        "id": "pear",
+        "label": "Pear",
+        "image": "odd-one-out/items/pear.svg",
+        "group": "fruit",
+        "says": "A pear is a fruit."
+      },
+      {
+        "id": "cherries",
+        "label": "Cherries",
+        "image": "odd-one-out/items/cherries.svg",
+        "group": "fruit",
+        "says": "Cherries are fruit."
+      },
+      {
+        "id": "grapes",
+        "label": "Grapes",
+        "image": "odd-one-out/items/grapes.svg",
+        "group": "fruit",
+        "says": "Grapes are fruit."
+      },
+      {
+        "id": "lemon",
+        "label": "Lemon",
+        "image": "sort-it-out/items/lemon.svg",
+        "group": "fruit",
+        "says": "A lemon is a fruit, a very sour one."
+      },
+      {
+        "id": "potato",
+        "label": "Potato",
+        "image": "odd-one-out/items/potato.svg",
+        "group": "vegetable",
+        "says": "A potato is a vegetable."
+      },
+      {
+        "id": "broccoli",
+        "label": "Broccoli",
+        "image": "sort-it-out/items/broccoli.svg",
+        "group": "vegetable",
+        "says": "Broccoli is a vegetable."
+      },
+      {
+        "id": "onion",
+        "label": "Onion",
+        "image": "sort-it-out/items/onion.svg",
+        "group": "vegetable",
+        "says": "An onion is a vegetable."
+      },
+      {
+        "id": "cabbage",
+        "label": "Cabbage",
+        "image": "odd-one-out/items/cabbage.svg",
+        "group": "vegetable",
+        "says": "A cabbage is a vegetable."
+      },
+      {
+        "id": "doughnut",
+        "label": "Doughnut",
+        "image": "sort-it-out/items/doughnut.svg",
+        "group": "treat",
+        "says": "A doughnut is a sweet treat."
+      },
+      {
+        "id": "lollipop",
+        "label": "Lollipop",
+        "image": "sort-it-out/items/lollipop.svg",
+        "group": "treat",
+        "says": "A lollipop is a sweet treat."
+      },
+      {
+        "id": "chocolate",
+        "label": "Chocolate",
+        "image": "odd-one-out/items/chocolate.svg",
+        "group": "treat",
+        "says": "Chocolate is a sweet treat."
+      },
+      {
+        "id": "cake",
+        "label": "Cake",
+        "image": "odd-one-out/items/cake.svg",
+        "group": "treat",
+        "says": "Cake is a sweet treat."
+      }
+    ]
+  },
+  {
+    "id": "harder-music-tool-kitchen",
+    "level": "harder",
+    "question": "Makes music, a tool, or for the kitchen?",
+    "groups": [
+      {
+        "id": "music",
+        "label": "Music"
+      },
+      {
+        "id": "tool",
+        "label": "Tool"
+      },
+      {
+        "id": "kitchen",
+        "label": "Kitchen"
+      }
+    ],
+    "items": [
+      {
+        "id": "piano",
+        "label": "Piano",
+        "image": "odd-one-out/items/piano.svg",
+        "group": "music",
+        "says": "A piano makes music."
+      },
+      {
+        "id": "violin",
+        "label": "Violin",
+        "image": "odd-one-out/items/violin.svg",
+        "group": "music",
+        "says": "A violin makes music."
+      },
+      {
+        "id": "trumpet",
+        "label": "Trumpet",
+        "image": "odd-one-out/items/trumpet.svg",
+        "group": "music",
+        "says": "A trumpet makes music."
+      },
+      {
+        "id": "tambourine",
+        "label": "Tambourine",
+        "image": "sort-it-out/items/tambourine.svg",
+        "group": "music",
+        "says": "A tambourine makes music when shaken."
+      },
+      {
+        "id": "hammer",
+        "label": "Hammer",
+        "image": "odd-one-out/items/hammer.svg",
+        "group": "tool",
+        "says": "A hammer is a tool."
+      },
+      {
+        "id": "saw",
+        "label": "Saw",
+        "image": "odd-one-out/items/saw.svg",
+        "group": "tool",
+        "says": "A saw is a tool."
+      },
+      {
+        "id": "spanner",
+        "label": "Spanner",
+        "image": "sort-it-out/items/spanner.svg",
+        "group": "tool",
+        "says": "A spanner is a tool."
+      },
+      {
+        "id": "pliers",
+        "label": "Pliers",
+        "image": "sort-it-out/items/pliers.svg",
+        "group": "tool",
+        "says": "Pliers are a tool."
+      },
+      {
+        "id": "spoon",
+        "label": "Spoon",
+        "image": "odd-one-out/items/spoon.svg",
+        "group": "kitchen",
+        "says": "A spoon is for the kitchen."
+      },
+      {
+        "id": "fork",
+        "label": "Fork",
+        "image": "odd-one-out/items/fork.svg",
+        "group": "kitchen",
+        "says": "A fork is for the kitchen table."
+      },
+      {
+        "id": "saucepan",
+        "label": "Saucepan",
+        "image": "odd-one-out/items/saucepan.svg",
+        "group": "kitchen",
+        "says": "A saucepan is for cooking."
+      },
+      {
+        "id": "teapot",
+        "label": "Teapot",
+        "image": "odd-one-out/items/teapot.svg",
+        "group": "kitchen",
+        "says": "A teapot is for the kitchen."
+      }
+    ]
+  },
+  {
+    "id": "harder-hot-cold-rainy",
+    "level": "harder",
+    "question": "For a hot day, a cold day, or a rainy day?",
+    "groups": [
+      {
+        "id": "hot",
+        "label": "Hot day"
+      },
+      {
+        "id": "cold",
+        "label": "Cold day"
+      },
+      {
+        "id": "rainy",
+        "label": "Rainy day"
+      }
+    ],
+    "items": [
+      {
+        "id": "sandals",
+        "label": "Sandals",
+        "image": "odd-one-out/items/sandals.svg",
+        "group": "hot",
+        "says": "Sandals are for a hot day."
+      },
+      {
+        "id": "sun-hat",
+        "label": "Sun hat",
+        "image": "sort-it-out/items/sun-hat.svg",
+        "group": "hot",
+        "says": "A sun hat is for a hot day."
+      },
+      {
+        "id": "sunglasses",
+        "label": "Sunglasses",
+        "image": "sort-it-out/items/sunglasses.svg",
+        "group": "hot",
+        "says": "Sunglasses are for a sunny day."
+      },
+      {
+        "id": "fan",
+        "label": "Fan",
+        "image": "sort-it-out/items/fan.svg",
+        "group": "hot",
+        "says": "A fan cools you on a hot day."
+      },
+      {
+        "id": "woolly-hat",
+        "label": "Woolly hat",
+        "image": "odd-one-out/items/woolly-hat.svg",
+        "group": "cold",
+        "says": "A woolly hat is for a cold day."
+      },
+      {
+        "id": "gloves",
+        "label": "Gloves",
+        "image": "odd-one-out/items/gloves.svg",
+        "group": "cold",
+        "says": "Gloves are for a cold day."
+      },
+      {
+        "id": "winter-coat",
+        "label": "Winter coat",
+        "image": "sort-it-out/items/winter-coat.svg",
+        "group": "cold",
+        "says": "A winter coat is for a cold day."
+      },
+      {
+        "id": "hot-water-bottle",
+        "label": "Hot water bottle",
+        "image": "sort-it-out/items/hot-water-bottle.svg",
+        "group": "cold",
+        "says": "A hot water bottle warms a cold night."
+      },
+      {
+        "id": "umbrella",
+        "label": "Umbrella",
+        "image": "odd-one-out/items/umbrella.svg",
+        "group": "rainy",
+        "says": "An umbrella is for a rainy day."
+      },
+      {
+        "id": "boot",
+        "label": "Wellington boot",
+        "image": "odd-one-out/items/boot.svg",
+        "group": "rainy",
+        "says": "Wellington boots are for puddles on a rainy day."
+      }
+    ]
+  },
+  {
+    "id": "harder-light-time-sound",
+    "level": "harder",
+    "question": "Gives light, tells the time, or makes a sound?",
+    "groups": [
+      {
+        "id": "light",
+        "label": "Light"
+      },
+      {
+        "id": "time",
+        "label": "Time"
+      },
+      {
+        "id": "sound",
+        "label": "Sound"
+      }
+    ],
+    "items": [
+      {
+        "id": "candle",
+        "label": "Candle",
+        "image": "odd-one-out/items/candle.svg",
+        "group": "light",
+        "says": "A candle gives light."
+      },
+      {
+        "id": "lamp",
+        "label": "Lamp",
+        "image": "odd-one-out/items/lamp.svg",
+        "group": "light",
+        "says": "A lamp gives light."
+      },
+      {
+        "id": "torch",
+        "label": "Torch",
+        "image": "sort-it-out/items/torch.svg",
+        "group": "light",
+        "says": "A torch gives light."
+      },
+      {
+        "id": "lantern",
+        "label": "Lantern",
+        "image": "sort-it-out/items/lantern.svg",
+        "group": "light",
+        "says": "A lantern gives light."
+      },
+      {
+        "id": "alarm-clock",
+        "label": "Alarm clock",
+        "image": "memory-lane/pictures/alarm-clock.svg",
+        "group": "time",
+        "says": "An alarm clock tells the time, and rings too."
+      },
+      {
+        "id": "hourglass",
+        "label": "Hourglass",
+        "image": "odd-one-out/items/hourglass.svg",
+        "group": "time",
+        "says": "An hourglass measures time with sand."
+      },
+      {
+        "id": "pocket-watch",
+        "label": "Pocket watch",
+        "image": "sort-it-out/items/pocket-watch.svg",
+        "group": "time",
+        "says": "A pocket watch tells the time."
+      },
+      {
+        "id": "grandfather-clock",
+        "label": "Grandfather clock",
+        "image": "sort-it-out/items/grandfather-clock.svg",
+        "group": "time",
+        "says": "A grandfather clock tells the time, and chimes."
+      },
+      {
+        "id": "radio",
+        "label": "Radio",
+        "image": "memory-lane/pictures/radio.svg",
+        "group": "sound",
+        "says": "A radio makes sound."
+      },
+      {
+        "id": "record-player",
+        "label": "Record player",
+        "image": "memory-lane/pictures/record-player.svg",
+        "group": "sound",
+        "says": "A record player plays music."
+      },
+      {
+        "id": "rotary-phone",
+        "label": "Telephone",
+        "image": "memory-lane/pictures/rotary-phone.svg",
+        "group": "sound",
+        "says": "A telephone rings."
+      }
+    ]
+  },
+  {
+    "id": "harder-bird-insect-fish",
+    "level": "harder",
+    "question": "Bird, insect or fish?",
+    "groups": [
+      {
+        "id": "bird",
+        "label": "Bird"
+      },
+      {
+        "id": "insect",
+        "label": "Insect"
+      },
+      {
+        "id": "fish",
+        "label": "Fish"
+      }
+    ],
+    "items": [
+      {
+        "id": "sparrow",
+        "label": "Sparrow",
+        "image": "odd-one-out/items/sparrow.svg",
+        "group": "bird",
+        "says": "A sparrow is a bird."
+      },
+      {
+        "id": "pigeon",
+        "label": "Pigeon",
+        "image": "odd-one-out/items/pigeon.svg",
+        "group": "bird",
+        "says": "A pigeon is a bird."
+      },
+      {
+        "id": "owl",
+        "label": "Owl",
+        "image": "odd-one-out/items/owl.svg",
+        "group": "bird",
+        "says": "An owl is a bird."
+      },
+      {
+        "id": "duck",
+        "label": "Duck",
+        "image": "odd-one-out/items/duck.svg",
+        "group": "bird",
+        "says": "A duck is a bird."
+      },
+      {
+        "id": "bee",
+        "label": "Bee",
+        "image": "odd-one-out/items/bee.svg",
+        "group": "insect",
+        "says": "A bee is an insect."
+      },
+      {
+        "id": "ladybird",
+        "label": "Ladybird",
+        "image": "odd-one-out/items/ladybird.svg",
+        "group": "insect",
+        "says": "A ladybird is an insect."
+      },
+      {
+        "id": "grasshopper",
+        "label": "Grasshopper",
+        "image": "sort-it-out/items/grasshopper.svg",
+        "group": "insect",
+        "says": "A grasshopper is an insect."
+      },
+      {
+        "id": "dragonfly",
+        "label": "Dragonfly",
+        "image": "sort-it-out/items/dragonfly.svg",
+        "group": "insect",
+        "says": "A dragonfly is an insect."
+      },
+      {
+        "id": "salmon",
+        "label": "Salmon",
+        "image": "odd-one-out/items/salmon.svg",
+        "group": "fish",
+        "says": "A salmon is a fish."
+      },
+      {
+        "id": "fish",
+        "label": "Goldfish",
+        "image": "picture-matching/fish.svg",
+        "group": "fish",
+        "says": "A goldfish is a fish."
       }
     ]
   }

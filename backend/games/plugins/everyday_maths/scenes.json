@@ -1,0 +1,170 @@
+[
+  {
+    "id": "shops",
+    "level": "gentle",
+    "title": "A trip to the shops",
+    "intro": "Today you're popping to the shops for a few things.",
+    "outro": "Shopping done. Time to put the kettle on.",
+    "question_ids": [
+      "shop-bread-milk",
+      "shop-apples",
+      "shop-eggs",
+      "shop-change",
+      "shop-bags"
+    ]
+  },
+  {
+    "id": "baking",
+    "level": "gentle",
+    "title": "Baking day",
+    "intro": "It's baking day, and you're making muffins for friends.",
+    "outro": "The muffins are out of the oven, and the kitchen smells wonderful.",
+    "question_ids": [
+      "bake-eggs",
+      "bake-tray",
+      "bake-oven",
+      "bake-share",
+      "bake-left"
+    ]
+  },
+  {
+    "id": "bus",
+    "level": "gentle",
+    "title": "A bus into town",
+    "intro": "You're catching the bus into town this morning.",
+    "outro": "Here's your stop. Enjoy your morning in town.",
+    "question_ids": [
+      "bus-next",
+      "bus-fare",
+      "bus-stops",
+      "bus-ride",
+      "bus-seats"
+    ]
+  },
+  {
+    "id": "tea",
+    "level": "gentle",
+    "title": "Tea with friends",
+    "intro": "Friends are coming round for tea this afternoon.",
+    "outro": "Your friends have gone home happy.",
+    "question_ids": [
+      "tea-cups",
+      "tea-cake",
+      "tea-biscuits",
+      "tea-start",
+      "tea-pots"
+    ]
+  },
+  {
+    "id": "garden",
+    "level": "gentle",
+    "title": "A day in the garden",
+    "intro": "The sun is out, so it's a day in the garden.",
+    "outro": "The garden looks lovely. Time to sit down with a cold drink.",
+    "question_ids": [
+      "garden-rows",
+      "garden-pots",
+      "garden-seeds",
+      "garden-water",
+      "garden-roses"
+    ]
+  },
+  {
+    "id": "post",
+    "level": "gentle",
+    "title": "At the post office",
+    "intro": "You have cards and a parcel to post today.",
+    "outro": "Everything's posted. It will be with them in a day or two.",
+    "question_ids": [
+      "post-stamps",
+      "post-cards",
+      "post-parcel",
+      "post-queue",
+      "post-closing"
+    ]
+  },
+  {
+    "id": "food-shop",
+    "level": "harder",
+    "title": "The weekly food shop",
+    "intro": "It's the weekly food shop, with prices in dollars and cents.",
+    "outro": "The cupboards are full again. Well shopped!",
+    "question_ids": [
+      "weekly-total",
+      "weekly-bananas",
+      "weekly-change",
+      "weekly-offer",
+      "weekly-budget"
+    ]
+  },
+  {
+    "id": "sales",
+    "level": "harder",
+    "title": "The winter sales",
+    "intro": "The sales are on, and there are bargains to be had.",
+    "outro": "Bargains bagged, and money saved.",
+    "question_ids": [
+      "sale-quarter",
+      "sale-half",
+      "sale-ten",
+      "sale-twenty",
+      "sale-spent"
+    ]
+  },
+  {
+    "id": "seaside",
+    "level": "harder",
+    "title": "A train trip to the seaside",
+    "intro": "You're taking the train to the seaside for the day.",
+    "outro": "Home again after a lovely day by the sea.",
+    "question_ids": [
+      "trip-arrive",
+      "trip-tickets",
+      "trip-set-off",
+      "trip-by-the-sea",
+      "trip-chips"
+    ]
+  },
+  {
+    "id": "guests",
+    "level": "harder",
+    "title": "Cooking for guests",
+    "intro": "You're cooking dinner for guests, and the recipes need adjusting.",
+    "outro": "Dinner was a triumph, and nobody went home hungry.",
+    "question_ids": [
+      "cook-flour",
+      "cook-rice",
+      "cook-stew",
+      "cook-eggs",
+      "cook-scones"
+    ]
+  },
+  {
+    "id": "lunch",
+    "level": "harder",
+    "title": "Lunch out with friends",
+    "intro": "You're meeting three friends for lunch at a café.",
+    "outro": "A long, happy lunch. Same time next month?",
+    "question_ids": [
+      "lunch-coffee",
+      "lunch-share",
+      "lunch-tip",
+      "lunch-parking",
+      "lunch-length"
+    ]
+  },
+  {
+    "id": "week",
+    "level": "harder",
+    "title": "Planning the week ahead",
+    "intro": "It's Sunday evening, and you're planning the week ahead.",
+    "outro": "The week is planned, and everything's on the calendar.",
+    "question_ids": [
+      "week-walk",
+      "week-save",
+      "week-watering",
+      "week-appointment",
+      "week-film"
+    ]
+  }
+]

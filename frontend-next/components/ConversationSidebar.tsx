@@ -45,6 +45,8 @@ const MENU: { href: string; label: string; icon: MenuIconName }[] = [
     it opens is shown, so the menu still says where the user is. */
 function currentFor(href: string, pathname: string): "page" | "true" | undefined {
   if (pathname === href) return "page";
+  // The sticker album belongs to Games: the Games tile stays highlighted.
+  if (href === "/chat/games" && pathname.startsWith("/chat/games/")) return "true";
   if (href === SETTINGS_HUB && isSettingsPath(pathname)) return "true";
   return undefined;
 }

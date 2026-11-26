@@ -31,6 +31,7 @@ from fastapi import (
     File,
     Form,
     FastAPI,
+    Header,
     HTTPException,
     Body,
     Query,
@@ -83,6 +84,7 @@ from .games.core.models import (
     StartGameRequest,
 )
 # Game-session persistence and orchestration.
+from .games.core.collection import is_southern
 from .games.core.repository import GameSessionRepository
 from .games.core.service import GameService
 # Shared safety adapter for free-text game actions.
@@ -320,6 +322,21 @@ avatar_repository = AvatarRepository()
 async def _get_persona(user_id: str):
     async with async_session_factory() as session:
         return await persona_repository.get_by_user(user_id, session=session)
+
+
+async def _game_user_context(user_id: str) -> dict:
+    """What a game needs about the player: the assistant's speaking style, so
+    a game's reactions sound like the assistant (games/core/reactions.py),
+    and whether the seasons are the other way round where they live (the
+    sticker albums, games/core/collection.py)."""
+    persona = await _get_persona(user_id)
+    values = (persona or {}).get("values") or {}
+    return {"speaking_style": values.get("speaking_style"), "southern": await _lives_south(user_id)}
+
+
+async def _lives_south(user_id: str) -> bool:
+    profile = await user_profile_repository.get_by_user(user_id)
+    return is_southern((profile or {}).get("values"))
 
 
 async def _get_avatar(user_id: str):
@@ -1121,6 +1138,29 @@ async def list_games():
     }
 
 
+@app.get("/games/bests")
+async def get_game_bests(
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    """The player's best score in each game, at each level or topic: shown
+    on a game's page as something to beat, never as a streak to keep."""
+    return {"bests": await game_service.bests(session=session, user_id=user_id)}
+
+
+@app.get("/games/collection")
+async def get_game_collection(
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+    x_time_zone: str | None = Header(default=None),
+):
+    """The stickers earned by finishing games (games/core/collection.py),
+    a day being the player's own (X-Time-Zone, the browser's time zone)."""
+    return await game_service.collection(
+        session=session, user_id=user_id, southern=await _lives_south(user_id), time_zone=x_time_zone
+    )
+
+
 @app.post(
     "/games/{game_id}/sessions",
     response_model=GameSessionResponse,
@@ -1130,6 +1170,8 @@ async def start_game(
     request: StartGameRequest,
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
+    # The browser's time zone: an ongoing game (My Garden) counts days in it.
+    x_time_zone: str | None = Header(default=None),
 ):
     async with session.begin():
         await conversation_repository.ensure_user(
@@ -1158,7 +1200,7 @@ async def start_game(
         user_id=user_id,
         conversation_id=request.conversation_id,
         preferences=request.preferences,
-        user_context={},
+        user_context={"time_zone": x_time_zone},
     )
     return GameSessionResponse(
         session_id=record["id"],
@@ -1176,12 +1218,13 @@ async def get_game_session(
     session_id: str,
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
+    x_time_zone: str | None = Header(default=None),
 ):
     record, view = await game_service.get_session(
         session=session,
         session_id=session_id,
         user_id=user_id,
-        user_context={},
+        user_context={"time_zone": x_time_zone},
     )
     return GameSessionResponse(
         session_id=record["id"],
@@ -1200,6 +1243,8 @@ async def perform_game_action(
     request: GameActionRequest,
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
+    # The browser's time zone: which day a finished game's sticker belongs to.
+    x_time_zone: str | None = Header(default=None),
 ):
     action = request.action
     # CAUTION does not stop the game: the answer goes through and the safety
@@ -1258,7 +1303,7 @@ async def perform_game_action(
         session_id=session_id,
         user_id=user_id,
         action=action,
-        user_context={},
+        user_context={**await _game_user_context(user_id), "time_zone": x_time_zone},
     )
     if caution is not None:
         async with session.begin():

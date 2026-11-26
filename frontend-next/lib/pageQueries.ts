@@ -30,6 +30,9 @@ export const pageQueries = {
   }),
   accessibilitySchema: queryOptions({ queryKey: ["accessibility-schema"], queryFn: api.accessibilitySchema, staleTime: Infinity }),
   games: queryOptions({ queryKey: ["games"], queryFn: api.games, staleTime: 10 * 60_000 }),
+  // Refreshed when a game finishes (components/GamePanel.tsx).
+  gameBests: queryOptions({ queryKey: ["game-bests"], queryFn: async () => (await api.gameBests()).bests }),
+  gameCollection: queryOptions({ queryKey: ["game-collection"], queryFn: api.gameCollection }),
   reminders: queryOptions({
     queryKey: keys.reminders,
     queryFn: async () => (await api.reminders()).reminders,
@@ -70,7 +73,9 @@ export function queriesFor(href: string) {
     case SETTINGS_HUB: // for "Guest" on Account
       return [pageQueries.me, pageQueries.authConfig];
     case "/chat/games": // not a conversation id
-      return [pageQueries.games];
+      return [pageQueries.games, pageQueries.gameCollection];
+    case "/chat/games/album": // the sticker album
+      return [pageQueries.gameCollection];
     case "/chat/reminders":
       return [pageQueries.reminders];
     case "/chat/feedback":

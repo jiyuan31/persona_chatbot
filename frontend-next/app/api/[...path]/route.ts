@@ -34,6 +34,9 @@ async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   // A problem report keeps the browser it came from (backend/feedback); nothing else needs it.
   const userAgent = req.headers.get("user-agent");
   if (path === "users/me/feedback" && userAgent) headers["user-agent"] = userAgent;
+  // Games count a sticker day from the player's own midnight (games/core/collection.py).
+  const zone = req.headers.get("x-time-zone");
+  if (/^game(s|-sessions)\//.test(path) && zone && zone.length <= 64) headers["x-time-zone"] = zone;
   const hasBody = !["GET", "HEAD"].includes(req.method);
   let upstream: Response;
   try {

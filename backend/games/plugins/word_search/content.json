@@ -1,0 +1,14 @@
+[
+  {"id": "garden", "title": "In the garden", "words": ["ROSE", "SPADE", "TULIP", "HEDGE", "LAWN", "DAISY", "SHED", "BENCH", "BLOSSOM", "WATERING"]},
+  {"id": "kitchen", "title": "In the kitchen", "words": ["KETTLE", "SPOON", "FORK", "OVEN", "TEAPOT", "PLATE", "SINK", "BOWL", "SAUCEPAN", "TOASTER"]},
+  {"id": "weather", "title": "The weather", "words": ["RAIN", "SNOW", "WIND", "CLOUD", "FROST", "FOG", "STORM", "BREEZE", "SUNSHINE", "THUNDER"]},
+  {"id": "seaside", "title": "At the seaside", "words": ["SAND", "WAVE", "SHELL", "PIER", "BOAT", "CRAB", "BEACH", "TIDE", "DECKCHAIR", "SEAGULL"]},
+  {"id": "farm", "title": "On the farm", "words": ["COW", "PIG", "SHEEP", "GOAT", "HEN", "DUCK", "BARN", "HORSE", "TRACTOR", "MEADOW"]},
+  {"id": "fruit", "title": "Fruit bowl", "words": ["APPLE", "PEAR", "PLUM", "LEMON", "GRAPE", "MELON", "CHERRY", "BANANA", "ORANGE", "APRICOT"]},
+  {"id": "music", "title": "Music", "words": ["PIANO", "DRUM", "HARP", "FLUTE", "VIOLIN", "SONG", "CHOIR", "BAND", "GUITAR", "TRUMPET"]},
+  {"id": "birds", "title": "Birds", "words": ["ROBIN", "OWL", "DUCK", "SWAN", "CROW", "WREN", "EAGLE", "PIGEON", "SPARROW", "BLACKBIRD"]},
+  {"id": "colours", "title": "Colours", "words": ["RED", "BLUE", "GREEN", "PINK", "BROWN", "BLACK", "WHITE", "PURPLE", "YELLOW", "ORANGE"]},
+  {"id": "baking", "title": "Baking day", "words": ["FLOUR", "SUGAR", "EGGS", "BUTTER", "CAKE", "SCONE", "BREAD", "ICING", "RAISIN", "CHERRIES"]},
+  {"id": "picnic", "title": "A picnic", "words": ["BASKET", "FLASK", "APPLE", "CAKE", "JUICE", "GRASS", "BLANKET", "SANDWICH", "NAPKIN", "CRISPS"]},
+  {"id": "home", "title": "At home", "words": ["CHAIR", "TABLE", "SOFA", "LAMP", "CLOCK", "RUG", "DOOR", "WINDOW", "CURTAIN", "CUSHION"]}
+]

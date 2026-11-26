@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A grid of letters with a found word circled, and a magnifying glass">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <rect x="30" y="30" width="150" height="150" rx="14" fill="#ffffff" stroke="#c9b9a3" stroke-width="5"/>
+  <rect x="40" y="86" width="130" height="38" rx="19" fill="#e7f5ec" stroke="#1f9d4f" stroke-width="5"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="700" fill="#4a5561" text-anchor="middle">
+    <text x="62" y="68">B</text><text x="105" y="68">K</text><text x="148" y="68">T</text>
+    <text x="62" y="115" fill="#1f6b3a">S</text><text x="105" y="115" fill="#1f6b3a">U</text><text x="148" y="115" fill="#1f6b3a">N</text>
+    <text x="62" y="162">E</text><text x="105" y="162">A</text><text x="148" y="162">R</text>
+  </g>
+  <circle cx="170" cy="170" r="30" fill="#ffffff" fill-opacity="0.6" stroke="#1b5e8f" stroke-width="10"/>
+  <path d="M192 192 L216 216" stroke="#1b5e8f" stroke-width="14" stroke-linecap="round"/>
+</svg>

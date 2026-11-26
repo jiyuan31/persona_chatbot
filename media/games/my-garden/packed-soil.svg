@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="The soil in the pot, dry, packed down hard and cracked">
+  <!-- Drawn over the pot's soil: dry soil is paler and dustier, split by one
+       connected network of thin, straight cracks (wavy lines read as worms,
+       separate little forks as bird tracks). -->
+  <ellipse cx="120" cy="160" rx="48" ry="7" fill="#a88560"/>
+  <ellipse cx="120" cy="159" rx="44" ry="4.5" fill="#b8956d"/>
+  <g fill="none" stroke="#3f2713" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- One long crack across the soil, behind the stem... -->
+    <path d="M76 160.5 L86 159 L95 160.8 L104 158.6 L112 160 M128 159.6 L137 158.2 L146 160.6 L156 159.2 L164 160.2"/>
+    <!-- ...and the cracks that branch off it. -->
+    <path d="M86 159 L84 156.4 M95 160.8 L97 163.4 M104 158.6 L108 156 M137 158.2 L135 155.6 M146 160.6 L144 163.2 M156 159.2 L159 156.6"/>
+  </g>
+</svg>

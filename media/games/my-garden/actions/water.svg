@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A watering can pouring water">
+<path d="M60 110 H160 L150 200 H70 Z" fill="#3f7fc1"/>
+  <rect x="52" y="98" width="116" height="18" rx="8" fill="#2f6aa3"/>
+  <path d="M84 98 C84 60 136 60 136 98" fill="none" stroke="#2f6aa3" stroke-width="12" stroke-linecap="round"/>
+  <path d="M158 130 L208 92" stroke="#3f7fc1" stroke-width="18" stroke-linecap="round"/>
+  <ellipse cx="212" cy="88" rx="14" ry="9" transform="rotate(-37 212 88)" fill="#2f6aa3"/>
+  <g fill="#7fb8e8">
+    <path d="M214 118 C214 110 220 104 220 104 C220 104 226 110 226 118 A6 6 0 0 1 214 118 Z"/>
+    <path d="M200 146 C200 138 206 132 206 132 C206 132 212 138 212 146 A6 6 0 0 1 200 146 Z"/>
+    <path d="M226 160 C226 152 232 146 232 146 C232 146 238 152 238 160 A6 6 0 0 1 226 160 Z"/>
+  </g>
+  <path d="M80 130 V178" stroke="#7fb8e8" stroke-width="8" stroke-linecap="round"/>
+</svg>

@@ -25,6 +25,8 @@ import type {
   PushConfig,
   GreetingOptions,
   GameAction,
+  GameBest,
+  GameCollection,
   GameDefinition,
   GameSession,
   MemoryCandidate,
@@ -66,13 +68,25 @@ export class ApiError extends Error {
 }
 export class SessionReplacedError extends ApiError {}
 
+/** The browser's time zone ("America/New_York"), or nothing if it can't tell. */
+function timeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
   const isForm = init.body instanceof FormData;
+  // Games count a sticker day from the player's own midnight, not the server's.
+  const zone = /^\/(games|game-sessions)\//.test(path) ? timeZone() : undefined;
   const res = await fetch(`/api${path}`, {
     ...init,
     headers: {
       ...(isForm ? {} : { "Content-Type": "application/json" }),
       "x-pb-client": "1",
+      ...(zone ? { "x-time-zone": zone } : {}),
       ...init.headers,
     },
   });
@@ -264,6 +278,10 @@ export const api = {
   deleteConversation: (id: string) =>
     request<void>(`/conversations/${enc(id)}`, { method: "DELETE" }),
   games: () => request<{ games: GameDefinition[] }>("/games"),
+  /** The player's best score in each game, at each level or topic. */
+  gameBests: () => request<{ bests: GameBest[] }>("/games/bests"),
+  /** The stickers earned by finishing games. */
+  gameCollection: () => request<GameCollection>("/games/collection"),
   /** `conversationId` null: a game from the Games page, outside any conversation. */
   startGame: (gameId: string, conversationId: string | null, preferences: Record<string, unknown> = {}) =>
     request<GameSession>(`/games/${enc(gameId)}/sessions`, {

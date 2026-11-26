@@ -359,7 +359,10 @@ a.btn-danger {
 /* Extra-large text: a third of the sidebar is too narrow for "Reminders"
    at 21px, so two columns with the icon beside the label; an odd last
    tile, should the menu grow to one, takes the whole row rather than
-   sitting alone. */
+   sitting alone. The Wellbeing row is the footer's first child, so the
+   tiles start at the second: an odd number of tiles ends on an even child.
+   (With :nth-child(odd), Settings, the 7th child of six tiles, took the
+   whole row and left Summaries alone on the row above.) */
 :root[data-font-size="extra_large"] .sidebar-footer {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -370,7 +373,7 @@ a.btn-danger {
   padding: 4px 8px;
   text-align: left;
 }
-:root[data-font-size="extra_large"] .sidebar-footer .menu-link:last-child:nth-child(odd) {
+:root[data-font-size="extra_large"] .sidebar-footer .menu-link:last-child:nth-child(even) {
   grid-column: 1 / -1;
 }
 :root[data-font-size="extra_large"] .menu-badge {
@@ -392,7 +395,7 @@ a.btn-danger {
     padding: 4px 8px;
     text-align: left;
   }
-  :root[data-font-size="large"] .sidebar-footer .menu-link:last-child:nth-child(odd) {
+  :root[data-font-size="large"] .sidebar-footer .menu-link:last-child:nth-child(even) {
     grid-column: 1 / -1;
   }
   :root[data-font-size="large"] .menu-badge {
@@ -2201,6 +2204,537 @@ a:has(.link-spinner) {
 }
 /* Several games per row on a laptop (each card at least 16em, so fewer per
    row as the text gets larger), one per row on a phone. */
+/* The album page's way back to Games: on every screen, unlike the usual Back. */
+a.btn.back-link.album-back {
+  display: inline-flex;
+  align-items: center;
+}
+/* The album on the Games page, under Today's puzzle: one quiet line, all of
+   it the link, still a comfortable 44px target. */
+.album-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  margin: -6px 0 14px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+}
+.album-line:hover {
+  background: var(--warm-bg);
+}
+.album-line > .btn-icon {
+  flex: none;
+  color: #c9952b;
+}
+.album-line-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+}
+.album-line-text .sticker-count::before {
+  content: "· ";
+}
+.album-line-open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* On a phone: no "Open album" words (the arrow and the whole line say it),
+   and the text may take two lines but no more. */
+@media (max-width: 480px) {
+  .album-line {
+    flex-wrap: nowrap;
+  }
+  .album-line-open-words,
+  .album-line-season {
+    display: none;
+  }
+  .album-line-text {
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .album-line-text .sticker-count {
+    margin: 0;
+  }
+  .album-line-text .sticker-count::before {
+    content: none;
+  }
+}
+.sticker-album .album-head h3 {
+  margin: 0;
+  font-size: 1.15em;
+}
+/* The sticker album (components/StickerAlbums.tsx). */
+.sticker-albums {
+  margin-top: 16px;
+  padding: 10px 16px 14px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.sticker-albums > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+.sticker-albums > summary::-webkit-details-marker {
+  display: none;
+}
+.sticker-albums[open] > summary .toggle-chevron {
+  transform: rotate(180deg);
+}
+.sticker-count {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.album-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.album-head h4 {
+  margin: 0;
+  font-size: 1.1em;
+}
+.album-now {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.sticker-note {
+  margin: 4px 0 10px;
+  color: var(--text-muted);
+}
+.album-bar {
+  height: 10px;
+  margin: 0 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--bg);
+}
+.album-bar span {
+  display: block;
+  height: 100%;
+  background: #f2c14e;
+}
+.sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sticker-slot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.sticker-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+}
+.sticker-slot[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.sticker-grid li.is-to-come {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px dashed var(--border-soft);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.sticker-caption {
+  min-height: 2.4em;
+  margin: 10px 0 0;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--warm-bg);
+}
+.sticker-hint {
+  color: var(--text-muted);
+}
+/* Says what the dashed "?" spaces are: still to come, not missed. */
+.sticker-to-come {
+  margin: 0 0 8px;
+  font-size: var(--font-small);
+  color: var(--text-muted);
+}
+/* The rules in one place, folded away under the album. */
+.sticker-howto {
+  margin: 12px 0 0;
+  padding: 6px 14px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.sticker-howto > summary {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* The marker kept: it shows this opens. */
+.sticker-howto > summary::before {
+  content: "▸";
+  margin-right: 8px;
+  color: var(--text-muted);
+}
+.sticker-howto[open] > summary::before {
+  content: "▾";
+}
+.sticker-howto > summary::-webkit-details-marker {
+  display: none;
+}
+.sticker-howto ul {
+  margin: 4px 0 8px;
+  padding-left: 1.3em;
+}
+.sticker-howto li + li {
+  margin-top: 4px;
+}
+.album-page > .sticker-howto {
+  max-width: 40em;
+}
+.game-sticker-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 8px 14px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--warm-bg);
+}
+.game-sticker-note p {
+  flex: 1 1 14em;
+  margin: 0;
+}
+/* The bookcase: a plain warm wall with wooden sides, a plank per year. */
+.bookcase-label {
+  margin: 16px 0 6px;
+  font-size: var(--font-small);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.bookcase {
+  padding: 2px 14px 12px;
+  border-radius: var(--radius);
+  border: 0 solid #b88a5c;
+  border-width: 6px 10px 0;
+  background: #f3e3cc;
+}
+.shelf-year,
+.shelf-older > summary {
+  margin: 12px 0 6px;
+  font-weight: 700;
+}
+.shelf-older > summary {
+  cursor: pointer;
+}
+.books {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+.plank {
+  height: 14px;
+  margin: 0 0 6px;
+  border-radius: 3px;
+  background: linear-gradient(#cfa77f, #a9794c);
+  box-shadow: 0 3px 0 #7f5a36;
+}
+/* An album, not a notebook: a padded cover in the season's soft colour with
+   a darker binding band, the cover sticker in a cream window, the title on a
+   cream label, faint stitching. */
+.book {
+  --cover: #c9b08d;
+  --band: #a98d66;
+  --paper: #fffaf1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  /* In em, so the book grows with the text size (the app's large text
+     overflowed a fixed 136px book). */
+  width: 9.5em;
+  min-height: 11.5em;
+  padding: 12px 10px 10px 18px;
+  border: 0;
+  border-radius: 6px 12px 12px 6px;
+  background: var(--cover);
+  box-shadow: inset 10px 0 0 var(--band), 2px 3px 0 rgb(0 0 0 / 0.12);
+  color: #1f2933;
+  font: inherit;
+  font-size: var(--font-small);
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+}
+.book::before {
+  content: "";
+  position: absolute;
+  inset: 5px 5px 5px 14px;
+  border: 1.5px dashed rgb(255 255 255 / 0.6);
+  border-radius: 4px 8px 8px 4px;
+  pointer-events: none;
+}
+.book[aria-pressed="true"] {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.book-cover {
+  position: relative;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 0.12);
+}
+.book-cover img {
+  display: block;
+  width: 4em;
+  height: 4em;
+  border-radius: 6px;
+}
+.book-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+}
+.book-plate .sticker-count {
+  margin: 0;
+}
+.book-done {
+  color: #1a7a3e;
+  font-weight: 700;
+}
+.book.is-winter { --cover: #9db3cb; --band: #7792b0; }
+.book.is-spring { --cover: #a9c596; --band: #86a672; }
+.book.is-summer { --cover: #e6c578; --band: #cba352; }
+.book.is-autumn { --cover: #d39a7f; --band: #b47658; }
+.book.is-coming {
+  justify-content: center;
+  padding: 10px;
+  border: 2px dashed var(--border-soft);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: default;
+}
+.book.is-coming::before {
+  display: none;
+}
+/* A sense of age: only the paper deepens, a step a year, up to three; older
+   albums get photo-album corner tabs. Pictures and text never change. */
+.book.age-1 { --paper: #f8ecd6; }
+.book.age-2 { --paper: #f2e2c3; }
+.book.age-3 { --paper: #ecd8b0; }
+.book.age-1 .book-cover::before,
+.book.age-1 .book-cover::after,
+.book.age-2 .book-cover::before,
+.book.age-2 .book-cover::after,
+.book.age-3 .book-cover::before,
+.book.age-3 .book-cover::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #8a6440;
+}
+.book .book-cover::before {
+  top: -3px;
+  left: -3px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.book .book-cover::after {
+  right: -3px;
+  bottom: -3px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.anniversary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 8px 14px;
+  border: 2px solid #f2c14e;
+  border-radius: var(--radius);
+  background: #fff8e1;
+  color: #1f2933;
+}
+.anniversary img {
+  border-radius: 8px;
+}
+.anniversary span {
+  display: flex;
+  flex-direction: column;
+}
+/* Two books to a row on a phone: the list item takes the half, the book
+   fills it (a percentage on the book itself shrank it to a sliver). */
+@media (max-width: 480px) {
+  .books > li {
+    width: calc(50% - 6px);
+  }
+  .book {
+    width: 100%;
+  }
+}
+/* High contrast (the app's default): as elsewhere in it, colours stay and
+   every edge turns black; the title labels stay white for the darkest text. */
+[data-contrast="high"] .bookcase {
+  outline: 2px solid var(--border);
+}
+[data-contrast="high"] .book {
+  border: 2px solid var(--border);
+}
+[data-contrast="high"] .book-plate,
+[data-contrast="high"] .book-cover {
+  box-shadow: inset 0 0 0 1.5px var(--border);
+}
+[data-contrast="high"] .book-plate {
+  background: #fff;
+}
+[data-contrast="high"] .book::before {
+  display: none;
+}
+/* "You earned a new sticker" on an end screen. */
+.game-new-sticker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border: 2px solid #f2c14e;
+  border-radius: var(--radius);
+  background: #fff8e1;
+  color: #1f2933;
+}
+.game-new-sticker img {
+  flex: none;
+  border-radius: var(--radius);
+}
+.game-new-sticker {
+  flex-wrap: wrap;
+}
+.game-new-sticker p {
+  display: flex;
+  flex: 1 1 14em;
+  flex-direction: column;
+  margin: 0;
+}
+.game-new-sticker .btn {
+  flex: none;
+}
+/* "Your best so far" on a game's page, and "Your best yet!" when beaten. */
+.game-bests,
+.game-new-best {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.game-bests .btn-icon,
+.game-new-best .btn-icon {
+  flex: none;
+  color: #c9952b;
+}
+.game-new-best {
+  align-self: flex-start;
+  padding: 6px 14px;
+  border: 2px solid #f2c14e;
+  border-radius: 999px;
+  background: #fff8e1;
+  color: #1f2933;
+  font-weight: 700;
+}
+/* Today's puzzle, above the list of games: a warm card of its own, with the
+   date, so it reads as something new each day rather than one more game. */
+.daily-puzzle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: var(--border-width) solid var(--border-soft);
+  border-left: 5px solid var(--care-color);
+  border-radius: var(--radius);
+  background: var(--warm-bg);
+}
+.daily-puzzle img {
+  flex: none;
+  border-radius: var(--radius);
+}
+.daily-puzzle-text {
+  flex: 1 1 14em;
+  min-width: 0;
+}
+.daily-puzzle-text h4 {
+  margin: 0 0 2px;
+  font-size: 1.1em;
+}
+.daily-puzzle-date {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--text-muted);
+  /* On a narrow screen "Wednesday" moves to the next line whole. */
+  white-space: nowrap;
+}
+.daily-puzzle-text p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.daily-puzzle.is-done .daily-puzzle-text p .btn-icon {
+  color: var(--switch-on);
+}
+.daily-puzzle .btn {
+  flex: none;
+}
 .game-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16em), 1fr));
@@ -2310,6 +2844,21 @@ a:has(.link-spinner) {
   flex-direction: column;
   gap: 16px;
   max-width: 46rem;
+  /* Its own width decides whether short answers sit side by side, so the
+     sidebar and the text size count, not just the window. */
+  container: game-screen / inline-size;
+}
+/* Short answers ("$6", "10:15") side by side once there is room: one row,
+   centred, the same height. A narrow screen keeps them one a line. */
+@container game-screen (min-width: 30rem) {
+  .game-options.answers-row {
+    grid-template-columns: repeat(var(--answers), 1fr);
+  }
+  .game-options.answers-row .game-option {
+    align-items: center;
+    min-height: 64px;
+    text-align: center;
+  }
 }
 /* A game's levels: "Choose a level to start", then one row each, laid out
    like the start screen's rows (name over its detail, arrow at the end). */
@@ -2531,6 +3080,399 @@ a:has(.link-spinner) {
   color: var(--accent);
   background: var(--surface);
 }
+/* My Garden's flowers, picked over the weeks: a bed of small pictures with
+   names, on warm earth, under the plant being looked after now. */
+.game-shelf {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  border: var(--border-width) solid var(--border-soft);
+  background: var(--warm-bg);
+}
+.game-shelf h4 {
+  margin: 0 0 8px;
+}
+/* My Garden's greenhouse: the scene, pots stood on its shelves, a label on
+   the shelf's front edge under each, and pages when there are more than
+   eight. Sized by the picture's own shape, so it scales down on a phone. */
+.game-greenhouse {
+  padding: 12px;
+}
+.greenhouse-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+.greenhouse-head h4 {
+  margin: 0;
+}
+.greenhouse-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.greenhouse-scene {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 480 / 320;
+  overflow: hidden;
+  border-radius: 18px;
+}
+/* (.game-greenhouse first: the plain shelf's small 80px pictures must not apply.) */
+.game-greenhouse .greenhouse-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.game-greenhouse .greenhouse-pot {
+  position: absolute;
+  width: 21.7%;
+  height: auto;
+  border-radius: 0;
+}
+.greenhouse-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0 0.5em;
+  border-radius: 4px;
+  border: 1px solid #c8a77a;
+  background: #fffaf0;
+  color: #3b2a14;
+  font-size: clamp(10px, 1.9vw, 14px);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.greenhouse-label small {
+  margin-left: 0.35em;
+  font-size: 0.85em;
+  color: #6b5435;
+}
+.greenhouse-empty {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: rgb(255 250 240 / 0.92);
+  color: #4a5561;
+  text-align: center;
+}
+/* Before there is anything to keep: a quiet line, not an empty scene. */
+.game-shelf-teaser {
+  margin: 0;
+  color: var(--text-muted);
+}
+.game-shelf-teaser::before {
+  content: "🌼 ";
+}
+.game-shelf-empty {
+  margin: 0;
+  color: var(--text-muted);
+}
+.game-shelf ul {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-x: auto;
+  list-style: none;
+}
+.game-shelf li {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 96px;
+  text-align: center;
+}
+.game-shelf img {
+  display: block;
+  width: 80px;
+  height: 80px;
+  border-radius: var(--radius);
+}
+.game-shelf-name {
+  font-weight: 600;
+}
+.game-shelf-detail {
+  font-size: var(--font-small);
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+/* A picture with others drawn over it, all the same size. */
+.game-image-stack {
+  position: relative;
+  overflow: hidden;
+}
+.game-image-stack img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.game-image-stack img + img {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---- My Garden's plant coming to life (components/PlantPicture.tsx) ----
+   A new stage fades in over the old; each move plays a short effect over the
+   plant, one to two seconds, never moving anything else on the screen. All of
+   it is off where the device asks for less motion (and the component plays
+   none then). */
+.game-image-stack img.is-new {
+  animation: fade-in 0.9s ease-out both;
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.game-effect {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.game-effect i {
+  position: absolute;
+  display: block;
+}
+.game-effect i img {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Water: the watering can comes in from the right, tips to pour drops onto
+   the plant, then rights itself and goes. */
+.fx-water .can { top: 2%; right: 0; width: 46%; aspect-ratio: 1; transform-origin: 40% 70%; opacity: 0; animation: can-pour 2.4s ease-in-out both; }
+.fx-water .can img { transform: scaleX(-1); }
+@keyframes can-pour {
+  0% { transform: translateX(70%) rotate(0); opacity: 0; }
+  15% { transform: translateX(0) rotate(0); opacity: 1; }
+  30%, 72% { transform: translateX(0) rotate(-30deg); opacity: 1; }
+  86% { transform: translateX(0) rotate(0); opacity: 1; }
+  100% { transform: translateX(70%) rotate(0); opacity: 0; }
+}
+.fx-water .drop { left: var(--x); top: 30%; width: 4.5%; height: 6.5%; background: #5b93c7; border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; opacity: 0; animation: drop 0.8s ease-in var(--d) both; }
+@keyframes drop {
+  0% { transform: translateY(0); opacity: 0; }
+  15%, 85% { opacity: 0.95; }
+  100% { transform: translateY(330%); opacity: 0; }
+}
+
+/* Light: a warm glow over the plant. */
+.fx-sun i { inset: 0; background: radial-gradient(circle at 70% 25%, rgb(255 214 90 / 0.75), rgb(255 214 90 / 0.25) 40%, transparent 70%); animation: glow 1.8s ease-in-out both; }
+@keyframes glow {
+  0%, 100% { opacity: 0; }
+  40%, 60% { opacity: 1; }
+}
+
+/* Feed: a bag of plant food tips over the pot and sprinkles granules onto
+   the soil. */
+.fx-feed .bag { top: 6%; right: 2%; width: 40%; aspect-ratio: 1; transform-origin: 50% 80%; opacity: 0; animation: bag-pour 2.4s ease-in-out both; }
+@keyframes bag-pour {
+  0% { transform: translateX(70%) rotate(0); opacity: 0; }
+  15% { transform: translateX(0) rotate(0); opacity: 1; }
+  32%, 72% { transform: translateX(0) rotate(-62deg); opacity: 1; }
+  86% { transform: translateX(0) rotate(0); opacity: 1; }
+  100% { transform: translateX(70%) rotate(0); opacity: 0; }
+}
+.fx-feed .grain { left: var(--x); top: 30%; width: 3%; height: 3%; border-radius: 50%; background: #8a5a2b; opacity: 0; animation: sprinkle 0.75s ease-in var(--d) both; }
+.fx-feed .grain:nth-of-type(odd) { background: #6fb35a; }
+@keyframes sprinkle {
+  0% { transform: translateY(0); opacity: 0; }
+  15%, 90% { opacity: 1; }
+  100% { transform: translateY(1000%); opacity: 0; }
+}
+
+/* Wipe the leaves: a gloved hand with a soft cloth wipes back and forth,
+   then the leaves sparkle. */
+.fx-wipe .glove { top: 28%; left: 30%; width: 54%; aspect-ratio: 1; opacity: 0; animation: wipe-hand 2.2s ease-in-out both; }
+@keyframes wipe-hand {
+  0% { transform: translateX(110%) rotate(0); opacity: 0; }
+  14% { transform: translateX(40%) rotate(0); opacity: 1; }
+  34% { transform: translateX(-45%) rotate(-6deg); }
+  54% { transform: translateX(15%) rotate(4deg); }
+  74% { transform: translateX(-30%) rotate(-4deg); opacity: 1; }
+  100% { transform: translateX(110%) rotate(0); opacity: 0; }
+}
+
+/* Loosen the soil: a gloved hand with a hand fork stirs the soil twice, and
+   crumbs lift as it works. */
+.fx-loosen .fork { top: 24%; left: 34%; width: 50%; aspect-ratio: 1; opacity: 0; animation: stir 2.4s ease-in-out both; }
+@keyframes stir {
+  0% { transform: translate(110%, -20%) rotate(0); opacity: 0; }
+  18% { transform: translate(0, -6%) rotate(0); opacity: 1; }
+  30% { transform: translate(-8%, 0) rotate(-6deg); }
+  44% { transform: translate(8%, -3%) rotate(5deg); }
+  58% { transform: translate(-8%, 0) rotate(-6deg); }
+  72% { transform: translate(6%, -3%) rotate(4deg); opacity: 1; }
+  100% { transform: translate(110%, -20%) rotate(0); opacity: 0; }
+}
+.fx-loosen .crumb { left: var(--x); top: 64%; width: 3.5%; height: 3%; border-radius: 40%; background: #8a5a2b; opacity: 0; animation: flick 0.6s ease-out var(--d) both; }
+.fx-loosen .crumb:nth-of-type(3n) { background: #a8743f; }
+@keyframes flick {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  50% { transform: translate(var(--dx), -160%); }
+  100% { transform: translate(calc(var(--dx) * 1.6), 40%); opacity: 0; }
+}
+
+/* Sparkles: after wiping, when it grows a little, and as it blooms. */
+.fx-wipe .spark, .fx-grow i, .fx-bloom .spark {
+  left: var(--x); top: var(--y); width: 9%; height: 9%; background: #f2c14e; opacity: 0;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: twinkle 0.9s ease-out var(--d) both;
+}
+@keyframes twinkle {
+  0% { transform: scale(0) rotate(0); opacity: 0; }
+  50% { transform: scale(1) rotate(45deg); opacity: 1; }
+  100% { transform: scale(0.4) rotate(90deg); opacity: 0; }
+}
+
+/* Bloomed: petals in its colour burst from the flower head. */
+.fx-bloom .petal { left: 47%; top: 21%; width: 6%; height: 6%; border-radius: 50%; background: var(--c); opacity: 0; animation: burst 1.4s ease-out var(--d) both; }
+@keyframes burst {
+  0% { transform: rotate(var(--a)) translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: rotate(var(--a)) translateY(-520%); opacity: 0; }
+}
+
+/* Talk: a heart floats up. A friend (the ladybird arriving): a small one
+   floats up from it. */
+/* The heart is a picture that scales with its box (a fixed-size cut-out
+   was clipped whenever the box was smaller than it, as in the wide scene). */
+.fx-talk i, .fx-friend i {
+  opacity: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 40'%3E%3Cpath d='M22 40 C8 30 0 22 0 12 C0 5 5 0 12 0 C16 0 20 2 22 6 C24 2 28 0 32 0 C39 0 44 5 44 12 C44 22 36 30 22 40 Z' fill='%23e85d75'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.fx-talk i { left: 26%; top: 60%; width: 14%; height: 14%; animation: float-up 1.8s ease-out both; }
+@keyframes float-up {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-260%) scale(1.1); opacity: 0; }
+}
+.fx-friend i { left: var(--x); top: var(--y); width: 14%; height: 14%; transform-origin: top left; animation: friend-heart 2s ease-out 0.3s both; }
+@keyframes friend-heart {
+  0% { transform: translateY(0) scale(0.4); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(-120%) scale(0.7); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-effect { display: none; }
+  .game-image-stack img.is-new { animation: none; }
+}
+.game-picture-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+/* My Garden's needs: "Water ●●●○○", one row each, the dots lined up. */
+.game-meters {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-meters li {
+  display: contents;
+}
+.game-meter-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.game-meter-dots > span {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--meter, var(--accent));
+  border-radius: 50%;
+}
+.game-meter-dots > span.is-on {
+  background: var(--meter, var(--accent));
+}
+/* Each need its own colour, none alarming: water blue, sunlight a deep
+   yellow (dark enough to see on the light background), plant food green. */
+.game-meters .meter-water { --meter: #2f74b5; }
+.game-meters .meter-sun { --meter: #c98a00; }
+.game-meters .meter-food { --meter: #3f8f3a; }
+/* A need that is low: its empty dots get a soft amber edge, and the label
+   says "a little low" (the words carry it for anyone who cannot tell the
+   colours apart). Never red: nothing here is in danger. */
+.game-meters .is-low .game-meter-dots > span:not(.is-on) {
+  border-color: #e0a04a;
+  background: #fdf0dc;
+}
+.game-meter-low {
+  font-size: var(--font-small);
+  color: #8a5a12;
+}
+/* With words (My Garden): picture, need, dots, word, lined up in columns.
+   The need's name a little bolder, as the plant's name above it; the word in
+   a darker shade of its need's colour, and a soft amber pill when low. */
+.game-meters.with-words {
+  grid-template-columns: auto auto auto auto;
+  align-items: center;
+  column-gap: 10px;
+}
+.game-meter-icon {
+  display: block;
+  width: 1.5em;
+  height: 1.5em;
+}
+.game-meters.with-words .game-meter-label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.game-meter-word {
+  font-size: var(--font-small);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--meter-word, var(--text));
+}
+.game-meters .is-low .game-meter-word {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #fdf0dc;
+  color: #8a5a12;
+}
+.game-meters .meter-water { --meter-word: #245c90; }
+.game-meters .meter-sun { --meter-word: #8a5f00; }
+.game-meters .meter-food { --meter-word: #2f6e2b; }
+/* Narrow screens: the word goes under the dots rather than pushing out. */
+@media (max-width: 420px) {
+  .game-meters.with-words {
+    grid-template-columns: auto auto auto;
+  }
+  .game-meters.with-words .game-meter-word {
+    grid-column: 3;
+    justify-self: start;
+    margin-top: -2px;
+  }
+}
+/* A plant's name as the title, and how it is as a softer line beneath. */
+.game-title-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.game-title-status .game-status {
+  font-size: 0.85em;
+  font-weight: 400;
+  color: var(--text-muted);
+}
 .game-picture-row {
   display: flex;
   align-items: center;
@@ -2541,11 +3483,323 @@ a:has(.link-spinner) {
   width: min(45%, 180px);
   aspect-ratio: 1;
 }
+/* My Garden's plant screen (GardenScene): the whole windowsill across the
+   screen, the plant standing on the sill, and a wooden plaque beside it with
+   the plant's name, how it is and its needs. The scene and the plaque share
+   one grid cell, so if the plaque is taller (larger text) the scene grows
+   with it: its picture scales by height, keeping the sill under the pot. */
+.garden-stage {
+  display: grid;
+  container-type: inline-size;
+}
+.garden-scene,
+.garden-plaque {
+  grid-area: 1 / 1;
+}
+.garden-scene {
+  position: relative;
+  align-self: stretch;
+  aspect-ratio: 3 / 1;
+  overflow: hidden;
+  border-radius: 14px;
+  background-color: #f7efe3;
+  background-position: center;
+  background-size: auto 100%;
+  background-repeat: no-repeat;
+}
+/* The plant (its picture is square, the pot standing on its sill line),
+   toward the left: its square, where the effects play, ends about a third of
+   the way across, clear of the plaque. */
+.garden-plant {
+  position: absolute;
+  top: 0;
+  left: 20%;
+  height: 100%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+}
+/* A garden sign in the seed box's wood, with two small pegs. */
+.garden-plaque {
+  position: relative;
+  justify-self: end;
+  align-self: start;
+  /* No wider than the space right of the plant's square, with a gap: a long
+     line wraps (and the scene grows taller) rather than reaching the plant. */
+  width: max-content;
+  min-width: 49%;
+  max-width: 55%;
+  margin: 2.2% 2.5%;
+  padding: 10px 14px 12px;
+  border: 6px solid #a97b45;
+  border-radius: 12px;
+  background: #fdf6e8;
+  box-shadow: 0 0 0 2px #7d5a30, 0 6px 10px rgb(0 0 0 / 0.18);
+  font-size: 0.9em;
+}
+.garden-plaque::before,
+.garden-plaque::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #9c6a3c;
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.3);
+}
+.garden-plaque::before {
+  left: 6px;
+}
+.garden-plaque::after {
+  right: 6px;
+}
+.garden-plaque .game-title-status {
+  margin: 0 0 6px;
+}
+.garden-plaque .game-meters.with-words {
+  column-gap: 8px;
+}
+/* A narrow screen (a phone, or a narrow game panel): the plaque goes under
+   a taller crop of the scene, so the plant stays big and nothing overlaps. */
+@container (max-width: 560px) {
+  .garden-scene {
+    aspect-ratio: 4 / 3;
+  }
+  .garden-plant {
+    left: 50%;
+  }
+  .garden-plaque {
+    grid-area: 2 / 1;
+    justify-self: stretch;
+    width: auto;
+    max-width: none;
+    margin: 10px 0 0;
+  }
+}
+/* The largest text: the needs no longer fit beside the plant, so the plaque
+   goes under the scene here too (the whole window, the plant in the middle). */
+:root[data-font-size="extra_large"] .garden-plant {
+  left: 50%;
+}
+:root[data-font-size="extra_large"] .garden-plaque {
+  grid-area: 2 / 1;
+  justify-self: stretch;
+  width: auto;
+  max-width: none;
+  margin: 10px 0 0;
+}
+/* Care already given (My Garden's "Done today"): quieter, with a green tick
+   on the corner of its picture, so what is left stands out. The tick sits on
+   the picture, not before the note, so the note keeps the card's full width
+   ("Done this week" fits). Still tappable. */
+.game-options.care-actions .game-option.is-done {
+  position: relative;
+  border-color: #b8c2cc;
+  background: #f4f6f8;
+  box-shadow: none;
+  color: #3d4752;
+}
+.game-options.care-actions .game-option.is-done img {
+  opacity: 0.75;
+}
+.game-options.care-actions .game-option.is-done .choice-description {
+  color: #2f6e2b;
+}
+/* The picture is 40px, centred, after the card's 16px padding: the tick
+   overlaps its lower right corner. */
+.game-options.care-actions .game-option.is-done::after {
+  content: "";
+  position: absolute;
+  left: 36px;
+  top: calc(50% + 3px);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #f4f6f8;
+  background: #3f8f3a
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3.2L15 6.8' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+
+/* My Garden's seed screen: paper seed packets standing in a wooden seed box,
+   four to a row, so all seven and "Done for today" fit a laptop screen. */
+.seed-box {
+  position: relative;
+  margin-top: 22px;
+  padding: 28px 18px 10px;
+  border-radius: 14px;
+  /* The inside of the box: dark wood, so the bright packets stand out. */
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.04) 0 2px, transparent 2px 38px),
+    linear-gradient(#8a5a2b, #6e4524);
+  box-shadow: inset 0 0 0 6px #b5823f;
+}
+/* A small wooden sign on the box: just "Seeds", no prices. */
+.seed-box-sign {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  padding: 2px 18px;
+  border-radius: 6px;
+  background: #f3e6c8;
+  border: 3px solid #9c6a3c;
+  font: 700 18px/1.4 Georgia, "Times New Roman", serif;
+  color: #6e4524;
+  letter-spacing: 0.04em;
+}
+.seed-box-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  padding: 0 6px 12px;
+}
+.seed-box-row + .seed-box-row {
+  margin-top: 6px;
+}
+/* The box's front edge, in front of the packets' lower part: they stand
+   down inside it. */
+.seed-box-row::after {
+  content: "";
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  bottom: 0;
+  height: 32px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.05) 0 2px, transparent 2px 46px),
+    linear-gradient(#c89a62, #a97b45);
+  box-shadow: 0 -2px 0 #d9ad73 inset;
+  pointer-events: none;
+}
+/* A seed packet (the button): a crimped top cut out of the paper, colour all
+   over in its flower's shade, the bloom up close, and the name on a banner. */
+.seed-packet {
+  --zig: 12px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  padding: 26px 8px 22px;
+  border: 0;
+  background: none;
+  color: #3b2a14;
+  font: inherit;
+  cursor: pointer;
+  /* The shadow is on the button, outside the cut paper, so it follows the
+     zig-zag (a mask on the same element would cut the shadow away). */
+  filter: drop-shadow(0 -1px 0 rgb(0 0 0 / 0.35)) drop-shadow(0 3px 3px rgb(0 0 0 / 0.35));
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.15s ease;
+}
+/* The paper, with the crimp's notches as real gaps the wood shows through. */
+.seed-packet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(160deg, var(--c1), var(--c2));
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / calc(var(--zig) * 2) var(--zig) repeat-x,
+    linear-gradient(#000 0 0) 0 var(--zig) / 100% calc(100% - var(--zig)) no-repeat;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / calc(var(--zig) * 2) var(--zig) repeat-x,
+    linear-gradient(#000 0 0) 0 var(--zig) / 100% calc(100% - var(--zig)) no-repeat;
+}
+/* The sealed strip under the crimp, pressed with little lines. */
+.seed-packet::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--zig);
+  height: 13px;
+  background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.14) 0 2px, transparent 2px 6px);
+  border-bottom: 2px solid rgb(0 0 0 / 0.12);
+}
+/* Lifted a little on hover or focus, as if picked up. */
+.seed-packet:hover:not(:disabled),
+.seed-packet:focus-visible {
+  transform: translateY(-8px) rotate(var(--tilt, 0deg));
+}
+.seed-packet:focus-visible {
+  outline: 4px solid #b45309;
+  outline-offset: 3px;
+}
+.seed-packet:disabled {
+  cursor: default;
+}
+.seed-packet img {
+  display: block;
+  width: min(100%, 76px);
+  margin: 0 auto;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: #fffaf0;
+  border: 4px solid #fffaf0;
+  box-sizing: border-box;
+}
+.seed-packet.is-surprise img {
+  background: #f0e6ff;
+  border-color: #f0e6ff;
+}
+.seed-packet-name {
+  margin: 6px -8px 0;
+  padding: 3px 4px;
+  background: #fffaf0;
+  border-block: 2px solid rgb(0 0 0 / 0.15);
+  font: 700 16px/1.2 Georgia, "Times New Roman", serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .seed-box-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seed-packet {
+    transition: none;
+  }
+}
+/* My Garden's care (water, sunlight, food, wipe, talk, pick): up to three
+   across, so four to six fit in two short rows and the whole garden, with
+   Done for today, fits a laptop screen. */
+.game-options.care-actions {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11em), 1fr));
+}
+/* Each with its picture on the left, the action and its note ("Done today")
+   beside it. */
+.game-options.care-actions .game-option {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  justify-content: start;
+  min-height: 64px;
+}
+.game-options.care-actions .game-option img {
+  grid-row: span 2;
+  width: 40px;
+  max-width: none;
+  height: 40px;
+}
+.game-options.care-actions .game-option .choice-description {
+  grid-column: 2;
+}
 /* Two groups to sort into: side by side, like the two sides of a choice. */
 .game-options.two-groups {
   grid-template-columns: 1fr 1fr;
 }
-.game-options.two-groups .game-option {
+/* Three groups (Sort It Out, Harder): side by side too. */
+.game-options.three-groups {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+.game-options.two-groups .game-option,
+.game-options.three-groups .game-option {
   align-items: center;
   min-height: 64px;
   text-align: center;
@@ -2657,6 +3911,13 @@ a:has(.link-spinner) {
   padding: 10px 16px;
   text-align: left;
 }
+/* An answer already tried, set aside while working it out together: faded
+   and struck through, in its place (never red: it is not a telling-off). */
+.game-option.is-ruled-out:disabled {
+  opacity: 0.55;
+  text-decoration: line-through;
+  cursor: default;
+}
 .image-options {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
@@ -2693,6 +3954,160 @@ a:has(.link-spinner) {
     gap: 10px;
     max-width: none;
   }
+}
+/* A board (Noughts and Crosses, Word Search): square buttons in --cols
+   columns, sized to fit the window (--fit, set by useBoardFit), at most
+   120px each for noughts and crosses and 64px for letters. */
+.game-board {
+  --cols: 3;
+  --cell-max: 120px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: min(calc(var(--cols) * var(--cell-max) + (var(--cols) - 1) * 8px), var(--fit, 100%));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.game-board.is-letters {
+  --cell-max: 64px;
+  gap: 4px;
+  max-width: min(calc(var(--cols) * var(--cell-max) + (var(--cols) - 1) * 4px), var(--fit, 100%));
+}
+.board-square {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 2.4em;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.game-board.is-letters .board-square {
+  border-width: 1px;
+  border-radius: 8px;
+  font-size: 1.15em;
+}
+.board-mark {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.board-square[data-mark="X"] {
+  color: var(--accent);
+}
+.board-square[data-mark="O"] {
+  color: var(--care-color);
+}
+.board-square:hover:not(:disabled) {
+  background: var(--btn-bg);
+}
+.board-square:disabled {
+  cursor: default;
+  opacity: 1;
+}
+/* The first letter tapped: the app's blue, filled, so it stands out. */
+.board-square.is-selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+/* A found word, or the winning line: green, with a thicker edge (not colour alone). */
+.board-square.is-matched {
+  border: 3px solid var(--switch-on);
+  background: var(--mood-okay-bg);
+}
+/* A hint: the word's first letter, a warm dashed edge. */
+.board-square.is-hint {
+  border: 3px dashed var(--care-color);
+  background: var(--warm-bg);
+}
+/* A word search: the words in a column beside the grid where there is room
+   (a row of chips above it took a line the grid needed on a laptop), above
+   it on a narrow screen. */
+.board-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.board-words {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.board-words-title {
+  margin: 0;
+  font-weight: 700;
+}
+.board-words-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+@media (min-width: 720px) {
+  .board-layout.has-list {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: flex-start;
+  }
+  .board-layout.has-list .board-words {
+    flex: 0 1 11em;
+  }
+  /* Compact beside the grid: as a column of full-size chips, Harder's seven
+     words were taller than the grid and pushed the buttons off a laptop. */
+  .board-layout.has-list .board-checklist {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .board-layout.has-list .board-checklist li {
+    padding: 1px 10px;
+  }
+  .board-layout.has-list .game-board {
+    flex: 1 1 auto;
+  }
+}
+/* The words to find: one row of chips, a tick and a line through when found. */
+.board-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.board-checklist li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 600;
+}
+.board-checklist li.is-found {
+  border-color: var(--switch-on);
+  background: var(--mood-okay-bg);
+}
+.board-checklist li.is-found span:not(.sr-only) {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.board-checklist .btn-icon {
+  color: var(--switch-on);
 }
 .game-card-button {
   position: relative;
@@ -3150,6 +4565,18 @@ a.btn-quiet {
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
+  }
+}
+/* The keyboard open (the page is then about half as tall, app/layout.tsx)
+   or a phone on its side: with the notes and "Make private" the banner took
+   three rows, the conversation got 84px and the greeting was cut off
+   mid-sentence. Only the first row stays ("Saved conversation", "What is
+   kept?"); the rest is back when the keyboard closes, and opening the list
+   shows the notes in it. */
+@media (max-height: 500px) {
+  .privacy-banner > .banner-switch,
+  .privacy-banner > .journal-note {
+    display: none;
   }
 }
 .privacy-choice {
@@ -3718,8 +5145,11 @@ button.mood-day:hover {
 .mood-month .mood-day-future.mood-cal-day {
   background: none;
 }
-/* Narrow columns (a phone, a narrow window, or the largest text): the date above the mark. */
-@container mood-cal (max-width: 28rem) {
+/* Narrow columns (a phone, a narrow window, or the largest text): the date
+   above the mark. In em, so it follows the text size: at 28rem the largest
+   text kept date and mark side by side in a 525px calendar, and the mark
+   spilled out of its day. */
+@container mood-cal (max-width: 25em) {
   .mood-month .mood-cal-day {
     flex-direction: column;
     justify-content: center;
@@ -3728,6 +5158,24 @@ button.mood-day:hover {
   }
   .mood-month .mood-day-empty.mood-cal-day {
     justify-content: center;
+  }
+}
+.weekday-tiny {
+  display: none;
+}
+/* Narrower still (a 320px phone, or 360px at the largest text): two-letter
+   weekdays, which "Sun Mon Tue" ran together at (each needs about 1.8em), and
+   a smaller mark, which spilled out of its day (an emoji is about 1.4em
+   wide). In em, so it follows the text size. */
+@container mood-cal (max-width: 15em) {
+  .weekday-short {
+    display: none;
+  }
+  .weekday-tiny {
+    display: inline;
+  }
+  .mood-month .mood-cal-day > span:last-child:not(.mood-cal-num) {
+    font-size: 0.8em;
   }
 }
 .mood-day-label,
@@ -4042,6 +5490,17 @@ button.mood-day:hover {
   .shell[data-has-selection="true"] .sidebar,
   .shell[data-has-selection="false"] .panel {
     display: none;
+  }
+  /* A short phone at large text: the header and the menu tiles left the
+     list one row, or none at extra-large (12px on a 360 x 640 screen). The
+     list keeps room for about two conversations (in em, so it grows with
+     the text), and when the screen cannot fit all of it the whole list
+     page scrolls down to the tiles. On a taller screen nothing changes. */
+  .sidebar {
+    overflow-y: auto;
+  }
+  .conversation-list {
+    min-height: 10em;
   }
   a.btn.back-link {
     display: inline-flex;

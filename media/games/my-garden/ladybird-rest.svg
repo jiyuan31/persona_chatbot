@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A ladybird resting on the rim of the pot">
+<style>
+    /* Mostly still. Every few seconds its antennae twitch, and now and then
+       its shell lifts a little, as if it might fly, then settles again. */
+    .antennae { transform-box: fill-box; transform-origin: 100% 50%; animation: twitch 5s ease-in-out infinite; }
+    .shell { transform-box: fill-box; transform-origin: 100% 100%; animation: lift 11s ease-in-out infinite; }
+    @keyframes twitch {
+      0%, 70%, 100% { transform: rotate(0); }
+      76% { transform: rotate(14deg); }
+      82% { transform: rotate(-8deg); }
+      88% { transform: rotate(6deg); }
+    }
+    @keyframes lift {
+      0%, 60%, 100% { transform: rotate(0); }
+      66%, 74% { transform: rotate(-12deg); }
+    }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <g transform="translate(146 152)">
+          <path d="M-12 8 L-16 14 M0 10 L0 16 M12 8 L16 14" stroke="#2b2b2b" stroke-width="2.5" stroke-linecap="round"/>
+          <g class="shell">
+            <ellipse cx="0" cy="0" rx="17" ry="13" fill="#d63c3c" stroke="#7a1f1f" stroke-width="2"/>
+            <path d="M0 -13 V12" stroke="#2b2b2b" stroke-width="2.5"/>
+            <circle cx="-8" cy="-5" r="3.2" fill="#2b2b2b"/><circle cx="7" cy="-5" r="3.2" fill="#2b2b2b"/>
+            <circle cx="-7" cy="5" r="3.2" fill="#2b2b2b"/><circle cx="8" cy="5" r="3.2" fill="#2b2b2b"/>
+          </g>
+          <g class="antennae">
+            <path d="M-21 -4 L-27 -11 M-22 3 L-29 1" stroke="#2b2b2b" stroke-width="2" stroke-linecap="round"/>
+          </g>
+          <circle cx="-16" cy="1" r="8" fill="#2b2b2b"/>
+          <circle cx="-19" cy="-2" r="1.8" fill="#ffffff"/>
+</g>
+</svg>

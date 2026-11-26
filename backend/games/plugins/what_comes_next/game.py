@@ -11,6 +11,7 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from ...core.base import GamePlugin
+from ...core.reactions import missed_answer, right_answer, run_of_right
 from ...core.models import GameAction, GameDefinition, GameLevel, GameOption, GameView
 from ...core.progress import result_marks, stopped_message
 from ...core.variety import pick_fresh, reached
@@ -252,9 +253,10 @@ class WhatComesNextGame(GamePlugin):
             {"puzzle_id": puzzle["id"], "selected_option_id": action.option_id, "correct": correct}
         )
         if correct:
-            current.feedback = f"That’s right! {puzzle['explanation']}"
+            lead = right_answer(user_context, previous=current.feedback, run=run_of_right(current.responses))
         else:
-            current.feedback = f"Good try. Next comes {answer}. {puzzle['explanation']}"
+            lead = f"{missed_answer(user_context, previous=current.feedback)} Next comes {answer}."
+        current.feedback = f"{lead} {puzzle['explanation']}"
         current.feedback_correct = correct
         return self._advance(current).model_dump()
 

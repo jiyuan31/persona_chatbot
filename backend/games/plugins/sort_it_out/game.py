@@ -1,6 +1,7 @@
 """Sort It Out: one picture at a time, put it in one of two groups ("Fruit
-or vegetable?"). A calm, steady rhythm: the same two buttons, in the same
-places, for every picture of a game."""
+or vegetable?"), or on the harder level one of three ("Fur, feathers or
+fins?"). A calm, steady rhythm: the same buttons, in the same places, for
+every picture of a game."""
 
 from collections.abc import Sequence
 import json
@@ -12,7 +13,8 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from ...core.base import GamePlugin
-from ...core.models import GameAction, GameDefinition, GameOption, GameView
+from ...core.reactions import missed_answer, right_answer, run_of_right
+from ...core.models import GameAction, GameDefinition, GameLevel, GameOption, GameView
 from ...core.progress import result_marks, stopped_message
 from ...core.variety import pick_fresh
 
@@ -29,6 +31,10 @@ THEMES = json.loads(CONTENT_PATH.read_text(encoding="utf-8"))
 THEMES_BY_ID = {theme["id"]: theme for theme in THEMES}
 # At most this many pictures a game; a theme with fewer uses them all.
 MAX_ITEMS = 8
+# Harder: three groups, three pictures from each, so every group comes up.
+PER_GROUP_HARDER = 3
+LEVELS = ("easy", "harder")
+DEFAULT_LEVEL = "easy"
 
 
 def _items(theme: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -36,6 +42,8 @@ def _items(theme: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 class SortItOutState(BaseModel):
+    # Games saved before levels were all two-group themes.
+    level: str = DEFAULT_LEVEL
     theme_id: str
     # The pictures in the order shown, shuffled once so a resumed game looks the same.
     item_ids: list[str] = Field(min_length=1)
@@ -49,7 +57,7 @@ class SortItOutState(BaseModel):
     @model_validator(mode="after")
     def validate_items(self):
         theme = THEMES_BY_ID.get(self.theme_id)
-        if theme is None:
+        if self.level not in LEVELS or theme is None or theme.get("level", DEFAULT_LEVEL) != self.level:
             raise ValueError("The game references an unknown theme.")
         known = _items(theme)
         if len(set(self.item_ids)) != len(self.item_ids) or any(i not in known for i in self.item_ids):
@@ -68,15 +76,28 @@ class SortItOutGame(GamePlugin):
             title="Sort It Out",
             description="Put each picture in its group.",
             instructions=(
-                "One picture at a time: choose which of the two groups it "
-                "belongs to. Take your time. You can skip, pause or stop "
-                "whenever you like."
+                "One picture at a time: choose which group it belongs to. "
+                "Take your time. You can skip, pause or stop whenever you like."
             ),
             estimated_minutes=3,
             supports=["categorisation", "attention", "language"],
             icon_url=ICON_URL,
             uses_gemini=False,
             requires_images=True,
+            levels=[
+                GameLevel(
+                    id="easy",
+                    label="Easy",
+                    description="Two groups to sort into",
+                    preferences={"level": "easy"},
+                ),
+                GameLevel(
+                    id="harder",
+                    label="Harder",
+                    description="Three groups to sort into",
+                    preferences={"level": "harder"},
+                ),
+            ],
         )
 
     async def create_initial_state(
@@ -88,13 +109,31 @@ class SortItOutGame(GamePlugin):
     ) -> dict[str, Any]:
         theme_id = preferences.get("theme")
         if theme_id is None:
+            level = preferences.get("level", DEFAULT_LEVEL)
+            if level not in LEVELS:
+                raise ValueError(f"level must be one of {', '.join(LEVELS)}.")
+            pool = [t["id"] for t in THEMES if t.get("level", DEFAULT_LEVEL) == level]
             # A theme this player has not sorted lately.
-            theme_id = pick_fresh(THEMES_BY_ID, 1, recently_seen)[0]
+            theme_id = pick_fresh(pool, 1, recently_seen)[0]
         elif theme_id not in THEMES_BY_ID:
             raise ValueError("Unknown theme.")
-        item_ids = list(_items(THEMES_BY_ID[theme_id]))
+        theme = THEMES_BY_ID[theme_id]
+        level = theme.get("level", DEFAULT_LEVEL)
+        if level == "harder":
+            item_ids = []
+            for group in theme["groups"]:
+                members = [i["id"] for i in theme["items"] if i["group"] == group["id"]]
+                item_ids += random.sample(members, min(PER_GROUP_HARDER, len(members)))
+        else:
+            item_ids = list(_items(theme))
+            random.shuffle(item_ids)
+            item_ids = item_ids[:MAX_ITEMS]
         random.shuffle(item_ids)
-        return SortItOutState(theme_id=theme_id, item_ids=item_ids[:MAX_ITEMS]).model_dump()
+        return SortItOutState(level=level, theme_id=theme_id, item_ids=item_ids).model_dump()
+
+    def best_key(self, state: dict[str, Any]) -> str:
+        # A game saved before levels was an easy one.
+        return str(state.get("level") or DEFAULT_LEVEL)
 
     def seen_item_ids(self, state: dict[str, Any]) -> list[str]:
         # A game is one theme: that is what to vary next time.
@@ -199,7 +238,11 @@ class SortItOutGame(GamePlugin):
 
         correct = action.option_id == item["group"]
         current.responses.append({"item_id": item["id"], "selected_group": action.option_id, "correct": correct})
-        current.feedback = f"That’s right! {item['says']}" if correct else f"Good try. {item['says']}"
+        if correct:
+            lead = right_answer(user_context, previous=current.feedback, run=run_of_right(current.responses))
+        else:
+            lead = missed_answer(user_context, previous=current.feedback)
+        current.feedback = f"{lead} {item['says']}"
         current.feedback_correct = correct
         return self._advance(current).model_dump()
 

@@ -8,9 +8,10 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from ...core.base import GamePlugin
+from ...core.reactions import missed_answer, right_answer, run_of_right
 from ...core.variety import pick_fresh, reached
 from ...core.progress import result_marks, stopped_message
-from ...core.models import GameAction, GameDefinition, GameOption, GameView
+from ...core.models import GameAction, GameDefinition, GameLevel, GameOption, GameView
 
 
 MEDIA_BASE_URL = os.getenv(
@@ -24,9 +25,16 @@ CONTENT_PATH = Path(__file__).with_name("content.json")
 ROUNDS = json.loads(CONTENT_PATH.read_text(encoding="utf-8"))
 ROUNDS_BY_ID = {round_["id"]: round_ for round_ in ROUNDS}
 DEFAULT_ROUND_COUNT = 5
+# Easy: three alike and one from somewhere else entirely (a chair among
+# fruit). Harder: all four alike in kind, one different in a small way (the
+# yellow one among red fruit), so it takes a closer look.
+LEVELS = ("easy", "harder")
+DEFAULT_LEVEL = "easy"
 
 
 class OddOneOutState(BaseModel):
+    # Games saved before levels were all easy rounds.
+    level: str = DEFAULT_LEVEL
     round_ids: list[str] = Field(min_length=1)
     # The item order shown for each round, shuffled once so a resumed game looks the same.
     item_orders: list[list[str]] = Field(min_length=1)
@@ -41,11 +49,13 @@ class OddOneOutState(BaseModel):
 
     @model_validator(mode="after")
     def validate_rounds(self):
+        if self.level not in LEVELS:
+            raise ValueError("Unknown level.")
         if len(self.round_ids) != len(self.item_orders):
             raise ValueError("Every round needs an item order.")
         for round_id, order in zip(self.round_ids, self.item_orders):
             round_ = ROUNDS_BY_ID.get(round_id)
-            if round_ is None:
+            if round_ is None or round_.get("level", DEFAULT_LEVEL) != self.level:
                 raise ValueError("The game references an unknown round.")
             if sorted(order) != sorted(item["id"] for item in round_["items"]):
                 raise ValueError("A round's item order does not match its items.")
@@ -72,6 +82,20 @@ class OddOneOutGame(GamePlugin):
             icon_url=ICON_URL,
             uses_gemini=False,
             requires_images=True,
+            levels=[
+                GameLevel(
+                    id="easy",
+                    label="Easy",
+                    description="One clearly doesn't belong",
+                    preferences={"level": "easy"},
+                ),
+                GameLevel(
+                    id="harder",
+                    label="Harder",
+                    description="All four are alike: spot the small difference",
+                    preferences={"level": "harder"},
+                ),
+            ],
         )
 
     async def create_initial_state(
@@ -81,25 +105,34 @@ class OddOneOutGame(GamePlugin):
         preferences: dict[str, Any],
         recently_seen: Sequence[str] = (),
     ) -> dict[str, Any]:
+        level = preferences.get("level", DEFAULT_LEVEL)
+        if level not in LEVELS:
+            raise ValueError(f"level must be one of {', '.join(LEVELS)}.")
+        pool = [r["id"] for r in ROUNDS if r.get("level", DEFAULT_LEVEL) == level]
         round_count = preferences.get("round_count", DEFAULT_ROUND_COUNT)
         if (
             not isinstance(round_count, int)
             or isinstance(round_count, bool)
-            or not 1 <= round_count <= len(ROUNDS)
+            or not 1 <= round_count <= len(pool)
         ):
             raise ValueError(
-                f"round_count must be between 1 and {len(ROUNDS)}."
+                f"round_count must be between 1 and {len(pool)}."
             )
-        round_ids = pick_fresh(ROUNDS_BY_ID, round_count, recently_seen)
+        round_ids = pick_fresh(pool, round_count, recently_seen)
         item_orders = []
         for round_id in round_ids:
             order = [item["id"] for item in ROUNDS_BY_ID[round_id]["items"]]
             random.shuffle(order)
             item_orders.append(order)
         return OddOneOutState(
+            level=level,
             round_ids=round_ids,
             item_orders=item_orders,
         ).model_dump()
+
+    def best_key(self, state: dict[str, Any]) -> str:
+        # A game saved before levels was an easy one.
+        return str(state.get("level") or DEFAULT_LEVEL)
 
     def seen_item_ids(self, state: dict[str, Any]) -> list[str]:
         return reached(state["round_ids"], state.get("current_index", 0), bool(state.get("finished")))
@@ -176,7 +209,11 @@ class OddOneOutGame(GamePlugin):
         return GameView(
             type="image_choice" if is_picture_round else "choice",
             title="Odd One Out",
-            message="Which one does not belong?",
+            message=(
+                "Which one does not belong? They are all alike, so look closely."
+                if current.level == "harder"
+                else "Which one does not belong?"
+            ),
             feedback=current.feedback,
             feedback_correct=current.feedback_correct,
             options=options,
@@ -228,12 +265,13 @@ class OddOneOutGame(GamePlugin):
             }
         )
         if correct:
-            current.feedback = f"That’s right! {round_['explanation']}"
+            lead = right_answer(user_context, previous=current.feedback, run=run_of_right(current.responses))
         else:
-            current.feedback = (
-                f"Good try. The odd one out was "
-                f"{labels[round_['answer']].lower()}. {round_['explanation']}"
+            lead = (
+                f"{missed_answer(user_context, previous=current.feedback)} "
+                f"The odd one out was {labels[round_['answer']].lower()}."
             )
+        current.feedback = f"{lead} {round_['explanation']}"
         current.feedback_correct = correct
         return self._advance(current).model_dump()
 

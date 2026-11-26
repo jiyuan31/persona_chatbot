@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A cloth wiping, with sparkles">
+<path d="M58 92 C80 70 150 66 178 88 C194 102 186 142 168 160 C146 182 84 186 62 164 C44 146 42 108 58 92 Z" fill="#7fb8e8"/>
+  <path d="M72 110 C100 98 140 98 164 110 M70 134 C100 122 140 122 166 134" fill="none" stroke="#5b93c7" stroke-width="6" stroke-linecap="round"/>
+  <g fill="#f2c14e">
+    <path d="M190 40 L196 58 L214 64 L196 70 L190 88 L184 70 L166 64 L184 58 Z"/>
+    <path d="M44 172 L48 184 L60 188 L48 192 L44 204 L40 192 L28 188 L40 184 Z"/>
+    <path d="M206 168 L209 177 L218 180 L209 183 L206 192 L203 183 L194 180 L203 177 Z"/>
+  </g>
+</svg>

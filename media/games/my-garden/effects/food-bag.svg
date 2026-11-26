@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="An open paper bag of plant food with a sprout on its label">
+  <!-- The paper sack. -->
+  <path d="M68 84 H172 L184 208 C185 216 180 222 172 222 H68 C60 222 55 216 56 208 Z" fill="#d1a26a" stroke="#9c6a3c" stroke-width="5" stroke-linejoin="round"/>
+  <!-- Its open top, folded back, with the plant food showing. -->
+  <path d="M68 84 L80 50 H160 L172 84 Z" fill="#b8854a" stroke="#9c6a3c" stroke-width="5" stroke-linejoin="round"/>
+  <ellipse cx="120" cy="52" rx="40" ry="9" fill="#5b3a1e"/>
+  <g fill="#8a5a2b"><circle cx="104" cy="50" r="4"/><circle cx="118" cy="47" r="4"/><circle cx="132" cy="51" r="4"/></g>
+  <g fill="#6fb35a"><circle cx="111" cy="53" r="3.5"/><circle cx="126" cy="54" r="3.5"/><circle cx="140" cy="49" r="3"/></g>
+  <!-- A fold line, and the label with a sprout. -->
+  <path d="M74 98 H166" stroke="#b8854a" stroke-width="4" stroke-linecap="round"/>
+  <rect x="84" y="116" width="72" height="80" rx="10" fill="#fff5e8"/>
+  <path d="M120 184 V152" stroke="#4f8a3c" stroke-width="6" stroke-linecap="round"/>
+  <path d="M120 164 C104 162 98 150 100 140 C112 140 122 150 120 164 Z" fill="#6fb35a"/>
+  <path d="M120 154 C134 150 142 138 140 128 C128 130 118 140 120 154 Z" fill="#6fb35a"/>
+</svg>

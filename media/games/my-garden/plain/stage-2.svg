@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A young seedling with four leaves in a flower pot">
+<style>
+    .sway { transform-origin: 120px 160px; animation: sway 7s ease-in-out infinite; }
+    @keyframes sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+    @media (prefers-reduced-motion: reduce) { .sway { animation: none; } }
+  </style>
+  <path d="M74 168 H166 L156 220 H84 Z" fill="#d9774f"/>
+  <rect x="66" y="158" width="108" height="18" rx="6" fill="#c25f3a"/>
+  <ellipse cx="120" cy="160" rx="48" ry="7" fill="#6b4226"/>
+  <path d="M92 196 H148" stroke="#e8946f" stroke-width="5" stroke-linecap="round"/>
+<g class="sway"><path d="M120 158 C114 130 126 110 120 92" fill="none" stroke="#4f8a3c" stroke-width="9" stroke-linecap="round"/><path d="M120 136 C103.44 117.1 78.6 117.1 78.6 132.22 C91.02000000000001 145.45 107.58 143.56 120 136 Z" fill="#6fb35a"/><path d="M121 124 C137.56 105.1 162.4 105.1 162.4 120.22 C149.98 133.45 133.42 131.56 121 124 Z" fill="#6fb35a"/><path d="M120 104 C106.2 88.25 85.5 88.25 85.5 100.85 C95.85 111.875 109.65 110.3 120 104 Z" fill="#6fb35a"/><path d="M120 96 C132.88 81.3 152.2 81.3 152.2 93.06 C142.54 103.35 129.66 101.88 120 96 Z" fill="#6fb35a"/></g>
+</svg>

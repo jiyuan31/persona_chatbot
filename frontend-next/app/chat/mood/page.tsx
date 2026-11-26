@@ -447,7 +447,12 @@ export default function MoodPage() {
                       <tr>
                         {WEEKDAYS.map((w) => (
                           <th key={w.long} scope="col" abbr={w.long}>
-                            {w.short}
+                            {/* "Su Mo Tu" where "Sun Mon Tue" do not fit
+                                (a narrow phone at large text ran them together). */}
+                            <span className="weekday-short">{w.short}</span>
+                            <span className="weekday-tiny" aria-hidden="true">
+                              {w.short.slice(0, 2)}
+                            </span>
                           </th>
                         ))}
                       </tr>

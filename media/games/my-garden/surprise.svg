@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A mystery seed packet with a question mark">
+  <rect width="240" height="240" rx="24" fill="#fff5e8"/>
+  <path d="M60 46 H180 V206 C180 212 176 216 170 216 H70 C64 216 60 212 60 206 Z" fill="#9b6bc9"/>
+  <path d="M60 46 L72 32 H168 L180 46 Z" fill="#7a4fa6"/>
+  <rect x="78" y="66" width="84" height="100" rx="12" fill="#fff5e8"/>
+  <text x="120" y="146" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="84" font-weight="700" fill="#9b6bc9">?</text>
+  <g fill="#f2c14e">
+    <path d="M196 40 L201 54 L215 59 L201 64 L196 78 L191 64 L177 59 L191 54 Z"/>
+    <path d="M44 150 L48 160 L58 164 L48 168 L44 178 L40 168 L30 164 L40 160 Z"/>
+  </g>
+  <g fill="#5a3a7a"><ellipse cx="96" cy="190" rx="7" ry="5"/><ellipse cx="120" cy="196" rx="7" ry="5"/><ellipse cx="144" cy="188" rx="7" ry="5"/></g>
+</svg>

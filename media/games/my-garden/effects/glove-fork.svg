@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="A hand in a gardening glove holding a small hand fork, tines down">
+  <!-- The hand fork, held upright with its tines down (drawn first, so the fingers wrap over its handle). -->
+  <rect x="66" y="70" width="24" height="70" rx="10" fill="#b5782f" stroke="#7a4f1e" stroke-width="5"/>
+  <rect x="71" y="138" width="14" height="18" rx="4" fill="#9aa5b1" stroke="#5f6b76" stroke-width="4"/>
+  <path d="M58 156 H98 V164 H58 Z" fill="#9aa5b1" stroke="#5f6b76" stroke-width="4" stroke-linejoin="round"/>
+  <g fill="#9aa5b1" stroke="#5f6b76" stroke-width="4" stroke-linejoin="round">
+    <path d="M60 164 H69 V204 L64.5 212 L60 204 Z"/>
+    <path d="M73.5 164 H82.5 V208 L78 216 L73.5 208 Z"/>
+    <path d="M87 164 H96 V204 L91.5 212 L87 204 Z"/>
+  </g>
+  <!-- The cuff, coming in from the right. -->
+  <path d="M168 72 L232 50 L240 112 L176 130 Z" fill="#d9a35b" stroke="#9c6a3c" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M184 70 L190 126 M204 64 L210 120 M222 58 L228 114" stroke="#b5823f" stroke-width="3"/>
+  <!-- The back of the gloved hand, palm down. -->
+  <path d="M96 78 C110 60 150 58 172 70 L180 128 C156 142 116 142 98 130 C86 120 86 90 96 78 Z" fill="#6fa832" stroke="#4d7a1e" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Fingers curled round the handle. -->
+  <g fill="#6fa832" stroke="#4d7a1e" stroke-width="4" stroke-linejoin="round">
+    <path d="M100 82 C82 78 64 82 62 92 C60 102 76 106 98 100 Z"/>
+    <path d="M98 100 C78 100 60 106 60 116 C60 126 76 128 98 120 Z"/>
+    <path d="M100 118 C82 120 66 128 68 138 C70 146 86 146 106 136 Z"/>
+  </g>
+  <!-- The thumb, along the top. -->
+  <path d="M128 66 C116 50 104 44 94 50 C86 56 92 68 112 78 Z" fill="#7dbb3e" stroke="#4d7a1e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M120 92 C136 86 152 88 166 96" fill="none" stroke="#4d7a1e" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round"/>
+</svg>

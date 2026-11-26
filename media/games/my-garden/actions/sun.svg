@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="The sun">
+<g stroke="#f0a92c" stroke-width="14" stroke-linecap="round">
+    <path d="M120 22 V50"/><path d="M120 190 V218"/><path d="M22 120 H50"/><path d="M190 120 H218"/>
+    <path d="M51 51 L71 71"/><path d="M169 169 L189 189"/><path d="M189 51 L169 71"/><path d="M71 169 L51 189"/>
+  </g>
+  <circle cx="120" cy="120" r="52" fill="#f2c14e"/>
+  <circle cx="102" cy="102" r="14" fill="#ffffff" opacity="0.4"/>
+</svg>

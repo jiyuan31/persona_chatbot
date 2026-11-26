@@ -89,6 +89,36 @@ class GameSessionRepository:
         result = await session.execute(statement)
         return [deepcopy(state) for state in result.scalars() if isinstance(state, dict)]
 
+    async def completed_states(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        game_id: str | None = None,
+    ) -> list[tuple[str, str, dict[str, Any]]]:
+        """(game id, session id, state) of this player's games played to the
+        end, for personal bests; one game's, or all of them."""
+        statement = select(GameSessionRecord.game_id, GameSessionRecord.id, GameSessionRecord.state).where(
+            GameSessionRecord.user_id == user_id,
+            GameSessionRecord.status == "completed",
+        )
+        if game_id is not None:
+            statement = statement.where(GameSessionRecord.game_id == game_id)
+        result = await session.execute(statement)
+        return [
+            (row.game_id, str(row.id), deepcopy(row.state)) for row in result if isinstance(row.state, dict)
+        ]
+
+    async def finished_games(self, *, session: AsyncSession, user_id: str) -> list[tuple[str, Any]]:
+        """(game id, when it was finished) for each game this player played to
+        the end, for the sticker albums (games/core/collection.py)."""
+        statement = select(GameSessionRecord.game_id, GameSessionRecord.updated_at).where(
+            GameSessionRecord.user_id == user_id,
+            GameSessionRecord.status == "completed",
+        )
+        result = await session.execute(statement)
+        return [(row.game_id, row.updated_at) for row in result if row.updated_at is not None]
+
     async def get_record_for_update(
         self,
         *,
@@ -106,6 +136,29 @@ class GameSessionRepository:
                 GameSessionRecord.id == session_uuid,
                 GameSessionRecord.user_id == user_id,
             )
+            .with_for_update()
+        )
+        result = await session.execute(statement)
+        return result.scalar_one_or_none()
+
+    async def open_record_for_update(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        game_id: str,
+    ) -> GameSessionRecord | None:
+        """This player's unfinished save of one game, the latest: an ongoing
+        game (My Garden) has one save, opened again each time."""
+        statement = (
+            select(GameSessionRecord)
+            .where(
+                GameSessionRecord.user_id == user_id,
+                GameSessionRecord.game_id == game_id,
+                GameSessionRecord.status.in_(("active", "paused")),
+            )
+            .order_by(GameSessionRecord.created_at.desc())
+            .limit(1)
             .with_for_update()
         )
         result = await session.execute(statement)
