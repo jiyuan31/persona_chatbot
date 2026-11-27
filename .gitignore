@@ -5,3 +5,8 @@ __pycache__/
 # Local databases and their backups
 *.db
 *.db.*
+# Virtualenvs (local dev uses ../.venv313; the server has its own)
+.venv/
+
+# Chainlit upload folder (old UI)
+.files/

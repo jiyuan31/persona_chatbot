@@ -20,21 +20,6 @@ from backend.games.core.service import GameService
 from backend.games.plugins.picture_matching.game import PictureMatchingGame
 from backend.games.plugins.trivia.game import TriviaGame
 from backend.safety.models import SafetyAssessment, SafetyCategory, SafetyLevel
-from frontend.chainlit_app import normalize_game_command
-from frontend.game_renderer import render_game_view
-
-
-@pytest.mark.parametrize(
-    "content",
-    [
-        "play games",
-        "Play Games!",
-        "/play games",
-        "  play   games  ",
-    ],
-)
-def test_game_command_normalization(content):
-    assert normalize_game_command(content) == "play games"
 
 
 def test_trivia_game_contract_and_action_validation():
@@ -963,88 +948,6 @@ def test_picture_matching_levels_all_start():
             assert len(view.options) == level.preferences["number_of_pairs"] * 2
 
     asyncio.run(run())
-
-
-def test_mismatch_renderer_only_offers_continue_and_game_controls(monkeypatch):
-    captured_actions = []
-
-    class FakeAction:
-        def __init__(self, **kwargs):
-            self.payload = kwargs["payload"]
-
-    class FakeMessage:
-        def __init__(self, **kwargs):
-            pass
-
-        async def send(self):
-            return None
-
-    class FakeAskActionMessage:
-        def __init__(self, *, actions, **kwargs):
-            self.actions = actions
-            captured_actions.extend(actions)
-
-        async def send(self):
-            return {"payload": self.actions[0].payload}
-
-    class FakeImage:
-        def __init__(self, **kwargs):
-            pass
-
-    from frontend import game_renderer
-
-    monkeypatch.setattr(game_renderer.cl, "Action", FakeAction)
-    monkeypatch.setattr(game_renderer.cl, "Message", FakeMessage)
-    monkeypatch.setattr(
-        game_renderer.cl,
-        "AskActionMessage",
-        FakeAskActionMessage,
-    )
-    monkeypatch.setattr(game_renderer.cl, "Image", FakeImage)
-
-    view = {
-        "type": "card_grid",
-        "title": "Picture Matching",
-        "message": "These pictures are different. Choose Continue.",
-        "progress_text": "Matched 0 of 2 pairs",
-        "options": [
-            {
-                "id": "apple-1",
-                "label": "Card 1",
-                "description": "Selected. A red apple.",
-                "image_url": "http://localhost/apple.svg",
-            },
-            {
-                "id": "flower-1",
-                "label": "Card 2",
-                "description": "Selected. A pink flower.",
-                "image_url": "http://localhost/flower.svg",
-            },
-            {
-                "id": "bird-1",
-                "label": "Card 3",
-                "description": "Face-down card.",
-                "image_url": "http://localhost/card-back.svg",
-            },
-            {
-                "id": "continue",
-                "label": "Continue",
-            },
-        ],
-        "can_pause": True,
-        "can_end": True,
-    }
-
-    async def run():
-        result = await render_game_view(view)
-        assert result == {"type": "choose", "option_id": "continue"}
-
-    asyncio.run(run())
-    assert [action.payload for action in captured_actions] == [
-        {"type": "choose", "option_id": "continue"},
-        {"type": "pause"},
-        {"type": "end"},
-    ]
 
 
 def test_results_fit_the_two_lines_kept_for_them():

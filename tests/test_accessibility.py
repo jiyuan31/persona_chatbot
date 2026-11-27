@@ -16,7 +16,7 @@ from backend.database.base import Base
 from backend.database.models import User
 from backend.speech.formats import resolve_audio_mime_type
 from backend.speech.transcription import prepare_audio_for_gemini
-from frontend.chainlit_app import voice_transcript_requires_confirmation
+from backend.speech.policy import voice_transcript_requires_confirmation
 
 
 def test_accessibility_validation_returns_safe_defaults():
