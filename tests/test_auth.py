@@ -194,6 +194,60 @@ def test_guest_cleanup_preserves_legacy_users_without_auth_sessions():
     asyncio.run(run())
 
 
+def test_guest_cleanup_removes_the_guests_data_on_sqlite():
+    """SQLite applies ON DELETE CASCADE only with foreign keys on: without
+    them an expired guest's conversations, messages, memories and profile
+    were left behind. The pass turns them on for itself only."""
+    from sqlalchemy.pool import StaticPool
+
+    from backend.auth.cleanup import run_auth_cleanup
+    from backend.database.models import Conversation, Message, UserMemory, UserProfile
+
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:", poolclass=StaticPool)
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        now = datetime.now(UTC)
+        old = now - timedelta(days=60)
+
+        async with sessions() as session, session.begin():
+            session.add_all(
+                [
+                    User(id="expired-guest", account_type="guest", created_at=old, updated_at=old),
+                    User(id="account-1", account_type="account"),
+                ]
+            )
+            await session.flush()
+            session.add(
+                AuthSession(user_id="expired-guest", token_hash="x" * 64, session_type="guest", expires_at=old)
+            )
+            for owner in ("expired-guest", "account-1"):
+                session.add(Conversation(id=f"{owner}-chat", user_id=owner))
+                session.add(UserProfile(user_id=owner))
+            await session.flush()
+            for owner in ("expired-guest", "account-1"):
+                session.add(
+                    Message(conversation_id=f"{owner}-chat", user_id=owner, role="user", content="Hello", created_at=now)
+                )
+                session.add(UserMemory(user_id=owner, memory_type="routine", key="walk", value="Walks daily"))
+
+        await run_auth_cleanup(30, bind=engine)
+
+        async with engine.connect() as connection:
+            for table in ("users", "conversations", "messages", "user_memories", "user_profiles"):
+                owners = (
+                    await connection.execute(text(f"SELECT {'id' if table == 'users' else 'user_id'} FROM {table}"))
+                ).scalars().all()
+                assert set(owners) == {"account-1"}, table
+            assert (await connection.execute(text("PRAGMA foreign_key_check"))).all() == []
+            # Back off for the rest of the app on the pooled connection.
+            assert (await connection.execute(text("PRAGMA foreign_keys"))).scalar() == 0
+        await engine.dispose()
+
+    asyncio.run(run())
+
+
 def test_guest_merge_moves_owned_data_and_keeps_account_preferences(monkeypatch):
     monkeypatch.setenv("SESSION_TOKEN_PEPPER", "p" * 48)
 

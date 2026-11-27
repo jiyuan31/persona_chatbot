@@ -1,26 +1,13 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { backendFetch, bearer } from "@/lib/server/backend";
+import { backendPath } from "@/lib/server/proxyPath";
 import { SESSION_COOKIE } from "@/lib/server/session";
 
-// Only these backend paths are reachable from the browser.
-const ALLOWED = [
-  /^conversations(\/.*)?$/,
-  /^chat(\/stream)?$/,
-  /^users\/me(\/.*)?$/,
-  /^(persona|user-profile|accessibility)\/schema$/,
-  /^avatars\/catalog$/,
-  /^games(\/.*)?$/,
-  /^game-sessions\/.+$/,
-  /^speech\/transcribe$/,
-  /^community\/(groups|articles)$/,
-  /^messages\/[0-9a-f-]{36}\/feedback$/,
-  /^auth\/(me|config|logout|login\/start|welcome-event)$/,
-];
-
 async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
-  const path = (await ctx.params).path.join("/");
-  if (!ALLOWED.some((rule) => rule.test(path))) {
+  // Only allow-listed paths, and none that would resolve elsewhere (lib/server/proxyPath.ts).
+  const path = backendPath((await ctx.params).path);
+  if (path === null) {
     return NextResponse.json({ detail: "Not found." }, { status: 404 });
   }
   // CSRF guard: state-changing calls must come from our own client code.

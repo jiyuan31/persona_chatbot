@@ -315,10 +315,9 @@ user_profile_repository = UserProfileRepository()
 avatar_repository = AvatarRepository()
 
 
-# Personas and avatars live in the database. Without a session the
-# repositories fall back to process memory, which loses every user's setup on
-# restart and cannot be moved to an account at sign-in. Each helper opens its
-# own session so callers that manage a request transaction are unaffected.
+# Personas and avatars live in the database, and the repositories need a
+# session (a database error is raised, not hidden). Each helper opens its own
+# session so callers that manage a request transaction are unaffected.
 async def _get_persona(user_id: str):
     async with async_session_factory() as session:
         return await persona_repository.get_by_user(user_id, session=session)

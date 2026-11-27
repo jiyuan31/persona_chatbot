@@ -1,8 +1,6 @@
-import asyncio
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,28 +10,20 @@ from .schemas import AvatarSource
 
 
 class AvatarRepository:
-    """Persist avatar state in PostgreSQL when available, otherwise use the legacy in-memory fallback."""
+    """The user's avatar, kept in the database.
 
-    def __init__(self) -> None:
-        self._avatars_by_user: dict[str, dict[str, Any]] = {}
-        self._lock = asyncio.Lock()
+    A database error is raised to the caller. It used to be swallowed, with
+    the avatar then read from or saved to process memory: a save looked
+    successful but was gone after a restart.
+    """
 
     async def get_by_user(
         self,
         user_id: str,
-        session: AsyncSession | None = None,
+        *,
+        session: AsyncSession,
     ) -> dict[str, Any] | None:
-        if session is not None:
-            try:
-                return await self._get_by_user_db(session=session, user_id=user_id)
-            except Exception:
-                pass
-
-        async with self._lock:
-            avatar = self._avatars_by_user.get(user_id)
-            if avatar is None:
-                return None
-            return deepcopy(avatar)
+        return await self._get_by_user_db(session=session, user_id=user_id)
 
     async def save(
         self,
@@ -42,59 +32,17 @@ class AvatarRepository:
         source: AvatarSource,
         portrait_asset_id: str | None,
         configuration: dict[str, Any],
-        session: AsyncSession | None = None,
+        session: AsyncSession,
         change_source: str = "avatar_selection",
     ) -> dict[str, Any]:
-        if session is not None:
-            try:
-                return await self._save_db(
-                    session=session,
-                    user_id=user_id,
-                    source=source,
-                    portrait_asset_id=portrait_asset_id,
-                    configuration=configuration,
-                    change_source=change_source,
-                )
-            except Exception:
-                pass
-
-        async with self._lock:
-            existing = self._avatars_by_user.get(user_id)
-            now = datetime.now(UTC)
-
-            if existing is None:
-                saved_avatar = {
-                    "id": str(uuid4()),
-                    "user_id": user_id,
-                    "source": source,
-                    "portrait_asset_id": portrait_asset_id,
-                    "configuration": deepcopy(configuration),
-                    "version": 1,
-                    "created_at": now,
-                    "updated_at": now,
-                }
-            else:
-                saved_avatar = {
-                    **existing,
-                    "source": source,
-                    "portrait_asset_id": portrait_asset_id,
-                    "configuration": deepcopy(configuration),
-                    "version": existing["version"] + 1,
-                    "updated_at": now,
-                }
-
-            self._avatars_by_user[user_id] = saved_avatar
-            return deepcopy(saved_avatar)
-
-    async def delete_by_user(
-        self,
-        user_id: str,
-    ) -> bool:
-        async with self._lock:
-            if user_id not in self._avatars_by_user:
-                return False
-            del self._avatars_by_user[user_id]
-            return True
+        return await self._save_db(
+            session=session,
+            user_id=user_id,
+            source=source,
+            portrait_asset_id=portrait_asset_id,
+            configuration=configuration,
+            change_source=change_source,
+        )
 
     async def _get_by_user_db(
         self,
