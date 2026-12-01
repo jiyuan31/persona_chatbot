@@ -51,10 +51,13 @@ export function PersonaFields({ fields, values, errors, onChange }: Props) {
           );
         }
 
+        // Sample replies (the speaking style): each option answers the same message.
+        const exampleMessage = f.example_message && f.options.some((o) => o.example) ? f.example_message : null;
         return (
           <fieldset key={f.key} className="setup-step" aria-describedby={describedBy}>
             <legend className="question">{f.question}</legend>
             {hint}
+            {exampleMessage && <p className="hint">To compare, each one answers the same message: “{exampleMessage}”</p>}
             <div className="choice-list">
               {f.options.map((o) => (
                 <label key={String(o.value)} className="choice">
@@ -69,6 +72,7 @@ export function PersonaFields({ fields, values, errors, onChange }: Props) {
                     <LabelText text={o.label} />
                   </span>
                   {o.description && <span className="choice-description">{o.description}</span>}
+                  {exampleMessage && o.example && <span className="choice-example">“{o.example}”</span>}
                 </label>
               ))}
             </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answersInRow } from "@/components/GamePanel";
+import { answersInRow } from "@/components/games/GameInput";
 import type { GameOption } from "@/lib/types";
 
 const option = (label: string, extra: Partial<GameOption> = {}): GameOption => ({

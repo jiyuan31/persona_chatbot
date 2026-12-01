@@ -87,6 +87,9 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
   const spoken = values.spoken_responses_enabled === true;
   const { supported, hasVoice } = useSpeechSupport(language);
   const speakingSample = useSpeakingId() === SAMPLE_ID;
+  // The sample uses the voice the chat will: one that sounds like the assistant's picture.
+  const onboarding = useQuery(pageQueries.onboarding);
+  const presentation = onboarding.data?.avatar?.presentation ?? null;
   // The speed only matters once replies are read aloud.
   const fields = schema.fields.filter((f) => f.key !== "speech_rate" || spoken);
   const readingFields = fields.filter((f) => READING_KEYS.has(f.key));
@@ -124,6 +127,7 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
     speak(SAMPLE_ID, SAMPLE[language] ?? SAMPLE["en-US"], {
       rate: speechRate(String(values.speech_rate)),
       language,
+      presentation,
     });
   };
 

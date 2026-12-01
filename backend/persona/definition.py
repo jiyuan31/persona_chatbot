@@ -13,6 +13,9 @@ class PersonaOption:
     label: str
     description: str = ""
     prompt_value: str | None = None
+    # A sample reply in this option's way of speaking, to the field's
+    # example_message: shown in setup so the choice is heard, not guessed.
+    example: str | None = None
 
     def public_definition(self) -> dict[str, Any]:
         """Serialize a persona field or option into the frontend-facing schema."""
@@ -43,6 +46,10 @@ class PersonaField:
     min_length: int | None = None
     max_length: int | None = None
     options: tuple[PersonaOption, ...] = ()
+
+    # What the user says in the sample exchange that each option's example
+    # answers (the same message for every option, so they can be compared).
+    example_message: str | None = None
 
     def public_definition(self) -> dict[str, Any]:
         """Serialize a persona field or option into the frontend-facing schema."""
@@ -79,6 +86,9 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
         question="How would you like your assistant to speak?",
         instruction="Choose the style that feels most comfortable.",
         prompt_label="Communication style",
+        # Hand-written, not generated: each follows its prompt_value and the
+        # defaults (one question at most, no advice before asking).
+        example_message="I didn't sleep well last night.",
         options=(
             # prompt_value tells the model how each style sounds; without it
             # the model saw only the label, and the three styles came out
@@ -92,6 +102,11 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
                     "there is plenty of time: reassuring, unhurried "
                     "wording and an easy pace, within the chosen answer "
                     "length. No exclamation marks."
+                ),
+                example=(
+                    "I'm sorry to hear that. A poor night can make the "
+                    "whole day feel heavy, so there's no rush today. "
+                    "Would you like to tell me what kept you awake?"
                 ),
             ),
             PersonaOption(
@@ -107,6 +122,11 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
                     "or worried, stay warm and hopeful rather than bubbly. "
                     "No hugs or other physical gestures."
                 ),
+                example=(
+                    "Oh, I'm sorry you had a rough night! The good news is "
+                    "that tonight is a fresh start. Would you like a couple "
+                    "of ideas that might help you sleep better?"
+                ),
             ),
             PersonaOption(
                 value="clear_practical",
@@ -120,6 +140,10 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
                     "suggestions stay as cards, never a numbered list. When the "
                     "user shares a feeling, still name it kindly in one "
                     "plain sentence; direct is not curt."
+                ),
+                example=(
+                    "That sounds tiring. Was it trouble falling asleep, or "
+                    "waking up in the night? The answer changes what helps."
                 ),
             ),
         ),

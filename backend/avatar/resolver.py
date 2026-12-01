@@ -60,6 +60,8 @@ def resolve_avatar(
                 "thumbnail_url"
             ],
             "alt_text": catalog_avatar.alt_text,
+            # For read-aloud: a voice that matches the picture.
+            "presentation": catalog_avatar.presentation,
             "configuration": saved[
                 "configuration"
             ],

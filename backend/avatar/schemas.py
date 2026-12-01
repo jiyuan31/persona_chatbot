@@ -25,6 +25,8 @@ class UserAvatarResponse(BaseModel):
     portrait_url: str | None = None
     thumbnail_url: str | None = None
     alt_text: str | None = None
+    # Catalog pictures only: the read-aloud voice follows it.
+    presentation: Literal["female", "male"] | None = None
 
     configuration: dict[str, Any] = Field(
         default_factory=dict

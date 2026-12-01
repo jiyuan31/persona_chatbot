@@ -1524,6 +1524,16 @@ select.text-input {
   color: var(--text-muted);
   font-size: var(--font-small);
 }
+/* A sample reply under a speaking style, at full text size: how it sounds
+   should be as easy to read as a reply in the chat. */
+.choice-example {
+  grid-column: 2;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface-alt);
+}
 /* Round photos, as on the Welcome screen: the chosen one is ringed and
    ticked. The radio is still there for the keyboard and screen readers. */
 .avatar-choice {

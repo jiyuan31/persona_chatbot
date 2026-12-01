@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardColumns } from "@/components/GamePanel";
+import { boardColumns } from "@/components/games/Board";
 
 describe("boardColumns", () => {
   it("lays the levels' boards out in two full rows", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { packetColours } from "@/components/GamePanel";
+import { packetColours } from "@/components/games/Garden";
 
 describe("packetColours", () => {
   it("gives each seed its flower's shade", () => {

@@ -9,6 +9,7 @@ import {
   speechRate,
   stopSpeaking,
   textLanguage,
+  voicePresentation,
 } from "@/lib/speech";
 
 const voice = (lang: string, over: Partial<SpeechSynthesisVoice> = {}) =>
@@ -72,6 +73,56 @@ describe("pickVoice", () => {
     expect(pickVoice(voices, "zh-CN")?.lang).toBe("zh-TW");
     expect(pickVoice([voice("en-US")], "zh-CN")).toBeNull();
   });
+
+  // Windows Chrome: Zira is the default and the only voice on the device first.
+  const windows = [
+    voice("en-US", { name: "Microsoft Zira - English (United States)", localService: true, default: true }),
+    voice("en-US", { name: "Microsoft David - English (United States)", localService: true }),
+    voice("en-US", { name: "Google US English" }),
+    voice("en-GB", { name: "Google UK English Male" }),
+    voice("zh-CN", { name: "Microsoft Huihui - Chinese (Simplified, PRC)", localService: true }),
+    voice("zh-CN", { name: "Microsoft Kangkang - Chinese (Simplified, PRC)", localService: true }),
+  ];
+
+  it("picks a voice that sounds like the assistant's picture", () => {
+    expect(pickVoice(windows, "en-US", "male")?.name).toMatch(/David/);
+    expect(pickVoice(windows, "en-US", "female")?.name).toMatch(/Zira/);
+    expect(pickVoice(windows, "zh-CN", "male")?.name).toMatch(/Kangkang/);
+    // No picture: as before, the device's default.
+    expect(pickVoice(windows, "en-US")?.name).toMatch(/Zira/);
+  });
+
+  it("takes a matching voice from the same language elsewhere before a mismatched one", () => {
+    const noDavid = windows.filter((v) => !v.name.includes("David"));
+    expect(pickVoice(noDavid, "en-US", "male")?.name).toBe("Google UK English Male");
+  });
+
+  it("falls back to the usual voice when none is known to match", () => {
+    const android = [voice("en-US", { name: "English United States", localService: true, default: true })];
+    expect(pickVoice(android, "en-US", "male")?.name).toBe("English United States");
+  });
+});
+
+describe("voicePresentation", () => {
+  it("reads how a voice sounds from its name", () => {
+    expect(voicePresentation(voice("en-GB", { name: "Google UK English Female" }))).toBe("female");
+    expect(voicePresentation(voice("en-GB", { name: "Google UK English Male" }))).toBe("male");
+    expect(voicePresentation(voice("en-US", { name: "Microsoft Aria Online (Natural) - English (United States)" }))).toBe(
+      "female",
+    );
+    expect(voicePresentation(voice("en-US", { name: "Microsoft Guy Online (Natural) - English (United States)" }))).toBe(
+      "male",
+    );
+    expect(voicePresentation(voice("en-US", { name: "Samantha" }))).toBe("female");
+    expect(voicePresentation(voice("en-GB", { name: "Daniel" }))).toBe("male");
+    expect(voicePresentation(voice("zh-CN", { name: "Li-mu" }))).toBe("male");
+    expect(voicePresentation(voice("en-US", { name: "Google US English" }))).toBe("female");
+  });
+
+  it("does not guess from a word inside another", () => {
+    // "Canada" holds "ana"; "English" holds no name.
+    expect(voicePresentation(voice("en-CA", { name: "English (Canada)" }))).toBeNull();
+  });
 });
 
 describe("speak", () => {
@@ -100,5 +151,23 @@ describe("speak", () => {
     speak("reply-2", "Again.");
     stopSpeaking();
     expect(currentlySpeaking()).toBeNull();
+  });
+
+  it("speaks in a voice that matches the picture", () => {
+    const spoken: { voice?: SpeechSynthesisVoice }[] = [];
+    vi.stubGlobal("SpeechSynthesisUtterance", function () {});
+    vi.stubGlobal("speechSynthesis", {
+      cancel: vi.fn(),
+      getVoices: () => [
+        voice("en-US", { name: "Microsoft Zira", default: true }),
+        voice("en-US", { name: "Microsoft David" }),
+      ],
+      speak: (u: { voice?: SpeechSynthesisVoice }) => spoken.push(u),
+    });
+    vi.stubGlobal("window", globalThis);
+
+    speak("reply-3", "Hello.", { presentation: "male" });
+    expect(spoken[0].voice?.name).toBe("Microsoft David");
+    stopSpeaking();
   });
 });

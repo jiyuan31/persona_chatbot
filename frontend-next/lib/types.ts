@@ -564,6 +564,8 @@ export interface OnboardingStatus {
     thumbnail_url?: string | null;
     portrait_url?: string | null;
     configuration?: { catalog_avatar_id?: string };
+    /** The picture's look, for a read-aloud voice that matches it. */
+    presentation?: "female" | "male" | null;
   } | null;
 }
 
@@ -578,7 +580,9 @@ export interface PersonaField {
   required: boolean;
   min_length: number | null;
   max_length: number | null;
-  options: { value: PersonaFieldValue; label: string; description: string | null }[];
+  /** What the user says in the sample exchange each option's ``example`` answers. */
+  example_message?: string | null;
+  options: { value: PersonaFieldValue; label: string; description: string | null; example?: string | null }[];
 }
 
 export interface PersonaSchema {

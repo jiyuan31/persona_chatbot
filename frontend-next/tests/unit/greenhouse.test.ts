@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GREENHOUSE_HOLDS, greenhousePlace } from "@/components/GamePanel";
+import { GREENHOUSE_HOLDS, greenhousePlace } from "@/components/games/Garden";
 
 describe("greenhouse", () => {
   it("holds eight: two shelves of four", () => {

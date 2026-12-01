@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { usedTiles } from "@/components/GamePanel";
+import { usedTiles } from "@/components/games/TextAnswer";
 
 const TILES = ["R", "R", "V", "I", "E"];
 const sorted = (s: Set<number>) => [...s].sort((a, b) => a - b);

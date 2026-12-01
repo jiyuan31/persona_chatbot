@@ -170,9 +170,12 @@ export function ChatPanel({
   const spokenReplies = speechSupported && accessibility.data?.spoken_responses_enabled === true;
   const speakingId = useSpeakingId();
   const speechRateSetting = accessibility.data?.speech_rate;
+  // The voice sounds like the assistant's picture, when there is one.
+  const voicePresentation = onboarding.data?.avatar?.presentation ?? null;
   const readAloud = useCallback(
-    (m: ChatMessage) => speak(m.id, m.content, { rate: speechRate(speechRateSetting), language: speechLanguage }),
-    [speechRateSetting, speechLanguage],
+    (m: ChatMessage) =>
+      speak(m.id, m.content, { rate: speechRate(speechRateSetting), language: speechLanguage, presentation: voicePresentation }),
+    [speechRateSetting, speechLanguage, voicePresentation],
   );
   const speechFor = (m: ChatMessage) =>
     spokenReplies

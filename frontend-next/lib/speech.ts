@@ -85,15 +85,74 @@ export function profileVoiceLanguage(profileLanguage: unknown): string {
   return profileLanguage === "mandarin" ? "zh-CN" : "en-US";
 }
 
-/** The best installed voice for a language such as "en-US" or "zh-CN", if any. */
-export function pickVoice(voices: SpeechSynthesisVoice[], language: string): SpeechSynthesisVoice | null {
+export type VoicePresentation = "female" | "male";
+
+/**
+ * Voices whose names say how they sound. The Web Speech API gives a voice's
+ * name and language but not whether it sounds female or male, so the common
+ * voices of Windows, Edge, Chrome, macOS and iOS are listed by name. A voice
+ * not listed here (most Android voices) is treated as unknown.
+ */
+const VOICE_NAMES: Record<VoicePresentation, string[]> = {
+  female: [
+    // Windows and Edge ("Microsoft Zira", "Microsoft Aria Online (Natural)")
+    "zira", "aria", "jenny", "michelle", "ana", "emma", "ava", "sonia", "libby", "hazel", "susan",
+    "huihui", "yaoyao", "xiaoxiao", "xiaoyi", "xiaohan", "xiaomo", "xiaorui", "xiaoxuan",
+    // macOS and iOS
+    "samantha", "allison", "zoe", "karen", "moira", "tessa", "fiona", "victoria", "kate", "serena",
+    "nicky", "tingting", "ting-ting", "yu-shu", "lili", "lilian", "meijia", "mei-jia", "sinji",
+  ],
+  male: [
+    "david", "mark", "guy", "christopher", "eric", "roger", "steffan", "andrew", "brian", "ryan", "george",
+    "kangkang", "yunxi", "yunyang", "yunjian", "yunxia", "yunfeng", "yunhao", "yunze",
+    "alex", "daniel", "fred", "aaron", "tom", "rishi", "evan", "nathan", "oliver", "arthur", "li-mu", "limu",
+  ],
+};
+
+/** Chrome's own voices with no name in them. */
+const CHROME_VOICES: Record<string, VoicePresentation> = {
+  "google us english": "female",
+  "google 普通话（中国大陆）": "female",
+};
+
+/** How a voice sounds, from its name ("Google UK English Male", "Microsoft David"); null if unknown. */
+export function voicePresentation(voice: SpeechSynthesisVoice): VoicePresentation | null {
+  const name = voice.name.toLowerCase();
+  if (CHROME_VOICES[name]) return CHROME_VOICES[name];
+  // "female" before "male": the one contains the other.
+  if (/\bfemale\b/.test(name)) return "female";
+  if (/\bmale\b/.test(name)) return "male";
+  const words = new Set(name.split(/[^a-z-]+/).filter(Boolean));
+  if (VOICE_NAMES.female.some((n) => words.has(n))) return "female";
+  if (VOICE_NAMES.male.some((n) => words.has(n))) return "male";
+  return null;
+}
+
+/**
+ * The best installed voice for a language such as "en-US" or "zh-CN", if any.
+ * With ``presentation`` (the assistant's picture), a voice that sounds like
+ * the picture comes first: one in the exact language, then one in the same
+ * language elsewhere ("en-GB" for "en-US"), before any other voice.
+ */
+export function pickVoice(
+  voices: SpeechSynthesisVoice[],
+  language: string,
+  presentation?: VoicePresentation | null,
+): SpeechSynthesisVoice | null {
   const wanted = language.toLowerCase().replace("_", "-");
   const base = wanted.split("-")[0];
   const lang = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().replace("_", "-");
   const ranked = (list: SpeechSynthesisVoice[]) =>
     // Voices on the device work offline; prefer them, then the browser's default.
     [...list].sort((a, b) => Number(b.localService) - Number(a.localService) || Number(b.default) - Number(a.default));
-  return ranked(voices.filter((v) => lang(v) === wanted))[0] ?? ranked(voices.filter((v) => lang(v).split("-")[0] === base))[0] ?? null;
+  const exact = voices.filter((v) => lang(v) === wanted);
+  const sameBase = voices.filter((v) => lang(v).split("-")[0] === base);
+  if (presentation) {
+    const matching = (list: SpeechSynthesisVoice[]) => list.filter((v) => voicePresentation(v) === presentation);
+    const found = ranked(matching(exact))[0] ?? ranked(matching(sameBase))[0];
+    if (found) return found;
+  }
+  return ranked(exact)[0] ?? ranked(sameBase)[0] ?? null;
 }
 
 export function isSpeechSupported(): boolean {
@@ -123,9 +182,18 @@ export function currentlySpeaking(): string | null {
 /**
  * Speak ``markdown`` as message ``id``, replacing whatever is being spoken.
  * The voice matches the language the text is written in; ``language`` is
- * the fallback for text without letters.
+ * the fallback for text without letters. ``presentation`` is the assistant
+ * picture's, so a male-presenting assistant does not speak in a female voice.
  */
-export function speak(id: string, markdown: string, { rate = 1, language = "en-US" } = {}): boolean {
+export function speak(
+  id: string,
+  markdown: string,
+  {
+    rate = 1,
+    language = "en-US",
+    presentation = null,
+  }: { rate?: number; language?: string; presentation?: VoicePresentation | null } = {},
+): boolean {
   if (!isSpeechSupported()) return false;
   const synth = window.speechSynthesis;
   synth.cancel();
@@ -133,7 +201,7 @@ export function speak(id: string, markdown: string, { rate = 1, language = "en-U
   const chunks = speechChunks(text);
   if (!chunks.length) return false;
   language = textLanguage(text, language);
-  const voice = pickVoice(synth.getVoices(), language);
+  const voice = pickVoice(synth.getVoices(), language, presentation);
   const playback = ++playbacks;
   chunks.forEach((chunk, index) => {
     const utterance = new SpeechSynthesisUtterance(chunk);
