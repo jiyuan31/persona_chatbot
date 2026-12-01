@@ -4836,6 +4836,36 @@ dialog.summary-dialog .summary-rewrite {
 dialog.summary-dialog .summary-rewrite .hint {
   margin: 0;
 }
+/* The user's own quoted words in a summary, apart from what the assistant
+   wrote (lib/summaryQuotes.ts): a soft highlight, so it reads in light, dark
+   and high-contrast themes alike. */
+.user-words {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--selected-bg);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+dialog.summary-dialog .summary-words-hint {
+  margin: 6px 0 8px;
+}
+dialog.summary-dialog .summary-own-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  margin-bottom: 14px;
+  font-size: var(--font-small);
+}
+dialog.summary-dialog .summary-own-words-label {
+  color: var(--text-muted);
+}
+dialog.summary-dialog .summary-own-words ul {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 dialog.summary-dialog .summary-replace {
   margin-bottom: 14px;
 }
@@ -6825,6 +6855,33 @@ dialog.journal-summary {
 .keep-setting.mood-tracking-setting.is-target {
   margin-inline: 0;
   padding-inline: 16px;
+}
+/* "How often should I ask how you're doing?", in a box like the switch's. */
+.check-in-frequency-setting {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.check-in-frequency-setting legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.check-in-frequency-setting legend h3 {
+  margin: 0;
+  font-size: inherit;
+}
+.check-in-frequency-setting .choice-list {
+  clear: both;
+}
+.check-in-frequency-setting .keep-mood-hint {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
 }
 /* "On" / "Off" where Memories used to have the switch. */
 .keep-setting-state {

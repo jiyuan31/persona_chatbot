@@ -222,6 +222,9 @@ export type ChatInteraction = "keep_talking" | "suggestions" | "pause";
 /** A mood button under a caregiver check-in question (backend/gmmar/caregiving.py, CHECK_IN_MOODS). */
 export type CheckInMood = "okay" | "tired" | "struggling";
 
+/** "How often should I ask how you're doing?" (backend/memory/models.py, CheckInFrequency). */
+export type CheckInFrequency = "daily" | "few_times_a_week" | "on_request";
+
 /** An approved source a reply relied on (backend/knowledge/models.py). */
 export interface KnowledgeCitation {
   source_id: string;
@@ -526,12 +529,15 @@ export type GameAction =
 export interface MemorySettings {
   memory_enabled: boolean;
   mood_tracking_enabled: boolean;
+  check_in_frequency?: CheckInFrequency;
 }
 
 export interface MemoryList {
   memory_enabled: boolean;
   /** Whether the user's mood on each message is recorded ("Track my mood"). */
   mood_tracking_enabled: boolean;
+  /** How often the app asks how the user is (daily question, caregiver check-in). */
+  check_in_frequency?: CheckInFrequency;
   memories: MemoryCandidate[];
 }
 

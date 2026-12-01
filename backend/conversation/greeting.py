@@ -91,16 +91,20 @@ def greeting_asks_mood(
     focus: str = "self",
     ask_mood: bool = False,
     mood_tracking: bool = True,
+    check_in_frequency: str = "daily",
 ) -> bool:
     """Whether the greeting asks how the user is, with mood buttons under it.
 
     Only a "Talk freely" or Journal greeting about the user themself, only
-    while *Mood tracking* is on (the answer would not be kept), and never with
-    "Only when needed" follow-up questions, whose greetings ask nothing.
+    while *Mood tracking* is on (the answer would not be kept), never with
+    check-ins set to "Only when I bring it up" (memory/models.py
+    CheckInFrequency; how often otherwise is the browser's ``ask_mood``), and
+    never with "Only when needed" follow-up questions, whose greetings ask nothing.
     """
     return (
         ask_mood
         and mood_tracking
+        and check_in_frequency != "on_request"
         and session_type in _MOOD_ASKING
         and focus != "care"
         and follow_up_frequency != FollowUpFrequency.ONLY_WHEN_NEEDED
@@ -140,6 +144,7 @@ def render_greeting(
     focus: str = "self",
     ask_mood: bool = False,
     mood_tracking: bool = True,
+    check_in_frequency: str = "daily",
 ) -> str:
     hello = time_of_day_hello(local_hour)
     name = " ".join((preferred_name or "").split())
@@ -152,11 +157,15 @@ def render_greeting(
         focus=focus,
         ask_mood=ask_mood,
         mood_tracking=mood_tracking,
+        check_in_frequency=check_in_frequency,
     ):
         templates = (_MOOD_ASKING[session_type],)
     elif focus == "care" and session_type == SessionType.TALK:
         templates = _CARE_QUIET if quiet else _CARE_ASKING
     else:
         templates = (_QUIET if quiet else _ASKING)[session_type]
+    if check_in_frequency == "on_request":
+        # "Only when I bring it up": not even an ordinary greeting asks how they are.
+        templates = tuple(t for t in templates if "How are you doing" not in t) or templates
     template = templates[variant % len(templates)]
     return template.format(hello=hello, assistant=assistant_name.strip() or "your assistant")

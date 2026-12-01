@@ -7,12 +7,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database.models import UserMemory, UserMemorySetting
 from .models import (
+    CheckInFrequency,
     MemoryCandidate,
     MemorySensitivity,
     MemoryStatus,
     MemorySubject,
 )
 from .policy import memory_value_is_allowed
+
+
+def check_in_frequency_of(setting: UserMemorySetting | None) -> CheckInFrequency:
+    """The stored frequency; daily when unset or unknown (the old behaviour)."""
+    try:
+        return CheckInFrequency(getattr(setting, "check_in_frequency", None) or CheckInFrequency.DAILY)
+    except ValueError:
+        return CheckInFrequency.DAILY
 
 
 class MemoryRepository:
@@ -33,6 +42,15 @@ class MemoryRepository:
     ) -> bool:
         setting = await session.get(UserMemorySetting, user_id)
         return setting.mood_tracking_enabled if setting is not None else True
+
+    async def get_check_in_frequency(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+    ) -> CheckInFrequency:
+        setting = await session.get(UserMemorySetting, user_id)
+        return check_in_frequency_of(setting)
 
     async def set_enabled(
         self,
@@ -55,6 +73,7 @@ class MemoryRepository:
         user_id: str,
         memory_enabled: bool | None = None,
         mood_tracking_enabled: bool | None = None,
+        check_in_frequency: CheckInFrequency | None = None,
     ) -> UserMemorySetting:
         """Change the given settings; None leaves a setting as it is."""
         setting = await session.get(UserMemorySetting, user_id)
@@ -63,12 +82,15 @@ class MemoryRepository:
                 user_id=user_id,
                 memory_enabled=True,
                 mood_tracking_enabled=True,
+                check_in_frequency=CheckInFrequency.DAILY.value,
             )
             session.add(setting)
         if memory_enabled is not None:
             setting.memory_enabled = memory_enabled
         if mood_tracking_enabled is not None:
             setting.mood_tracking_enabled = mood_tracking_enabled
+        if check_in_frequency is not None:
+            setting.check_in_frequency = CheckInFrequency(check_in_frequency).value
         setting.updated_at = datetime.now(UTC)
         await session.flush()
         return setting

@@ -46,6 +46,23 @@ CHECK_IN_REPEAT_AFTER_CARE_TURNS = 10
 # rather than a full day, so someone who comes back each morning can still
 # be asked each day.
 CHECK_IN_COOLDOWN = timedelta(hours=20)
+# "A few times a week" (memory/models.py CheckInFrequency): three days, less
+# the same four hours, so the same time of day still counts.
+FEW_TIMES_A_WEEK_CHECK_IN_COOLDOWN = timedelta(days=3) - (timedelta(days=1) - CHECK_IN_COOLDOWN)
+
+
+def check_in_cooldown(frequency: str) -> timedelta | None:
+    """The wait between check-ins for the user's check-in frequency setting.
+
+    None means the app does not check in on its own ("Only when I bring it
+    up"). Support offered after repeated strain is not paced by this: it
+    answers what the user said.
+    """
+    if frequency == "on_request":
+        return None
+    if frequency == "few_times_a_week":
+        return FEW_TIMES_A_WEEK_CHECK_IN_COOLDOWN
+    return CHECK_IN_COOLDOWN
 # Turns only about the care recipient are counted over this window across
 # saved conversations, so several short conversations add up instead of
 # each starting the count again.

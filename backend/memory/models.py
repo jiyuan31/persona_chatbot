@@ -5,6 +5,21 @@ from enum import Enum
 from pydantic import BaseModel, Field, model_validator
 
 
+class CheckInFrequency(str, Enum):
+    """How often the app itself asks how the user is.
+
+    It paces the daily mood question and, for caregivers, the "How are you
+    holding up?" check-in; it never stops support offered after repeated
+    strain, which answers what the user said. Users decide how often they
+    are asked (CareMirror, Shi et al. 2026, §3.2, §6.1.2, §7.3.1).
+    """
+
+    DAILY = "daily"
+    FEW_TIMES_A_WEEK = "few_times_a_week"
+    # Never on the app's own initiative; the user can still say how they feel.
+    ON_REQUEST = "on_request"
+
+
 class MemoryType(str, Enum):
     STABLE_PREFERENCE = "stable_preference"
     ROUTINE = "routine"
@@ -146,6 +161,7 @@ class MemorySettingsRequest(BaseModel):
     # Omitted settings are left unchanged.
     memory_enabled: bool | None = None
     mood_tracking_enabled: bool | None = None
+    check_in_frequency: CheckInFrequency | None = None
 
 
 class ConversationSummaryResult(BaseModel):
@@ -162,12 +178,14 @@ class MemoryCandidateResponse(BaseModel):
 class MemoryListResponse(BaseModel):
     memory_enabled: bool
     mood_tracking_enabled: bool = True
+    check_in_frequency: CheckInFrequency = CheckInFrequency.DAILY
     memories: list[MemoryCandidateResponse]
 
 
 class MemorySettingsResponse(BaseModel):
     memory_enabled: bool
     mood_tracking_enabled: bool = True
+    check_in_frequency: CheckInFrequency = CheckInFrequency.DAILY
 
 
 class StoredConversationSummary(BaseModel):

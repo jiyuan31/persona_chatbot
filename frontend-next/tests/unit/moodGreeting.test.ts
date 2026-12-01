@@ -5,6 +5,8 @@ import {
   localDay,
   markMoodGreetingShown,
   moodGreetingDue,
+  rememberCheckInFrequency,
+  rememberedCheckInFrequency,
   NEW_CONVERSATION_CHECK_IN_QUESTION,
   WELCOME_BACK_QUESTION,
 } from "@/lib/moodGreeting";
@@ -46,6 +48,64 @@ describe("mood greeting, at most once a day", () => {
     };
     expect(moodGreetingDue(morning, broken)).toBe(false);
     expect(() => markMoodGreetingShown(morning, broken)).not.toThrow();
+  });
+});
+
+describe("how often the mood question is asked (the user's setting)", () => {
+  const monday = new Date(2026, 10, 30, 9, 0);
+  const day = (offset: number) => new Date(2026, 10, 30 + offset, 9, 0);
+
+  it("asks every day by default, and with Every day", () => {
+    const storage = memoryStore();
+    markMoodGreetingShown(monday, storage);
+    expect(moodGreetingDue(day(0), storage)).toBe(false);
+    expect(moodGreetingDue(day(1), storage)).toBe(true);
+    expect(moodGreetingDue(day(1), storage, "daily")).toBe(true);
+  });
+
+  it("asks every third day with A few times a week", () => {
+    const storage = memoryStore();
+    markMoodGreetingShown(monday, storage);
+    expect(moodGreetingDue(day(1), storage, "few_times_a_week")).toBe(false);
+    expect(moodGreetingDue(day(2), storage, "few_times_a_week")).toBe(false);
+    expect(moodGreetingDue(day(3), storage, "few_times_a_week")).toBe(true);
+    // Across a month's end too.
+    markMoodGreetingShown(new Date(2026, 11, 30, 9, 0), storage);
+    expect(moodGreetingDue(new Date(2027, 0, 2, 9, 0), storage, "few_times_a_week")).toBe(true);
+  });
+
+  it("never asks with Only when I bring it up", () => {
+    const storage = memoryStore();
+    expect(moodGreetingDue(monday, storage, "on_request")).toBe(false);
+  });
+
+  it("uses the frequency remembered from the settings when none is given", () => {
+    const storage = memoryStore();
+    expect(rememberedCheckInFrequency(storage)).toBe("daily");
+    rememberCheckInFrequency("on_request", storage);
+    expect(rememberedCheckInFrequency(storage)).toBe("on_request");
+    expect(moodGreetingDue(monday, storage)).toBe(false);
+    // Something unknown reads as daily.
+    rememberCheckInFrequency("hourly", storage);
+    expect(rememberedCheckInFrequency(storage)).toBe("daily");
+  });
+
+  it("passes the setting to the check-in card", () => {
+    const storage = memoryStore();
+    const older = {
+      privacyMode: "saved" as const,
+      isNew: false,
+      messages: [
+        { role: "user" as const, created_at: day(-1).toISOString(), metadata: {} },
+        { role: "assistant" as const, created_at: day(-1).toISOString(), metadata: {} },
+      ],
+      moodTracking: true,
+      followUpFrequency: "sometimes",
+    };
+    expect(checkInCard({ ...older, checkInFrequency: "daily" }, monday, storage)).toBe("welcome_back");
+    expect(checkInCard({ ...older, checkInFrequency: "on_request" }, monday, storage)).toBeNull();
+    markMoodGreetingShown(day(-1), storage);
+    expect(checkInCard({ ...older, checkInFrequency: "few_times_a_week" }, monday, storage)).toBeNull();
   });
 });
 

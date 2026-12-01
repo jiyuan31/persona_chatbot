@@ -14,7 +14,7 @@ import re
 # FastAPI application startup and shutdown lifecycle.
 from contextlib import asynccontextmanager
 # Time windows for caregiver strain (gmmar/caregiving.py).
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 # Project paths for configuration and media assets.
 from pathlib import Path
 # Type annotations for request parameters.
@@ -118,6 +118,7 @@ from .gmmar.session_modes import SessionType
 from .gmmar.caregiving import (
     CHECK_IN_COOLDOWN,
     CHECK_IN_WINDOW,
+    check_in_cooldown,
     care_turns_in_a_row,
     NUDGE_COOLDOWN,
     STRAIN_WINDOW,
@@ -265,7 +266,7 @@ from .memory.policy import (
     user_asked_not_to_remember,
 )
 # Database operations for user memories.
-from .memory.repository import MemoryRepository
+from .memory.repository import MemoryRepository, check_in_frequency_of
 # Selection and rendering of memory prompt context.
 from .memory.retrieval import (
     render_memory_context,
@@ -353,8 +354,12 @@ async def _greeting_context(user_id: str) -> dict:
     profile = await user_profile_repository.get_by_user(user_id)
     profile_values = (profile or {}).get("values") or {}
     async with async_session_factory() as session:
-        # The mood greeting is not offered while *Mood tracking* is off.
+        # The mood greeting is not offered while *Mood tracking* is off, nor
+        # with check-ins set to "Only when I bring it up".
         mood_tracking = await memory_repository.is_mood_tracking_enabled(
+            session=session, user_id=user_id
+        )
+        check_in_frequency = await memory_repository.get_check_in_frequency(
             session=session, user_id=user_id
         )
     return {
@@ -364,6 +369,7 @@ async def _greeting_context(user_id: str) -> dict:
             persona_values.get("follow_up_frequency")
         ),
         "mood_tracking": mood_tracking,
+        "check_in_frequency": check_in_frequency,
     }
 
 
@@ -2651,14 +2657,20 @@ async def _chat_turn(
     check_in_allowed = True
     care_turns: int | None = None
     if caregiver_context is not None and session_type != SessionType.JOURNAL:
+        # How often the user wants to be asked (Wellbeing › Your mood);
+        # "Only when I bring it up" means no check-in on the app's own initiative.
+        cooldown: timedelta | None = CHECK_IN_COOLDOWN
         try:
             now = datetime.now(UTC)
             async with session.begin():
-                check_in_allowed = (
+                cooldown = check_in_cooldown(
+                    await memory_repository.get_check_in_frequency(session=session, user_id=user_id)
+                )
+                check_in_allowed = cooldown is not None and (
                     await conversation_repository.last_check_in_at(
                         session=session,
                         user_id=user_id,
-                        since=now - CHECK_IN_COOLDOWN,
+                        since=now - cooldown,
                     )
                     is None
                 )
@@ -2671,7 +2683,8 @@ async def _chat_turn(
                     care_turns = care_turns_in_a_row([metadata for metadata, _ in rows])
         except Exception:
             logger.warning("Check-in lookup failed; using this conversation's count.", exc_info=True)
-            check_in_allowed, care_turns = True, None
+            # Still never against "Only when I bring it up", if that was read.
+            check_in_allowed, care_turns = cooldown is not None, None
 
     model_unavailable = False
     try:
@@ -3347,6 +3360,10 @@ async def list_my_memories(
             session=session,
             user_id=user_id,
         )
+        check_in_frequency = await memory_repository.get_check_in_frequency(
+            session=session,
+            user_id=user_id,
+        )
         memories = await memory_repository.get_active(
             session=session,
             user_id=user_id,
@@ -3355,6 +3372,7 @@ async def list_my_memories(
     return MemoryListResponse(
         memory_enabled=enabled,
         mood_tracking_enabled=mood_tracking,
+        check_in_frequency=check_in_frequency,
         memories=[
             MemoryCandidateResponse(
                 id=item["id"],
@@ -3393,9 +3411,14 @@ async def get_memory_settings(
             session=session,
             user_id=user_id,
         )
+        check_in_frequency = await memory_repository.get_check_in_frequency(
+            session=session,
+            user_id=user_id,
+        )
     return MemorySettingsResponse(
         memory_enabled=enabled,
         mood_tracking_enabled=mood_tracking,
+        check_in_frequency=check_in_frequency,
     )
 
 
@@ -3418,10 +3441,12 @@ async def update_memory_settings(
             user_id=user_id,
             memory_enabled=request.memory_enabled,
             mood_tracking_enabled=request.mood_tracking_enabled,
+            check_in_frequency=request.check_in_frequency,
         )
     return MemorySettingsResponse(
         memory_enabled=setting.memory_enabled,
         mood_tracking_enabled=setting.mood_tracking_enabled,
+        check_in_frequency=check_in_frequency_of(setting),
     )
 
 

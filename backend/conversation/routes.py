@@ -134,6 +134,7 @@ async def _greeting_text(
         focus=focus,
         ask_mood=ask_mood,
         mood_tracking=context.get("mood_tracking", True),
+        check_in_frequency=context.get("check_in_frequency", "daily"),
     )
     return text, asks
 

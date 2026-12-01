@@ -22,9 +22,40 @@
  * Remembered in this browser; if storage is unavailable, it is not offered.
  */
 
-import type { PrivacyMode } from "./types";
+import type { CheckInFrequency, PrivacyMode } from "./types";
 
 const KEY = "mood-greeting-shown";
+// The user's "How often should I ask how you're doing?" choice, copied from
+// the server's memory settings so a new conversation's greeting can decide
+// before those settings have loaded.
+const FREQUENCY_KEY = "check-in-frequency";
+
+/**
+ * Days from one asking to the next, by the user's check-in frequency (Wellbeing
+ * › Your mood); null never asks. "A few times a week" is every third day.
+ */
+export const CHECK_IN_EVERY_DAYS: Record<CheckInFrequency, number | null> = {
+  daily: 1,
+  few_times_a_week: 3,
+  on_request: null,
+};
+
+export const CHECK_IN_FREQUENCIES = Object.keys(CHECK_IN_EVERY_DAYS) as CheckInFrequency[];
+
+/** The choices on the Your mood page. */
+export const CHECK_IN_FREQUENCY_OPTIONS: { value: CheckInFrequency; label: string; description: string }[] = [
+  { value: "daily", label: "Every day", description: "Once a day, the first time you write." },
+  { value: "few_times_a_week", label: "A few times a week", description: "About every third day." },
+  {
+    value: "on_request",
+    label: "Only when I bring it up",
+    description: "I won’t ask. You can tell me how you feel at any time.",
+  },
+];
+
+function asFrequency(value: unknown): CheckInFrequency {
+  return CHECK_IN_FREQUENCIES.includes(value as CheckInFrequency) ? (value as CheckInFrequency) : "daily";
+}
 
 /** The local date as YYYY-MM-DD. */
 export function localDay(now: Date = new Date()): string {
@@ -42,11 +73,48 @@ function store(): Store | null {
   }
 }
 
-/** Whether the day's mood question may be offered (not yet used today). */
-export function moodGreetingDue(now: Date = new Date(), storage: Store | null = store()): boolean {
-  if (!storage) return false;
+/** The check-in frequency last seen in the user's settings; daily if never seen. */
+export function rememberedCheckInFrequency(storage: Store | null = store()): CheckInFrequency {
   try {
-    return storage.getItem(KEY) !== localDay(now);
+    return asFrequency(storage?.getItem(FREQUENCY_KEY));
+  } catch {
+    return "daily";
+  }
+}
+
+/** Keep the user's check-in frequency for the next greeting (see FREQUENCY_KEY). */
+export function rememberCheckInFrequency(frequency: unknown, storage: Store | null = store()): void {
+  try {
+    storage?.setItem(FREQUENCY_KEY, asFrequency(frequency));
+  } catch {
+    // Not kept: the next greeting may use the previous choice once, which is harmless.
+  }
+}
+
+/** Whole local days from one YYYY-MM-DD to another. */
+function daysBetween(from: string, to: string): number {
+  const [fy, fm, fd] = from.split("-").map(Number);
+  const [ty, tm, td] = to.split("-").map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
+}
+
+/**
+ * Whether the mood question may be offered: not used today, and, with "A few
+ * times a week", not in the last two days either. Never with "Only when I
+ * bring it up". `frequency` defaults to the one remembered from the settings.
+ */
+export function moodGreetingDue(
+  now: Date = new Date(),
+  storage: Store | null = store(),
+  frequency: CheckInFrequency = rememberedCheckInFrequency(storage),
+): boolean {
+  if (!storage) return false;
+  const every = CHECK_IN_EVERY_DAYS[asFrequency(frequency)];
+  if (every === null) return false;
+  try {
+    const last = storage.getItem(KEY);
+    if (!last || !/^\d{4}-\d{2}-\d{2}$/.test(last)) return true;
+    return daysBetween(last, localDay(now)) >= every;
   } catch {
     return false;
   }
@@ -102,15 +170,18 @@ export function checkInCard(
     messages?: readonly CardMessage[];
     moodTracking: boolean | undefined;
     followUpFrequency: unknown;
+    /** The user's check-in frequency from their settings; undefined while loading. */
+    checkInFrequency?: CheckInFrequency;
   },
   now: Date = new Date(),
   storage: Store | null = store(),
 ): CheckInCard | null {
-  const { privacyMode, isNew, greetingAsksMood, messages = [], moodTracking, followUpFrequency } = conversation;
+  const { privacyMode, isNew, greetingAsksMood, messages = [], moodTracking, followUpFrequency, checkInFrequency } =
+    conversation;
   if (privacyMode !== "saved") return null;
   // Not yet known (still loading): not shown rather than flashing.
   if (moodTracking !== true || followUpFrequency === "only_when_needed") return null;
-  if (!moodGreetingDue(now, storage)) return null;
+  if (!moodGreetingDue(now, storage, checkInFrequency ?? rememberedCheckInFrequency(storage))) return null;
   if (isNew) return greetingAsksMood ? null : "new_conversation";
   const today = localDay(now);
   if (messages.some((m) => m.role === "user" && (m.metadata?.pending || dayOf(m.created_at) === today))) {

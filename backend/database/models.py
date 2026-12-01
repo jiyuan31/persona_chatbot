@@ -718,6 +718,15 @@ class UserMemorySetting(Base):
         default=True,
         server_default="true",
     )
+    # How often the app itself asks how the user is: the daily mood question
+    # and, for caregivers, the "How are you holding up?" check-in
+    # (memory/models.py CheckInFrequency).
+    check_in_frequency: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="daily",
+        server_default="daily",
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

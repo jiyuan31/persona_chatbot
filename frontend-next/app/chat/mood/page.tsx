@@ -9,7 +9,7 @@ import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { MenuIcon } from "@/components/MenuIcons";
 import { ReportProblem } from "@/components/ReportProblem";
 import { api } from "@/lib/api";
-import { CHECK_IN_MOOD_OPTIONS } from "@/lib/caregiving";
+import { CHECK_IN_MOOD_OPTIONS, isCaregiver } from "@/lib/caregiving";
 import { APP_LOCALE } from "@/lib/dates";
 import {
   conversationMoods,
@@ -28,10 +28,10 @@ import {
   stripWorthShowing,
   type ConversationMood,
 } from "@/lib/mood";
-import { localDay } from "@/lib/moodGreeting";
+import { CHECK_IN_FREQUENCY_OPTIONS, localDay, rememberCheckInFrequency } from "@/lib/moodGreeting";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
-import type { CheckInMood, MemoryList, MoodEntry, MoodHistory } from "@/lib/types";
+import type { CheckInFrequency, CheckInMood, MemoryList, MoodEntry, MoodHistory } from "@/lib/types";
 import { Switch } from "@/components/Switch";
 import { WellbeingTabs } from "@/components/WellbeingTabs";
 
@@ -73,6 +73,9 @@ export default function MoodPage() {
   const qc = useQueryClient();
   const history = useQuery({ queryKey: keys.mood, queryFn: () => api.moodHistory(daysShown(new Date())) });
   const settings = useQuery(pageQueries.memories);
+  const profile = useQuery({ queryKey: keys.profile, queryFn: api.profile, staleTime: 5 * 60_000 });
+  const caregiver = isCaregiver(profile.data?.values);
+  const [savingFrequency, setSavingFrequency] = useState(false);
   const [goodOnly, setGoodOnly] = useState(false);
   // null until the user picks one: then the first view that has something to show.
   const [chosenView, setChosenView] = useState<View | null>(null);
@@ -111,6 +114,25 @@ export default function MoodPage() {
       setNotice("We could not change the mood tracking setting. Please try again.");
     } finally {
       setSwitching(false);
+    }
+  };
+
+  // "How often should I ask how you're doing?": the daily mood question and,
+  // for caregivers, the check-in (CareMirror, Shi et al. 2026, §6.1.2, §7.3.1).
+  const setCheckInFrequency = async (frequency: CheckInFrequency) => {
+    setSavingFrequency(true);
+    setNotice(null);
+    try {
+      const res = await api.setCheckInFrequency(frequency);
+      const saved = res.check_in_frequency ?? frequency;
+      qc.setQueryData<MemoryList>(keys.memories, (d) => d && { ...d, check_in_frequency: saved });
+      rememberCheckInFrequency(saved);
+      const label = CHECK_IN_FREQUENCY_OPTIONS.find((o) => o.value === saved)?.label ?? saved;
+      setAnnouncement(`I’ll ask: ${label.toLowerCase()}.`);
+    } catch {
+      setNotice("We could not change how often I ask. Please try again.");
+    } finally {
+      setSavingFrequency(false);
     }
   };
 
@@ -357,6 +379,37 @@ export default function MoodPage() {
               Check-ins are separate: they’re saved only when you answer them, whether this is on or off.
             </p>
           </div>
+        )}
+        {settings.data && (
+          <fieldset className="check-in-frequency-setting" id="check-in-frequency">
+            <legend>
+              <h3>How often should I ask how you’re doing?</h3>
+            </legend>
+            <div className="choice-list">
+              {CHECK_IN_FREQUENCY_OPTIONS.map((option) => (
+                <label key={option.value} className="choice">
+                  <input
+                    type="radio"
+                    name="check-in-frequency"
+                    value={option.value}
+                    checked={(settings.data.check_in_frequency ?? "daily") === option.value}
+                    disabled={savingFrequency}
+                    onChange={() => setCheckInFrequency(option.value)}
+                  />
+                  <span className="choice-label">{option.label}</span>
+                  <span className="choice-description">{option.description}</span>
+                </label>
+              ))}
+            </div>
+            {caregiver && (
+              <p className="keep-mood-hint">
+                This also sets how often I ask how you’re holding up when we talk about the person you care for.
+              </p>
+            )}
+            {!settings.data.mood_tracking_enabled && (
+              <p className="keep-mood-hint">Mood tracking is off, so the daily question isn’t asked.</p>
+            )}
+          </fieldset>
         )}
 
 

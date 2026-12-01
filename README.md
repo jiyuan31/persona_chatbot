@@ -284,6 +284,20 @@ conversation's own title if the user renamed it, otherwise the default
 ("Conversation summary" or "Reflection"). A user can pick a
 discreet name, since titles are visible on screen.
 
+**The user's own words.** A summary may quote a short phrase the user wrote,
+word for word, in quotation marks; quoted words are always the user's own,
+so what they said stays visibly apart from what the assistant wrote about it
+(CareMirror, Shi et al. 2026, §7.3.4). The prompts ask for this, and the
+server checks every quote against the user's own messages (case, spacing,
+apostrophes and edge punctuation aside): a kept quote gets curly marks, and
+anything else in quotation marks, such as a paraphrase, the assistant's words
+or a source's title, loses them (`mark_user_quotes` in
+`backend/journal/summary.py`). The pop-up says that words in quotation marks
+are the user's own and lists them under the text; Saved summaries highlights
+them (`summaryParts` in `frontend-next/lib/summaryQuotes.ts`,
+`components/SummaryText.tsx`). A quote the user types while editing counts
+as theirs too.
+
 **Rewriting summaries.** In the pop-up, *Get a new summary* has the
 assistant write a fresh version of the summary text (a typed name and the
 Replace/Keep choice stay; if the user had changed the text, a note says this
@@ -575,8 +589,9 @@ own memories. They are stored as at least medium sensitivity, are labelled
 in the prompt, are used only while the user is a caregiver, and appear in
 their own section of the memories page.
 
-`PUT /users/me/memory-settings` takes `memory_enabled` and/or
-`mood_tracking_enabled`; a setting left out is unchanged.
+`PUT /users/me/memory-settings` takes `memory_enabled`,
+`mood_tracking_enabled` and/or `check_in_frequency`; a setting left out is
+unchanged.
 
 **Mood tracking.** Each reply in a saved conversation records the user's
 mood that turn (`affect` in the assistant message metadata).
@@ -681,8 +696,22 @@ conversation that is, new or carried on (`frontend-next/lib/moodGreeting.ts`).
   button under the chips, which looked like the main choice, and briefly an
   underlined link, which in this app means "go to another page". Typing a
   message instead also passes it. While a card shows, the reply buttons wait.
+- **How often: the user's choice.** *How often should I ask how you're
+  doing?* sits under the *Mood tracking* switch on Wellbeing's *Your mood*
+  tab: *Every day* (the default), *A few times a week* (every third day) or
+  *Only when I bring it up* (never on the app's own initiative). It is
+  `check_in_frequency` in the memory settings (`daily`, `few_times_a_week`,
+  `on_request`; `CheckInFrequency` in `backend/memory/models.py`; migration
+  `20261130_31`, existing users stay daily). The browser keeps a copy so a
+  new conversation's greeting can decide before the settings load
+  (`rememberCheckInFrequency`, `CHECK_IN_EVERY_DAYS` in `lib/moodGreeting.ts`),
+  and the server leaves `ask_mood` out of the greeting with *Only when I
+  bring it up*. For caregivers it also paces the check-in (see
+  [Caregiver mode](#caregiver-mode)). Users deciding how often they are asked
+  comes from CareMirror (Shi et al. 2026, §3.2, §6.1.2, §7.3.1).
 - **Once a day.** Answered, typed past or skipped, in any conversation, it
-  is not offered again until the next local day. Opening a conversation and
+  is not offered again until the next local day (or for two more days with
+  *A few times a week*). Opening a conversation and
   leaving without a word does not use it. A conversation where the user has
   already written today gets no card. The day is remembered in the browser;
   if storage is unavailable it is not offered, and a second device may ask
@@ -718,7 +747,12 @@ page has two tabs, *Check-ins* and *Your mood* (`/chat/mood`, also linked from
 Memories). When one is suggested, the New conversation screen shows a small
 "A quick check-in" card (`components/CheckInPrompt.tsx`) with *Start*, which
 opens it directly (`/chat/wellbeing?start=<id>`), and *Not now*, which hides
-it for the rest of the day (in the browser's storage only). Nothing inside a
+the card until the check-in it showed would next be suggested: 14 days for
+*Stress and mood*, 30 for *Feeling connected*, and 14 for a follow-up such as
+*Worry*, which has no interval of its own (`snoozeCheckIn` in
+`lib/wellbeing.ts`; in the browser's storage only, so another device may
+still show it). A daily card would be one more thing to turn down while
+several are due; the Wellbeing tile keeps the count. Nothing inside a
 conversation asks for them. Definitions and scoring are in
 `backend/wellbeing/questionnaires.py`, the API in `backend/wellbeing/routes.py`.
 
@@ -842,7 +876,11 @@ check-in is recorded as `caregiver_check_in` (`question` or `statement`).
   conversation, there is none for 20 hours (`CHECK_IN_COOLDOWN`, from
   `last_check_in_at`), so opening several conversations a day does not mean
   being asked several times. The count keeps going meanwhile, so the
-  check-in comes once the wait is over.
+  check-in comes once the wait is over. The wait follows the user's
+  *How often should I ask how you're doing?* choice (`check_in_cooldown`):
+  20 hours for *Every day*, 68 hours for *A few times a week*, and no
+  check-in at all for *Only when I bring it up*. Support offered after
+  repeated strain is not paced by it: it answers what the user said.
 - When the user is venting, said "not now" or asked for a pause, the
   check-in waits. Journaling has no check-ins.
 

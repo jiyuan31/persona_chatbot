@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { formatDay } from "@/lib/dates";
 import { keys } from "@/lib/queryKeys";
+import { userQuotes } from "@/lib/summaryQuotes";
 import type { JournalEntry } from "@/lib/types";
 import { AccountHint } from "./AccountHint";
 import { MenuIcon } from "./MenuIcons";
@@ -252,8 +253,25 @@ export function JournalSummaryCard({
               maxLength={4000}
               value={state.summary}
               disabled={busy}
+              aria-describedby="journal-summary-words-hint"
               onChange={(e) => setState({ ...state, summary: e.target.value, edited: true })}
             />
+            {/* What the user said, apart from what the assistant wrote (lib/summaryQuotes.ts). */}
+            <p id="journal-summary-words-hint" className="hint summary-words-hint">
+              Words in quotation marks are your own, copied from the conversation. The rest I wrote.
+            </p>
+            {userQuotes(state.summary).length > 0 && (
+              <div className="summary-own-words">
+                <span className="summary-own-words-label">Your words in it:</span>
+                <ul>
+                  {userQuotes(state.summary).map((quote, i) => (
+                    <li key={i} className="user-words">
+                      “{quote}”
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="summary-rewrite">
               <button
                 type="button"

@@ -88,20 +88,53 @@ export function meterBands(q: Questionnaire) {
     .map((b) => ({ ...b, width: (((b.high as number) - (b.low as number) + 1) / span) * 100 }));
 }
 
-// "Not now" on the start screen's check-in card hides it for the rest of the day.
+// "Not now" on the start screen's check-in card pauses the card until the
+// check-in it showed would next be suggested, not just for the day: with
+// several check-ins due, a daily card was one more thing to turn down
+// (CareMirror, Shi et al. 2026, §6.1.2, §7.3.1). The Wellbeing tile still
+// counts what is due, so the user can start one at any time.
+// The stored value is the last local day the card stays hidden (YYYY-MM-DD);
+// an older value, written by the day-only version, is that same day.
 const SNOOZE_KEY = "wellbeing-check-in-snoozed";
+/** A follow-up has no interval of its own: pause the card this long. */
+const FOLLOW_UP_SNOOZE_DAYS = 14;
 
-export function snoozedToday(now = new Date()): boolean {
+type SnoozeStore = Pick<Storage, "getItem" | "setItem">;
+
+function snoozeStore(): SnoozeStore | null {
   try {
-    return window.localStorage.getItem(SNOOZE_KEY) === localDay(now);
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** How many days "Not now" pauses the card: until this check-in would next be suggested. */
+export function snoozeDays(q: Pick<Questionnaire, "every_days">): number {
+  return Math.max(1, q.every_days ?? FOLLOW_UP_SNOOZE_DAYS);
+}
+
+/** The last local day hidden by "Not now" on `now` for `days` days, today included. */
+export function snoozeUntil(days: number, now = new Date()): string {
+  return localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + Math.max(1, days) - 1));
+}
+
+export function checkInSnoozed(now = new Date(), storage: SnoozeStore | null = snoozeStore()): boolean {
+  try {
+    const until = storage?.getItem(SNOOZE_KEY);
+    return Boolean(until) && localDay(now) <= (until as string);
   } catch {
     return false;
   }
 }
 
-export function snoozeForToday(now = new Date()): void {
+export function snoozeCheckIn(
+  q: Pick<Questionnaire, "every_days">,
+  now = new Date(),
+  storage: SnoozeStore | null = snoozeStore(),
+): void {
   try {
-    window.localStorage.setItem(SNOOZE_KEY, localDay(now));
+    storage?.setItem(SNOOZE_KEY, snoozeUntil(snoozeDays(q), now));
   } catch {
     // Private mode or blocked storage: the card simply shows again next time.
   }

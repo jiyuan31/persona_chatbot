@@ -25,7 +25,13 @@ import { keys } from "@/lib/queryKeys";
 import { plainText, profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import { asksHowCaregiverIs, conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
 import { chatSafetyNote, chatSafetyNoteShort } from "@/lib/safetyNote";
-import { checkInCard, checkInCardQuestion, markMoodGreetingShown, moodGreetingDue } from "@/lib/moodGreeting";
+import {
+  checkInCard,
+  checkInCardQuestion,
+  markMoodGreetingShown,
+  moodGreetingDue,
+  rememberCheckInFrequency,
+} from "@/lib/moodGreeting";
 import type {
   ChatInteraction,
   ChatMessage,
@@ -660,6 +666,12 @@ export function ChatPanel({
     queryFn: api.memories,
     enabled: conversationId === null ? chosenMode === "saved" : data?.privacy_mode === "saved",
   });
+  // Kept in the browser too, so the next new conversation's greeting knows
+  // how often to ask before these settings load (lib/moodGreeting.ts).
+  const checkInFrequency = memorySettings.data?.check_in_frequency;
+  useEffect(() => {
+    if (checkInFrequency) rememberCheckInFrequency(checkInFrequency);
+  }, [checkInFrequency]);
   const [checkInSkipped, setCheckInSkipped] = useState<string | null>(null);
   const cardKey = conversationId ?? "new";
   const checkInKind =
@@ -675,6 +687,7 @@ export function ChatPanel({
           moodTracking: memorySettings.data?.mood_tracking_enabled,
           followUpFrequency: (onboarding.data?.persona?.values as { follow_up_frequency?: unknown } | undefined)
             ?.follow_up_frequency,
+          checkInFrequency,
         })
       : null;
   const checkInQuestion = checkInKind ? checkInCardQuestion(checkInKind) : null;

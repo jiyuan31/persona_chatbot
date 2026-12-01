@@ -8,6 +8,7 @@ import type {
   AvatarCatalog,
   ChatInteraction,
   ChatResponse,
+  CheckInFrequency,
   CheckInMood,
   MoodEntry,
   MoodHistory,
@@ -319,6 +320,11 @@ export const api = {
     request<MemorySettings>("/users/me/memory-settings", {
       method: "PUT",
       body: JSON.stringify({ mood_tracking_enabled: enabled }),
+    }),
+  setCheckInFrequency: (frequency: CheckInFrequency) =>
+    request<MemorySettings>("/users/me/memory-settings", {
+      method: "PUT",
+      body: JSON.stringify({ check_in_frequency: frequency }),
     }),
   addMemory: (memory: { value: string; memory_type: string; subject: MemorySubject }) =>
     request<MemoryCandidate>("/users/me/memories", { method: "POST", body: JSON.stringify(memory) }),

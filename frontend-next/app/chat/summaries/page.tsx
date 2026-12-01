@@ -14,6 +14,7 @@ import { foundMessage, matchingSummaries } from "@/lib/search";
 import type { JournalEntry } from "@/lib/types";
 import { BackLink } from "@/components/BackLink";
 import { ReportProblem } from "@/components/ReportProblem";
+import { SummaryText } from "@/components/SummaryText";
 
 /** Reflections and conversation summaries the user chose to keep. Nothing appears here automatically. */
 export default function JournalPage() {
@@ -83,7 +84,8 @@ export default function JournalPage() {
             </div>
           </div>
           <p className="summary-how">
-            To add one, choose <em>Save summary</em> in any conversation.
+            To add one, choose <em>Save summary</em> in any conversation. Highlighted words in quotation marks are your
+            own; the rest was written by the assistant.
           </p>
           {journal.isPending && <LoadingLine className="empty">Loading your saved summaries…</LoadingLine>}
           {journal.isError && (
@@ -246,7 +248,11 @@ function JournalRow({
     <li className="memory-row journal-entry">
       <h3>{name}</h3>
       <p className="row-when">{formatWhen(entry.created_at)}</p>
-      {entry.summary && <p>{entry.summary}</p>}
+      {entry.summary && (
+        <p>
+          <SummaryText text={entry.summary} />
+        </p>
+      )}
       {entry.transcript && (
         <details>
           <summary className="toggle-pill">
