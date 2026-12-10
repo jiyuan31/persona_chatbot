@@ -350,8 +350,8 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
         question="Which city or area do you live in?",
         instruction=(
             "Optional. Enter a city or region only, not your "
-            "street address. Used only to find support services "
-            "near you."
+            "street address. Used to find support services near "
+            "you and to tell you the weather."
         ),
         prompt_label="City or region",
         sensitive=True,

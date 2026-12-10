@@ -103,6 +103,21 @@ from .conversation.repository import (
 from .community.offer import LONELY_OFFER_COOLDOWN, GroupOffer, decide_group_offer
 from .community.repository import CommunityGroupRepository
 from .community.local import local_groups_note, suggest_city
+from .conversation.clock import current_date_note
+from .mood.overview import PRIVATE_NOTE as PRIVATE_MOOD_NOTE
+from .mood.overview import TRACKING_OFF_NOTE, asks_about_own_mood, chosen_moods, mood_overview_note
+from .reminders.overview import PRIVATE_NOTE as PRIVATE_REMINDERS_NOTE
+from .reminders.overview import asks_about_reminders, is_schedule_question, reminders_overview_note
+from .reminders.repository import ReminderRepository, reminder_dict
+from .weather import (
+    WeatherService,
+    asks_about_weather,
+    greeting_line,
+    lookups_enabled,
+    units_for,
+    weather_metadata,
+    weather_note,
+)
 from .community.routes import groups_locale, profile_location
 from .user_profile.places import US_STATE_NAMES
 from .community.routes import router as community_router
@@ -375,6 +390,7 @@ async def _greeting_context(user_id: str) -> dict:
     return {
         "assistant_name": str(assistant_name or ""),
         "preferred_name": profile_values.get("preferred_name"),
+        "weather_line": await _greeting_weather_line(profile_values),
         "follow_up_frequency": normalize_frequency(
             persona_values.get("follow_up_frequency")
         ),
@@ -383,6 +399,39 @@ async def _greeting_context(user_id: str) -> dict:
         # Greets in Chinese when that is the preferred language (About you).
         "language": profile_values.get("language"),
     }
+
+
+async def _weather_lookup(profile_values: dict[str, Any] | None):
+    values = profile_values or {}
+    location = values.get("location")
+    location = location.strip() if isinstance(location, str) else ""
+    if not location:
+        return location, None
+    lookup = await weather_service.lookup(
+        location=location,
+        us_state=values.get("us_state") if values.get("country") == "united_states" else None,
+        country=values.get("country"),
+    )
+    return location, lookup
+
+
+async def _greeting_weather_line(profile_values: dict[str, Any] | None) -> str | None:
+    """"It may be icy today, ..." for the greeting, only on a notable day
+    and only with a city in the profile. Never delays the greeting for long."""
+    if not lookups_enabled():
+        return None
+    try:
+        _location, lookup = await asyncio.wait_for(
+            _weather_lookup(profile_values), timeout=GREETING_WEATHER_WAIT
+        )
+    except (TimeoutError, asyncio.TimeoutError):
+        return None
+    except Exception:
+        logger.warning("Weather for the greeting failed.", exc_info=True)
+        return None
+    if lookup is None or lookup.report is None:
+        return None
+    return greeting_line(lookup.report, units_for(profile_values))
 
 
 async def _save_persona(*, user_id: str, values: dict):
@@ -434,6 +483,14 @@ activity_service = ActivityService(
 )
 game_service = GameService(repository=GameSessionRepository())
 game_safety_service = GameSafetyService(safety_service)
+# The user's own reminders, for "What do I have today?" (reminders/overview.py).
+reminder_repository = ReminderRepository()
+# Weather for the city in the profile (backend/weather): replies about the
+# weather and the greeting on a notable day.
+weather_service = WeatherService()
+# A greeting never waits longer than this for the weather; it is sent
+# without it instead.
+GREETING_WEATHER_WAIT = 2.5
 accessibility_repository = AccessibilityRepository()
 speech_to_text_provider = GeminiSpeechToText(
     router=chatbot_service.router,
@@ -2335,6 +2392,60 @@ async def _chat_turn(
 
     active_memories: list[dict] = []
     approved_context: list[dict] = []
+    # "Did I take my pill today?" is answered from their reminders, not from
+    # health sources: it got "From approved sources: CDC" and "This is
+    # general information, not medical advice" under a schedule answer.
+    schedule_question = (
+        interaction is None and not reminder_request and is_schedule_question(request.message)
+    )
+    # "Have I been feeling better this week?": the moods they chose
+    # themselves (mood/overview.py), only while Mood tracking is on.
+    mood_question = (
+        interaction is None
+        and (safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION))
+        and asks_about_own_mood(request.message)
+    )
+    if mood_question:
+        if is_private:
+            approved_context.append(PRIVATE_MOOD_NOTE)
+        elif not mood_tracking:
+            approved_context.append(TRACKING_OFF_NOTE)
+        else:
+            try:
+                async with session.begin():
+                    check_ins, chosen = await chosen_moods(
+                        session, user_id=user_id, now=datetime.now(UTC)
+                    )
+                approved_context.append(
+                    mood_overview_note(check_ins, chosen, timezone=reminder_timezone)
+                )
+            except Exception:
+                logger.warning("Reading moods for the reply failed.", exc_info=True)
+    # "What do I have today?", "Did I take my pills?": their own reminders
+    # (reminders/overview.py), so the reply answers instead of dodging. Not
+    # while one is being set up: that has its own note.
+    if (
+        interaction is None
+        and not reminder_request
+        and (safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION))
+        and asks_about_reminders(request.message)
+    ):
+        if is_private:
+            approved_context.append(PRIVATE_REMINDERS_NOTE)
+        else:
+            try:
+                now = datetime.now(UTC)
+                async with session.begin():
+                    rows = await reminder_repository.list_for_user(session=session, user_id=user_id)
+                    shown = await reminder_repository.shown_since(
+                        session=session, user_id=user_id, since=now - timedelta(hours=36)
+                    )
+                    reminders = [reminder_dict(row) for row in rows]
+                approved_context.append(
+                    reminders_overview_note(reminders, shown, now=now, timezone=reminder_timezone)
+                )
+            except Exception:
+                logger.warning("Reading reminders for the reply failed.", exc_info=True)
     if remember_outcome is not None:
         approved_context.append(_remember_note(remember_outcome, remembered))
     if reminder_outcome is not None:
@@ -2498,8 +2609,11 @@ async def _chat_turn(
     # emergency turns keep their fixed safety context. Journaling skips
     # them: "I slept badly" is a reflection, not a question.
     if (
-        safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION)
-    ) and session_type != SessionType.JOURNAL:
+        (safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION))
+        and session_type != SessionType.JOURNAL
+        and not schedule_question
+        and not mood_question
+    ):
         # The analyzer picks the topic when it has succeeded; otherwise
         # retrieval falls back to keyword matching.
         knowledge_analysis = await _finished_analysis(early_analysis)
@@ -2626,6 +2740,34 @@ async def _chat_turn(
                 "content": render_retrieved_context(knowledge_chunks),
             }
         )
+    # "Should I take an umbrella?": the real weather for the city in the
+    # profile (backend/weather), or a note to say plainly why there is none,
+    # so the reply never guesses. "And tomorrow?" after a weather answer too.
+    weather_used: dict[str, str] | None = None
+    last_reply = next(
+        (turn for turn in reversed(stored_history) if turn["role"] == "assistant"), None
+    )
+    if (
+        interaction is None
+        and lookups_enabled()
+        and (safety is None or safety.level in (SafetyLevel.NONE, SafetyLevel.CAUTION))
+        and asks_about_weather(
+            request.message,
+            follows_weather=bool(last_reply and (last_reply.get("metadata") or {}).get("weather")),
+        )
+    ):
+        profile_values = profile["values"] if profile is not None else None
+        try:
+            location, lookup = await _weather_lookup(profile_values)
+        except Exception:
+            logger.warning("Weather lookup failed.", exc_info=True)
+            location, lookup = "unknown", None
+        approved_context.append(
+            weather_note(lookup, units_for(profile_values), location=location)
+        )
+        if lookup is not None and lookup.report is not None:
+            weather_used = weather_metadata(lookup.report)
+        timings.mark("weather")
     # The fixed notice put in front of the reply on a caution turn. A
     # caregiver's strain gets none: the caregiver reply already acknowledges
     # how they feel and the support check offers help, so the template only
@@ -2669,6 +2811,11 @@ async def _chat_turn(
                 "content": safety_constraint,
             }
         )
+
+    # Today's date and time where the user is (conversation/clock.py): the
+    # model had none, and "Which date today?" got "I am unable to check".
+    # Last, so the other notes keep their places.
+    approved_context.append(current_date_note(datetime.now(UTC), request.timezone))
 
     # Stream only when the model's reply is what will be saved, apart from
     # the checks in gmmar/streaming.py: the activity flow below can replace
@@ -3142,6 +3289,10 @@ async def _chat_turn(
         # For evaluating how often streamed text had to be replaced by the
         # checked reply (see gmmar/streaming.py).
         assistant_metadata["stream_replaced"] = True
+    if weather_used is not None and not activity_handled:
+        # "Weather for Bethlehem, Pennsylvania, from Open-Meteo at 9:00 am"
+        # under the reply, also when the conversation is reopened.
+        assistant_metadata["weather"] = weather_used
     if result.grounding != "none":
         # Shown under the reply, also when the conversation is reopened.
         assistant_metadata["grounding"] = result.grounding
@@ -3156,6 +3307,8 @@ async def _chat_turn(
     if (
         result.personal_health_question
         and not model_unavailable
+        and not schedule_question
+        and not mood_question
         and (safety is None or safety.level == SafetyLevel.NONE)
     ):
         assistant_metadata["personal_health_question"] = True

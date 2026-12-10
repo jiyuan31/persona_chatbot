@@ -1,0 +1,86 @@
+# Render Blueprint: PersonaBot on Render's free plan (deploy/RENDER.md).
+#
+#   personabot-api   the API (FastAPI), with the database on Neon (DATABASE_URL)
+#   personabot       the website (Next.js), which people open; it calls the API
+#
+# Free services sleep after 15 minutes without visitors and take about a
+# minute to wake: open the website a few minutes before showing it. Reminders
+# and push notifications do not fire while the API sleeps.
+#
+# Values marked "sync: false" are asked for when the Blueprint is created
+# (secrets, and the API's address once Render has given it one).
+services:
+  - type: web
+    name: personabot-api
+    runtime: python
+    plan: free
+    region: virginia
+    # No pre-deploy step on the free plan: the migrations and the health
+    # source and Support group files run in the build, which has the
+    # settings and the database. Each wake-up then only starts uvicorn.
+    buildCommand: >-
+      pip install -r requirements.txt &&
+      alembic upgrade head &&
+      python -m backend.knowledge.ingestion resources &&
+      python -m backend.community.ingestion resources/groups
+    # --proxy-headers: the per-IP rate limits see each visitor's address,
+    # passed on by the website, not Render's proxy.
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /health/database
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.12
+      # Neon's connection string, pasted as Neon shows it (backend/database/url.py).
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      # Optional extra keys from other Google Cloud projects, comma-separated.
+      - key: GEMINI_API_KEYS
+        sync: false
+      - key: SESSION_TOKEN_PEPPER
+        generateValue: true
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_CHAT_RESPONSE_MODELS
+        value: gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash
+      - key: LLM_GMMAR_ANALYSIS_MODELS
+        value: gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3.6-flash
+      - key: LLM_MEMORY_EXTRACTION_MODELS
+        value: gemma-4-26b-a4b-it,gemini-3.1-flash-lite,gemini-3.5-flash-lite
+      - key: LLM_SUMMARIZATION_MODELS
+        value: gemma-4-26b-a4b-it,gemini-3.1-flash-lite,gemini-3.5-flash-lite
+      - key: LLM_SAFETY_CLASSIFICATION_MODELS
+        value: gemini-3.5-flash-lite,gemini-3.1-flash-lite
+      - key: LLM_REMINDER_EXTRACTION_MODELS
+        value: gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.6-flash
+      # Pictures go through the website's /media rewrite.
+      - key: MEDIA_BASE_URL
+        value: /media
+      - key: KNOWLEDGE_LOCALE
+        value: en-US
+      - key: DEPLOYMENT_REGION
+        value: default
+      - key: LOG_LEVEL
+        value: INFO
+
+  - type: web
+    name: personabot
+    runtime: node
+    plan: free
+    region: virginia
+    rootDir: frontend-next
+    buildCommand: npm ci --no-audit --no-fund && npm run build
+    startCommand: npx next start -H 0.0.0.0 -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # The API's address, such as https://personabot-api.onrender.com
+      # (Render shows it on the personabot-api page).
+      - key: BACKEND_URL
+        sync: false
+      # The site is HTTPS, so the sign-in cookie is sent only over HTTPS.
+      - key: SESSION_COOKIE_SECURE
+        value: "true"

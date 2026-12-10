@@ -3,7 +3,8 @@ add a note. The first page after logging in (frontend app/chat/check-in).
 
 Saved only because the user chose to check in, so it is kept whether Mood
 tracking is on or off, and shown only to them, on Your mood, where each one
-can be forgotten. Nothing here is sent to the model.
+can be forgotten. Only when they ask how they have been, with Mood tracking
+on, is the feeling (never the note) given to the reply (mood/overview.py).
 """
 
 from datetime import UTC, datetime, timedelta

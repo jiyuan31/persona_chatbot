@@ -316,6 +316,16 @@ export interface MessageMetadata {
   group_offer?: GroupOfferKind;
   /** "Set this reminder?" card under the reply (backend/reminders/policy.py). */
   reminder_proposal?: ReminderProposal;
+  /** The weather the reply used (backend/weather): its place, source and time. */
+  weather?: WeatherUsed;
+}
+
+export interface WeatherUsed {
+  /** "Bethlehem, Pennsylvania": also shows which place was found. */
+  place: string;
+  source: string;
+  /** "9:00 am", the place's own time. */
+  checked_at: string;
 }
 
 // Mirrors backend/reminders/models.py.

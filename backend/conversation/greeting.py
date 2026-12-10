@@ -195,10 +195,14 @@ def render_greeting(
     check_in_frequency: str = "daily",
     language: str | None = None,
     photo_title: str | None = None,
+    weather_line: str | None = None,
 ) -> str:
     """``language``: the profile's preferred language; "mandarin" greets in
     Chinese, anything else in English. ``photo_title``: the conversation
-    was started with "Talk about this photo"."""
+    was started with "Talk about this photo". ``weather_line``: a word of
+    care about today's weather on a notable day (backend/weather), said after
+    the introduction; in English only, never with a photo, and not in the
+    evening, when "today" is nearly over."""
     chinese = language == CHINESE
     hello = time_of_day_hello(local_hour, chinese=chinese)
     name = " ".join((preferred_name or "").split())
@@ -234,4 +238,18 @@ def render_greeting(
         templates = tuple(t for t in templates if "How are you doing" not in t) or templates
     template = templates[variant % len(templates)]
     fallback = "你的助手" if chinese else "your assistant"
-    return template.format(hello=hello, assistant=assistant_name.strip() or fallback)
+    text = template.format(hello=hello, assistant=assistant_name.strip() or fallback)
+    if weather_line and not chinese and (local_hour is None or local_hour < 17):
+        text = with_weather(text, weather_line)
+    return text
+
+
+def with_weather(text: str, line: str) -> str:
+    """The weather sentence after the introduction ("... I'm Mei."), before
+    the question."""
+    start = text.find("I'm ")
+    ends = [i for i in (text.find(". ", start), text.find("! ", start)) if i != -1]
+    if start == -1 or not ends:
+        return f"{text} {line}"
+    cut = min(ends) + 2
+    return f"{text[:cut]}{line} {text[cut:]}"

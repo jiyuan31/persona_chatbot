@@ -693,8 +693,8 @@ export default function MoodPage() {
                 </div>
                 <p id="mood-setting-text">
                   {settings.data.mood_tracking_enabled
-                    ? "I note how you seem to feel in saved conversations, and may gently ask how you are if you’ve seemed low for a while. Private sessions are never tracked."
-                    : "Off: I won’t note how you feel, and earlier notes aren’t used. Turn it on to see new moods here."}
+                    ? "I note how you seem to feel in saved conversations, and may gently ask how you are if you’ve seemed low for a while. If you ask me how you’ve been, I look at the moods you chose. Private sessions are never tracked."
+                    : "Off: I won’t note how you feel, and earlier notes and check-ins aren’t used. Turn it on to see new moods here."}
                 </p>
                 <p className="keep-mood-hint">
                   Mood check-ins and questionnaires are separate: they’re saved only when you fill them in, whether this is on or off.

@@ -219,7 +219,7 @@ function NearYou({ groups, city }: { groups: CommunityGroup[]; city: string }) {
         </div>
         <p>
           Tell us your city or region and we&apos;ll show local groups and programs where we have checked them. We
-          only use it to find help near you, and we don&apos;t share it.
+          only use it to find help near you and to tell you the weather.
         </p>
         <Link className="btn btn-primary" href={`/chat/profile${LOCATION_SETTING_HASH}`}>
           Add your city

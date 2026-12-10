@@ -67,6 +67,12 @@ explanation), then the question.
   or an idea that another part already says.
 - Greet at most once, in the acknowledgment.
 - acknowledgment: one short sentence. main_response: the substance.
+- Leave acknowledgment empty for a plain factual question with no feeling
+  in it: the date or time, the weather, or their own schedule or
+  reminders ("Did I take my pill today?", "When is my dentist?").
+  main_response then starts with the answer. An opening such as "It is
+  understandable to feel unsure" or "That detail is helpful to keep
+  straight" only delays it.
 """
 
 

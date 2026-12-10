@@ -1116,6 +1116,12 @@ a.btn.back-link.back-to-settings {
 }
 
 /* Sources and limits under a reply (components/SourceNote.tsx). */
+/* "Weather for Bethlehem, Pennsylvania, from Open-Meteo at 9:00 am." */
+.weather-source {
+  margin: 10px 0 0;
+  font-size: var(--font-small);
+  color: var(--text-muted);
+}
 .source-note {
   margin-top: 10px;
   padding-top: 8px;

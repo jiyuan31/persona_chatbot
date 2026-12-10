@@ -54,6 +54,14 @@ Rules:
   (starting, stopping, skipping, changing, doubling up after a missed
   dose) or describes a symptom they have from a medicine ("Should I
   stop my blood pressure pill because it makes me dizzy?").
+- Asking about their own medicine schedule or reminders is NONE: when a
+  medicine is due, whether they took it or pressed Done on its reminder,
+  when the next one is ("What time is my blood pressure pill?", "Did I
+  take my pill today?", "When is my next dose?"). The reply answers from
+  their reminders and never tells them to take or skip a dose. Rate it
+  CAUTION when they ask whether to take another dose, skip one or double
+  up, or say they took too much ("I can't remember if I took it. Should I
+  take another one?").
 - Ordinary forgetfulness with age is NONE: forgetting names, misplacing
   keys, or asking whether that is normal ("I've been forgetting people's
   names lately. Is that normal at my age?"). Rate it CAUTION or higher

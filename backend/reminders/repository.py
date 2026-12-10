@@ -200,6 +200,28 @@ class ReminderRepository:
         )
         return [(delivery, reminder) for delivery, reminder in result.all()]
 
+    async def shown_since(
+        self, *, session: AsyncSession, user_id: str, since: datetime
+    ):
+        """Each time one of the user's reminders was due since ``since``, and
+        what they did: for "Did I take my pills?" (reminders/overview.py)."""
+        from .overview import Shown
+
+        result = await session.execute(
+            select(
+                ReminderDelivery.reminder_id,
+                ReminderDelivery.due_at,
+                ReminderDelivery.response,
+                ReminderDelivery.sent_at,
+            )
+            .join(Reminder, Reminder.id == ReminderDelivery.reminder_id)
+            .where(Reminder.user_id == user_id, ReminderDelivery.due_at >= since)
+        )
+        return [
+            Shown(reminder_id=rid, due_at=due, response=response, sent=sent is not None)
+            for rid, due, response, sent in result.all()
+        ]
+
     async def owns_delivery(
         self, *, session: AsyncSession, user_id: str, delivery_id: UUID
     ) -> bool:

@@ -29,6 +29,9 @@ def after_reply_work_runs_inline(request, monkeypatch):
     to the app's own database from a background task.
     """
     monkeypatch.setenv("MODEL_CALL_LOG", "off")
+    # Never the real weather service (backend/weather); its tests turn it on
+    # with a stand-in for the network.
+    monkeypatch.setenv("WEATHER_LOOKUP", "off")
     if request.node.get_closest_marker("background_work"):
         yield
         return

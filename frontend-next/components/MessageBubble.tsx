@@ -61,6 +61,13 @@ export function MessageBubble({
       {/* Raw HTML stays disabled (react-markdown default). */}
       <ReactMarkdown remarkPlugins={[remarkGfm]}>{isUser ? m.content : labelBoldHeadings(m.content)}</ReactMarkdown>
       {!isUser && <SourceNote metadata={m.metadata} shownBefore={notesShownBefore} />}
+      {!isUser && m.metadata?.weather && (
+        // Real figures, and which place they are for: a wrong Bethlehem shows here.
+        <p className="weather-source">
+          Weather for {m.metadata.weather.place}, from {m.metadata.weather.source} at{" "}
+          {m.metadata.weather.checked_at}.
+        </p>
+      )}
       {speech && !isUser && !m.metadata?.streaming && m.content.trim() && (
         <div className="message-actions">
           <button
