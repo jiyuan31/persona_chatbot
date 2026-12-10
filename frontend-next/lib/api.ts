@@ -219,7 +219,7 @@ export const api = {
     photoId: string | null = null,
   ) =>
     request<{ message: string; asks_mood?: boolean }>(
-      `/conversations/greeting?session_type=${sessionType}&local_hour=${greeting.local_hour}&variant=${greeting.variant}&focus=${focus}${greeting.ask_mood ? "&ask_mood=true" : ""}${photoId ? `&photo_id=${enc(photoId)}` : ""}`,
+      `/conversations/greeting?session_type=${sessionType}&local_hour=${greeting.local_hour}&variant=${greeting.variant}&focus=${focus}${greeting.ask_mood ? "&ask_mood=true" : ""}${photoId ? `&photo_id=${enc(photoId)}` : ""}${greeting.topic ? `&topic=${enc(greeting.topic)}` : ""}`,
     ),
   /** A private summary for the user to read; the server does not store it. */
   journalSummary: (conversationId: string) =>

@@ -1,3 +1,4 @@
+import type { TopicKey } from "./topics";
 // Mirrors backend/schemas.py. Fields are additive; never rename them.
 
 export type ConversationStatus = "active" | "completed" | "archived";
@@ -39,6 +40,8 @@ export interface GreetingOptions {
   variant: number;
   /** Ask "How are you doing today?" with mood buttons under it (at most once a day, lib/moodGreeting.ts). */
   ask_mood?: boolean;
+  /** "Or talk freely about…": the greeting asks about this topic (lib/topics.ts). */
+  topic?: TopicKey | null;
 }
 
 /** Where a mood button was: under a caregiver check-in, under the greeting, or on a daily check-in card (lib/moodGreeting.ts). */
@@ -72,8 +75,10 @@ export interface QuestionnaireResult {
   total: number;
   subscores: Record<string, number>;
   band: string;
-  /** "Little", "Some", "Often lonely"…: a plain label, never a clinical one. */
+  /** "Little", "Some", "Feeling lonely"…: a plain label, never a clinical one. */
   band_label: string;
+  /** The result as it reads on its own: "Some low mood", "A fair amount of worry", "Feeling lonely". */
+  name: string;
   tone: QuestionnaireTone;
   /** What the answers suggest, in plain words; never a diagnosis. */
   summary: string;
@@ -142,6 +147,7 @@ export interface SummaryMemorySuggestion {
 export type PrivacyMode = "saved" | "ephemeral";
 
 export interface AuthConfig {
+  /** Sign-in with a provider (Google) is set up on this server. */
   account_login_enabled: boolean;
   account_login_error?: string | null;
   /** The sign-in provider's name ("Google"), when the server knows it. */
@@ -288,6 +294,8 @@ export interface MessageMetadata {
   safety_level?: "none" | "caution" | "urgent" | "emergency" | string;
   /** The assistant's opening message, sent before the user typed. */
   greeting?: boolean;
+  /** The greeting of a conversation started on a topic (lib/topics.ts). */
+  topic?: string;
   grounding?: Grounding;
   citations?: KnowledgeCitation[];
   not_covered?: string;

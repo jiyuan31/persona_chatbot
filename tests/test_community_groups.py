@@ -592,7 +592,7 @@ def test_the_local_groups_note_names_only_checked_groups():
     assert "do not have checked local listings" in none_here
     # No city in the profile: tell them they can add one.
     no_city = local_groups_note([], has_location=False)["content"]
-    assert "add their city or region to their profile" in no_city
+    assert "add their country and city in Settings, under About you" in no_city
 
 
 def test_the_repo_has_checked_lehigh_valley_groups():

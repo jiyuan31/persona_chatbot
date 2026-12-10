@@ -1,7 +1,13 @@
 import asyncio
 from uuid import uuid4
 
-from backend.conversation.greeting import greeting_asks_mood, render_greeting, time_of_day_hello
+from backend.conversation.greeting import (
+    TOPICS,
+    greeting_asks_mood,
+    render_greeting,
+    time_of_day_hello,
+    topic_label,
+)
 from backend.gmmar.initiative import FollowUpFrequency
 from backend.gmmar.models import (
     ConversationState,
@@ -239,6 +245,51 @@ def test_no_greeting_unless_asked_and_never_twice(monkeypatch):
             assert again["greeting_message"] is None
             detail = (await client.get(f"/conversations/{conversation_id}")).json()
             assert len(detail["messages"]) == 1
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+def test_a_topic_greeting_asks_one_question_about_it():
+    for key in TOPICS:
+        text = greet(topic=key)
+        assert text.startswith("Good morning, Jiyuan. I'm Mei")
+        assert text.count("?") == 1, text
+        assert text != greet()
+    assert topic_label("looking_back") == "Looking back"
+    assert topic_label("nope") is None
+
+
+def test_a_topic_only_changes_a_talk_greeting():
+    assert greet(session_type=SessionType.JOURNAL, topic="worries") == greet(session_type=SessionType.JOURNAL)
+    assert greet(topic="worries", focus="care") == greet(focus="care")
+    assert greet(topic="nope") == greet()
+    assert greet(topic="worries") != greet()
+
+
+def test_a_topic_conversation_is_titled_and_its_greeting_does_not_ask_the_mood(monkeypatch):
+    async def run():
+        main, engine, _sessions, client, _current = await _setup(monkeypatch)
+        _fake_context(main, monkeypatch)
+        try:
+            options = {"local_hour": 9, "variant": 0, "topic": "feeling_lonely"}
+            preview = (await client.get("/conversations/greeting", params={"session_type": "talk", **options})).json()
+            assert preview["asks_mood"] is False
+            asked = (
+                await client.get(
+                    "/conversations/greeting", params={"session_type": "talk", **options, "ask_mood": "true"}
+                )
+            ).json()
+            assert asked == preview
+            created = (await client.post("/conversations", json={"session_type": "talk", "greeting": options})).json()
+            assert created["greeting_message"]["content"] == preview["message"]
+            assert created["greeting_message"]["metadata"]["topic"] == "feeling_lonely"
+            assert not created["greeting_message"]["metadata"].get("asks_mood")
+            assert created["title"] == "Feeling lonely"
+
+            bad = await client.get("/conversations/greeting", params={"session_type": "talk", "topic": "weather"})
+            assert bad.status_code == 422
         finally:
             await _teardown(main, engine, client)
 

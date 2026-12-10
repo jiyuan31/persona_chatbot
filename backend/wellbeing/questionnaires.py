@@ -132,18 +132,38 @@ def strain_bands(cuts: tuple[tuple[int, int], ...]) -> tuple[Band, ...]:
     return tuple(Band(key, label, tone, low, high) for (key, label, tone), (low, high) in zip(keys, cuts))
 
 
+def _phq4_mostly(anxiety: int, depression: int) -> str:
+    """Which half of PHQ-4 the score comes from: "worry", "low mood" or
+    "both". A half at its screening cut-off (3 or more) counts first, so a
+    result that offers the Worry questions never says "mostly low mood"."""
+    if anxiety >= 3 and depression >= 3:
+        return "both"
+    if anxiety >= 3:
+        return "worry"
+    if depression >= 3:
+        return "low mood"
+    if anxiety != depression:
+        return "worry" if anxiety > depression else "low mood"
+    return "both"
+
+
 def _score_phq4(answers: list[int]) -> Result:
     anxiety = answers[0] + answers[1]
     depression = answers[2] + answers[3]
     total = anxiety + depression
+    # Say which half it is: "low mood or worry" alone left people expecting
+    # the Worry questions after a score that came from the low-mood ones.
+    mostly = _phq4_mostly(anxiety, depression)
+    what = "both low mood and worry" if mostly == "both" else "low mood or worry"
+    which = "" if mostly == "both" else f", mostly {mostly}"
     if total <= 2:
         band, summary = "none", "Your answers don’t suggest much low mood or worry over the last two weeks."
     elif total <= 5:
-        band, summary = "mild", "Your answers suggest some low mood or worry over the last two weeks."
+        band, summary = "mild", f"Your answers suggest some {what.removeprefix('both ')} over the last two weeks{which}."
     elif total <= 8:
-        band, summary = "moderate", "Your answers suggest you’ve been carrying a fair amount of low mood or worry."
+        band, summary = "moderate", f"Your answers suggest you’ve been carrying a fair amount of {what}{which}."
     else:
-        band, summary = "severe", "Your answers suggest you’ve been carrying a lot of low mood or worry."
+        band, summary = "severe", f"Your answers suggest you’ve been carrying a lot of {what}{which}."
     support = total >= 6 or anxiety >= 3 or depression >= 3
     if support:
         summary += f" {NOT_A_DIAGNOSIS} It may help to talk it over with your doctor or someone you trust."
@@ -176,11 +196,14 @@ def _score_gad7(answers: list[int]) -> Result:
 def _score_tils(answers: list[int]) -> Result:
     total = sum(answers)
     if total >= 6:
+        # 6 is "Some of the time" to all three: "often" would contradict what
+        # the person said. Mostly "Often" (8 or 9) says often.
+        how_often = "often" if total >= 8 else "at times"
         return Result(
             total=total,
             subscores={},
             band="lonely",
-            summary="Your answers suggest you’ve often felt lonely or cut off from others lately.",
+            summary=f"Your answers suggest you’ve {how_often} felt lonely or cut off from others lately.",
             support=True,
         )
     return Result(
@@ -297,8 +320,11 @@ QUESTIONNAIRES: dict[str, Questionnaire] = {
             ),
             score=_score_tils,
             bands=(
-                Band("none", "Rarely lonely", "good", 3, 5),
-                Band("lonely", "Often lonely", "concern", 6, 9),
+                # Labels that hold for every total in the band: 5 can be
+                # "Some of the time" twice (not "Rarely"), and 6 is "Some of
+                # the time" to all three (not "Often").
+                Band("none", "Mostly connected", "good", 3, 5),
+                Band("lonely", "Feeling lonely", "concern", 6, 9),
             ),
             minutes=1,
         ),
@@ -347,6 +373,26 @@ QUESTIONNAIRES: dict[str, Questionnaire] = {
 
 class InvalidAnswers(ValueError):
     pass
+
+
+def result_name(questionnaire: Questionnaire, result: Result) -> str:
+    """The result as it reads on its own, for the heading and the chips:
+    "Some low mood", "A fair amount of worry", "Feeling lonely". The PHQ/GAD
+    band labels alone ("Some") did not say of what, and "Some worry or low
+    mood" beside "…mostly low mood" in the summary read as a contradiction."""
+    label = questionnaire.band(result.band).label
+
+    def amount(what: str) -> str:
+        return f"{label} of {what}" if label in ("A fair amount", "A lot") else f"{label} {what}"
+
+    if questionnaire.id == "phq4":
+        if result.band == "none":
+            return "Little worry or low mood"
+        mostly = _phq4_mostly(result.subscores["anxiety"], result.subscores["depression"])
+        return amount("low mood and worry" if mostly == "both" else mostly)
+    if questionnaire.id == "gad7":
+        return amount("worry")
+    return label
 
 
 def score(questionnaire: Questionnaire, answers: list[int]) -> Result:

@@ -16,7 +16,9 @@
   --surface-alt: #eeece5;
   --text: #1f2933;
   --text-muted: #4a5561;
-  --border: #b9b4a8;
+  /* Edges of controls (text boxes, outlined buttons): at least 3:1 against
+     the page, white and the selected tint (WCAG 1.4.11). */
+  --border: #858073;
   --accent: #1b5e8f;
   --accent-text: #ffffff;
   --selected-bg: #e3eef7;
@@ -68,10 +70,11 @@
   --user-bubble-bg: #deebf6;
   --user-bubble-border: #b5cfe4;
   /* Secondary buttons: a light blue fill and a blue edge, so they never look
-     like the white text boxes beside them. Text on the fill is over 12:1. */
+     like the white text boxes beside them. Text on the fill is over 12:1;
+     the edge is over 3:1 against white and the page. */
   --btn-bg: #e9f2f9;
   --btn-bg-hover: #d6e7f4;
-  --btn-border: #7fa7c9;
+  --btn-border: #5a89b2;
   /* Memories about the person someone cares for: a warm amber on cream, apart
      from the blue of the user's own (amber text on cream is over 5:1). */
   --care-color: #9a5b12;

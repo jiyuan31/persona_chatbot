@@ -18,7 +18,7 @@ from ..database.models import QuestionnaireResponse, UserProfile
 from ..database.session import get_db_session
 from ..dependencies import get_current_user_id
 from ..gmmar.caregiving import is_caregiver_profile
-from .questionnaires import QUESTIONNAIRES, InvalidAnswers, Questionnaire, score
+from .questionnaires import InvalidAnswers, QUESTIONNAIRES, Questionnaire, result_name, score
 
 router = APIRouter(tags=["wellbeing"])
 
@@ -54,6 +54,8 @@ class ResponseView(BaseModel):
     subscores: dict[str, int]
     band: str
     band_label: str
+    # The result as it reads on its own: "Some low mood" (band_label: "Some").
+    name: str
     tone: str
     summary: str
     support: bool
@@ -109,6 +111,7 @@ def response_view(record: QuestionnaireResponse) -> ResponseView:
         subscores=result.subscores,
         band=result.band,
         band_label=band.label,
+        name=result_name(questionnaire, result),
         tone=band.tone,
         summary=result.summary,
         support=result.support,

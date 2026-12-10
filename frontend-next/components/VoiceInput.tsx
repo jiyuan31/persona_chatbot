@@ -108,7 +108,7 @@ export function useVoiceInput({ language, disabled, onSend, onEdit }: Props) {
 
   const mic = recorder.recording ? (
     <>
-      <button type="button" className="btn btn-danger mic-button recording" onClick={recorder.stop}>
+      <button type="button" className="btn btn-with-icon btn-danger mic-button recording" onClick={recorder.stop}>
         <MenuIcon name="stop" />
         Stop <span className="sr-only">recording</span>
         <span className="mic-clock">{clock(recorder.seconds)}</span>

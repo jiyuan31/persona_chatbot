@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useSignOut } from "@/hooks/useSignOut";
 import { pageQueries } from "@/lib/pageQueries";
+import { canSignIn } from "@/lib/signIn";
 import { MenuIcon } from "./MenuIcons";
 
 /**
@@ -24,7 +25,7 @@ export function AccountCorner() {
   if (!user || !config.data) return null;
   const isGuest = user.account_type === "guest";
   // Nowhere to sign in to: nothing to show a guest.
-  if (isGuest && !config.data.account_login_enabled) return null;
+  if (isGuest && !canSignIn(config.data)) return null;
   const name = isGuest ? "Guest" : user.display_name || user.username || "Your account";
 
   return (

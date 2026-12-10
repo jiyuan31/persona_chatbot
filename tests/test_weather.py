@@ -15,7 +15,7 @@ from backend.weather import WeatherLookup, WeatherService, asks_about_weather, g
 from dataclasses import replace
 
 from backend.weather.report import AirQuality, Place, notable_today, parse_forecast
-from backend.weather.service import choose_place
+from backend.weather.service import choose_place, country_code_for
 from test_conversation_api import _setup, _teardown
 
 BETHLEHEM = Place("Bethlehem", "Pennsylvania", "US", 40.62, -75.37)
@@ -173,10 +173,12 @@ def test_the_right_place_is_chosen_from_the_state_without_sending_it():
         {"name": "Bethlehem", "admin1": "Georgia", "country": "United States", "country_code": "US", "latitude": 33.9, "longitude": -83.7},
     ]
     chosen = lambda **kw: choose_place(results, **kw).admin1  # noqa: E731
-    assert chosen(qualifiers=[], us_state="ga", in_us=True) == "Georgia"
-    assert chosen(qualifiers=["pa"], us_state=None, in_us=True) == "Pennsylvania"
-    assert chosen(qualifiers=["pennsylvania"], us_state=None, in_us=False) == "Pennsylvania"
-    assert chosen(qualifiers=[], us_state=None, in_us=False) == "West Bank"
+    assert chosen(qualifiers=[], us_state="ga", country_code="US") == "Georgia"
+    assert chosen(qualifiers=["pa"], us_state=None, country_code="US") == "Pennsylvania"
+    assert chosen(qualifiers=["pennsylvania"], us_state=None, country_code=None) == "Pennsylvania"
+    assert chosen(qualifiers=[], us_state=None, country_code=None) == "West Bank"
+    # "Another country" with the country chosen from the list.
+    assert chosen(qualifiers=[], us_state=None, country_code="PS") == "West Bank"
 
 
 def test_the_service_sends_only_the_city_and_keeps_answers_for_an_hour(monkeypatch):
@@ -291,7 +293,7 @@ def test_a_weather_question_gets_the_figures_and_the_source_line(monkeypatch):
 
             answer = await client.post("/chat", json={"conversation_id": conversation, "message": "Should I take an umbrella?"})
             assert answer.status_code == 200
-            assert lookups == [{"location": "Bethlehem", "us_state": "pa", "country": "united_states"}]
+            assert lookups == [{"location": "Bethlehem", "us_state": "pa", "country": "united_states", "country_other": None}]
             assert "light rain" in weather_context(calls[-1])[0]["content"]
             assert answer.json()["assistant_message"]["metadata"]["weather"] == {
                 "place": "Bethlehem, Pennsylvania",
@@ -315,3 +317,22 @@ def test_a_weather_question_gets_the_figures_and_the_source_line(monkeypatch):
             await _teardown(main, engine, client)
 
     asyncio.run(run())
+
+
+def test_the_country_from_the_profile_picks_among_places_of_the_same_name():
+    assert country_code_for("united_states", None) == "US"
+    assert country_code_for("other", "gb") == "GB"
+    assert country_code_for("other", "") is None
+    assert country_code_for("prefer_not_to_say", "gb") is None
+    york = [
+        {"name": "York", "admin1": "Pennsylvania", "country": "United States", "country_code": "US", "latitude": 39.96, "longitude": -76.73},
+        {"name": "York", "admin1": "England", "country": "United Kingdom", "country_code": "GB", "latitude": 53.96, "longitude": -1.08},
+    ]
+    assert choose_place(york, qualifiers=[], us_state=None, country_code="GB").admin1 == "England"
+    assert choose_place(york, qualifiers=[], us_state=None, country_code="US").admin1 == "Pennsylvania"
+
+
+def test_without_a_country_the_reply_asks_for_country_and_city():
+    content = weather_note(None, "celsius", location="", country_known=False)["content"]
+    assert "add their country and city in Settings, under About you" in content
+    assert "add their country" not in weather_note(None, "celsius", location="")["content"]

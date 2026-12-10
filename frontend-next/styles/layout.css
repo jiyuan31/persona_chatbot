@@ -2158,6 +2158,32 @@ select.text-input {
   color: var(--text-muted);
   font-size: var(--font-small);
 }
+/* One line each where the options are a setting changed now and then (Your
+   mood's "How often should I ask"): the label, then its description. */
+.choice-list-compact {
+  gap: 6px;
+}
+.choice-list-compact .choice {
+  grid-template-columns: auto auto 1fr;
+  padding: 8px 14px;
+}
+.choice-list-compact .choice-description {
+  grid-column: auto;
+}
+.choice-list-compact .choice-description::before {
+  content: "\00b7  ";
+}
+@media (max-width: 600px) {
+  .choice-list-compact .choice {
+    grid-template-columns: auto 1fr;
+  }
+  .choice-list-compact .choice-description {
+    grid-column: 2;
+  }
+  .choice-list-compact .choice-description::before {
+    content: none;
+  }
+}
 /* A sample reply under a speaking style, at full text size: how it sounds
    should be as easy to read as a reply in the chat. */
 .choice-example {
@@ -2432,8 +2458,9 @@ dialog.add-memory .actions .btn {
 .summary-box-head {
   margin-bottom: 10px;
 }
-/* The empty Photo album's card (app/chat/photos): its words and button
-   under the heading, as in the Summaries box. */
+/* The empty Photo album's card (app/chat/photos), and Your mood's "No moods
+   yet": its words and button under the heading, as in the Summaries box. */
+.empty-card-body,
 .photo-empty-body {
   display: grid;
   justify-items: start;
@@ -2444,6 +2471,7 @@ dialog.add-memory .actions .btn {
   margin: 0;
 }
 @media (max-width: 480px) {
+  .empty-card-body,
   .photo-empty-body {
     margin-left: 0;
   }
@@ -5394,19 +5422,26 @@ a.btn-quiet {
 .care-offer {
   margin: 14px 0 0;
 }
-/* A quiet pill (outlined, not filled like the options above), 44px tall; on
-   a phone its words wrap inside it. */
-.care-offer .btn {
+/* A line of text, not a box (an outlined pill looked like one more topic),
+   but a 44px-tall target in body-size text. */
+.care-offer-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.3em;
   min-height: 44px;
-  height: auto;
-  padding: 8px 18px;
+  padding: 4px 0;
+  color: var(--text-muted);
   font-size: var(--font-body);
   line-height: 1.3;
-  text-align: left;
-  white-space: normal;
+  text-decoration: none;
 }
-/* "Turn on caregiver support" stays whole, on the next line if it must. */
+/* "Turn on caregiver support" is the link part, and stays whole. */
 .care-offer-action {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   white-space: nowrap;
 }
 /* A question with the follow-up questions its answer reveals (ProfileFields):
@@ -6215,35 +6250,20 @@ button.mood-day:hover {
 .account-card p {
   margin: 0 0 12px;
 }
-/* Signed in: Sign out, then Switch account, one under the other,
-   each with its line saying when to use it right below. (Side by side, each
-   took half the card and the second button sat far off in the middle.) */
+/* Signed in: Sign out and Switch account side by side at their own width
+   (not half the card each, which left the second far off in the middle),
+   wrapping one under the other on a narrow screen. One line under both. */
 .account-options {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 12px;
-  max-width: 36rem;
   margin-top: 16px;
 }
-/* Each option is its own box, so its button and explanation read as one
-   thing and the two options stay apart (in high contrast the muted
-   explanation text is nearly black, so colour alone did not separate them). */
-.account-option {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px 16px;
-  border: var(--border-width) solid var(--border-soft);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.account-option .hint {
-  margin: 0;
-}
-/* "Good to know": a shaded note in smaller text, apart from the actions. */
+/* "Good to know": a shaded note in smaller text, apart from the actions.
+   As wide as the card, like the sign-in box a guest sees: narrower, it left
+   an empty strip down the card's right side. */
 .account-note {
-  max-width: 36rem;
   margin-top: 20px;
   padding: 12px 16px;
   border-radius: var(--radius);
@@ -7804,6 +7824,9 @@ dialog.journal-summary {
 .wellbeing-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  /* Dense: the cards after an open past-results panel fill the rest of its
+     card's row first, so the panel sits under that row. */
+  grid-auto-flow: row dense;
   gap: 14px;
 }
 .wellbeing-card {
@@ -7859,9 +7882,18 @@ dialog.journal-summary {
   color: var(--wb-color);
   box-shadow: inset 0 0 0 1.5px var(--wb-color);
 }
+/* "Last time, 10 Dec" over the result, so the date never breaks. */
 .wellbeing-last {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   margin: 0;
   font-size: var(--font-small);
+}
+.wellbeing-last-when {
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 /* Every button row on the page (cards, questions, result): a clear gap
    between buttons, and between rows when they wrap. Without it two buttons
@@ -7898,6 +7930,7 @@ dialog.journal-summary {
 }
 .wellbeing-history-list li {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   align-items: center;
   padding: 6px 0;
@@ -7908,8 +7941,35 @@ dialog.journal-summary {
   color: var(--text-muted);
   font-size: var(--font-small);
 }
+/* "Delete this result?" takes a line of its own under the day and result. */
+.wellbeing-delete-confirm {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
 .wellbeing-history-list .wellbeing-delete {
   margin-left: auto;
+  padding: 0 4px;
+  font-weight: 600;
+}
+/* Past results: a full row under the cards, so opening them stretches no card. */
+.wellbeing-history-panel {
+  grid-column: 1 / -1;
+  /* Scrolled into view on opening: stop above the floating Top / Bottom
+     button, which would otherwise cover the last row's Delete. */
+  scroll-margin-bottom: 72px;
+  padding: 14px 18px 10px;
+  border: var(--border-width) solid var(--border-soft);
+  border-top: 6px solid var(--wb-color);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.wellbeing-history-panel h3 {
+  margin: 0 0 8px;
+  font-size: var(--font-body);
 }
 
 /* One question at a time, as wide as the page's centred column. */
@@ -8229,4 +8289,84 @@ dialog.journal-summary {
 .mood-chip.mood-skip:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+
+/* The start screen's question, asked by the assistant: its picture and
+   name, then the question a size up from a heading (components/SessionStart.tsx). */
+.start-welcome {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 18px;
+}
+.start-welcome-avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-shadow: var(--shadow-sm);
+  object-fit: cover;
+}
+.start-welcome-who {
+  margin: 0;
+  font-size: var(--font-small);
+  color: var(--text-muted);
+}
+.privacy-choice .start-welcome-question {
+  margin: 2px 0 0;
+  font-size: calc(var(--font-body) * 1.3);
+  line-height: 1.25;
+}
+
+/* "Or talk freely about…" under the two cards (components/SessionStart.tsx):
+   rounded buttons in a row that wraps. Measured on the panel, not the
+   window: the sidebar takes part of a laptop screen too. */
+.topic-choice {
+  margin: 18px 0 4px;
+  container-type: inline-size;
+}
+.topic-choice-title {
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+.topic-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.topic-option {
+  min-height: 44px;
+  height: auto;
+  padding: 6px 18px;
+  border-radius: var(--radius-pill);
+  line-height: 1.25;
+  white-space: normal;
+}
+/* The caregiver's own topic: first, with the heart, a little stronger. */
+.topic-option-care {
+  border-color: var(--accent);
+  font-weight: 700;
+}
+/* Narrow (a phone, or beside the sidebar): two to a row, the same size,
+   rather than one under another down the screen. With larger text some
+   names wrap: every tile is then as tall as the tallest, with rounded
+   corners rather than pill ends, so the grid stays even. The caregiver's
+   topic takes a row of its own. */
+@container (max-width: 520px) {
+  .topic-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
+  .topic-option {
+    justify-content: center;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    text-align: center;
+  }
+  .topic-option-care {
+    grid-column: 1 / -1;
+  }
 }

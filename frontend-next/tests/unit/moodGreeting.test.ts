@@ -135,6 +135,12 @@ describe("daily check-in card, on the first message of the day", () => {
     expect(checkInCard({ ...fresh, greetingAsksMood: true }, today, memoryStore())).toBeNull();
   });
 
+  it("waits in a conversation opened on a topic until the user has answered its question", () => {
+    expect(checkInCard({ ...fresh, topicStart: true }, today, memoryStore())).toBeNull();
+    const opened = { ...older, messages: [reply(earlierToday, { greeting: true, topic: "feeling_lonely" })] };
+    expect(checkInCard(opened, today, memoryStore())).toBeNull();
+  });
+
   it("asks whatever kind of conversation it is", () => {
     // The card has no session type or focus to check: Journal, Information,
     // Planning and "Help caring for someone" all get it.

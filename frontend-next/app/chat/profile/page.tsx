@@ -9,7 +9,7 @@ import { focusCountryQuestion, PlaceConfirm, placeMismatchMessage } from "@/comp
 import { ProfileFields } from "@/components/ProfileFields";
 import { api, ApiError } from "@/lib/api";
 import { splitMemoriesBySubject, stoppedBeingCaregiver } from "@/lib/memories";
-import { checkProfileValues, initialProfileValues, profileValuesToSave } from "@/lib/profile";
+import { checkProfileValues, initialProfileValues, isProfileFieldShown, profileValuesToSave } from "@/lib/profile";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { ProfileFieldValue, ProfileSchema, UserProfile } from "@/lib/types";
@@ -95,16 +95,24 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
   // which in-app navigation does not set.
   const [markedKey, setMarkedKey] = useState<string | undefined>(undefined);
   useEffect(() => {
-    // Also "Add your city" on Support and resources (#location).
-    const key = QUESTION_HASHES[window.location.hash];
+    // Also "Add your city" on Support and resources (#location). The city is
+    // asked once a country is chosen; until then the country question is where
+    // to start.
+    let key = QUESTION_HASHES[window.location.hash];
+    const field = schema.fields.find((f) => f.key === key);
+    if (field && !isProfileFieldShown(field, savedValues)) key = field.show_if?.field ?? key;
     if (key) setMarkedKey(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
   // Once marked (the mark can change what is drawn around the question).
   useEffect(() => {
     if (!markedKey) return;
     const question = document.getElementById(`question-${markedKey}`);
     question?.scrollIntoView({ block: "center" });
-    question?.querySelector<HTMLElement>("input:checked, input")?.focus();
+    // The current answer, else the first option. One selector for both found
+    // whichever came first on the page, so it focused "United States" when
+    // "Prefer not to say" was chosen.
+    (question?.querySelector<HTMLElement>("input:checked") ?? question?.querySelector<HTMLElement>("input"))?.focus();
   }, [markedKey]);
 
   useEffect(() => {

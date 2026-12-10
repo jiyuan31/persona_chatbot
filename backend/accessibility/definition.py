@@ -43,7 +43,10 @@ ACCESSIBILITY_FIELDS: tuple[AccessibilityField, ...] = (
     AccessibilityField(
         key="high_contrast",
         field_type="boolean",
-        default=True,
+        # Standard already reads at about 7:1 (text) and 3:1 (control edges);
+        # stronger is black text and thick black outlines, for low vision.
+        # Offered, not imposed: as the default it made every screen heavy.
+        default=False,
         question="Use stronger text and control contrast?",
         options=(
             AccessibilityOption(True, "Yes, use stronger contrast"),

@@ -47,6 +47,7 @@ const result: QuestionnaireResult = {
   subscores: {},
   band: "none",
   band_label: "Little",
+  name: "Little worry or low mood",
   tone: "good",
   summary: "Fine.",
   support: false,

@@ -354,6 +354,11 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
             "you and to tell you the weather."
         ),
         prompt_label="City or region",
+        # Asked once the country is known, like the state: a city alone was
+        # read worldwide ("Bethlehem" became Bethlehem, South Africa, for the
+        # weather), and someone who prefers not to say their country is not
+        # asked for their city.
+        show_if=("country", ("united_states", "other")),
         sensitive=True,
         max_length=60,
     ),

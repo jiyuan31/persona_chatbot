@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { splitSentences } from "@/components/PageIntro";
+import { introLines, splitSentences } from "@/components/PageIntro";
+
+describe("introLines", () => {
+  it("keeps an intro that fits on one line whole", () => {
+    expect(introLines("How you’ve felt this month and last. Only you can see this.")).toEqual([
+      "How you’ve felt this month and last. Only you can see this.",
+    ]);
+  });
+
+  it("starts each sentence on its own line when the intro is longer", () => {
+    expect(
+      introLines(
+        "Things I remember about you and use when we talk. Correct or forget any of them.",
+      ),
+    ).toEqual(["Things I remember about you and use when we talk.", "Correct or forget any of them."]);
+  });
+});
 
 describe("splitSentences", () => {
   it("starts each sentence on its own line", () => {

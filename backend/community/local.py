@@ -194,7 +194,7 @@ def local_groups_note(groups: list[Any], *, has_location: bool) -> dict[str, str
         content = (
             "The user's profile has no city or region, so no local groups can "
             "be matched. If the user asks for groups near them, say so: they "
-            "can add their city or region to their profile to see checked "
+            "can add their country and city in Settings, under About you, to see checked "
             "local groups where there are any. Meanwhile point to the national "
             "services in the sources or under Support. " + rule
         )

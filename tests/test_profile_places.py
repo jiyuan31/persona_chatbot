@@ -108,7 +108,8 @@ def test_the_prompt_names_the_chosen_country():
 
 
 def test_the_prompt_warns_that_the_city_was_typed():
-    rendered = render_user_profile(validate_user_profile(profile(location="Springfeild")))
+    # The city is asked once a country is chosen (user_profile/definition.py).
+    rendered = render_user_profile(validate_user_profile(profile(country="united_states", location="Springfeild")))
     assert "may be misspelled" in rendered
     assert "ask the user to confirm it instead of guessing" in rendered
 

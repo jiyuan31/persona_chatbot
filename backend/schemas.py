@@ -152,6 +152,17 @@ class GreetingOptions(BaseModel):
     # under it; the client asks at most once a day (greeting.py). Ignored in
     # private sessions and while *Mood tracking* is off.
     ask_mood: bool = False
+    # "Or talk freely about…": the greeting asks about this topic instead
+    # (conversation/greeting.py TOPICS), for a Talk freely conversation.
+    topic: Literal[
+        "family_friends",
+        "looking_back",
+        "hobbies",
+        "feeling_lonely",
+        "missing_someone",
+        "worries",
+        "aches_pains",
+    ] | None = None
 
 
 class ConversationCreateRequest(BaseModel):

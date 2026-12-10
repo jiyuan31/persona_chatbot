@@ -144,7 +144,7 @@ export function checkInCardQuestion(card: CheckInCard): string {
 type CardMessage = {
   role: "user" | "assistant" | "system";
   created_at: string;
-  metadata?: { safety_level?: string; pending?: boolean } | null;
+  metadata?: { safety_level?: string; pending?: boolean; topic?: string } | null;
 };
 
 const dayOf = (iso: string): string | null => {
@@ -168,6 +168,8 @@ export function checkInCard(
     isNew: boolean;
     /** New conversations: the greeting asks how the user is, with mood buttons under it. */
     greetingAsksMood?: boolean;
+    /** New conversations: it opens on a topic ("Feeling lonely"), whose greeting asks about it. */
+    topicStart?: boolean;
     messages?: readonly CardMessage[];
     moodTracking: boolean | undefined;
     followUpFrequency: unknown;
@@ -177,13 +179,25 @@ export function checkInCard(
   now: Date = new Date(),
   storage: Store | null = store(),
 ): CheckInCard | null {
-  const { privacyMode, isNew, greetingAsksMood, messages = [], moodTracking, followUpFrequency, checkInFrequency } =
-    conversation;
+  const {
+    privacyMode,
+    isNew,
+    greetingAsksMood,
+    topicStart,
+    messages = [],
+    moodTracking,
+    followUpFrequency,
+    checkInFrequency,
+  } = conversation;
   if (privacyMode !== "saved") return null;
   // Not yet known (still loading): not shown rather than flashing.
   if (moodTracking !== true || followUpFrequency === "only_when_needed") return null;
   if (!moodGreetingDue(now, storage, checkInFrequency ?? rememberedCheckInFrequency(storage))) return null;
-  if (isNew) return greetingAsksMood ? null : "new_conversation";
+  // A topic's greeting asks about it ("Feeling lonely"): "how are you doing
+  // today?" straight after would be clumsy. The day's question comes in the
+  // next ordinary conversation.
+  if (isNew) return greetingAsksMood || topicStart ? null : "new_conversation";
+  if (messages[0]?.metadata?.topic && !messages.some((m) => m.role === "user")) return null;
   const today = localDay(now);
   if (messages.some((m) => m.role === "user" && (m.metadata?.pending || dayOf(m.created_at) === today))) {
     return null;

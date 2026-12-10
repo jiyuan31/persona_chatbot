@@ -57,6 +57,7 @@ import { RememberFromToday } from "./SummaryToMemories";
 import { PrivacyBanner } from "./PrivacyMode";
 import { defaultPrivacyMode, privacySwitch } from "@/lib/privacy";
 import { isAdviceReply, MoodChips, ReplyControls } from "./ReplyControls";
+import { careTopicLabel, topicLabel, type TopicKey } from "@/lib/topics";
 import { PurposeChoice, SESSION_LABELS } from "./SessionStart";
 import { BackLink } from "./BackLink";
 import { ConversationMenu } from "./ConversationMenu";
@@ -146,6 +147,8 @@ export function ChatPanel({
   const sessionType: SessionType = conversationId === null ? (chosenPurpose ?? "talk") : (data?.session_type ?? "talk");
   // Caregivers can start with "Help caring for someone" (focus "care").
   const [chosenFocus, setChosenFocus] = useState<ConversationFocus>("self");
+  // "Or talk freely about…": the topic the greeting asks about (lib/topics.ts).
+  const [chosenTopic, setChosenTopic] = useState<TopicKey | null>(null);
   const focus: ConversationFocus = conversationId === null ? chosenFocus : (data?.focus ?? "self");
   const profile = useQuery({ queryKey: keys.profile, queryFn: api.profile, staleTime: 5 * 60_000 });
   const caregiver = isCaregiver(profile.data?.values);
@@ -160,9 +163,14 @@ export function ChatPanel({
   }));
   // Never in a private session: its mood is not noted (PrivacyMode), so the
   // day's question is kept for a saved conversation, where the answer counts.
+  // A topic's greeting asks about the topic, never the mood question.
   const greetingOptions = useMemo<GreetingOptions>(
-    () => ({ ...baseGreeting, ask_mood: baseGreeting.ask_mood && chosenMode !== "ephemeral" }),
-    [baseGreeting, chosenMode],
+    () => ({
+      ...baseGreeting,
+      ask_mood: baseGreeting.ask_mood && chosenMode !== "ephemeral" && chosenTopic === null,
+      topic: chosenTopic,
+    }),
+    [baseGreeting, chosenMode, chosenTopic],
   );
 
   // Voice input: allowed by the user's settings and possible in this browser.
@@ -656,7 +664,8 @@ export function ChatPanel({
   // (lib/panelTitle.ts). An opened one shows "Conversation" until it loads.
   const title =
     conversationId === null
-      ? unstartedTitle({ choosing: startScreen, offersContinue: resume !== undefined, sessionType, focus })
+      ? (!startScreen && topicLabel(chosenTopic)) ||
+        unstartedTitle({ choosing: startScreen, offersContinue: resume !== undefined, sessionType, focus })
       : data
         ? displayTitle(data)
         : "Conversation";
@@ -704,7 +713,11 @@ export function ChatPanel({
   // and who it is about. It was in the privacy banner, whose job is saved or private.
   // Before the first message the title itself names the kind (lib/panelTitle.ts),
   // so the line would only repeat it.
-  const typeLabel = sessionType !== "talk" ? SESSION_LABELS[sessionType] : null;
+  // Nor when the title already starts with it: an untitled conversation is
+  // named "Reflect on my day · 10 December" (lib/titles.ts), and the line said
+  // "Reflect on my day" again under it.
+  const typeLabel =
+    sessionType !== "talk" && !title.startsWith(SESSION_LABELS[sessionType]) ? SESSION_LABELS[sessionType] : null;
   const titleLabel =
     conversationId === null ? null : [typeLabel, aboutLabel].filter(Boolean).join(" · ") || null;
   const greetingPreview = useQuery({
@@ -715,6 +728,7 @@ export function ChatPanel({
       focus,
       greetingOptions.ask_mood,
       startPhoto?.id ?? null,
+      chosenTopic,
     ),
     queryFn: () => api.greetingPreview(sessionType, greetingOptions, focus, startPhoto?.id ?? null),
     enabled: conversationId === null && !choosing,
@@ -755,6 +769,7 @@ export function ChatPanel({
           privacyMode: mode,
           isNew: conversationId === null,
           greetingAsksMood,
+          topicStart: chosenTopic !== null,
           messages: data?.messages,
           moodTracking: memorySettings.data?.mood_tracking_enabled,
           followUpFrequency: (onboarding.data?.persona?.values as { follow_up_frequency?: unknown } | undefined)
@@ -1018,13 +1033,20 @@ export function ChatPanel({
           {choosing && (
             <PurposeChoice
               showCare={caregiver}
+              careLabel={careTopicLabel(profile.data?.values)}
               // Only once the profile has loaded, so caregivers never see it flash.
               offerCare={profile.isSuccess && !caregiver}
-              onChoose={(type, chosen) => {
+              onChoose={(type, chosen, topic) => {
                 setChosenFocus(chosen);
+                setChosenTopic(topic ?? null);
                 setChosenPurpose(type);
               }}
               resume={resume}
+              assistantName={assistantName}
+              avatarUrl={avatarUrl}
+              preferredName={
+                typeof profile.data?.values?.preferred_name === "string" ? profile.data.values.preferred_name : null
+              }
             />
           )}
 
@@ -1167,7 +1189,9 @@ export function ChatPanel({
           sessionType={sessionType}
           focus={focus}
           onEnd={isPrivate && conversationId !== null ? endSession : undefined}
-          onKeep={isPrivate && conversationId !== null ? keepSession : undefined}
+          // Not while "Before you go" (after Pause here) offers the same
+          // button just above: it showed twice, one over the other.
+          onKeep={isPrivate && conversationId !== null && !offerKeep ? keepSession : undefined}
           onSwitch={conversationId === null && !sending ? switchMode : undefined}
           compact={lastUserMessage !== undefined}
         />

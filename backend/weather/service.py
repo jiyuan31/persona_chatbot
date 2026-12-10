@@ -74,12 +74,21 @@ def _state_words(qualifiers: list[str], us_state: str | None) -> set[str]:
     return words
 
 
+def country_code_for(country: str | None, country_other: str | None) -> str | None:
+    """The profile's country as an ISO code ("US", "GB"), or None."""
+    if country == "united_states":
+        return "US"
+    if country == "other" and isinstance(country_other, str) and country_other.strip():
+        return country_other.strip().upper()
+    return None
+
+
 def choose_place(
     results: list[dict[str, Any]],
     *,
     qualifiers: list[str],
     us_state: str | None,
-    in_us: bool,
+    country_code: str | None,
 ) -> Place | None:
     """The best of the search results (which come most populous first): the
     state and country the user gave count most."""
@@ -97,7 +106,7 @@ def choose_place(
             score += 4
         if any(q and (q == admin or q == country) for q in qualifiers):
             score += 2
-        if in_us and result.get("country_code") == "US":
+        if country_code and result.get("country_code") == country_code:
             score += 1
         if best is None or score > best[0]:
             best = (score, index, result)
@@ -132,6 +141,7 @@ class WeatherService:
         location: str,
         us_state: str | None = None,
         country: str | None = None,
+        country_other: str | None = None,
     ) -> WeatherLookup:
         if not lookups_enabled():
             return WeatherLookup("unavailable")
@@ -147,7 +157,7 @@ class WeatherService:
                     name=name,
                     qualifiers=qualifiers,
                     us_state=us_state,
-                    in_us=country == "united_states",
+                    country_code=country_code_for(country, country_other),
                 )
                 if place is None:
                     return WeatherLookup("not_found")
@@ -172,9 +182,9 @@ class WeatherService:
         name: str,
         qualifiers: list[str],
         us_state: str | None,
-        in_us: bool,
+        country_code: str | None,
     ) -> Place | None:
-        key = "|".join([plain_text(name), *qualifiers, us_state or "", "us" if in_us else ""])
+        key = "|".join([plain_text(name), *qualifiers, us_state or "", country_code or ""])
         cached = self._places.get(key)
         if cached is not None and cached[0] > self._clock():
             return cached[1]
@@ -184,7 +194,7 @@ class WeatherService:
         )
         response.raise_for_status()
         results = response.json().get("results") or []
-        place = choose_place(results, qualifiers=qualifiers, us_state=us_state, in_us=in_us)
+        place = choose_place(results, qualifiers=qualifiers, us_state=us_state, country_code=country_code)
         self._places[key] = (self._clock() + (PLACE_TTL if place else NOT_FOUND_TTL), place)
         return place
 

@@ -9,10 +9,14 @@ vi.mock("@/lib/signOut", () => ({ signOutOfDevice, SWITCH_ACCOUNT_PATH: "/setup?
 const { AccountCorner } = await import("@/components/AccountCorner");
 const { keys } = await import("@/lib/queryKeys");
 
-function show(user: Record<string, unknown>, loginEnabled = true) {
+function show(user: Record<string, unknown>, loginEnabled = true, passwordEnabled = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   qc.setQueryData(keys.me, { user });
-  qc.setQueryData(keys.authConfig, { account_login_enabled: loginEnabled, account_login_provider: "Google" });
+  qc.setQueryData(keys.authConfig, {
+    account_login_enabled: loginEnabled,
+    account_login_provider: "Google",
+    password_login_enabled: passwordEnabled,
+  });
   return render(createElement(QueryClientProvider, { client: qc }, createElement(AccountCorner)));
 }
 
@@ -28,6 +32,11 @@ describe("account corner", () => {
   it("offers a guest Sign in", () => {
     show({ id: "g", account_type: "guest", display_name: null });
     expect(screen.getByText("Guest")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/chat/account");
+  });
+
+  it("offers a guest Sign in with only a username and password (no Google, as on Render)", () => {
+    show({ id: "g", account_type: "guest", display_name: null }, false, true);
     expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/chat/account");
   });
 

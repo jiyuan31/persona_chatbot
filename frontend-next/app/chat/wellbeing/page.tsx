@@ -3,12 +3,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Fragment, Suspense, useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { LoadingLine } from "@/components/LoadingLine";
 import { MenuIcon } from "@/components/MenuIcons";
 import { ReportProblem } from "@/components/ReportProblem";
 import { WellbeingTabs } from "@/components/WellbeingTabs";
+import { scrollBehavior } from "@/hooks/useReducedMotion";
 import { api } from "@/lib/api";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
@@ -46,6 +47,8 @@ function Wellbeing() {
   const [result, setResult] = useState<{ questionnaire: Questionnaire; result: QuestionnaireResult } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  // Whose past results are open: one at a time, in a panel under the cards.
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
 
@@ -57,6 +60,10 @@ function Wellbeing() {
   const start = (q: Questionnaire) => {
     setResult(null);
     setNotice(null);
+    // Closed, not left open for afterwards: a panel open from before ("Answer
+    // again" under it) came back with the result and scrolled the page down
+    // to itself, away from the result at the top.
+    setHistoryFor(null);
     setTaking(q);
   };
 
@@ -170,9 +177,21 @@ function Wellbeing() {
             )}
 
             {shown.length > 0 && (
+              // Past results come right after their card, a full row wide:
+              // the grid fills the rest of the card's row first (dense), so
+              // the other cards keep their place instead of stretching. On a
+              // phone the panel is straight under its card.
               <div className="wellbeing-grid">
                 {shown.map((q) => (
-                  <QuestionnaireCard key={q.id} questionnaire={q} onStart={() => start(q)} onDelete={remove} />
+                  <Fragment key={q.id}>
+                    <QuestionnaireCard
+                      questionnaire={q}
+                      onStart={() => start(q)}
+                      historyOpen={historyFor === q.id}
+                      onToggleHistory={() => setHistoryFor((open) => (open === q.id ? null : q.id))}
+                    />
+                    {historyFor === q.id && <PastResults questionnaire={q} onDelete={remove} />}
+                  </Fragment>
                 ))}
               </div>
             )}
@@ -282,13 +301,15 @@ function Stepper({
       </div>
       <div className="actions wellbeing-stepper-nav">
         {step > 0 && (
-          <button type="button" className="btn" disabled={busy} onClick={() => setStep((s) => s - 1)}>
-            <MenuIcon name="back" /> Back
+          <button type="button" className="btn btn-with-icon" disabled={busy} onClick={() => setStep((s) => s - 1)}>
+            <MenuIcon name="back" />
+            Back
           </button>
         )}
         {!last && answers[step] !== null && (
-          <button type="button" className="btn" onClick={() => setStep((s) => s + 1)}>
-            Next <MenuIcon name="forward" />
+          <button type="button" className="btn btn-with-icon" onClick={() => setStep((s) => s + 1)}>
+            Next
+            <MenuIcon name="forward" />
           </button>
         )}
         {last && (
@@ -312,7 +333,7 @@ function ScoreMeter({ questionnaire: q, result }: { questionnaire: Questionnaire
   const bands = meterBands(q);
   if (bands.length === 0) return null;
   return (
-    <div className="wellbeing-meter" role="img" aria-label={`Result: ${result.band_label}`}>
+    <div className="wellbeing-meter" role="img" aria-label={`Result: ${result.name}`}>
       <div className="wellbeing-meter-bar">
         {bands.map((b) => (
           <span
@@ -356,7 +377,7 @@ function ResultCard({
         <span aria-hidden="true">{look.emoji}</span> {q.title} · your result
       </p>
       <h3 id="wellbeing-result-title" ref={headingRef} tabIndex={-1}>
-        {result.band_label}
+        {result.name}
       </h3>
       <ScoreMeter questionnaire={q} result={result} />
       <p>{result.summary}</p>
@@ -406,18 +427,14 @@ function SupportNote() {
 function QuestionnaireCard({
   questionnaire: q,
   onStart,
-  onDelete,
+  historyOpen,
+  onToggleHistory,
 }: {
   questionnaire: Questionnaire;
   onStart: () => void;
-  onDelete: (q: Questionnaire, entry: QuestionnaireResult) => void;
+  historyOpen: boolean;
+  onToggleHistory: () => void;
 }) {
-  const [showHistory, setShowHistory] = useState(false);
-  const history = useQuery({
-    queryKey: keys.questionnaireHistory(q.id),
-    queryFn: () => api.questionnaireHistory(q.id),
-    enabled: showHistory,
-  });
   const look = lookOf(q.id);
   const status = dueLine(q);
 
@@ -439,8 +456,8 @@ function QuestionnaireCard({
       {status && <p className={`wellbeing-status${q.due ? " is-due" : ""}`}>{status}</p>}
       {q.last && (
         <p className="wellbeing-last">
-          <span className={`wellbeing-chip tone-${q.last.tone}`}>{q.last.band_label}</span> last time,{" "}
-          {answeredDay(q.last.created_at)}
+          <span className="wellbeing-last-when">Last time, {shortDay(q.last.created_at)}</span>
+          <span className={`wellbeing-chip tone-${q.last.tone}`}>{q.last.name}</span>
         </p>
       )}
       <div className="actions wellbeing-card-actions">
@@ -448,36 +465,133 @@ function QuestionnaireCard({
           {q.last ? "Answer again" : "Start"}
         </button>
         {q.last && (
-          <button type="button" className="btn" aria-expanded={showHistory} onClick={() => setShowHistory((s) => !s)}>
-            {showHistory ? "Hide past results" : "Past results"}
+          <button
+            type="button"
+            className="btn"
+            aria-expanded={historyOpen}
+            aria-controls={`wellbeing-history-${q.id}`}
+            onClick={onToggleHistory}
+          >
+            {historyOpen ? "Hide past results" : "Past results"}
           </button>
         )}
       </div>
-      {showHistory && (
-        <div className="wellbeing-history">
-          {history.isPending && <LoadingLine>Loading past results…</LoadingLine>}
-          {history.isError && <p role="alert">We could not load past results.</p>}
-          {history.data && history.data.length === 0 && <p>No past results.</p>}
-          {history.data && history.data.length > 0 && (
-            <ul className="wellbeing-history-list">
-              {history.data.map((entry) => (
-                <li key={entry.id}>
-                  <span className="wellbeing-history-day">{shortDay(entry.created_at)}</span>
-                  <span className={`wellbeing-chip tone-${entry.tone}`}>{entry.band_label}</span>
-                  <button
-                    type="button"
-                    className="btn wellbeing-delete"
-                    aria-label={`Delete the result from ${answeredDay(entry.created_at)}`}
-                    onClick={() => onDelete(q, entry)}
-                  >
-                    Delete
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+    </section>
+  );
+}
+
+/** A questionnaire's past results, in a panel of their own under the cards. */
+function PastResults({
+  questionnaire: q,
+  onDelete,
+}: {
+  questionnaire: Questionnaire;
+  onDelete: (q: Questionnaire, entry: QuestionnaireResult) => void;
+}) {
+  const history = useQuery({
+    queryKey: keys.questionnaireHistory(q.id),
+    queryFn: () => api.questionnaireHistory(q.id),
+  });
+  const look = lookOf(q.id);
+  const panel = useRef<HTMLElement>(null);
+  // The row asking "Delete this result?": one at a time.
+  const [confirming, setConfirming] = useState<string | null>(null);
+  // Opened below the cards, it can start off the bottom of a laptop screen,
+  // so "Past results" seemed to do nothing. Scrolled into view just enough
+  // (the card stays on screen when it fits), once, when the results are in:
+  // a second smooth scroll started while the first ran stopped both short.
+  // Focus stays on the button, so "Hide" is one key away.
+  useEffect(() => {
+    if (history.isPending) return;
+    panel.current?.scrollIntoView({ block: "nearest", behavior: scrollBehavior() });
+  }, [history.isPending]);
+  return (
+    <section
+      ref={panel}
+      id={`wellbeing-history-${q.id}`}
+      className={`wellbeing-history-panel wellbeing-accent-${look.accent}`}
+      aria-labelledby={`wellbeing-history-title-${q.id}`}
+    >
+      <h3 id={`wellbeing-history-title-${q.id}`}>{q.title} · past results</h3>
+      {history.isPending && <LoadingLine>Loading past results…</LoadingLine>}
+      {history.isError && <p role="alert">We could not load past results.</p>}
+      {history.data && history.data.length === 0 && <p>No past results.</p>}
+      {history.data && history.data.length > 0 && (
+        <ul className="wellbeing-history-list">
+          {history.data.map((entry) => (
+            <PastResultRow
+              key={entry.id}
+              entry={entry}
+              confirming={confirming === entry.id}
+              onAsk={() => setConfirming(entry.id)}
+              onKeep={() => setConfirming(null)}
+              onDelete={() => {
+                setConfirming(null);
+                onDelete(q, entry);
+              }}
+            />
+          ))}
+        </ul>
       )}
     </section>
+  );
+}
+
+/**
+ * One past result. Delete asks first, in the row, as Reminders does: a result
+ * cannot be brought back, and it sets when the questionnaire is next
+ * suggested (and whether Worry is). "Keep it" has focus, so an accidental
+ * Enter keeps the result; afterwards focus returns to Delete.
+ */
+function PastResultRow({
+  entry,
+  confirming,
+  onAsk,
+  onKeep,
+  onDelete,
+}: {
+  entry: QuestionnaireResult;
+  confirming: boolean;
+  onAsk: () => void;
+  onKeep: () => void;
+  onDelete: () => void;
+}) {
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (confirming) asked.current = true;
+    else if (asked.current) {
+      asked.current = false;
+      deleteButton.current?.focus();
+    }
+  }, [confirming]);
+  const day = answeredDay(entry.created_at);
+  return (
+    <li>
+      <span className="wellbeing-history-day">{shortDay(entry.created_at)}</span>
+      <span className={`wellbeing-chip tone-${entry.tone}`}>{entry.name}</span>
+      {confirming ? (
+        <div className="wellbeing-delete-confirm" role="group" aria-label={`Delete the result from ${day}?`}>
+          <span>Delete this result? This can’t be undone.</span>
+          <button type="button" className="btn btn-danger" onClick={onDelete}>
+            Yes, delete
+          </button>
+          <button type="button" className="btn" onClick={onKeep} autoFocus>
+            Keep it
+          </button>
+        </div>
+      ) : (
+        // A link-style button: rarely wanted, so it does not compete with "Answer again".
+        <button
+          ref={deleteButton}
+          type="button"
+          className="btn-link wellbeing-delete"
+          aria-label={`Delete the result from ${day}`}
+          onClick={onAsk}
+        >
+          Delete
+        </button>
+      )}
+    </li>
   );
 }

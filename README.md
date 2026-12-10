@@ -759,7 +759,7 @@ conversation asks for them. Definitions and scoring are in
 A check-in is answered one question at a time, with a progress bar: tapping
 an answer moves to the next question, and *Back* changes an earlier one. The
 result shows its band in plain words ("Little", "Some", "A fair amount",
-"A lot"; "Rarely lonely", "Often lonely"), never a clinical label such as
+"A lot"; "Mostly connected", "Feeling lonely"), never a clinical label such as
 "severe", on a coloured meter of the score bands (`bands`, `score_min`,
 `score_max` in the API), with the card's colour following the band's tone
 (`good`, `mild`, `concern`). The caregiver scale has no clinical cut-off, so
@@ -1700,7 +1700,7 @@ Each user's text size, contrast, voice-message and spoken-reply settings are
 stored in `user_accessibility_preferences` (`GET` and `PUT
 /users/me/accessibility`; the questions come from `GET /accessibility/schema`,
 defined in `backend/accessibility/definition.py`). Without saved settings a
-user gets large text, high contrast, voice messages on, transcripts to
+user gets large text, standard contrast, voice messages on, transcripts to
 confirm, and spoken replies off. In the Next.js app they are on *Text and
 voice* (sidebar → Settings).
 

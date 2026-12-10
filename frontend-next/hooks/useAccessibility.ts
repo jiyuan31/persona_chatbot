@@ -19,14 +19,14 @@ export function applyReading(values: { font_size?: unknown; high_contrast?: unkn
   if (size === "normal" || size === "large" || size === "extra_large") {
     root.dataset.fontSize = size;
   }
-  root.dataset.contrast = values.high_contrast === false ? "standard" : "high";
+  root.dataset.contrast = values.high_contrast === true ? "high" : "standard";
 }
 
 /** Reads the user's saved preferences and applies them as data attributes on <html>. */
 export function useApplyAccessibility(enabled: boolean) {
   const { data } = useAccessibilityValues(enabled);
   useEffect(() => {
-    if (!data) return; // keep the safe defaults (large text, high contrast)
+    if (!data) return; // keep the defaults (large text, standard contrast)
     applyReading(data);
   }, [data]);
 }

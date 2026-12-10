@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { scrollBehavior } from "@/hooks/useReducedMotion";
 
 /** Below this much hidden content the page is short enough to need no buttons. */
 const MIN_OVERFLOW_PX = 80;
@@ -68,10 +69,6 @@ export function scrollEnds(el: Pick<HTMLElement, "scrollTop" | "scrollHeight" | 
     atTop: el.scrollTop <= END_SLACK_PX,
     atBottom: el.scrollHeight - el.scrollTop - el.clientHeight <= END_SLACK_PX,
   };
-}
-
-function scrollBehavior(): ScrollBehavior {
-  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 }
 
 const samePlacement = (a: Placement, b: Placement) =>

@@ -30,6 +30,43 @@ def test_phq4_bands_subscales_and_the_worry_follow_up():
     assert score(phq4, [3, 3, 3, 3]).band == "severe"
 
 
+def test_a_result_is_named_by_what_it_measures():
+    from backend.wellbeing.questionnaires import result_name
+
+    def named(qid, answers):
+        q = QUESTIONNAIRES[qid]
+        return result_name(q, score(q, answers))
+
+    assert named("phq4", [0, 0, 2, 1]) == "Some low mood"
+    assert named("phq4", [2, 1, 0, 0]) == "Some worry"
+    assert named("phq4", [1, 1, 1, 1]) == "Some low mood and worry"
+    assert named("phq4", [1, 1, 2, 2]) == "A fair amount of low mood"
+    assert named("phq4", [3, 3, 3, 3]) == "A lot of low mood and worry"
+    assert named("phq4", [0, 1, 0, 1]) == "Little worry or low mood"
+    assert named("gad7", [1] * 7) == "Some worry"
+    assert named("gad7", [3] * 7) == "A lot of worry"
+    assert named("tils", [2, 2, 2]) == "Feeling lonely"
+
+
+def test_phq4_says_whether_it_is_mostly_worry_or_low_mood():
+    # From the low-mood questions: no Worry questions, and it says why.
+    low = score(QUESTIONNAIRES["phq4"], [1, 1, 2, 2])
+    assert low.band == "moderate" and low.follow_up is None
+    assert low.summary.startswith("Your answers suggest you’ve been carrying a fair amount of low mood or worry, mostly low mood.")
+    # From the worry questions: the Worry questions follow, and it says so.
+    worry = score(QUESTIONNAIRES["phq4"], [2, 2, 1, 0])
+    assert worry.follow_up == "gad7"
+    assert "mostly worry." in worry.summary
+    # Both halves at their cut-off, or even: both, not "mostly".
+    assert "a lot of both low mood and worry." in score(QUESTIONNAIRES["phq4"], [2, 2, 3, 3]).summary
+    assert "some both" not in score(QUESTIONNAIRES["phq4"], [1, 1, 1, 1]).summary
+    assert "mostly" not in score(QUESTIONNAIRES["phq4"], [0, 1, 0, 1]).summary
+    # A result that offers the Worry questions never says "mostly low mood".
+    for answers in ([2, 1, 3, 3], [3, 0, 2, 2], [2, 2, 3, 2]):
+        result = score(QUESTIONNAIRES["phq4"], answers)
+        assert result.follow_up == "gad7" and "mostly low mood" not in result.summary
+
+
 def test_gad7_loneliness_and_caregiver_needs():
     assert score(QUESTIONNAIRES["gad7"], [1] * 7).band == "mild"
     assert score(QUESTIONNAIRES["gad7"], [2] * 7).support is True
@@ -37,6 +74,11 @@ def test_gad7_loneliness_and_caregiver_needs():
     tils = QUESTIONNAIRES["tils"]
     assert score(tils, [1, 2, 2]).band == "none"
     assert score(tils, [2, 2, 2]).band == "lonely"
+    # The words match what was answered: "Some of the time" to all three is
+    # not "often" (it was, and said "Often lonely").
+    assert "at times felt lonely" in score(tils, [2, 2, 2]).summary
+    assert "often felt lonely" in score(tils, [3, 3, 2]).summary
+    assert [band.label for band in tils.bands] == ["Mostly connected", "Feeling lonely"]
 
     rcwbs = QUESTIONNAIRES["rcwbs"]
     met = score(rcwbs, [3, 4, 5, 3, 4, 5])

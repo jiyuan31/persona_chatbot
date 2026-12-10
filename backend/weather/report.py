@@ -313,9 +313,15 @@ _NO_LOCATION = (
 )
 
 
-def weather_note(lookup: WeatherLookup | None, units: Units, *, location: str) -> dict[str, str]:
-    """Reference context for a reply about the weather (approved_context)."""
+def weather_note(
+    lookup: WeatherLookup | None, units: Units, *, location: str, country_known: bool = True
+) -> dict[str, str]:
+    """Reference context for a reply about the weather (approved_context).
+    ``country_known``: the profile says which country; the city question is
+    only asked after it (user_profile/definition.py)."""
     if not location:
+        if not country_known:
+            return {"type": "weather", "content": _NO_LOCATION.replace("add their city", "add their country and city")}
         return {"type": "weather", "content": _NO_LOCATION}
     if lookup is None or lookup.status == "unavailable" or lookup.report is None:
         if lookup is not None and lookup.status == "not_found":

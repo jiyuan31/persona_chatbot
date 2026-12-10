@@ -72,6 +72,17 @@ function dayHeading(day: string, now: Date): string {
  * own words, with a way to correct or forget each one. Check-in's second tab (and Memories),
  * never pushed in a conversation (CareMirror, Shi et al. 2026, §7.3.2).
  */
+/** "Mood tracking is on · I ask once a day": the folded settings at a glance. */
+function settingsSummary(settings: MemoryList): string {
+  if (!settings.mood_tracking_enabled) return "Mood tracking is off";
+  const how = {
+    daily: "I ask once a day",
+    few_times_a_week: "I ask a few times a week",
+    on_request: "I ask only when you bring it up",
+  }[settings.check_in_frequency ?? "daily"];
+  return `Mood tracking is on · ${how ?? "I ask once a day"}`;
+}
+
 export default function MoodPage() {
   const qc = useQueryClient();
   const history = useQuery({ queryKey: keys.mood, queryFn: () => api.moodHistory(daysShown(new Date())) });
@@ -95,6 +106,9 @@ export default function MoodPage() {
   const [switching, setSwitching] = useState(false);
   // Marked by the page, not CSS :target, which in-app navigation does not set.
   const [markSetting, setMarkSetting] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Set by #mood-tracking: show and focus the switch once the fold has opened.
+  const focusSwitch = useRef(false);
 
   useEffect(() => heading.current?.focus(), []);
   // Opened at the Mood tracking switch (#mood-tracking, a conversation's "Turn
@@ -104,10 +118,18 @@ export default function MoodPage() {
   useEffect(() => {
     if (!settingLoaded || window.location.hash !== "#mood-tracking") return;
     setMarkSetting(true);
+    focusSwitch.current = true;
+    setSettingsOpen(true);
+  }, [settingLoaded]);
+  // After the render that opened the fold: a focus asked for before it
+  // opened went nowhere (the heading kept it).
+  useEffect(() => {
+    if (!settingsOpen || !focusSwitch.current) return;
+    focusSwitch.current = false;
     const setting = document.getElementById("mood-tracking");
     setting?.scrollIntoView({ block: "center" });
     setting?.querySelector<HTMLElement>('[role="switch"]')?.focus();
-  }, [settingLoaded]);
+  }, [settingsOpen]);
 
   const setMoodTracking = async (enabled: boolean) => {
     setSwitching(true);
@@ -404,11 +426,26 @@ export default function MoodPage() {
           </div>
         )}
 
+        {/* No moods yet: what will be here, and the one thing to do, in one
+            card (it was a grey line floating mid-page, left to the Settings
+            box below to fill the page). */}
         {history.data && checkIns.data && allMoods.length === 0 && (
-          <p className="empty">
-            Nothing noted yet. Moods appear here after a <Link href={CHECK_IN_HREF}>check-in</Link> or a saved
-            conversation.
-          </p>
+          <section className="memory-group memory-group-mood mood-empty" aria-labelledby="mood-empty-title">
+            <div className="memory-group-title">
+              <span className="memory-group-icon" aria-hidden="true">
+                <MenuIcon name="wellbeing" />
+              </span>
+              <div>
+                <h3 id="mood-empty-title">No moods yet</h3>
+                <p className="memory-group-sub">They appear here after you check in, or chat with me.</p>
+              </div>
+            </div>
+            <div className="empty-card-body">
+              <Link className="btn btn-primary" href={CHECK_IN_HREF}>
+                Check in now
+              </Link>
+            </div>
+          </section>
         )}
 
         {history.data && checkIns.data && allMoods.length > 0 && (
@@ -673,10 +710,21 @@ export default function MoodPage() {
                 <MenuIcon name="gear" />
               </span>
               <div>
-                <h3 id="mood-settings-title">Settings</h3>
-                <p className="memory-group-sub">What I note, and how often I ask how you are.</p>
+                <h3 id="mood-settings-title">Mood settings</h3>
+                <p className="memory-group-sub">{settingsSummary(settings.data)}</p>
               </div>
             </div>
+            {/* Folded: changed now and then, and the page is about the moods.
+                Opened by #mood-tracking (a conversation's "Turn this off"). */}
+            <details
+              className="group-more mood-settings-more"
+              open={settingsOpen}
+              onToggle={(e) => setSettingsOpen(e.currentTarget.open)}
+            >
+              <summary className="toggle-pill">
+                {settingsOpen ? "Hide mood settings" : "Show mood settings"}
+                <MenuIcon name="chevron" className="toggle-chevron" />
+              </summary>
               <div
                 className={`keep-setting mood-tracking-setting${markSetting ? " is-target" : ""}`}
                 id="mood-tracking"
@@ -693,18 +741,16 @@ export default function MoodPage() {
                 </div>
                 <p id="mood-setting-text">
                   {settings.data.mood_tracking_enabled
-                    ? "I note how you seem to feel in saved conversations, and may gently ask how you are if you’ve seemed low for a while. If you ask me how you’ve been, I look at the moods you chose. Private sessions are never tracked."
+                    ? "I notice how you seem in saved conversations, and may gently check in if you’ve seemed low for a while. When you ask how you’ve been, I use the moods you chose. Never in private sessions."
                     : "Off: I won’t note how you feel, and earlier notes and check-ins aren’t used. Turn it on to see new moods here."}
                 </p>
-                <p className="keep-mood-hint">
-                  Mood check-ins and questionnaires are separate: they’re saved only when you fill them in, whether this is on or off.
-                </p>
+                <p className="keep-mood-hint">Check-ins and questionnaires are kept either way.</p>
               </div>
               <fieldset className="check-in-frequency-setting" id="check-in-frequency">
                 <legend>
                   <h4>How often should I ask how you’re doing?</h4>
                 </legend>
-                <div className="choice-list">
+                <div className="choice-list choice-list-compact">
                   {CHECK_IN_FREQUENCY_OPTIONS.map((option) => (
                     <label key={option.value} className="choice">
                       <input
@@ -729,6 +775,7 @@ export default function MoodPage() {
                   <p className="keep-mood-hint">Mood tracking is off, so the daily question isn’t asked.</p>
                 )}
               </fieldset>
+            </details>
           </section>
         )}
       </div>

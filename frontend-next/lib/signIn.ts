@@ -1,5 +1,5 @@
 import { api } from "./api";
-import type { LoginPollStatus, SignInSource } from "./types";
+import type { AuthConfig, LoginPollStatus, SignInSource } from "./types";
 
 export const POLL_MS = 2_000;
 // The backend expires a sign-in after 10 minutes.
@@ -67,3 +67,14 @@ export const SIGN_IN_FAILED: Partial<Record<LoginPollStatus, string>> = {
   merge_failed:
     "Sign-in did not finish: what you did before signing in could not be added to your account. Nothing was lost. Please try again.",
 };
+
+/**
+ * Whether a guest has somewhere to sign in: a provider such as Google, or a
+ * username and password, which the server always offers. Only the provider
+ * was counted, so on a server without Google (Render) a guest saw no
+ * "Sign in" at the foot of the menu, no hint and no "Guest" in Settings,
+ * though the Account page offered a username and password all along.
+ */
+export function canSignIn(config: AuthConfig | undefined | null): boolean {
+  return Boolean(config && (config.account_login_enabled || config.password_login_enabled));
+}

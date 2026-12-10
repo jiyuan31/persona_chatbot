@@ -103,31 +103,26 @@ export default function AccountPage() {
                     ? `You are signed in as ${user.username}`
                     : `You are signed in${user.display_name ? ` as ${user.display_name}` : ""}${provider ? ` with ${provider}` : ""}`}
                 </h3>
-                <p className="memory-group-sub">Sign out, or switch to another account.</p>
+                {/* What being signed in means, rather than a line repeating
+                    the two buttons below. */}
+                <p className="memory-group-sub">Everything is saved in your account, on any device you sign in on.</p>
               </div>
             </div>
-            <p>Everything is saved in your account, on any device you sign in on.</p>
 
+            {/* Two buttons side by side, no box around each: "Switch account"
+                says what it does. The reassurance comes before either is
+                pressed, and both sign out. */}
             <div className="account-options">
-              <div className="account-option">
-                <button className="btn btn-primary btn-with-icon" disabled={leaving !== null} onClick={() => signOut("out")}>
-                  <MenuIcon name="signout" />
-                  {leaving === "out" ? "Signing out…" : "Sign out"}
-                </button>
-                <p className="hint">Nothing is deleted. Sign in again to get everything back.</p>
-              </div>
-              <div className="account-option">
-                <button className="btn btn-with-icon" disabled={leaving !== null} onClick={() => signOut("switch")}>
-                  <MenuIcon name="switch" />
-                  {leaving === "switch" ? "Switching…" : "Switch account"}
-                </button>
-                <p className="hint">
-                  {withPassword
-                    ? "Signs you out, then lets you sign in with another username."
-                    : `Signs you out, then lets you choose another ${provider ? `${provider} ` : ""}account.`}
-                </p>
-              </div>
+              <button className="btn btn-primary btn-with-icon" disabled={leaving !== null} onClick={() => signOut("out")}>
+                <MenuIcon name="signout" />
+                {leaving === "out" ? "Signing out…" : "Sign out"}
+              </button>
+              <button className="btn btn-with-icon" disabled={leaving !== null} onClick={() => signOut("switch")}>
+                <MenuIcon name="switch" />
+                {leaving === "switch" ? "Switching…" : "Switch account"}
+              </button>
             </div>
+            <p className="hint account-options-hint">Nothing is deleted. Sign in again to get everything back.</p>
 
             <aside className="account-note" aria-labelledby="account-note-title">
               <h4 id="account-note-title">Good to know</h4>

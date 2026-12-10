@@ -61,8 +61,11 @@ Neon console, **Connect**, branch **production**.
    (Render adds letters when a name is taken), copy it, open **personabot** >
    **Environment**, set `BACKEND_URL` to it, and save (the website restarts).
 
-The link to send is the **personabot** service's address, such as
-`https://personabot.onrender.com`.
+The link to send is the address at the top of the **personabot** service's
+page. Copy it from there: Render addresses are first come, first served, and
+`https://personabot.onrender.com` already belongs to someone else's app (a
+"Persona Bot" access-code page), so yours has extra letters in it. The API
+did get `https://personabot-api.onrender.com`.
 
 ## 4. Check it
 

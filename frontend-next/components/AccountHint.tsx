@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { claimAccountHint } from "@/lib/accountHint";
 import { pageQueries } from "@/lib/pageQueries";
+import { canSignIn } from "@/lib/signIn";
 import { MenuIcon } from "./MenuIcons";
 
 /**
@@ -17,7 +18,7 @@ export function AccountHint({ when }: { when: boolean }) {
   const config = useQuery(pageQueries.authConfig);
   const [shown, setShown] = useState(false);
   const eligible =
-    when && me.data?.user?.account_type === "guest" && config.data?.account_login_enabled === true;
+    when && me.data?.user?.account_type === "guest" && canSignIn(config.data);
 
   useEffect(() => {
     if (eligible && claimAccountHint()) setShown(true);

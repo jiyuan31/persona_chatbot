@@ -8,6 +8,7 @@ import { MenuIcon } from "@/components/MenuIcons";
 import { TextSizeQuick } from "@/components/TextSizeQuick";
 import { usePrefetchPage } from "@/hooks/usePrefetchPage";
 import { pageQueries } from "@/lib/pageQueries";
+import { canSignIn } from "@/lib/signIn";
 import { SETTINGS_ELSEWHERE, SETTINGS_FEEDBACK, SETTINGS_PAGES, type SettingsPage } from "@/lib/settingsHub";
 
 /** The sidebar's Settings tile: the pages set up once and changed now and then. */
@@ -17,7 +18,7 @@ export default function SettingsHubPage() {
   // "Guest" on Account, as on the Settings tile, until they sign in.
   const me = useQuery(pageQueries.me);
   const authConfig = useQuery(pageQueries.authConfig);
-  const isGuest = me.data?.user?.account_type === "guest" && authConfig.data?.account_login_enabled === true;
+  const isGuest = me.data?.user?.account_type === "guest" && canSignIn(authConfig.data);
 
   useEffect(() => heading.current?.focus(), []);
 

@@ -38,6 +38,18 @@ def extract_search_terms(query: str) -> list[str]:
     return terms
 
 
+def postgres_query_words(query: str) -> list[str]:
+    """The query's words for PostgreSQL's ``to_tsquery``: letters only (so
+    nothing in them is read as a tsquery operator), without the stopwords,
+    unstemmed (PostgreSQL stems them itself), de-duplicated."""
+    words: list[str] = []
+    for word in re.findall(r"[a-z]+", query.lower()):
+        if word in STOPWORDS or len(word) < 3 or word in words:
+            continue
+        words.append(word)
+    return words
+
+
 class KnowledgeRepository:
     async def search_full_text(
         self,
@@ -153,17 +165,43 @@ class KnowledgeRepository:
         topics: list[str] | None,
         limit: int,
     ) -> list[RetrievedKnowledgeChunk]:
-        topic_filter = ""
+        """Full-text search that finds what the SQLite search finds: chunks
+        with any of the query's words, or every chunk of a requested topic,
+        ranked by how well they match. ``websearch_to_tsquery`` needed every
+        word: "How can I sleep better at night?" found nothing on the
+        deployed app (PostgreSQL) and five sleep chunks locally (SQLite), so
+        replies there lost their approved sources."""
+        words = postgres_query_words(query)
+        if not words and not topics:
+            return []
         parameters: dict[str, object] = {
-            "query": query,
             "locale": locale,
             "limit": limit,
+            "topic_score": TOPIC_MATCH_SCORE,
         }
-
+        if words:
+            parameters["query"] = " | ".join(words)
         if topics:
-            topic_filter = "AND r.topic = ANY(:topics)"
             parameters["topics"] = topics
-
+        # No words: only the topic's chunks, with nothing to rank them by.
+        matches = (
+            "to_tsvector('english', coalesce(c.heading, '') || ' ' || c.content)"
+            " @@ to_tsquery('english', :query)"
+            if words
+            else "FALSE"
+        )
+        rank = (
+            "ts_rank_cd(to_tsvector('english', coalesce(c.heading, '') || ' ' || c.content),"
+            " to_tsquery('english', :query))"
+            if words
+            else "0"
+        )
+        in_topic = "r.topic = ANY(:topics)" if topics else "FALSE"
+        # The cast matters: beside "ELSE 0" asyncpg sent :topic_score as an
+        # integer, so 0.05 became 0, a topic's chunks scored 0, and the
+        # retrieval cut-off (above 0.01) dropped them all: "What are some easy
+        # exercises I can do sitting in a chair?" got no approved sources.
+        topic_bonus = "CAST(:topic_score AS double precision)"
         statement = text(f"""
             SELECT
                 c.id AS chunk_id,
@@ -177,13 +215,7 @@ class KnowledgeRepository:
                 r.reviewed_at,
                 c.heading,
                 c.content,
-                ts_rank_cd(
-                    to_tsvector(
-                        'english',
-                        coalesce(c.heading, '') || ' ' || c.content
-                    ),
-                    websearch_to_tsquery('english', :query)
-                ) AS score
+                {rank} + CASE WHEN {in_topic} THEN {topic_bonus} ELSE 0.0 END AS score
             FROM knowledge_chunks c
             JOIN knowledge_resources r
                 ON r.id = c.resource_id
@@ -194,12 +226,8 @@ class KnowledgeRepository:
                     r.review_due_at IS NULL
                     OR r.review_due_at > NOW()
                 )
-                {topic_filter}
-                AND to_tsvector(
-                    'english',
-                    coalesce(c.heading, '') || ' ' || c.content
-                ) @@ websearch_to_tsquery('english', :query)
-            ORDER BY score DESC
+                AND {in_topic if topics else matches}
+            ORDER BY score DESC, r.external_id, c.chunk_index
             LIMIT :limit
         """)
 

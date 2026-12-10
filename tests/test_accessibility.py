@@ -23,7 +23,7 @@ def test_accessibility_validation_returns_safe_defaults():
     values = validate_accessibility_values({})
     assert values == get_accessibility_defaults()
     assert values["font_size"] == "large"
-    assert values["high_contrast"] is True
+    assert values["high_contrast"] is False
     assert values["voice_input_enabled"] is True
     assert values["spoken_responses_enabled"] is False
     assert values["confirm_voice_transcript"] is True
@@ -210,7 +210,7 @@ def test_a_saved_option_that_was_withdrawn_reads_as_the_default():
         saved, reject_unknown_fields=False, invalid_as_default=True
     )
     assert values["speech_rate"] == "slow"
-    assert values["high_contrast"] is True
+    assert values["high_contrast"] is False
     assert values["font_size"] == "extra_large"
     # Saving it again is still refused.
     with pytest.raises(AccessibilityValidationError):

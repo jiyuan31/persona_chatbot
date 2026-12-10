@@ -23,7 +23,7 @@ from ..schemas import (
     ConversationUpdateRequest,
     GreetingPreview,
 )
-from .greeting import greeting_asks_mood, render_greeting
+from .greeting import greeting_asks_mood, render_greeting, topic_label
 from .privacy import ConversationPrivacyMode
 from ..gmmar.session_modes import SessionType
 from .repository import ConversationNotFoundError, ConversationRepository
@@ -142,6 +142,7 @@ async def _greeting_text(
     focus: str = "self",
     ask_mood: bool = False,
     photo_title: str | None = None,
+    topic: str | None = None,
 ) -> tuple[str, bool]:
     """The greeting, and whether it asks how the user is (mood buttons follow)."""
     context = await request.app.state.greeting_context(user_id)
@@ -152,10 +153,11 @@ async def _greeting_text(
         focus=focus,
         ask_mood=ask_mood,
         photo_title=photo_title,
+        topic=topic,
         **context,
     )
-    if photo_title:
-        # It asks about the photo instead.
+    if photo_title or (topic_label(topic) and session_type == SessionType.TALK and focus != "care"):
+        # It asks about the photo, or the topic, instead.
         return text, False
     asks = greeting_asks_mood(
         session_type=session_type,
@@ -179,6 +181,16 @@ async def preview_greeting(
     ask_mood: bool = Query(False),
     # "Talk about this photo": the greeting asks about it.
     photo_id: str | None = Query(None, max_length=36),
+    # "Or talk freely about…": the greeting asks about the topic.
+    topic: Literal[
+        "family_friends",
+        "looking_back",
+        "hobbies",
+        "feeling_lonely",
+        "missing_someone",
+        "worries",
+        "aches_pains",
+    ] | None = Query(None),
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
 ) -> GreetingPreview:
@@ -200,6 +212,7 @@ async def preview_greeting(
         focus=focus,
         ask_mood=ask_mood,
         photo_title=photo.title if photo is not None else None,
+        topic=topic,
     )
     return GreetingPreview(message=message, asks_mood=asks_mood)
 
@@ -233,7 +246,14 @@ async def create_conversation(
             # Never in a private session: its mood is not kept.
             ask_mood=payload.greeting.ask_mood and payload.privacy_mode == "saved",
             photo_title=photo.title if photo is not None else None,
+            topic=payload.greeting.topic,
         )
+    # A topic chat is named after its topic, unless the app gave a title.
+    topic_title = (
+        topic_label(payload.greeting.topic)
+        if payload.greeting is not None and payload.session_type == "talk" and payload.focus != "care"
+        else None
+    )
     greeting_message = None
     async with session.begin():
         entry = await owned_entry(session, user_id, payload.context_entry_id)
@@ -247,7 +267,7 @@ async def create_conversation(
                 session=session,
                 user_id=user_id,
                 conversation_id=str(payload.id) if payload.id else None,
-                title=payload.title,
+                title=payload.title or topic_title,
                 privacy_mode=ConversationPrivacyMode(payload.privacy_mode),
                 session_type=SessionType(payload.session_type),
                 focus=payload.focus,
@@ -276,6 +296,9 @@ async def create_conversation(
                     "safety_level": "none",
                     # It asked how the user is; mood buttons follow it.
                     **({"asks_mood": True} if greeting_asks else {}),
+                    # Started on a topic: no daily check-in card under it
+                    # (frontend-next/lib/moodGreeting.ts).
+                    **({"topic": payload.greeting.topic} if topic_title else {}),
                 },
             )
         summary = _summary(

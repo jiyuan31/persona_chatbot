@@ -411,6 +411,7 @@ async def _weather_lookup(profile_values: dict[str, Any] | None):
         location=location,
         us_state=values.get("us_state") if values.get("country") == "united_states" else None,
         country=values.get("country"),
+        country_other=values.get("country_other") if values.get("country") == "other" else None,
     )
     return location, lookup
 
@@ -2763,7 +2764,12 @@ async def _chat_turn(
             logger.warning("Weather lookup failed.", exc_info=True)
             location, lookup = "unknown", None
         approved_context.append(
-            weather_note(lookup, units_for(profile_values), location=location)
+            weather_note(
+                lookup,
+                units_for(profile_values),
+                location=location,
+                country_known=(profile_values or {}).get("country") in ("united_states", "other"),
+            )
         )
         if lookup is not None and lookup.report is not None:
             weather_used = weather_metadata(lookup.report)
