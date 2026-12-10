@@ -10,3 +10,4 @@ __pycache__/
 
 # Chainlit upload folder (old UI)
 .files/
+.neon

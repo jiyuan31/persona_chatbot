@@ -30,16 +30,16 @@ so commit and push everything first, including `render.yaml`.
    `postgresql://neondb_owner:...@ep-...us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`.
    Paste it as it is: the app converts it for its driver.
 
-Optional but quick: check the database from your PC before Render does, in
-PowerShell from the `persona_chatbot` folder (replace the address):
+Render's build sets up the database itself (`python -m backend.database.bootstrap`):
+in a new, empty database it creates every table from the app's current
+definitions and marks it as up to date, since replaying all the migrations
+from the first one fails on an empty database. Later deploys run the
+migrations as usual.
 
-```powershell
-$env:DATABASE_URL = "postgresql://...neon.tech/neondb?sslmode=require&channel_binding=require"
-& "..\.venv313\Scripts\python.exe" -m alembic upgrade head
-Remove-Item Env:DATABASE_URL
-```
-
-It should end without an error, having created the tables.
+For your own PC, `.env` points at a separate **dev** branch of the same Neon
+project (`neon checkout dev`), so local testing never touches what the demo
+users see. Render gets the **production** branch's connection string: in the
+Neon console, **Connect**, branch **production**.
 
 ## 3. Render: the website and the API (about 10 minutes, mostly waiting)
 
@@ -49,12 +49,13 @@ It should end without an error, having created the tables.
    Render reads `render.yaml` and lists two services: **personabot-api** and
    **personabot**.
 3. Fill in the values it asks for:
-   - `DATABASE_URL`: the Neon connection string from step 2.
+   - `DATABASE_URL`: the Neon connection string from step 2, for the
+     **production** branch (not the dev one in your `.env`).
    - `GEMINI_API_KEY`: the same key as in your `.env`.
    - `GEMINI_API_KEYS`: the extra keys from your `.env`, or leave it empty.
    - `BACKEND_URL`: `https://personabot-api.onrender.com`
-4. Press **Apply**. Both services build. The API's build also creates the
-   database tables and loads the health sources and Support groups.
+4. Press **Apply**. Both services build. The API's build also sets up the
+   database and loads the health sources and Support groups.
 5. When both say **Live**, open the **personabot-api** page and check its
    address at the top. If it is not exactly `https://personabot-api.onrender.com`
    (Render adds letters when a name is taken), copy it, open **personabot** >
@@ -81,7 +82,7 @@ back with **Rollback** on a service's page.
 
 - **The website shows an error or a 502:** the API may still be waking up;
   wait a minute and reload. Otherwise check `BACKEND_URL` (step 3.5).
-- **The API's build fails at `alembic upgrade head`:** `DATABASE_URL` is wrong
-  or Neon is asleep for a moment; check the address and press **Manual Deploy**.
+- **The API's build fails at `backend.database.bootstrap`:** `DATABASE_URL` is
+  wrong or Neon is asleep for a moment; check the address and press **Manual Deploy**.
 - **Replies say the assistant is unavailable:** check `GEMINI_API_KEY`.
 - Each service's **Logs** tab on Render shows what happened.

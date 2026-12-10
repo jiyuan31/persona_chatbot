@@ -15,12 +15,14 @@ services:
     runtime: python
     plan: free
     region: virginia
-    # No pre-deploy step on the free plan: the migrations and the health
+    # No pre-deploy step on the free plan: the database setup and the health
     # source and Support group files run in the build, which has the
     # settings and the database. Each wake-up then only starts uvicorn.
+    # bootstrap creates the tables in a new, empty database (replaying every
+    # migration fails there) and otherwise runs the migrations.
     buildCommand: >-
       pip install -r requirements.txt &&
-      alembic upgrade head &&
+      python -m backend.database.bootstrap &&
       python -m backend.knowledge.ingestion resources &&
       python -m backend.community.ingestion resources/groups
     # --proxy-headers: the per-IP rate limits see each visitor's address,

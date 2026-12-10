@@ -1,6 +1,32 @@
 import os
+import tempfile
+from pathlib import Path
 
 import pytest
+
+# The tests' own database, set before anything imports the app: without it,
+# code that uses the app's shared engine (backend/database/session.py) ran
+# against DATABASE_URL from .env: first the development SQLite file, then a
+# Neon branch, where an asyncpg connection left from one test's event loop
+# broke the next ("Event loop is closed"). Tests that build their own
+# databases are unaffected.
+_TEST_DATABASE = Path(tempfile.mkdtemp(prefix="persona-tests-")) / "tests.db"
+os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DATABASE.as_posix()}"
+os.environ.pop("TEST_DATABASE_URL", None)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def test_database_tables():
+    """Every table, created once in the tests' own database file."""
+    from sqlalchemy import create_engine
+
+    from backend.database import models  # noqa: F401
+    from backend.database.base import Base
+
+    engine = create_engine(f"sqlite:///{_TEST_DATABASE.as_posix()}")
+    Base.metadata.create_all(engine)
+    engine.dispose()
+    yield
 
 
 @pytest.fixture(autouse=True)
