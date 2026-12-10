@@ -65,6 +65,21 @@ services:
         value: default
       - key: LOG_LEVEL
         value: INFO
+      # Sign in with Google (deploy/RENDER.md, "Sign in with Google"). Leave
+      # all four unset to offer username and password only; set one and the
+      # rest must be set too, so none is filled in here (a lone issuer is a
+      # configuration error). The redirect is the website's address, which
+      # passes the sign-in on to the API (app/auth/oidc/callback/route.ts).
+      # https://accounts.google.com
+      - key: OIDC_ISSUER
+        sync: false
+      - key: OIDC_CLIENT_ID
+        sync: false
+      - key: OIDC_CLIENT_SECRET
+        sync: false
+      # Such as https://personabot-yl0r.onrender.com/auth/oidc/callback
+      - key: OIDC_REDIRECT_URI
+        sync: false
 
   - type: web
     name: personabot

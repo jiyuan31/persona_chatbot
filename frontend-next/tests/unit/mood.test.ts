@@ -31,6 +31,24 @@ describe("mood page", () => {
     expect(groupClass("low")).toBe("struggling");
   });
 
+  it("does not let a message with no feeling outweigh one that showed a feeling", () => {
+    // Found on the live site: "I keep worrying about my sister's health", then
+    // a neutral question in the same chat, read as "Doing okay" (a tie, the
+    // question newer).
+    const worries = [
+      entry({ created_at: at(0, 14), guessed: "worried", conversation_title: "Worries" }),
+      entry({ created_at: at(0, 15), guessed: "neutral", conversation_title: "Worries" }),
+    ];
+    expect(conversationMoods(worries)[0].mood.group).toBe("low");
+    expect(dailyMoods(worries, 1, now)[0].group).toBe("low");
+    expect(monthCalendar(worries, 2026, 10, now).flat().find((d) => d?.day === "2026-11-14")?.group).toBe("low");
+    // Nothing but small talk is still doing okay; a positive message still counts as okay.
+    expect(dailyMoods([entry({ guessed: "neutral" }), entry({ guessed: "uncertain" })], 1, now)[0].group).toBe("okay");
+    expect(
+      dailyMoods([entry({ created_at: at(0, 9), guessed: "worried" }), entry({ created_at: at(0, 10), guessed: "positive" })], 1, now)[0].group,
+    ).toBe("okay");
+  });
+
   it("finds good moments", () => {
     expect(isGoodMoment(entry({ guessed: "positive" }))).toBe(true);
     expect(isGoodMoment(entry({ chosen: "okay", guessed: "sad" }))).toBe(true);

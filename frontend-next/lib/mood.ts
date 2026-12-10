@@ -70,9 +70,19 @@ export const DAY_WORD: Record<MoodGroup, string> = {
   low: "mostly struggling",
 };
 
-/** The mood that stands for several entries: the most common group, a chosen mood counting twice, a tie to the latest. */
+// Guesses that a message showed no feeling at all ("What exercises can I do
+// sitting down?"), not that the person was doing okay.
+const NO_FEELING = new Set(["neutral", "uncertain"]);
+
+/**
+ * The mood that stands for several entries: the most common group, a chosen
+ * mood counting twice, a tie to the latest. A neutral or unsure guess counts
+ * only when nothing else was noted: "I keep worrying about my sister" then a
+ * neutral question read as "Doing okay" (one each, the question newer).
+ */
 export function mainMood(entries: MoodEntry[]): ShownMood | null {
-  const newestFirst = entries.slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const felt = entries.filter((e) => e.chosen || (e.guessed && !NO_FEELING.has(e.guessed)));
+  const newestFirst = (felt.length ? felt : entries).slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
   const weights = new Map<MoodGroup, number>();
   for (const entry of newestFirst) {
     const shown = shownMood(entry);
@@ -137,8 +147,8 @@ export type DayMood = { day: string; date: Date; group: MoodGroup | null; count:
 
 /**
  * One mood per day for the last ``days`` days, oldest first, for comparing
- * days. A day's mood is its most common group; a mood the user chose
- * counts twice, and a tie goes to the day's latest entry.
+ * days. A day's mood is ``mainMood`` of its entries (most common group, a
+ * chosen mood twice, neutral guesses only when nothing else was noted).
  */
 export function dailyMoods(entries: MoodEntry[], days = 14, now: Date = new Date()): DayMood[] {
   const byDay = new Map<string, MoodEntry[]>();
@@ -150,25 +160,8 @@ export function dailyMoods(entries: MoodEntry[], days = 14, now: Date = new Date
   for (let back = days - 1; back >= 0; back -= 1) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
     const day = localDay(date);
-    const dayEntries = (byDay.get(day) ?? []).slice().sort((a, b) => b.created_at.localeCompare(a.created_at));
-    const weights = new Map<MoodGroup, number>();
-    for (const entry of dayEntries) {
-      const shown = shownMood(entry);
-      if (shown) weights.set(shown.group, (weights.get(shown.group) ?? 0) + (shown.guess ? 1 : 2));
-    }
-    let group: MoodGroup | null = null;
-    let best = 0;
-    // Newest first, so on a tie the latest entry's group is kept.
-    for (const entry of dayEntries) {
-      const shown = shownMood(entry);
-      if (!shown) continue;
-      const weight = weights.get(shown.group) ?? 0;
-      if (weight > best) {
-        best = weight;
-        group = shown.group;
-      }
-    }
-    result.push({ day, date, group, count: dayEntries.length });
+    const dayEntries = byDay.get(day) ?? [];
+    result.push({ day, date, group: mainMood(dayEntries)?.group ?? null, count: dayEntries.length });
   }
   return result;
 }

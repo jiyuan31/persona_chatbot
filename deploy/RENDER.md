@@ -75,6 +75,34 @@ did get `https://personabot-api.onrender.com`.
    Gemini all work.
 3. On a phone with Wi-Fi off, open the same link: it should work with no VPN.
 
+## Sign in with Google (optional, about 10 minutes)
+
+Without it, people sign in with a username and password, or use the app
+without an account. With it, the Account page also offers **Sign in with
+Google**.
+
+1. **Google Cloud Console** (console.cloud.google.com), the project with the
+   OAuth client you use locally: **APIs & Services → Credentials**, open the
+   **OAuth 2.0 Client ID** (type "Web application"). Under **Authorized
+   redirect URIs** add the website's address followed by
+   `/auth/oidc/callback`, for example
+   `https://personabot-yl0r.onrender.com/auth/oidc/callback`, and **Save**.
+   Keep the `http://localhost:3000/auth/oidc/callback` entry for local use.
+2. **Who may sign in:** under **APIs & Services → OAuth consent screen**
+   (Google Auth Platform → **Audience**), an app in **Testing** lets only the
+   **Test users** listed there sign in (up to 100): add each tester's Google
+   address. Or press **Publish app** so anyone with a Google account can; the
+   app asks only for name and email, which needs no Google review.
+3. **Render → personabot-api → Environment**, add (then **Save changes**,
+   which redeploys):
+   - `OIDC_ISSUER` = `https://accounts.google.com`
+   - `OIDC_CLIENT_ID` = the client ID from step 1
+   - `OIDC_CLIENT_SECRET` = the client secret from step 1
+   - `OIDC_REDIRECT_URI` = exactly the address added in step 1
+   All four, or none: with only some, sign-in reports a configuration error.
+4. Open the website's **Settings → Account**: it now shows **Sign in with
+   Google**. Signing in keeps what was done as a guest.
+
 ## Updating
 
 Every push to `main` makes Render rebuild and redeploy both services
@@ -88,4 +116,8 @@ back with **Rollback** on a service's page.
 - **The API's build fails at `backend.database.bootstrap`:** `DATABASE_URL` is
   wrong or Neon is asleep for a moment; check the address and press **Manual Deploy**.
 - **Replies say the assistant is unavailable:** check `GEMINI_API_KEY`.
+- **Google says "redirect_uri_mismatch":** the address in step 1 of *Sign in
+  with Google* and `OIDC_REDIRECT_URI` must match exactly (https, no slash at
+  the end). **"Access blocked" / not a test user:** add the address as a test
+  user, or publish the app.
 - Each service's **Logs** tab on Render shows what happened.
