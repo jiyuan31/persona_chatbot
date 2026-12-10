@@ -7,10 +7,15 @@ from .definition import (
 )
 
 
-# Values saved before an option changed, and what they mean now.
+# Values saved before an option changed, and what they mean now. ("language"
+# is still sent with a recording, as a hint: main.py transcribe_speech.)
 LEGACY_VALUES: dict[str, dict[Any, Any]] = {
     "language": {"en-SG": "en-US", "zh-SG": "zh-CN"},
 }
+
+# Settings no longer asked. An answer saved before is dropped quietly when the
+# settings are saved again, not refused as unknown.
+RETIRED_FIELDS = frozenset({"language"})
 
 
 def current_value(key: str, value: Any) -> Any:
@@ -40,7 +45,7 @@ def validate_accessibility_values(
     values = get_accessibility_defaults()
 
     if reject_unknown_fields:
-        for key in set(submitted) - set(ACCESSIBILITY_FIELDS_BY_KEY):
+        for key in set(submitted) - set(ACCESSIBILITY_FIELDS_BY_KEY) - RETIRED_FIELDS:
             errors[key] = "Unknown accessibility setting."
 
     for field in ACCESSIBILITY_FIELDS:

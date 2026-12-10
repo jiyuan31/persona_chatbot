@@ -9,7 +9,12 @@ import type {
   ChatInteraction,
   ChatResponse,
   CheckInFrequency,
+  CheckInFeeling,
   CheckInMood,
+  MoodCheckIn,
+  PhotoWords,
+  SummaryMemorySuggestion,
+  UserPhoto,
   MoodEntry,
   MoodHistory,
   MoodSource,
@@ -191,6 +196,8 @@ export const api = {
     focus: ConversationFocus = "self",
     /** A saved Journal summary to use as background (the user's choice). */
     contextEntryId: string | null = null,
+    /** An album photo to talk about: its words are background, and the title the conversation's. */
+    contextPhoto: { id: string; title: string } | null = null,
   ) =>
     request<CreatedConversation>("/conversations", {
       method: "POST",
@@ -200,12 +207,19 @@ export const api = {
         greeting,
         focus,
         ...(contextEntryId ? { context_entry_id: contextEntryId } : {}),
+        ...(contextPhoto ? { context_photo_id: contextPhoto.id, title: contextPhoto.title } : {}),
       }),
     }),
   /** The greeting for the empty new-conversation screen; the same options save it on create. */
-  greetingPreview: (sessionType: SessionType, greeting: GreetingOptions, focus: ConversationFocus = "self") =>
+  greetingPreview: (
+    sessionType: SessionType,
+    greeting: GreetingOptions,
+    focus: ConversationFocus = "self",
+    /** "Talk about this photo": the greeting asks about it. */
+    photoId: string | null = null,
+  ) =>
     request<{ message: string; asks_mood?: boolean }>(
-      `/conversations/greeting?session_type=${sessionType}&local_hour=${greeting.local_hour}&variant=${greeting.variant}&focus=${focus}${greeting.ask_mood ? "&ask_mood=true" : ""}`,
+      `/conversations/greeting?session_type=${sessionType}&local_hour=${greeting.local_hour}&variant=${greeting.variant}&focus=${focus}${greeting.ask_mood ? "&ask_mood=true" : ""}${photoId ? `&photo_id=${enc(photoId)}` : ""}`,
     ),
   /** A private summary for the user to read; the server does not store it. */
   journalSummary: (conversationId: string) =>
@@ -228,6 +242,29 @@ export const api = {
   updateJournalEntry: (id: string, changes: { title: string; summary: string }) =>
     request<JournalEntry>(`/users/me/summaries/${enc(id)}`, { method: "PATCH", body: JSON.stringify(changes) }),
   deleteJournalEntry: (id: string) => request<void>(`/users/me/summaries/${enc(id)}`, { method: "DELETE" }),
+  /** "Remember from this summary": facts to tick; nothing is kept yet. */
+  summaryMemorySuggestions: (id: string, localToday: string) =>
+    request<{ suggestions: SummaryMemorySuggestion[] }>(
+      `/users/me/summaries/${enc(id)}/memory-suggestions?local_today=${enc(localToday)}`,
+      { method: "POST" },
+    ),
+  /** "Remember something from today": facts from what was written since the last offer. */
+  conversationMemorySuggestions: (id: string, localToday: string) =>
+    request<{ suggestions: SummaryMemorySuggestion[]; nothing_new: boolean }>(
+      `/conversations/${enc(id)}/memory-suggestions?local_today=${enc(localToday)}`,
+      { method: "POST" },
+    ),
+  keepConversationMemories: (id: string, memories: SummaryMemorySuggestion[]) =>
+    request<{ saved: { id: string; value: string }[]; already: string[] }>(`/conversations/${enc(id)}/memories`, {
+      method: "POST",
+      body: JSON.stringify({ memories }),
+    }),
+  /** Keep the ticked suggestions as memories. */
+  keepSummaryMemories: (id: string, memories: SummaryMemorySuggestion[]) =>
+    request<{ saved: { id: string; value: string }[]; already: string[] }>(`/users/me/summaries/${enc(id)}/memories`, {
+      method: "POST",
+      body: JSON.stringify({ memories }),
+    }),
   authConfig: () => request<AuthConfig>("/auth/config"),
   me: () => request<{ user: SessionUser }>("/auth/me"),
   /** `source`: where the sign-in started, for counting (backend/auth/report.py). */
@@ -235,6 +272,18 @@ export const api = {
     request<{ flow_id: string; authorization_url: string; expires_in: number }>("/auth/login/start", {
       method: "POST",
       body: JSON.stringify({ source }),
+    }),
+  /** Make this guest an account (app/api/auth/register); the cookie is swapped there. */
+  register: (username: string, password: string) =>
+    request<{ user: SessionUser }>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+  /** Log in with a username and password (app/api/auth/password-login). */
+  passwordLogin: (username: string, password: string) =>
+    request<{ user: SessionUser }>("/auth/password-login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
     }),
   /** The Welcome screen was shown, or "Start without signing in" chosen. */
   welcomeEvent: (event: "shown" | "guest") =>
@@ -264,6 +313,35 @@ export const api = {
   },
   myFeedback: () => request<{ items: AppFeedback[] }>("/users/me/feedback"),
   feedbackImageUrl: (imageId: string) => `/api/users/me/feedback/images/${enc(imageId)}`,
+  /** Photo album (backend/photos/routes.py), newest first. */
+  photos: () => request<{ photos: UserPhoto[]; maximum: number }>("/users/me/photos"),
+  /** `image`: already redrawn by lib/images.ts (PNG or JPEG). */
+  addPhoto: (image: Blob, words: PhotoWords, size: { width: number; height: number }) => {
+    const form = new FormData();
+    form.append("image", image, image.type === "image/png" ? "photo.png" : "photo.jpg");
+    form.append("title", words.title);
+    form.append("taken", words.taken);
+    form.append("story", words.story);
+    form.append("width", String(size.width));
+    form.append("height", String(size.height));
+    return request<UserPhoto>("/users/me/photos", { method: "POST", body: form });
+  },
+  updatePhoto: (id: string, words: PhotoWords) =>
+    request<UserPhoto>(`/users/me/photos/${enc(id)}`, { method: "PATCH", body: JSON.stringify(words) }),
+  deletePhoto: (id: string) => request<void>(`/users/me/photos/${enc(id)}`, { method: "DELETE" }),
+  /** "Add to the photo's story": a draft from a conversation about the photo; nothing is kept. */
+  photoStorySuggestion: (conversationId: string) =>
+    request<{ photo_id: string; title: string; addition: string }>(
+      `/conversations/${enc(conversationId)}/photo-story`,
+      { method: "POST" },
+    ),
+  /** Add what the user chose to the end of a photo's story. */
+  addToPhotoStory: (photoId: string, text: string) =>
+    request<UserPhoto>(`/users/me/photos/${enc(photoId)}/story-addition`, {
+      method: "POST",
+      body: JSON.stringify({ text }),
+    }),
+  photoImageUrl: (id: string) => `/api/users/me/photos/${enc(id)}/image`,
   removeRating: (messageId: string) =>
     request<void>(`/messages/${enc(messageId)}/feedback`, { method: "DELETE" }),
   olderMessages: (id: string, before: string) =>
@@ -276,6 +354,9 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+  /** "Keep this conversation": a private session becomes a saved conversation. */
+  keepConversation: (id: string) =>
+    request<ConversationSummary>(`/conversations/${enc(id)}/keep`, { method: "POST" }),
   deleteConversation: (id: string) =>
     request<void>(`/conversations/${enc(id)}`, { method: "DELETE" }),
   games: () => request<{ games: GameDefinition[] }>("/games"),
@@ -303,6 +384,14 @@ export const api = {
     }),
   /** Moods noted in saved conversations, newest first (backend/mood/routes.py). */
   moodHistory: (days = 30) => request<MoodHistory>(`/users/me/mood?days=${days}`),
+  /** Mood check-ins, newest first (backend/mood/check_ins.py). */
+  checkIns: (days = 30) => request<{ check_ins: MoodCheckIn[] }>(`/users/me/mood-check-ins?days=${days}`),
+  saveCheckIn: (feeling: CheckInFeeling, note: string) =>
+    request<MoodCheckIn>("/users/me/mood-check-ins", {
+      method: "POST",
+      body: JSON.stringify({ feeling, note: note.trim() || null }),
+    }),
+  forgetCheckIn: (id: string) => request<void>(`/users/me/mood-check-ins/${enc(id)}`, { method: "DELETE" }),
   correctMood: (id: string, mood: CheckInMood) =>
     request<MoodEntry>(`/users/me/mood/${enc(id)}`, { method: "PATCH", body: JSON.stringify({ mood }) }),
   forgetMood: (id: string) => request<void>(`/users/me/mood/${enc(id)}`, { method: "DELETE" }),

@@ -53,6 +53,8 @@ export function JournalSummaryCard({
   reflection = false,
   canSummarize,
   afterPause = false,
+  alsoRemember = false,
+  alsoKeep = false,
 }: {
   conversationId: string;
   isPrivate: boolean;
@@ -62,6 +64,10 @@ export function JournalSummaryCard({
   canSummarize: boolean;
   /** The user just pressed "Pause here": a natural moment to keep a record. */
   afterPause?: boolean;
+  /** "Remember something from today" is offered beside it (ChatPanel). */
+  alsoRemember?: boolean;
+  /** A private session: "Keep this conversation" is offered beside it. */
+  alsoKeep?: boolean;
 }) {
   const qc = useQueryClient();
   const [state, setState] = useState<State>({ step: "idle" });
@@ -182,10 +188,14 @@ export function JournalSummaryCard({
     <>
       {afterPause && state.step === "idle" && (
         <p className="hint summary-lead">
-          If you like, you can keep a short summary of what you shared today. Nothing is saved unless you choose.
+          {alsoKeep
+            ? "Before you go: you can keep a short summary, or keep the whole conversation in your history. Otherwise it is deleted when you leave."
+            : alsoRemember
+              ? "Before you go: you can keep a short summary, or have me remember something from today. Nothing is saved unless you choose."
+              : "If you like, you can keep a short summary of what you shared today. Nothing is saved unless you choose."}
         </p>
       )}
-      {/* Kept in view after a pause; otherwise one of the "More" actions (ChatPanel). */}
+      {/* Up front after a pause; otherwise grey, at the end of the reply buttons (ChatPanel). */}
       <button
         className={afterPause ? "btn btn-primary" : "btn extra-action"}
         disabled={!canSummarize || open}
@@ -202,7 +212,7 @@ export function JournalSummaryCard({
         (state.saved ? (
           <p className="summary-notice" role="status" ref={notice}>
             <MenuIcon name="check" />
-            {state.message} <Link href="/chat/summaries">Open Saved summaries</Link>
+            {state.message} <Link href="/chat/summaries">Open Summaries</Link>
           </p>
         ) : (
           // They closed it without saving: no need to show it, only to say it for screen readers.
@@ -225,8 +235,8 @@ export function JournalSummaryCard({
             <p className="hint">
               Only you can see this, and it is not saved unless you choose to. You can change the words first.
               {isPrivate
-                ? " Saving keeps a copy in Saved summaries even after this private session ends."
-                : " A saved summary stays in Saved summaries even if you delete this conversation."}
+                ? " Saving keeps a copy in History, under Summaries, even after this private session ends."
+                : " A saved summary stays in History, under Summaries, even if you delete this conversation."}
             </p>
             <label htmlFor="journal-summary-name" className="summary-field-label">
               Name
@@ -242,7 +252,7 @@ export function JournalSummaryCard({
               onChange={(e) => setState({ ...state, title: e.target.value, named: true })}
             />
             <p id="journal-summary-name-hint" className="hint">
-              How it is listed in Saved summaries. You can change it later.
+              How it is listed in History, under Summaries. You can change it later.
             </p>
             <label htmlFor="journal-summary-text" className="summary-field-label">
               Summary

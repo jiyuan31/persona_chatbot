@@ -13,6 +13,9 @@ from .tokens import hash_flow_secret
 _RATE_LIMITS: dict[str, tuple[int, int]] = {
     "/auth/guest": (10, 60),
     "/auth/login/start": (5, 600),
+    # A care home's residents may share one address: room for a few at once.
+    "/auth/register": (10, 600),
+    "/auth/password-login": (10, 60),
     "/auth/login/status": (30, 60),
     "/auth/oidc/callback": (15, 60),
     "/chat": (30, 60),

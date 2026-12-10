@@ -25,11 +25,12 @@ import {
   setNotificationsWanted,
 } from "@/lib/reminders";
 import type { Reminder } from "@/lib/types";
-import { BackLink } from "@/components/BackLink";
 import { ReportProblem } from "@/components/ReportProblem";
 import { ReminderForm } from "@/components/ReminderForm";
+import { focusSoon, headingNear } from "@/lib/focus";
 
-const CHECK_IN_TITLE = "Daily check-in";
+// Saved as the reminder's title, as backend/reminders/models.py CHECK_IN_TITLE.
+const CHECK_IN_TITLE = "Mood check-in";
 
 /** Add, change, pause and delete reminders; the opt-in daily check-in; browser notifications. */
 export default function RemindersPage() {
@@ -56,15 +57,16 @@ export default function RemindersPage() {
       await fn();
       setAnnouncement(done);
       refresh();
+      return true;
     } catch (e) {
       setNotice(e instanceof ApiError && e.message ? e.message : failed);
+      return false;
     }
   };
 
   return (
     <>
       <header className="panel-header">
-        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           Reminders
         </h2>
@@ -91,7 +93,9 @@ export default function RemindersPage() {
           <>
             <CheckInSetting
               reminder={checkIn}
-              onChange={(fn, done) => act(fn, done, "We could not change the daily check-in. Please try again.")}
+              onChange={async (fn, done) => {
+                await act(fn, done, "We could not change the mood check-in reminder. Please try again.");
+              }}
             />
 
             {/* The Memories box style: the list in blue, the two settings in grey. */}
@@ -132,13 +136,15 @@ export default function RemindersPage() {
                           "We could not change this reminder. Please try again.",
                         )
                       }
-                      onDelete={() =>
+                      onDelete={() => {
+                        // The row goes, and its buttons with it: to "Your reminders".
+                        const back = headingNear(document.activeElement);
                         act(
                           () => api.deleteReminder(r.id),
                           `Deleted: ${r.title}.`,
                           "We could not delete this reminder. Please try again.",
-                        )
-                      }
+                        ).then((ok) => ok && focusSoon(back));
+                      }}
                     />
                   ))}
                 </ul>
@@ -222,7 +228,7 @@ function ReminderRow({
   );
 }
 
-/** The opt-in daily check-in: one daily reminder at a time the user picks. */
+/** The opt-in daily reminder to do the Mood check-in, at a time the user picks. */
 function CheckInSetting({
   reminder,
   onChange,
@@ -258,7 +264,7 @@ function CheckInSetting({
                 timezone: browserTimeZone(),
               })
           : api.updateReminder(reminder!.id, { status: "paused" }),
-      checked ? "Daily check-in is turned on." : "Daily check-in is turned off.",
+      checked ? "Mood check-in reminder is turned on." : "Mood check-in reminder is turned off.",
     );
 
   return (
@@ -267,11 +273,11 @@ function CheckInSetting({
         <div className="keep-setting-head">
           <div className="memory-group-title">
             <span className="memory-group-icon" aria-hidden="true">
-              {/* A speech bubble: a reminder to chat. */}
-              <MenuIcon name="feedback" />
+              {/* The Check-in menu item's heart: a reminder to check in. */}
+              <MenuIcon name="wellbeing" />
             </span>
             {/* A non-breaking hyphen: beside the switch on a phone, "check-" / "in" split. */}
-            <h3 id="check-in-title">{"Daily check\u2011in"}</h3>
+            <h3 id="check-in-title">{"Mood check\u2011in reminder"}</h3>
           </div>
           <Switch
             checked={on}
@@ -283,8 +289,8 @@ function CheckInSetting({
         </div>
         <p id="check-in-text">
           {on
-            ? "Once a day I’ll show a gentle reminder to chat. If you don’t answer, I won’t keep asking."
-            : "Off. Turn it on for a gentle reminder to chat once a day, at a time you choose."}
+            ? "Once a day I’ll gently remind you to say how you’re feeling. If you don’t answer, I won’t keep asking."
+            : "Turn it on for a gentle reminder each day to say how you’re feeling, at a time you choose."}
         </p>
         <div className="reminder-time-row">
           <label htmlFor="check-in-time">Time</label>
@@ -302,7 +308,7 @@ function CheckInSetting({
               onClick={() =>
                 run(
                   () => api.updateReminder(reminder.id, { time_of_day: time, timezone: browserTimeZone() }),
-                  "Check-in time changed.",
+                  "Reminder time changed.",
                 )
               }
             >

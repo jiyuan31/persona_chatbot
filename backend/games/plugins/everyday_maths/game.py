@@ -86,7 +86,7 @@ class EverydayMathsGame(GamePlugin):
         return GameDefinition(
             id="everyday_maths",
             version=1,
-            title="Everyday Maths",
+            title="Everyday Math",
             description="Sums from everyday life, worked out together.",
             instructions=(
                 "Each game is a little outing, like a trip to the shops, in five "
@@ -164,7 +164,7 @@ class EverydayMathsGame(GamePlugin):
         try:
             return EverydayMathsState.model_validate(state).model_dump()
         except ValidationError as exc:
-            raise ValueError("The saved Everyday Maths game is invalid.") from exc
+            raise ValueError("The saved Everyday Math game is invalid.") from exc
 
     async def render(
         self,
@@ -194,7 +194,7 @@ class EverydayMathsGame(GamePlugin):
                 message = f"{scene['outro']} {score}" if scene else f"{score} Thanks for playing!"
             return GameView(
                 type="summary",
-                title="Everyday Maths",
+                title="Everyday Math",
                 message=message,
                 feedback=None if current.cancelled else current.feedback,
                 feedback_correct=None if current.cancelled else current.feedback_correct,
@@ -220,7 +220,7 @@ class EverydayMathsGame(GamePlugin):
             message = f"{scene['intro']}\n\n{message}"
         return GameView(
             type="choice",
-            title="Everyday Maths",
+            title="Everyday Math",
             message=message,
             feedback=current.feedback,
             feedback_correct=current.feedback_correct,

@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from typing import Any
 
 from ..llm.models import LLMTask
@@ -105,6 +106,39 @@ If it is unclear what they want remembered, propose nothing.
 """
 
 
+SUMMARY_MEMORY_INSTRUCTION = """
+current_user_message is not a message: it is a summary of an earlier
+conversation that the user saved, written to them ("you"), and they asked
+which facts in it to remember. A fact the summary says about "you" counts
+as stated by the user. Never propose what the assistant said, suggested or
+explained, and never propose a feeling or mood ("has felt lonely lately"):
+those stay in the summary. The summary was saved on summary_saved_on;
+today is local_today. Count a temporary context's expiry from today, and
+propose nothing for a plan whose date has already passed. A plan on a known day is kept until the day after it: count the days
+from local_today (its weekday is local_weekday) to that day, and add one.
+On a Tuesday, "on Saturday" is 5 days; "tomorrow" is 2. Propose at most
+five, the most useful first, or none.
+"""
+
+
+TODAY_MEMORY_INSTRUCTION = """
+current_user_message is not one message: it is everything the user wrote
+in the part of a conversation they have just paused, one message per line,
+and they asked whether to have anything from it remembered. Propose only
+what passes the future-conversation test above, as at most five
+candidates, the most useful first, or none. Never propose a feeling or
+mood, or anything the assistant said. Today is local_today: count a
+temporary context's expiry from today. A plan on a known day is kept until the day after it: count the days
+from local_today (its weekday is local_weekday) to that day, and add one.
+On a Tuesday, "on Saturday" is 5 days; "tomorrow" is 2.
+"""
+
+
+def _weekday(iso_day: str) -> str:
+    """'2026-12-08' -> 'Tuesday': models count days from a weekday better."""
+    return date.fromisoformat(iso_day).strftime("%A")
+
+
 class MemoryExtractor:
     def __init__(self, *, router: ModelRouter) -> None:
         self.router = router
@@ -117,10 +151,17 @@ class MemoryExtractor:
         existing_memories: list[dict[str, Any]],
         caregiver_context: str | None = None,
         requested: bool = False,
+        from_summary: dict[str, str] | None = None,
+        from_today: dict[str, str] | None = None,
     ) -> MemoryExtractionResult:
         """Propose memories; ``caregiver_context`` (caregivers only) allows
         care-recipient memories. Without it every candidate is about the user.
-        ``requested``: the user asked for something to be remembered."""
+        ``requested``: the user asked for something to be remembered.
+        ``from_summary``: ``user_message`` is a saved summary ("Remember from
+        this summary"), with its ``saved_on`` date and ``local_today``.
+        ``from_today``: ``user_message`` is the user's messages since the last
+        offer in a conversation ("Remember something from today"), with
+        ``local_today``."""
         data: dict[str, Any] = {
             "recent_conversation": recent_history[-4:],
             "existing_confirmed_memories": [
@@ -139,6 +180,15 @@ class MemoryExtractor:
             instruction += CAREGIVER_MEMORY_INSTRUCTION
         if requested:
             instruction += REQUESTED_MEMORY_INSTRUCTION
+        if from_summary is not None:
+            data["summary_saved_on"] = from_summary["saved_on"]
+            data["local_today"] = from_summary["local_today"]
+            data["local_weekday"] = _weekday(from_summary["local_today"])
+            instruction += SUMMARY_MEMORY_INSTRUCTION
+        if from_today is not None:
+            data["local_today"] = from_today["local_today"]
+            data["local_weekday"] = _weekday(from_today["local_today"])
+            instruction += TODAY_MEMORY_INSTRUCTION
         prompt = json.dumps(data, ensure_ascii=False)
         routed = await self.router.generate_structured(
             task=LLMTask.MEMORY_EXTRACTION,

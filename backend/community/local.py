@@ -13,27 +13,14 @@ anyone. It is a plain word match, so a place name shared by two states
 typed another state ("Bethlehem, GA"). Each card says which area it serves.
 """
 
+from difflib import SequenceMatcher
 from typing import Any
 
-from ..user_profile.places import plain_text
+from ..user_profile.places import US_STATE_NAMES, plain_text
 
 
 # Two-letter codes and names, to tell "Bethlehem, PA" from "Bethlehem, GA".
-US_STATES: dict[str, str] = {
-    "al": "alabama", "ak": "alaska", "az": "arizona", "ar": "arkansas",
-    "ca": "california", "co": "colorado", "ct": "connecticut", "de": "delaware",
-    "dc": "district of columbia", "fl": "florida", "ga": "georgia", "hi": "hawaii",
-    "id": "idaho", "il": "illinois", "in": "indiana", "ia": "iowa", "ks": "kansas",
-    "ky": "kentucky", "la": "louisiana", "me": "maine", "md": "maryland",
-    "ma": "massachusetts", "mi": "michigan", "mn": "minnesota", "ms": "mississippi",
-    "mo": "missouri", "mt": "montana", "ne": "nebraska", "nv": "nevada",
-    "nh": "new hampshire", "nj": "new jersey", "nm": "new mexico", "ny": "new york",
-    "nc": "north carolina", "nd": "north dakota", "oh": "ohio", "ok": "oklahoma",
-    "or": "oregon", "pa": "pennsylvania", "ri": "rhode island", "sc": "south carolina",
-    "sd": "south dakota", "tn": "tennessee", "tx": "texas", "ut": "utah",
-    "vt": "vermont", "va": "virginia", "wa": "washington", "wv": "west virginia",
-    "wi": "wisconsin", "wy": "wyoming",
-}
+US_STATES: dict[str, str] = {code: plain_text(name) for code, name in US_STATE_NAMES}
 
 
 # How big an area a local group serves, smallest first: "Near you" lists the
@@ -104,6 +91,65 @@ def serves_location(metadata: dict[str, Any] | None, location: str | None) -> bo
             if _mentions(text, name) or _mentions(text, code):
                 return False
     return any(_mentions(text, plain_text(place)) for place in metadata["serves_places"])
+
+
+# "Did you mean Bethlehem?" (About you): how alike a typed city part must be
+# to a place a local group serves. 0.8 catches one or two wrong, missing or
+# swapped letters in a name ("Bethlehm", "Allentwon") but not a different
+# town ("Bethel" for "Bethlehem" is 0.67).
+SUGGESTION_SIMILARITY = 0.8
+
+
+def suggest_city(
+    location: str | None, metadatas: list[dict[str, Any] | None], *, state: str | None = None
+) -> str | None:
+    """``location`` with a near-miss place name corrected ("Bethlehm, PA" ->
+    "Bethlehem, PA"), or None. Only places that the local groups in
+    ``metadatas`` serve, in ``state`` (a state name) when one is chosen, are
+    suggested, and nothing when the location already names one of them: a
+    correctly spelled town with no groups is left alone. All local; the city
+    is never sent anywhere.
+    """
+    text = (location or "").strip()
+    local = [m for m in metadatas if is_local(m)]
+    if len(plain_text(text)) < 4 or not local:
+        return None
+    wanted_state = plain_text(state) if state else None
+    places: dict[str, str] = {}
+    for metadata in local:
+        served_state = metadata.get("serves_state")
+        if wanted_state and served_state and plain_text(served_state) != wanted_state:
+            continue
+        for place in metadata["serves_places"]:
+            name = plain_text(place)
+            # A state-wide group lists its state ("Pennsylvania", "PA"):
+            # not a city to suggest, and a typed "PA" is not a city either.
+            if name in US_STATES or name in US_STATES.values():
+                continue
+            places.setdefault(name, place)
+    if not places:
+        return None
+    plain = plain_text(text)
+    if any(_mentions(plain, name) for name in places):
+        return None  # already names a place a group serves
+    best: tuple[float, int, str] | None = None
+    parts = text.split(",")
+    for index, part in enumerate(parts):
+        words = [w for w in plain_text(part).split() if w not in US_STATES and w not in US_STATES.values()]
+        typed = " ".join(words)
+        if len(typed) < 4:
+            continue
+        for name, place in places.items():
+            ratio = SequenceMatcher(None, typed, name).ratio()
+            if ratio >= SUGGESTION_SIMILARITY and (best is None or ratio > best[0]):
+                best = (ratio, index, place)
+    if best is None:
+        return None
+    _ratio, index, place = best
+    # The rest of what they typed stays as it was ("Bethlehm, PA" -> "Bethlehem, PA").
+    leading = parts[index][: len(parts[index]) - len(parts[index].lstrip())]
+    parts[index] = leading + place
+    return ",".join(parts).strip()
 
 
 def local_groups_note(groups: list[Any], *, has_location: bool) -> dict[str, str]:

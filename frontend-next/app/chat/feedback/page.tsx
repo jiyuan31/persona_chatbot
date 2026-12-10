@@ -16,6 +16,7 @@ import {
 } from "@/lib/feedback";
 import { MAXIMUM_IMAGES, pickImages, prepareImage } from "@/lib/images";
 import { pageQueries } from "@/lib/pageQueries";
+import { PageIntro } from "@/components/PageIntro";
 import { keys } from "@/lib/queryKeys";
 import type { AppFeedbackArea, AppFeedbackKind } from "@/lib/types";
 
@@ -144,10 +145,7 @@ export default function FeedbackPage() {
       </header>
 
       <div className="messages memories app-feedback">
-        <p className="page-intro">
-          Tell us about a problem you ran into, or an idea to make PersonaBot better. Your message goes to the people
-          who build the app.
-        </p>
+        <PageIntro text="Tell us about a problem you ran into, or an idea to make PersonaBot better. Your message goes to the people who build the app." />
         {/* Like "If you need help now" on Support: a red edge and the warning sign. */}
         <div className="urgent-note" role="note">
           <span className="urgent-icon" aria-hidden="true">

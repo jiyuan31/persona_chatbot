@@ -14,11 +14,14 @@ from ..gmmar.initiative import FollowUpFrequency
 from ..gmmar.session_modes import SessionType
 
 # Each greeting asks at most one question (MAXIMUM_QUESTIONS_PER_TURN).
+# None asks "How are you doing today?": that is the daily mood question
+# (_MOOD_ASKING), only with its answer buttons. Asked here too, it came back
+# without them after a Mood check-in or the day's question had been answered.
 _ASKING = {
     SessionType.TALK: (
         "{hello}. I'm {assistant}. What's on your mind today?",
         "{hello}! I'm {assistant}, and I'm glad you're here. What would you like to talk about?",
-        "{hello}. I'm {assistant}. How are you doing today?",
+        "{hello}. I'm {assistant}. Is there anything you'd like to chat about?",
     ),
     SessionType.JOURNAL: (
         "{hello}. I'm {assistant}. Take your time. How was your day?",
@@ -121,16 +124,61 @@ _CARE_QUIET = (
 )
 
 
-def time_of_day_hello(local_hour: int | None) -> str:
+# Chinese (simplified), for "Which language would you prefer?" set to Chinese:
+# the same greetings, one for one, so a variant number means the same thing
+# in both. Written, not translated by the model, like the safety messages
+# (safety/responses_zh.py). The assistant's name stays as it is.
+_ZH_ASKING = {
+    SessionType.TALK: (
+        "{hello}。我是{assistant}。你今天在想些什么？",
+        "{hello}！我是{assistant}，很高兴你来了。你想聊些什么？",
+        "{hello}。我是{assistant}。有什么想聊聊的吗？",
+    ),
+    SessionType.JOURNAL: (
+        "{hello}。我是{assistant}。慢慢来。你今天过得怎么样？",
+        "{hello}。我是{assistant}，我在这里听你说。今天有什么让你印象深刻的事吗？",
+    ),
+    SessionType.INFORMATION: (
+        "{hello}。我是{assistant}。你想了解什么？",
+        "{hello}！我是{assistant}。今天有什么问题我可以帮你解答？",
+    ),
+    SessionType.PLAN: (
+        "{hello}。我是{assistant}。你想从哪一小步开始？",
+        "{hello}！我是{assistant}。有没有一件小事你想一起计划一下？",
+    ),
+}
+_ZH_QUIET = {
+    SessionType.TALK: ("{hello}。我是{assistant}。你准备好了，随时可以和我聊。",),
+    SessionType.JOURNAL: ("{hello}。我是{assistant}。想说多少都可以，我在这里听。",),
+    SessionType.INFORMATION: ("{hello}。我是{assistant}。有什么想知道的，都可以问我。",),
+    SessionType.PLAN: ("{hello}。我是{assistant}。告诉我你想做什么，我们一小步一小步来。",),
+}
+_ZH_MOOD_ASKING = {
+    SessionType.TALK: "{hello}。我是{assistant}。你今天感觉怎么样？",
+    SessionType.JOURNAL: "{hello}。我是{assistant}。慢慢来。你今天过得怎么样？",
+}
+_ZH_CARE_ASKING = (
+    "{hello}。我是{assistant}。你照顾的那位今天情况怎么样？",
+    "{hello}。我是{assistant}。今天在照顾家人方面，我可以怎么帮你？",
+)
+_ZH_CARE_QUIET = ("{hello}。我是{assistant}。你准备好了，就告诉我你照顾的那位最近怎么样。",)
+CHINESE = "mandarin"  # the profile's value for Chinese (user_profile/definition.py)
+# "Talk about this photo" (Photo album): the greeting asks about the photo
+# by its title, instead of the usual question. Never the mood question.
+_PHOTO = "{hello}. I'm {assistant}. I'd love to hear about \u201c{photo}\u201d. What do you remember most about it?"
+_ZH_PHOTO = "{hello}。我是{assistant}。我很想听听\u201c{photo}\u201d的故事。关于它，你最记得什么？"
+
+
+def time_of_day_hello(local_hour: int | None, *, chinese: bool = False) -> str:
     if local_hour is None:
-        return "Hello"
+        return "你好" if chinese else "Hello"
     if 5 <= local_hour < 12:
-        return "Good morning"
+        return "早上好" if chinese else "Good morning"
     if 12 <= local_hour < 18:
-        return "Good afternoon"
+        return "下午好" if chinese else "Good afternoon"
     if 18 <= local_hour < 23:
-        return "Good evening"
-    return "Hello"
+        return "晚上好" if chinese else "Good evening"
+    return "你好" if chinese else "Hello"
 
 
 def render_greeting(
@@ -145,12 +193,29 @@ def render_greeting(
     ask_mood: bool = False,
     mood_tracking: bool = True,
     check_in_frequency: str = "daily",
+    language: str | None = None,
+    photo_title: str | None = None,
 ) -> str:
-    hello = time_of_day_hello(local_hour)
+    """``language``: the profile's preferred language; "mandarin" greets in
+    Chinese, anything else in English. ``photo_title``: the conversation
+    was started with "Talk about this photo"."""
+    chinese = language == CHINESE
+    hello = time_of_day_hello(local_hour, chinese=chinese)
     name = " ".join((preferred_name or "").split())
     if name:
-        hello = f"{hello}, {name}"
+        hello = f"{hello}，{name}" if chinese else f"{hello}, {name}"
+    photo = " ".join((photo_title or "").split())
+    if photo:
+        fallback = "你的助手" if chinese else "your assistant"
+        return (_ZH_PHOTO if chinese else _PHOTO).format(
+            hello=hello, assistant=assistant_name.strip() or fallback, photo=photo
+        )
     quiet = follow_up_frequency == FollowUpFrequency.ONLY_WHEN_NEEDED
+    mood_asking, care_asking, care_quiet, asking, quiet_ones = (
+        (_ZH_MOOD_ASKING, _ZH_CARE_ASKING, _ZH_CARE_QUIET, _ZH_ASKING, _ZH_QUIET)
+        if chinese
+        else (_MOOD_ASKING, _CARE_ASKING, _CARE_QUIET, _ASKING, _QUIET)
+    )
     if greeting_asks_mood(
         session_type=session_type,
         follow_up_frequency=follow_up_frequency,
@@ -159,13 +224,14 @@ def render_greeting(
         mood_tracking=mood_tracking,
         check_in_frequency=check_in_frequency,
     ):
-        templates = (_MOOD_ASKING[session_type],)
+        templates = (mood_asking[session_type],)
     elif focus == "care" and session_type == SessionType.TALK:
-        templates = _CARE_QUIET if quiet else _CARE_ASKING
+        templates = care_quiet if quiet else care_asking
     else:
-        templates = (_QUIET if quiet else _ASKING)[session_type]
+        templates = (quiet_ones if quiet else asking)[session_type]
     if check_in_frequency == "on_request":
         # "Only when I bring it up": not even an ordinary greeting asks how they are.
         templates = tuple(t for t in templates if "How are you doing" not in t) or templates
     template = templates[variant % len(templates)]
-    return template.format(hello=hello, assistant=assistant_name.strip() or "your assistant")
+    fallback = "你的助手" if chinese else "your assistant"
+    return template.format(hello=hello, assistant=assistant_name.strip() or fallback)

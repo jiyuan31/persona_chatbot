@@ -14,13 +14,14 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSendMessage, useSendingIds } from "@/hooks/useSendMessage";
 import { useSmoothText } from "@/hooks/useSmoothText";
 import { useSpeakingId, useSpeechSupport } from "@/hooks/useSpeech";
-import { endPrivateSession } from "@/hooks/usePrivateSession";
+import { endPrivateSession, keepPrivateSession } from "@/hooks/usePrivateSession";
 import { isVoiceSupported } from "@/hooks/useVoiceRecorder";
 import { getActiveGame } from "@/lib/activeGame";
 import { api, ApiError } from "@/lib/api";
 import { writeDraft } from "@/lib/drafts";
 import { editableMessageId } from "@/lib/editing";
 import { setLastOpened } from "@/lib/lastOpened";
+import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import { plainText, profileVoiceLanguage, speak, speechRate, stopSpeaking } from "@/lib/speech";
 import { asksHowCaregiverIs, conversationAboutLabel, isCaregiver } from "@/lib/caregiving";
@@ -49,16 +50,18 @@ import { GamePanel } from "./GamePanel";
 import { LiveAnnouncer } from "./LiveAnnouncer";
 import { describeSources, earlierNotes } from "@/lib/grounding";
 import { MemoryOffers } from "./MemoryOffers";
-import { MenuIcon } from "./MenuIcons";
 import { MessageBubble } from "./MessageBubble";
 import { MessageComposer } from "./MessageComposer";
 import { JournalSummaryCard } from "./JournalSummaryCard";
+import { RememberFromToday } from "./SummaryToMemories";
 import { PrivacyBanner } from "./PrivacyMode";
 import { defaultPrivacyMode, privacySwitch } from "@/lib/privacy";
-import { isAdviceReply, MoodChips, PlayGameButton, ReplyControls } from "./ReplyControls";
+import { isAdviceReply, MoodChips, ReplyControls } from "./ReplyControls";
 import { PurposeChoice, SESSION_LABELS } from "./SessionStart";
-import { CheckInPrompt } from "./CheckInPrompt";
 import { BackLink } from "./BackLink";
+import { ConversationMenu } from "./ConversationMenu";
+import { RenameForm } from "./RenameForm";
+import { PhotoStoryAddition } from "./PhotoStoryAddition";
 import { ReportProblem } from "./ReportProblem";
 import { ThinkingBubble } from "./ThinkingBubble";
 
@@ -77,10 +80,13 @@ const normalizeCommand = (text: string) =>
 export function ChatPanel({
   conversationId: openedId,
   contextEntryId = null,
+  contextPhotoId = null,
 }: {
   conversationId: string | null;
   /** New conversations only: a saved Journal summary to start from. */
   contextEntryId?: string | null;
+  /** New conversations only: an album photo to talk about ("Talk about this photo"). */
+  contextPhotoId?: string | null;
 }) {
   const qc = useQueryClient();
   const router = useRouter();
@@ -97,7 +103,7 @@ export function ChatPanel({
   useEffect(() => {
     if (openedId === null) clearNewConversationRequest();
   }, [openedId]);
-  const offerContinue = openedId === null && !askedForNew && !contextEntryId;
+  const offerContinue = openedId === null && !askedForNew && !contextEntryId && !contextPhotoId;
   const recent = useConversations("active", "", offerContinue);
   const resumeRow = offerContinue
     ? continueCandidate((recent.data?.pages ?? []).flatMap((p) => p.conversations))
@@ -127,7 +133,8 @@ export function ChatPanel({
   const data = detail.data;
 
   // A new conversation starts with: what would you like to do?
-  const [chosenPurpose, setChosenPurpose] = useState<SessionType | null>(null);
+  // Talking about a photo needs no choice: it is a Talk freely conversation.
+  const [chosenPurpose, setChosenPurpose] = useState<SessionType | null>(contextPhotoId ? "talk" : null);
   // ...then it is saved, or a private session. No separate step: it starts in
   // its default mode (lib/privacy.ts), which the banner by the message box can
   // switch until the first message is sent.
@@ -162,9 +169,11 @@ export function ChatPanel({
   const accessibility = useAccessibilityValues();
   const [voiceSupported, setVoiceSupported] = useState(false);
   useEffect(() => setVoiceSupported(isVoiceSupported()), []);
+  // Sent with a recording only as a hint: it is written in the language
+  // spoken. The usual language is the one on About you.
   const voiceLanguage =
     voiceSupported && accessibility.data && accessibility.data.voice_input_enabled !== false
-      ? (accessibility.data.language ?? "en-US")
+      ? profileVoiceLanguage(profile.data?.values?.language)
       : null;
 
   // Spoken replies (Text and voice settings): new replies are read aloud and
@@ -407,6 +416,7 @@ export function ChatPanel({
       greetingOptions,
       chosenFocus,
       startFrom?.id ?? null,
+      startPhoto ? { id: startPhoto.id, title: startPhoto.title } : null,
     );
     const { greeting_message: greetingMessage, ...summary } = created;
     qc.setQueryData<ConversationDetail>(keys.detail(created.id), {
@@ -570,7 +580,7 @@ export function ChatPanel({
     setAnnouncement(
       picked === "ephemeral"
         ? "Private session. Not added to your history, and deleted when you leave it."
-        : "Saved conversation. Added to your history once you send a message.",
+        : "Will be saved. Added to your history once you send a message.",
     );
   };
 
@@ -586,6 +596,58 @@ export function ChatPanel({
     setAnnouncement("Private session ended. The conversation was deleted.");
     router.push("/chat/new");
   };
+  // "Keep this conversation" (the private banner, or after Pause here).
+  const keepSession = async () => {
+    if (!conversationId) return;
+    await keepPrivateSession(qc, conversationId);
+    setAnnouncement("Kept. This conversation is now in your history.");
+  };
+
+  // The summary or photo note shrinks to one line once the user has written.
+  const contextSlim = conversationId !== null && (data?.messages ?? []).some((m) => m.role === "user");
+  // Stop using it, about a photo the user has talked about: a natural end,
+  // so first offer to add what they said to its story.
+  const [stoppingPhoto, setStoppingPhoto] = useState(false);
+  const [storyAddedTo, setStoryAddedTo] = useState<string | null>(null);
+  useEffect(() => {
+    setStoppingPhoto(false);
+    setStoryAddedTo(null);
+  }, [conversationId]);
+
+  // --- rename / delete (Options beside the name) --------------------------------
+  // The same two as on History, from the conversation itself: it is where
+  // people think "this needs a better name". One quiet button, not two.
+  const [renaming, setRenaming] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    // Not when already open: older Chrome throws on a second showModal().
+    if (confirmingDelete && !deleteDialog.current?.open) deleteDialog.current?.showModal();
+    else deleteDialog.current?.close();
+  }, [confirmingDelete]);
+  useEffect(() => setRenaming(false), [conversationId]);
+  const renameConversation = async (next: string) => {
+    if (!conversationId) return;
+    await api.updateConversation(conversationId, { title: next });
+    qc.invalidateQueries({ queryKey: keys.lists });
+    await qc.invalidateQueries({ queryKey: keys.detail(conversationId) });
+    setRenaming(false);
+    setAnnouncement(`Renamed to ${next}.`);
+  };
+  const deleteConversation = async () => {
+    if (!conversationId) return;
+    setConfirmingDelete(false);
+    try {
+      await api.deleteConversation(conversationId);
+    } catch {
+      setNotice("We could not delete this conversation. Please try again.");
+      return;
+    }
+    setLastOpened(null);
+    qc.removeQueries({ queryKey: keys.detail(conversationId) });
+    qc.invalidateQueries({ queryKey: keys.lists });
+    router.replace("/chat/new");
+  };
 
   // --- render -----------------------------------------------------------------
   const notFound = (detail.error as ApiError | null)?.status === 404;
@@ -599,7 +661,7 @@ export function ChatPanel({
         ? displayTitle(data)
         : "Conversation";
 
-  // A saved Journal summary used as background: chosen on Saved summaries for a
+  // A saved Journal summary used as background: chosen under History › Summaries for a
   // new conversation (and can be turned down here), or already in use.
   const journal = useQuery({
     queryKey: keys.journal,
@@ -610,9 +672,18 @@ export function ChatPanel({
   const pickedEntry = journal.data?.entries.find((e) => e.id === contextEntryId && e.summary);
   const startFrom = conversationId === null && !declinedContext && pickedEntry ? pickedEntry : null;
   const usingEntry = conversationId === null ? startFrom : (data?.context_entry ?? null);
+  // "Talk about this photo" (Photo album): the photo's words as background,
+  // its title the conversation's, and a greeting that asks about it. Only
+  // the words; the picture itself is never sent.
+  const album = useQuery({ ...pageQueries.photos, enabled: conversationId === null && contextPhotoId !== null });
+  const [declinedPhoto, setDeclinedPhoto] = useState(false);
+  const pickedPhoto = album.data?.photos.find((p) => p.id === contextPhotoId);
+  const startPhoto = conversationId === null && !declinedPhoto && pickedPhoto ? pickedPhoto : null;
+  const usingPhoto = conversationId === null ? startPhoto : (data?.context_photo ?? null);
   const stopUsingEntry = async () => {
     if (conversationId === null) {
       setDeclinedContext(true);
+      setDeclinedPhoto(true);
       return;
     }
     try {
@@ -643,8 +714,9 @@ export function ChatPanel({
       greetingOptions.variant,
       focus,
       greetingOptions.ask_mood,
+      startPhoto?.id ?? null,
     ),
-    queryFn: () => api.greetingPreview(sessionType, greetingOptions, focus),
+    queryFn: () => api.greetingPreview(sessionType, greetingOptions, focus, startPhoto?.id ?? null),
     enabled: conversationId === null && !choosing,
     staleTime: Infinity,
   });
@@ -745,6 +817,17 @@ export function ChatPanel({
     </section>
   );
   const justPaused = lastMessage?.role === "assistant" && lastMessage.metadata?.interaction === "pause";
+  // "Remember something from today", beside "Save summary" after Pause here:
+  // only where memories are kept (a saved conversation, not a reflection),
+  // with Memory on, and never right after a reply about a safety concern.
+  const offerRemember =
+    justPaused &&
+    !isPrivate &&
+    sessionType !== "journal" &&
+    memorySettings.data?.memory_enabled === true &&
+    (lastMessage?.metadata?.safety_level ?? "none") === "none";
+  // In a private session, after Pause here: keep the whole conversation.
+  const offerKeep = justPaused && isPrivate;
   // The reply asked a caregiver how they are: mood chips answer it, and the
   // reply buttons shrink to "Pause here" so the row is not crowded.
   const answeringCheckIn = showReplyControls && caregiver && asksHowCaregiverIs(lastMessage);
@@ -759,52 +842,130 @@ export function ChatPanel({
   // Each source caution in full once, then short (lib/grounding.ts).
   const notesBefore = earlierNotes(visibleMessages);
   const adviceGiven = lastMessage?.role === "assistant" && isAdviceReply(lastMessage.metadata);
-  // "Save summary" and "Play a game" wait behind "More", opened afresh for each reply.
-  const [moreFor, setMoreFor] = useState<string | null>(null);
-  const moreOpen = lastMessage !== undefined && moreFor === lastMessage.id;
-  const moreToggle = (
-    // A show/hide toggle like the others: the drawn arrow turns up while open.
-    <button
-      type="button"
-      className="btn btn-with-icon more-toggle"
-      aria-expanded={moreOpen}
-      aria-controls="reply-extras"
-      disabled={sending}
-      onClick={() => setMoreFor(moreOpen ? null : (lastMessage?.id ?? null))}
-    >
-      {moreOpen ? "Fewer options" : "More options"}
-      <MenuIcon name="chevron" className="toggle-chevron" />
-    </button>
-  );
-  // The options open below the button, often below the screen's edge:
-  // bring them into view so the user sees that something appeared.
-  useEffect(() => {
-    if (moreOpen) scrollToBottom();
-  }, [moreOpen, scrollToBottom]);
+  // After Pause here the summary is offered up front, beside "Remember
+  // something from today" or "Keep this conversation" where those are offered.
+  const summaryUpFront = (sessionType === "journal" || offerRemember || offerKeep) && justPaused;
+  // Otherwise "Save summary" sits at the end of the reply buttons, where
+  // "More options" was: that opened only "Save summary" and "Play a game",
+  // and the game is always in the menu (Game).
+  const summaryInReplyRow = showReplyControls && !summaryUpFront;
 
+  // Offered once there is a reply to summarize (not just the greeting).
+  const summaryCard = conversationId !== null &&
+    !game &&
+    data?.messages.some((m) => m.role === "assistant" && !m.metadata?.greeting) && (
+      <JournalSummaryCard
+        key={conversationId}
+        conversationId={conversationId}
+        isPrivate={isPrivate}
+        reflection={sessionType === "journal"}
+        canSummarize={!sending}
+        afterPause={summaryUpFront}
+        alsoRemember={offerRemember}
+        alsoKeep={offerKeep}
+      />
+    );
   return (
     <>
-      <header className="panel-header">
+      {/* The conversation's name, as a quiet line at the top of the
+          conversation (not a title bar): long names wrap here, where the tab
+          above (ChatTopBar, "Current conversation") would have cut them off. */}
+      <header className="panel-header conversation-heading">
         <BackLink />
-        <div className="panel-title">
-          <h2 ref={heading} tabIndex={-1}>
-            {title}
-          </h2>
-          {titleLabel && <p className="about-label">{titleLabel}</p>}
-        </div>
-        {/* Games are offered where people choose what to do next: the start
-            screen and the buttons under each reply, not in the page frame. */}
+        {renaming && data ? (
+          <RenameForm
+            id="rename-conversation"
+            className="rename-form heading-rename"
+            initial={title}
+            onSave={renameConversation}
+            onCancel={() => setRenaming(false)}
+          />
+        ) : (
+          <div className="panel-title">
+            <h2 ref={heading} tabIndex={-1}>
+              {conversationId === null && startPhoto ? startPhoto.title : title}
+            </h2>
+            {titleLabel && <p className="about-label">{titleLabel}</p>}
+          </div>
+        )}
+        {/* Once the conversation exists. A private one only renames: End
+            session, in its banner, is how it is deleted. */}
+        {conversationId !== null && data && !notFound && !renaming && (
+          <ConversationMenu
+            title={title}
+            onRename={() => setRenaming(true)}
+            onDelete={isPrivate ? undefined : () => setConfirmingDelete(true)}
+          />
+        )}
+        {/* Games are in the menu (Game), not in the page frame. */}
       </header>
 
+      {/* In full before the first message, when it is news (what is shared);
+          then one slim line, so the conversation keeps the screen: the full
+          note above every reply left little room for the messages. */}
       {usingEntry && !notFound && (
-        <div className="notice context-entry">
+        <div className={contextSlim ? "notice context-entry context-entry-slim" : "notice context-entry"}>
           <span>
-            Using your summary “{usingEntry.title || "Conversation summary"}” as background.
+            Using your summary “{usingEntry.title || "Conversation summary"}”
+            {contextSlim ? "" : " as background."}
           </span>
-          <button className="btn" onClick={stopUsingEntry}>
+          <button className={contextSlim ? "btn btn-quiet" : "btn"} onClick={stopUsingEntry}>
             {conversationId === null ? "Don’t use it" : "Stop using it"}
           </button>
         </div>
+      )}
+      {usingPhoto && !notFound && stoppingPhoto && conversationId && (
+        <div className="notice photo-stop" role="group" aria-labelledby="photo-stop-question">
+          <p id="photo-stop-question">
+            Before you stop: add what you told me to the story of “{usingPhoto.title || "your photo"}”?
+          </p>
+          <div className="photo-stop-actions">
+            <PhotoStoryAddition
+              conversationId={conversationId}
+              label="Add to the story"
+              onFinished={(added) => {
+                setStoppingPhoto(false);
+                if (added) setStoryAddedTo(usingPhoto.title || "your photo");
+                stopUsingEntry();
+              }}
+            />
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setStoppingPhoto(false);
+                stopUsingEntry();
+              }}
+            >
+              Just stop
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={() => setStoppingPhoto(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {usingPhoto && !notFound && !stoppingPhoto && (
+        <div className={contextSlim ? "notice context-entry context-entry-slim" : "notice context-entry"}>
+          <span>
+            {contextSlim ? "About your photo" : "Talking about your photo"} “{usingPhoto.title || "Photo"}”
+            {contextSlim ? "" : ". Only its title, date and story are shared, not the picture."}
+          </span>
+          <button
+            className={contextSlim ? "btn btn-quiet" : "btn"}
+            onClick={contextSlim ? () => setStoppingPhoto(true) : stopUsingEntry}
+          >
+            {conversationId === null ? "Don’t use it" : "Stop using it"}
+          </button>
+        </div>
+      )}
+      {storyAddedTo && !usingPhoto && (
+        <p className="notice context-entry context-entry-slim" role="status">
+          <span>Added to the story of “{storyAddedTo}”.</span>
+          <Link className="btn btn-quiet" href="/chat/photos">
+            Open the Photo album
+          </Link>
+        </p>
       )}
 
       {notice && (
@@ -854,7 +1015,6 @@ export function ChatPanel({
             <LoadingLine className="empty">Opening conversation…</LoadingLine>
           )}
 
-          {choosing && <CheckInPrompt />}
           {choosing && (
             <PurposeChoice
               showCare={caregiver}
@@ -864,8 +1024,6 @@ export function ChatPanel({
                 setChosenFocus(chosen);
                 setChosenPurpose(type);
               }}
-              // Games have their own page: no conversation is created for them.
-              onPlayGame={() => router.push("/chat/games")}
               resume={resume}
             />
           )}
@@ -959,25 +1117,22 @@ export function ChatPanel({
               disabled={sending}
               onChoose={replyWith}
             >
-              {moreToggle}
+              {summaryInReplyRow && summaryCard}
             </ReplyControls>
           )}
 
-          {/* Second row, things to do besides answering: keep a summary, or take a break with a game.
-              Its buttons show after "More" (above, or here when there are no reply buttons).
-              Hidden, not removed, while a reply is coming: it belongs to the reply, like the controls above. */}
-          {conversationId !== null && !game && data?.messages.some((m) => m.role === "assistant" && !m.metadata?.greeting) && (
-            <div className="reply-extras" id="reply-extras" hidden={sending} data-collapsed={moreOpen ? undefined : ""}>
-              {!showReplyControls && moreToggle}
-              <JournalSummaryCard
-                key={conversationId}
-                conversationId={conversationId}
-                isPrivate={isPrivate}
-                reflection={sessionType === "journal"}
-                canSummarize={!sending}
-                afterPause={sessionType === "journal" && justPaused}
-              />
-              {showReplyControls && <PlayGameButton disabled={sending} onClick={() => openGames()} />}
+          {/* Second row: the summary offered up front after Pause here, with
+              "Keep this conversation" or "Remember something from today"; or
+              "Save summary" alone when there are no reply buttons (after a
+              reply about a safety concern). Hidden, not removed, while a reply
+              is coming: it belongs to the reply, like the controls above. */}
+          {summaryCard && !summaryInReplyRow && (
+            <div className="reply-extras" id="reply-extras" hidden={sending}>
+              {summaryCard}
+              {offerKeep && <KeepConversationButton onKeep={keepSession} />}
+              {offerRemember && conversationId && (
+                <RememberFromToday key={`${conversationId}-${lastMessage?.id}`} conversationId={conversationId} />
+              )}
             </div>
           )}
 
@@ -986,6 +1141,21 @@ export function ChatPanel({
           )}
         </div>
       )}
+
+      <dialog ref={deleteDialog} aria-labelledby="delete-conversation-title" onClose={() => setConfirmingDelete(false)}>
+        <h2 id="delete-conversation-title">Delete this conversation?</h2>
+        <p>
+          This cannot be undone. Your memories and the summaries you kept of it stay.
+        </p>
+        <div className="actions">
+          <button className="btn" onClick={() => setConfirmingDelete(false)} autoFocus>
+            Cancel
+          </button>
+          <button className="btn btn-danger" onClick={deleteConversation}>
+            Delete
+          </button>
+        </div>
+      </dialog>
 
       {/* Saved or private, just above the message box: in view before the
           first message is typed (CareMirror, Shi et al. 2026, §7.2.1), and
@@ -997,6 +1167,7 @@ export function ChatPanel({
           sessionType={sessionType}
           focus={focus}
           onEnd={isPrivate && conversationId !== null ? endSession : undefined}
+          onKeep={isPrivate && conversationId !== null ? keepSession : undefined}
           onSwitch={conversationId === null && !sending ? switchMode : undefined}
           compact={lastUserMessage !== undefined}
         />
@@ -1019,6 +1190,38 @@ export function ChatPanel({
       )}
 
       <LiveAnnouncer message={announcement} />
+    </>
+  );
+}
+
+/** "Keep this conversation" beside "Save summary", after Pause here in a private session. */
+function KeepConversationButton({ onKeep }: { onKeep: () => Promise<void> }) {
+  const [keeping, setKeeping] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={keeping}
+        onClick={async () => {
+          setKeeping(true);
+          setFailed(false);
+          try {
+            await onKeep();
+          } catch {
+            setFailed(true);
+            setKeeping(false);
+          }
+        }}
+      >
+        {keeping ? "Keeping…" : "Keep this conversation"}
+      </button>
+      {failed && (
+        <p className="field-error summary-notice" role="alert">
+          We could not keep it. Please try again.
+        </p>
+      )}
     </>
   );
 }

@@ -9,8 +9,15 @@ from ..llm.router import ModelRouter
 from .models import SpeechTranscript
 
 
+# The language spoken, not a chosen one: asked to write "in the requested
+# language", the model could translate, and the user would review words they
+# never said. The user's preferred language (About you) goes along only as a
+# hint for short or unclear clips.
 TRANSCRIPTION_INSTRUCTION = """
-Transcribe the supplied audio into text in the requested language.
+Transcribe the supplied audio exactly as spoken, in the language it was
+spoken in. Never translate: Chinese stays Chinese (simplified characters),
+English stays English, and a mix stays a mix. The language hint is only the
+user's usual language, for a clip too short or unclear to tell.
 Return only the words that were spoken. Preserve negation, uncertainty,
 names, and medication names exactly as heard. Do not answer, summarize,
 correct, or provide advice. If speech cannot be understood, return no text.
@@ -65,7 +72,7 @@ class GeminiSpeechToText:
         routed = await self.router.generate_text(
             task=LLMTask.AUDIO_TRANSCRIPTION,
             contents=[
-                f"{TRANSCRIPTION_INSTRUCTION}\nLanguage: {language}.",
+                f"{TRANSCRIPTION_INSTRUCTION}\nLanguage hint: {language}.",
                 types.Part.from_bytes(
                     data=prepared_audio,
                     mime_type=prepared_mime_type,

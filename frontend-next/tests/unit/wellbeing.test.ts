@@ -3,8 +3,6 @@ import { queriesFor } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { Questionnaire, QuestionnaireResult } from "@/lib/types";
 import {
-  checkInSnoozed,
-  checkInToOffer,
   dueCount,
   dueLine,
   intervalWords,
@@ -12,22 +10,8 @@ import {
   meterPosition,
   questionnaireMeta,
   shownQuestionnaires,
-  snoozeCheckIn,
-  snoozeDays,
-  snoozeUntil,
   wellbeingCurrent,
 } from "@/lib/wellbeing";
-
-function memoryStore(initial: Record<string, string> = {}) {
-  const data = { ...initial };
-  return {
-    data,
-    getItem: (key: string) => data[key] ?? null,
-    setItem: (key: string, value: string) => {
-      data[key] = value;
-    },
-  };
-}
 
 function questionnaire(overrides: Partial<Questionnaire> = {}): Questionnaire {
   return {
@@ -98,14 +82,6 @@ describe("wellbeing check-ins", () => {
     expect(dueCount([questionnaire(), questionnaire({ due: false }), { ...followUp, due: true }])).toBe(2);
   });
 
-  it("offers a suggested follow-up on the start screen first, then the first one due", () => {
-    const followUp = questionnaire({ id: "gad7", follow_up_only: true, every_days: null });
-    const tils = questionnaire({ id: "tils" });
-    expect(checkInToOffer([questionnaire({ due: false }), tils, followUp])?.id).toBe("gad7");
-    expect(checkInToOffer([questionnaire({ due: false }), tils])?.id).toBe("tils");
-    expect(checkInToOffer([questionnaire({ due: false })])).toBeNull();
-  });
-
   it("places a total on the meter among its bands", () => {
     const q = questionnaire();
     expect(meterPosition(q, 0)).toBe(0);
@@ -125,47 +101,9 @@ describe("wellbeing check-ins", () => {
     expect(wellbeingCurrent("/chat/memories")).toBeUndefined();
   });
 
-  it("pauses the start screen's card until the check-in would next be suggested", () => {
-    expect(snoozeDays({ every_days: 14 })).toBe(14);
-    expect(snoozeDays({ every_days: 30 })).toBe(30);
-    // A follow-up (GAD-7) has no interval of its own.
-    expect(snoozeDays({ every_days: null })).toBe(14);
-
-    const monday = new Date(2026, 10, 30, 9, 0);
-    // Today counts as the first day: 14 days end on the 13th day after.
-    expect(snoozeUntil(14, monday)).toBe("2026-12-13");
-    expect(snoozeUntil(1, monday)).toBe("2026-11-30");
-
-    const store = memoryStore();
-    expect(checkInSnoozed(monday, store)).toBe(false);
-    snoozeCheckIn(questionnaire({ every_days: 14 }), monday, store);
-    expect(checkInSnoozed(monday, store)).toBe(true);
-    expect(checkInSnoozed(new Date(2026, 11, 13, 23, 0), store)).toBe(true);
-    expect(checkInSnoozed(new Date(2026, 11, 14, 8, 0), store)).toBe(false);
-  });
-
-  it("reads a day-only snooze from the earlier version as that day alone", () => {
-    const store = memoryStore({ "wellbeing-check-in-snoozed": "2026-11-30" });
-    expect(checkInSnoozed(new Date(2026, 10, 30, 20, 0), store)).toBe(true);
-    expect(checkInSnoozed(new Date(2026, 11, 1, 8, 0), store)).toBe(false);
-  });
-
-  it("shows the card when storage is unavailable", () => {
-    const broken = {
-      getItem: () => {
-        throw new Error("blocked");
-      },
-      setItem: () => {
-        throw new Error("blocked");
-      },
-    };
-    expect(checkInSnoozed(new Date(), broken)).toBe(false);
-    expect(() => snoozeCheckIn(questionnaire(), new Date(), broken)).not.toThrow();
-    expect(checkInSnoozed(new Date(), null)).toBe(false);
-  });
-
-  it("prefetches the page's data, not a conversation called wellbeing or mood", () => {
+  it("prefetches the page's data, not a conversation called wellbeing, mood or check-in", () => {
     expect(queriesFor("/chat/wellbeing").map((q) => q.queryKey)).toEqual([keys.wellbeing]);
-    expect(queriesFor("/chat/mood").map((q) => q.queryKey)).toEqual([keys.memories]);
+    expect(queriesFor("/chat/mood").map((q) => q.queryKey)).toEqual([keys.memories, keys.checkIns]);
+    expect(queriesFor("/chat/check-in").map((q) => q.queryKey)).toEqual([keys.checkIns, keys.wellbeing]);
   });
 });

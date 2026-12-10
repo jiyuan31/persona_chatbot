@@ -39,6 +39,13 @@ export const pageQueries = {
     staleTime: 10_000,
   }),
   wellbeing: queryOptions({ queryKey: keys.wellbeing, queryFn: api.wellbeing, staleTime: 10_000 }),
+  photos: queryOptions({ queryKey: keys.photos, queryFn: api.photos, staleTime: 30_000 }),
+  // Two months, as Your mood shows (app/chat/mood daysShown is at most 62 days).
+  checkIns: queryOptions({
+    queryKey: keys.checkIns,
+    queryFn: async () => (await api.checkIns(62)).check_ins,
+    staleTime: 10_000,
+  }),
   appFeedback: queryOptions({
     queryKey: keys.appFeedback,
     queryFn: async () => (await api.myFeedback()).items,
@@ -61,6 +68,8 @@ export function queriesFor(href: string) {
       return [pageQueries.memories];
     case "/chat/summaries":
       return [pageQueries.journal];
+    case "/chat/history": // not a conversation id; the list loads its own pages
+      return [];
     case "/chat/groups":
       return [pageQueries.groups, pageQueries.articles, pageQueries.profile];
     case "/chat/profile":
@@ -70,8 +79,9 @@ export function queriesFor(href: string) {
     case "/chat/accessibility":
       return [pageQueries.accessibilitySchema, pageQueries.accessibility];
     case "/chat/account":
-    case SETTINGS_HUB: // for "Guest" on Account
       return [pageQueries.me, pageQueries.authConfig];
+    case SETTINGS_HUB: // "Guest" on Account, plus the text-size buttons
+      return [pageQueries.me, pageQueries.authConfig, pageQueries.accessibility];
     case "/chat/games": // not a conversation id
       return [pageQueries.games, pageQueries.gameCollection];
     case "/chat/games/album": // the sticker album
@@ -82,8 +92,12 @@ export function queriesFor(href: string) {
       return [pageQueries.appFeedback];
     case "/chat/wellbeing": // not a conversation id
       return [pageQueries.wellbeing];
+    case "/chat/photos": // not a conversation id
+      return [pageQueries.photos];
+    case "/chat/check-in": // not a conversation id
+      return [pageQueries.checkIns, pageQueries.wellbeing];
     case "/chat/mood": // not a conversation id; the page also reads the Mood tracking setting
-      return [pageQueries.memories];
+      return [pageQueries.memories, pageQueries.checkIns];
   }
   const conversation = /^\/chat\/([^/]+)$/.exec(href);
   if (conversation && conversation[1] !== "new") return [pageQueries.conversation(conversation[1])];

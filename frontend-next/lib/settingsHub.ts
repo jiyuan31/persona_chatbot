@@ -16,64 +16,69 @@ export type SettingsPage = {
 };
 
 /** In the order shown. Text and voice first: it is the page someone who
-    finds the text hard to read needs, and one more tap is enough. */
-export const SETTINGS_SECTIONS: {
-  heading: string;
-  /** The line under the heading, and its icon, in the page's box style. */
-  summary: string;
-  icon: MenuIconName;
-  pages: SettingsPage[];
-}[] = [
+    finds the text hard to read needs, and one more tap is enough. Each line
+    under a title is short, so every row is two lines and the whole list
+    fits on one screen. */
+export const SETTINGS_PAGES: SettingsPage[] = [
   {
-    heading: "Your settings",
-    summary: "How I look, sound and talk, and your account.",
-    icon: "gear",
-    pages: [
-      {
-        href: "/chat/accessibility",
-        title: "Text and voice",
-        description: "Text size, contrast, voice messages and reading replies aloud.",
-        icon: "text",
-      },
-      {
-        href: "/chat/settings",
-        title: "Your assistant",
-        description: "How your assistant talks: its name, style and how long its replies are.",
-        icon: "assistant",
-      },
-      {
-        href: "/chat/profile",
-        title: "About you",
-        description: "Your name, language, country and what you would like help with.",
-        icon: "profile",
-      },
-      {
-        href: "/chat/account",
-        title: "Account",
-        description: "Sign in to keep your conversations on all your devices. Sign out, or switch accounts.",
-        icon: "account",
-      },
-    ],
+    href: "/chat/accessibility",
+    title: "Text and voice",
+    description: "Text size, contrast, voice",
+    icon: "text",
   },
   {
-    heading: "Help",
-    summary: "If something isn’t working, or you have an idea.",
-    icon: "help",
-    pages: [
-      {
-        href: "/chat/feedback",
-        title: "Send feedback",
-        description: "Tell us about a problem or suggest an idea.",
-        icon: "feedback",
-      },
-    ],
+    href: "/chat/settings",
+    title: "Your assistant",
+    description: "Name, style, reply length",
+    icon: "assistant",
+  },
+  {
+    href: "/chat/profile",
+    title: "About you",
+    description: "Name, language, country",
+    icon: "profile",
+  },
+  {
+    href: "/chat/account",
+    title: "Account",
+    description: "Sign in, sign out or switch",
+    icon: "account",
   },
 ];
+
+/**
+ * Settings that live beside what they control, listed here too so Settings
+ * is where people find them. Not Settings pages themselves: the menu keeps
+ * Your mood under Check-in and Memories under Chat.
+ */
+export const SETTINGS_ELSEWHERE: SettingsPage[] = [
+  {
+    href: "/chat/mood#mood-tracking",
+    title: "Mood tracking",
+    description: "On or off, how often I ask",
+    icon: "wellbeing",
+  },
+  {
+    href: "/chat/memories",
+    title: "Memories",
+    description: "What I remember about you",
+    icon: "memories",
+  },
+];
+
+/** Last, as a small link: not a setting, but people look for it here. */
+export const SETTINGS_FEEDBACK: SettingsPage = {
+  href: "/chat/feedback",
+  title: "Send feedback",
+  description: "A problem or an idea",
+  icon: "feedback",
+};
 
 /** The Settings page and every page it opens. */
 export function isSettingsPath(pathname: string): boolean {
   return (
     pathname === SETTINGS_HUB ||
-    SETTINGS_SECTIONS.some((section) => section.pages.some((page) => page.href === pathname))
+    pathname === SETTINGS_FEEDBACK.href ||
+    SETTINGS_PAGES.some((page) => page.href === pathname)
   );
 }

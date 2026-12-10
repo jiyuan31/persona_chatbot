@@ -1657,9 +1657,8 @@ mocked), `frontend-next/tests/unit/push.test.ts`.
 ## Games
 
 Short, gentle games for a break: from the *Games* page (`/chat/games`,
-sidebar and start screen; these games belong to no conversation) or *Play a
-game* under any reply, inside a conversation. Typing "play a game" or
-"resume game" works too. `GET /games` lists them; an unfinished game can be
+in the menu; these games belong to no conversation). Inside a conversation,
+typing "play a game" or "resume game" opens one there. `GET /games` lists them; an unfinished game can be
 resumed after a reload.
 
 | Game | Plugin (`backend/games/plugins/`) | How it plays |
@@ -1668,7 +1667,7 @@ resumed after a reload.
 | Picture Matching | `picture_matching` | Turn over cards to find pairs (12 pairs); Easy, Medium and Hard. |
 | Odd One Out | `odd_one_out` | Pick the picture that does not belong (36 rounds). |
 | Word Unscramble | `word_unscramble` | Letter tiles to tap in order, or type the word; hints, *Remove last letter*, *Clear* (47 words). |
-| Everyday Maths | `everyday_maths` | Everyday sums, Easy and Harder (30 each). |
+| Everyday Math | `everyday_maths` | Everyday sums, Easy and Harder (30 each). |
 | Memory Lane | `memory_lane` | Unscored reminiscence. *In words*: typed answers, never stored. *With pictures*: 24 everyday things from the past shown large, with *Things to ask* for a caregiver and the person they care for to talk about together (30 topics). |
 | What Comes Next? | `what_comes_next` | Finish a sequence of days, months, numbers or patterns; Easy and Harder (40 each). |
 | Sort It Out | `sort_it_out` | One picture at a time into one of two groups, such as *Fruit or vegetable?*; 15 themes of 12–14 pictures, one theme and 8 of its pictures a game. |

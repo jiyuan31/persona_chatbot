@@ -1,46 +1,25 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useParams, usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AppLoading } from "@/components/AppLoading";
-import { ConversationSidebar } from "@/components/ConversationSidebar";
+import { AppNav } from "@/components/AppNav";
 import { DueReminders } from "@/components/DueReminders";
 import { ScrollButtons } from "@/components/ScrollButtons";
 import { useApplyAccessibility } from "@/hooks/useAccessibility";
 import { useEndPrivateSessionOnLeave } from "@/hooks/usePrivateSession";
 import { useReminderPush } from "@/hooks/useReminderPush";
 import { api } from "@/lib/api";
+import { isChatSectionPath } from "@/lib/appNav";
 import { keys } from "@/lib/queryKeys";
 
-/**
- * A conversation started on /chat/new stays on that page while the address
- * shows /chat/<id> (ChatPanel), so the route has no conversationId param.
- */
-function startedHere(pathname: string): string | undefined {
-  const id = /^\/chat\/([0-9a-f-]{36})$/i.exec(pathname)?.[1];
-  return id ? decodeURIComponent(id) : undefined;
-}
-
-/** Startup gate + two-column shell. The sidebar stays mounted across routes. */
+/** Startup gate + shell: the main menu (AppNav) beside every page, always on screen. */
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const params = useParams<{ conversationId?: string }>();
   const pathname = usePathname();
   const [refreshed, setRefreshed] = useState(false);
   const main = useRef<HTMLElement>(null);
-  // Phones show the list or the page, not both (layout.css). On the list,
-  // the reminder card is drawn at the top of the list instead of in the
-  // hidden page.
-  const [listSlot, setListSlot] = useState<HTMLDivElement | null>(null);
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 768px)");
-    const update = () => setNarrow(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
 
   const gate = useQuery({
     queryKey: keys.onboarding,
@@ -76,24 +55,26 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   }
   if (!gate.data.completed) return null;
 
-  // On mobile, show the list when nothing is selected and the chat otherwise.
-  const hasSelection = pathname !== "/chat";
-
   return (
-    <div className="shell" data-has-selection={hasSelection ? "true" : "false"}>
-      <ConversationSidebar
-        selectedId={params.conversationId ?? startedHere(pathname)}
-        reminderSlot={setListSlot}
-      />
-      <main id="main" className="panel" tabIndex={-1} ref={main}>
+    <div className="shell">
+      <AppNav />
+      {/* Chat is one framed panel of its own (app/chat/(talk)/layout.tsx); the
+          other sections are cards on the same ground, in the same column
+          (styles/layout.css, .panel-section). */}
+      <main
+        id="main"
+        className={isChatSectionPath(pathname) ? "panel panel-chat" : "panel panel-section"}
+        tabIndex={-1}
+        ref={main}
+      >
         {refreshed && (
           <p className="notice" role="status">
             Your session expired and has been refreshed.
           </p>
         )}
         {/* On every page, so a reminder shows wherever the user is. One
-            instance, so it is announced once even when it moves. */}
-        <DueReminders showIn={narrow && !hasSelection ? listSlot : null} />
+            instance, so it is announced once. */}
+        <DueReminders />
         {children}
         <ScrollButtons container={main} />
       </main>

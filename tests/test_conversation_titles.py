@@ -242,3 +242,40 @@ def test_a_private_session_gets_no_mood_title(monkeypatch):
             await _teardown(main, engine, client)
 
     asyncio.run(run())
+
+
+def test_a_short_topic_message_names_the_conversation_when_the_analysis_gives_no_title(monkeypatch):
+    async def run():
+        main, engine, sessions, client, _current = await _setup(monkeypatch)
+        seen = []
+        # The analysis leaves the title empty both times.
+        patch_titles(main, monkeypatch, [None, None, "Never asked for"], seen)
+        try:
+            conversation = (await client.post("/conversations", json={})).json()["id"]
+            hello = await send(main, sessions, conversation, "Hello")
+            assert hello.conversation_title is None  # a greeting names nothing
+
+            topic = await send(main, sessions, conversation, "physical activities")
+            assert topic.conversation_title == "Physical activities"
+            # A real title: later turns do not ask again.
+            await send(main, sessions, conversation, "Walking mostly.")
+            assert seen == [True, True, False]
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
+def test_only_a_short_topic_is_used_as_the_user_wrote_it():
+    from backend.conversation.topic_title import topic_title_from_message as title
+
+    assert title("Physical activities") == "Physical activities"
+    assert title("knee pain on walks.") == "Knee pain on walks"
+    # Not a topic as written: greetings, thanks, reply buttons, questions,
+    # sentences about someone, single words, names, numbers, long messages.
+    for message in (
+        "Hello", "Thank you", "Keep talking", "Pause here", "What is diabetes?", "I'm tired today",
+        "Gardening", "Visiting Margaret", "My 3 dogs", "Call me on 555 0100",
+        "I would like to talk about my garden and the birds",
+    ):
+        assert title(message) is None, message

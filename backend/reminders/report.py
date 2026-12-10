@@ -35,7 +35,7 @@ KIND_LABELS = {
     "medication": "medicine",
     "appointment": "appointment",
     "activity": "activity",
-    "check_in": "daily check-in",
+    "check_in": "mood check-in",
     "custom": "something else",
 }
 CLOSED = ("done", "skipped", "missed")

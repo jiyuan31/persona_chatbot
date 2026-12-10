@@ -14,7 +14,7 @@ import re
 # FastAPI application startup and shutdown lifecycle.
 from contextlib import asynccontextmanager
 # Time windows for caregiver strain (gmmar/caregiving.py).
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 # Project paths for configuration and media assets.
 from pathlib import Path
 # Type annotations for request parameters.
@@ -40,7 +40,7 @@ from fastapi import (
 # JSON-formatted HTTP error responses and streamed chat replies.
 from fastapi.responses import JSONResponse, StreamingResponse
 # SQL statement helper for the database health check.
-from sqlalchemy import text
+from sqlalchemy import select, text
 # Async SQLAlchemy session type used in route dependencies.
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -92,6 +92,8 @@ from .games.core.safety import GameSafetyService
 # Built-in plugin registration.
 from .games.bootstrap import register_games
 # Database session dependency and startup schema initialization.
+from .database.models import JournalEntry, Message
+from .conversation.topic_title import topic_title_from_message
 from .database.session import async_session_factory, get_db_session, init_db
 # Persistence operations for conversations and messages.
 from .conversation.repository import (
@@ -100,12 +102,13 @@ from .conversation.repository import (
 )
 from .community.offer import LONELY_OFFER_COOLDOWN, GroupOffer, decide_group_offer
 from .community.repository import CommunityGroupRepository
-from .community.local import local_groups_note
+from .community.local import local_groups_note, suggest_city
 from .community.routes import groups_locale, profile_location
+from .user_profile.places import US_STATE_NAMES
 from .community.routes import router as community_router
 from .conversation.greeting import check_in_card_question
 from .conversation.mood_titles import is_mood_title, mood_title
-from .conversation.routes import owned_entry
+from .conversation.routes import owned_entry, owned_photo
 from .conversation.routes import router as conversation_router
 
 # Authentication identity dependency for API routes.
@@ -145,6 +148,9 @@ from .gmmar.initiative import (
 from .journal.routes import router as journal_router
 # The user's mood history: see, correct or forget what was noted.
 from .mood.routes import router as mood_router
+from .mood.check_ins import router as mood_check_in_router
+from .photos.routes import router as photos_router
+from .photos.story import PhotoStoryWriter, router as photo_story_router
 # Optional wellbeing questionnaires, kept only for the user.
 from .wellbeing.routes import router as wellbeing_router
 # Thumbs up/down on replies, for evaluation (backend/feedback/report.py).
@@ -252,7 +258,11 @@ from .memory.models import (
     MemorySettingsRequest,
     MemorySettingsResponse,
     MemorySubject,
+    MemoryType,
     MemoryUpdateRequest,
+    SummaryMemorySave,
+    SummaryMemorySuggestion,
+    SummaryMemorySuggestions,
     readable_memory_value,
 )
 # Rules controlling memory extraction and updates.
@@ -370,6 +380,8 @@ async def _greeting_context(user_id: str) -> dict:
         ),
         "mood_tracking": mood_tracking,
         "check_in_frequency": check_in_frequency,
+        # Greets in Chinese when that is the preferred language (About you).
+        "language": profile_values.get("language"),
     }
 
 
@@ -952,11 +964,15 @@ app.include_router(auth_router)
 app.include_router(conversation_router)
 app.include_router(journal_router)
 app.include_router(mood_router)
+app.include_router(mood_check_in_router)
+app.include_router(photos_router)
+app.include_router(photo_story_router)
 app.include_router(wellbeing_router)
 app.include_router(community_router)
 app.include_router(feedback_router)
 app.include_router(reminders_router)
 app.state.journal_summarizer = JournalSummarizer(router=chatbot_service.router)
+app.state.photo_story_writer = PhotoStoryWriter(router=chatbot_service.router)
 
 
 @app.get("/accessibility/schema")
@@ -1040,7 +1056,9 @@ async def transcribe_speech(
     user_id: str = Depends(get_current_user_id),
     session: AsyncSession = Depends(get_db_session),
 ):
-    # An open page from before the change may still send en-SG or zh-SG.
+    # The user's usual language (About you), only a hint: the words are
+    # written in the language spoken (speech/transcription.py). An open page
+    # from before may still send en-SG or zh-SG.
     language = current_accessibility_value("language", language)
     if language not in {"en-US", "zh-CN"}:
         raise HTTPException(status_code=422, detail="Unsupported language.")
@@ -1437,10 +1455,12 @@ async def get_user_profile_schema():
     return {
         "title": "A little about you",
         "introduction": (
+            # Shown on About you itself, so not "change them in Settings,
+            # under About you": the first-time setup adds that line
+            # (app/setup/page.tsx), where it is news.
             "These short questions help your assistant "
             "give more useful replies. "
-            "You can skip any question marked optional, and change "
-            "your answers any time in Settings, under About you."
+            "You can skip any question marked optional."
         ),
         "fields": get_public_profile_schema(),
         "defaults": get_profile_defaults(),
@@ -1461,6 +1481,7 @@ async def get_my_profile(
 async def save_my_profile(
     request: ProfileUpdateRequest,
     user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
 ):
     """Validate and persist updated profile values for the authenticated user."""
     try:
@@ -1499,6 +1520,22 @@ async def save_my_profile(
         values=validated,
     )
 
+    # A near-miss city name ("Bethlehm") would quietly find no local groups:
+    # suggest the place a group serves, for the user to accept or not.
+    city_suggestion = None
+    location = validated.get("location")
+    if isinstance(location, str) and location.strip():
+        state = (
+            dict(US_STATE_NAMES).get(validated.get("us_state"))
+            if validated.get("country") == "united_states"
+            else None
+        )
+        async with session.begin():
+            metadatas = await community_group_repository.local_metadata(
+                session=session, locale=groups_locale(validated)
+            )
+        city_suggestion = suggest_city(location, metadatas, state=state)
+
     return ProfileResponse(
         id=saved["id"],
         version=saved["version"],
@@ -1506,6 +1543,7 @@ async def save_my_profile(
         onboarding_completed=saved[
             "onboarding_completed"
         ],
+        city_suggestion=city_suggestion,
     )
 
 
@@ -1925,6 +1963,8 @@ async def _chat_turn(
         care_focus = conversation.focus == "care"
         # A saved Journal summary the user chose to start from.
         context_entry = await owned_entry(session, user_id, conversation.context_entry_id)
+        # An album photo the user chose to talk about: its words only.
+        context_photo = await owned_photo(session, user_id, conversation.context_photo_id)
         if request.replaces_message_id is not None:
             # Editing the last message: remove it and its reply, then answer
             # the edited text as a normal turn (safety checks included).
@@ -2334,6 +2374,22 @@ async def _chat_turn(
                 ),
                 "title": context_entry.title,
                 "content": context_entry.summary,
+            }
+        )
+    if context_photo is not None:
+        approved_context.append(
+            {
+                "type": "photo_chosen_by_user",
+                "note": (
+                    "The user chose to talk about this photo from their album. "
+                    "You are given only its title, when it was taken and the story "
+                    "they wrote; you cannot see the picture, so never describe what "
+                    "it shows. Ask gently about the memories behind it, one question "
+                    "at a time; the current message comes first."
+                ),
+                "title": context_photo.title,
+                "taken": context_photo.taken,
+                "story": context_photo.story,
             }
         )
     if memory_enabled:
@@ -3131,6 +3187,22 @@ async def _chat_turn(
                 conversation_id=request.conversation_id,
                 title=mood_title(check_in_mood),
             )
+        elif (
+            wants_title
+            and conversation_title is None
+            and not request.interaction
+            and (safety is None or safety.level == SafetyLevel.NONE)
+            and topic_title_from_message(request.message)
+        ):
+            # The analysis gave no title, but the message is already a short
+            # topic ("Physical activities"): it names the conversation, as the
+            # user wrote it (conversation/topic_title.py). Needs no model.
+            conversation_title = await conversation_repository.set_title_if_untitled(
+                session=session,
+                user_id=user_id,
+                conversation_id=request.conversation_id,
+                title=topic_title_from_message(request.message),
+            )
         if selected_memories and not model_unavailable:
             await memory_repository.record_use(
                 session=session,
@@ -3513,6 +3585,261 @@ async def add_memory(
         memory_type=memory["memory_type"],
         value=memory["value"],
         subject=memory["subject"],
+    )
+
+
+# "Remember from this summary" (frontend: History › Summaries,
+# summaries): facts picked out of a saved summary, which the user ticks;
+# only the ticked ones become memories. The summary itself is unchanged.
+SUMMARY_NOT_FOUND = {"code": "JOURNAL_ENTRY_NOT_FOUND", "message": "That summary was not found."}
+MEMORY_OFF = {"code": "MEMORY_OFF", "message": "Turn memory on to keep memories."}
+
+
+def _memory_key(key: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9_]+", "_", key.strip().lower()).strip("_")[:100]
+    return cleaned or f"summary_{uuid4().hex[:12]}"
+
+
+async def _summary_for_memories(session: AsyncSession, user_id: str, entry_id: str) -> JournalEntry:
+    entry = await session.get(JournalEntry, entry_id)
+    if entry is None or entry.user_id != user_id or not (entry.summary or "").strip():
+        raise HTTPException(status_code=404, detail=SUMMARY_NOT_FOUND)
+    if not await memory_repository.is_enabled(session=session, user_id=user_id):
+        raise HTTPException(status_code=409, detail=MEMORY_OFF)
+    return entry
+
+
+@app.post("/users/me/summaries/{entry_id}/memory-suggestions", response_model=SummaryMemorySuggestions)
+async def suggest_memories_from_summary(
+    entry_id: str,
+    local_today: date | None = None,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+) -> SummaryMemorySuggestions:
+    """Facts in a saved summary worth remembering. Nothing is kept here."""
+    async with session.begin():
+        entry = await _summary_for_memories(session, user_id, entry_id)
+        summary, saved_on = entry.summary.strip(), entry.created_at.date()
+        existing = await memory_repository.get_active(session=session, user_id=user_id, limit=30)
+    profile = await user_profile_repository.get_by_user(user_id)
+    caregiver_context = caregiver_profile_context(profile["values"] if profile else None)
+    try:
+        result = await memory_extractor.extract(
+            user_message=summary,
+            recent_history=[],
+            existing_memories=existing,
+            caregiver_context=caregiver_context,
+            from_summary={
+                "saved_on": saved_on.isoformat(),
+                "local_today": (local_today or datetime.now(UTC).date()).isoformat(),
+            },
+        )
+    except AllModelsUnavailableError:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "SUGGESTIONS_UNAVAILABLE", "message": "I couldn't look through it right now. Please try again."},
+        )
+    async with session.begin():
+        suggestions = await _offerable(session, user_id, result.candidates, caregiver=caregiver_context is not None)
+    return SummaryMemorySuggestions(suggestions=suggestions)
+
+
+async def _offerable(
+    session: AsyncSession, user_id: str, candidates: list[MemoryCandidate], *, caregiver: bool, skip_declined: bool = False
+) -> list[SummaryMemorySuggestion]:
+    """The candidates that may be offered to tick: allowed by the memory
+    rules and not already kept (nor, ``skip_declined``, turned down)."""
+    suggestions: list[SummaryMemorySuggestion] = []
+    for candidate in candidates:
+        if candidate.memory_type == MemoryType.REJECTED_SUGGESTION:
+            continue
+        if not candidate_is_allowed(candidate, caregiver=caregiver):
+            continue
+        if await memory_repository.has_value(
+            session=session,
+            user_id=user_id,
+            value=candidate.value,
+            subject=candidate.subject,
+            include_pending=False,
+            include_declined=skip_declined,
+        ):
+            continue
+        suggestions.append(
+            SummaryMemorySuggestion(
+                key=_memory_key(candidate.key),
+                memory_type=candidate.memory_type,
+                value=candidate.value,
+                subject=candidate.subject,
+                expires_in_days=(
+                    candidate.expires_in_days if candidate.memory_type == MemoryType.TEMPORARY_CONTEXT else None
+                ),
+            )
+        )
+    return suggestions
+
+
+@app.post("/users/me/summaries/{entry_id}/memories")
+async def keep_memories_from_summary(
+    entry_id: str,
+    request: SummaryMemorySave,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    """Keep the suggestions the user ticked. Each is checked again, as a
+    memory the user adds by hand; one already kept is skipped."""
+    async with session.begin():
+        entry = await _summary_for_memories(session, user_id, entry_id)
+        conversation_id = entry.conversation_id
+    return await _keep_choices(session, user_id, request, source_type="from_summary", conversation_id=conversation_id)
+
+
+async def _keep_choices(
+    session: AsyncSession, user_id: str, request: SummaryMemorySave, *, source_type: str, conversation_id: str | None
+) -> dict:
+    caregiver = None
+    if any(choice.subject == MemorySubject.CARE_RECIPIENT for choice in request.memories):
+        profile = await user_profile_repository.get_by_user(user_id)
+        caregiver = caregiver_profile_context(profile["values"] if profile else None)
+        if caregiver is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Memories about someone you care for need caregiver mode in your profile.",
+            )
+    for choice in request.memories:
+        if not added_memory_is_allowed(" ".join(choice.value.split()), subject=choice.subject):
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "MEMORY_NOT_ALLOWED",
+                    "message": (
+                        "This can't be kept as a memory. Health details, medicines, "
+                        "contact or ID numbers and other people's private details "
+                        "are never stored."
+                    ),
+                },
+            )
+    saved: list[dict] = []
+    already: list[str] = []
+    async with session.begin():
+        if not await memory_repository.is_enabled(session=session, user_id=user_id):
+            raise HTTPException(status_code=409, detail=MEMORY_OFF)
+        for choice in request.memories:
+            value = " ".join(choice.value.split())
+            if await memory_repository.has_value(
+                session=session, user_id=user_id, value=value, subject=choice.subject, include_pending=False
+            ):
+                already.append(value)
+                continue
+            memory = await memory_repository.save_confirmed(
+                session=session,
+                user_id=user_id,
+                candidate=MemoryCandidate.model_construct(
+                    memory_type=choice.memory_type,
+                    key=choice.key,
+                    value=value,
+                    confidence=1.0,
+                    sensitivity=MemorySensitivity.LOW,
+                    explicitly_stated=True,
+                    suitable_for_long_term_memory=True,
+                    expires_in_days=choice.expires_in_days,
+                    concise_reason="Ticked by the user from a list of suggestions.",
+                    subject=choice.subject,
+                ),
+                source_type=source_type,
+                conversation_id=conversation_id,
+            )
+            saved.append({"id": memory["id"], "value": memory["value"], "subject": memory["subject"]})
+    return {"saved": saved, "already": already}
+
+
+# "Remember something from today", offered after Pause here: the user's
+# messages since the last offer in this conversation (memory_review_through),
+# so coming back to it later offers only what is new.
+CONVERSATION_NOT_FOUND = {"code": "CONVERSATION_NOT_FOUND", "message": "Conversation was not found."}
+NOT_FOR_THIS_CONVERSATION = {
+    "code": "MEMORY_NOT_USED_HERE",
+    "message": "Nothing from private conversations or reflections is remembered.",
+}
+
+
+async def _conversation_for_memories(session: AsyncSession, user_id: str, conversation_id: str):
+    conversation = await conversation_repository.get_owned(
+        session=session, user_id=user_id, conversation_id=conversation_id
+    )
+    if conversation is None:
+        raise HTTPException(status_code=404, detail=CONVERSATION_NOT_FOUND)
+    if not conversation.allow_memory_extraction:
+        raise HTTPException(status_code=409, detail=NOT_FOR_THIS_CONVERSATION)
+    if not await memory_repository.is_enabled(session=session, user_id=user_id):
+        raise HTTPException(status_code=409, detail=MEMORY_OFF)
+    return conversation
+
+
+@app.post("/conversations/{conversation_id}/memory-suggestions", response_model=SummaryMemorySuggestions)
+async def suggest_memories_from_today(
+    conversation_id: str,
+    local_today: date | None = None,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+) -> SummaryMemorySuggestions:
+    """Facts worth remembering in what the user wrote since the last offer.
+    Nothing is kept; what was looked at is not offered again."""
+    async with session.begin():
+        conversation = await _conversation_for_memories(session, user_id, conversation_id)
+        query = select(Message).where(
+            Message.conversation_id == conversation.id, Message.user_id == user_id, Message.role == "user"
+        )
+        if conversation.memory_review_through is not None:
+            query = query.where(Message.created_at > conversation.memory_review_through)
+        rows = (await session.scalars(query.order_by(Message.created_at))).all()
+        # Reply-control presses ("Pause here") are not the user's words.
+        written = [m for m in rows if not (m.message_metadata or {}).get("interaction")]
+        through = rows[-1].created_at if rows else None
+        existing = await memory_repository.get_active(session=session, user_id=user_id, limit=30)
+    if not written:
+        if through is not None:
+            async with session.begin():
+                conversation = await _conversation_for_memories(session, user_id, conversation_id)
+                conversation.memory_review_through = through
+        return SummaryMemorySuggestions(suggestions=[], nothing_new=True)
+    profile = await user_profile_repository.get_by_user(user_id)
+    caregiver_context = caregiver_profile_context(profile["values"] if profile else None)
+    try:
+        result = await memory_extractor.extract(
+            user_message="\n".join(m.content for m in written[-40:])[:8000],
+            recent_history=[],
+            existing_memories=existing,
+            caregiver_context=caregiver_context,
+            from_today={"local_today": (local_today or datetime.now(UTC).date()).isoformat()},
+        )
+    except AllModelsUnavailableError:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "SUGGESTIONS_UNAVAILABLE", "message": "I couldn't look through it right now. Please try again."},
+        )
+    async with session.begin():
+        conversation = await _conversation_for_memories(session, user_id, conversation_id)
+        suggestions = await _offerable(
+            session, user_id, result.candidates, caregiver=caregiver_context is not None, skip_declined=True
+        )
+        # Looked at, whether or not anything is ticked: not offered again.
+        conversation.memory_review_through = through
+    return SummaryMemorySuggestions(suggestions=suggestions)
+
+
+@app.post("/conversations/{conversation_id}/memories")
+async def keep_memories_from_today(
+    conversation_id: str,
+    request: SummaryMemorySave,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+):
+    """Keep what the user ticked from today's suggestions."""
+    async with session.begin():
+        conversation = await _conversation_for_memories(session, user_id, conversation_id)
+        conversation_key = conversation.id
+    return await _keep_choices(
+        session, user_id, request, source_type="end_of_conversation", conversation_id=conversation_key
     )
 
 

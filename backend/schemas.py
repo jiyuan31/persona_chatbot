@@ -32,6 +32,9 @@ class ProfileResponse(BaseModel):
     version: int
     values: dict[str, Any]
     onboarding_completed: bool
+    # After a save: the city with a near-miss place name corrected ("Did you
+    # mean Bethlehem?"), for the user to accept or not. Never applied here.
+    city_suggestion: str | None = None
 
 
 class PersonaUpdateRequest(BaseModel):
@@ -105,6 +108,8 @@ class ConversationSummary(BaseModel):
     focus: Literal["self", "care"] = "self"
     # The saved Journal summary the user chose to use as context, if any.
     context_entry: "ContextEntry | None" = None
+    # The album photo it was started from ("Talk about this photo"), if any.
+    context_photo: "ContextEntry | None" = None
 
 
 class ContextEntry(BaseModel):
@@ -160,6 +165,9 @@ class ConversationCreateRequest(BaseModel):
     greeting: GreetingOptions | None = None
     # A saved Journal summary to use as context (the user's choice).
     context_entry_id: str | None = Field(default=None, min_length=1, max_length=36)
+    # An album photo to talk about ("Talk about this photo"): its title, date
+    # and story are context, and the greeting asks about it.
+    context_photo_id: str | None = Field(default=None, min_length=1, max_length=36)
 
 
 class GreetingPreview(BaseModel):

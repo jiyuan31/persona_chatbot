@@ -4,6 +4,7 @@ import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
+import { CitySuggestion } from "@/components/CitySuggestion";
 import { focusCountryQuestion, PlaceConfirm, placeMismatchMessage } from "@/components/PlaceConfirm";
 import { ProfileFields } from "@/components/ProfileFields";
 import { api, ApiError } from "@/lib/api";
@@ -19,11 +20,14 @@ import { hasUnsavedChanges } from "@/lib/unsaved";
 import { ReportProblem } from "@/components/ReportProblem";
 import { CAREGIVER_SETTING_HASH } from "@/components/SessionStart";
 import { LOCATION_SETTING_HASH } from "@/lib/groups";
+import { LANGUAGE_SETTING_HASH } from "@/lib/speech";
+import { PageIntro } from "@/components/PageIntro";
 
 /** Links that open this page at one question (the focus goes there, not to the heading). */
 const QUESTION_HASHES: Record<string, string> = {
   [CAREGIVER_SETTING_HASH]: "caregiver_role",
   [LOCATION_SETTING_HASH]: "location",
+  [LANGUAGE_SETTING_HASH]: "language",
 };
 
 /** "About you": who the support is for, language, country and so on (/users/me/profile). */
@@ -164,11 +168,19 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
     return saveValues();
   };
 
+  // "Did you mean Bethlehem?": a near-miss city would quietly find no local
+  // groups (backend/community/local.py suggest_city). Saved as typed; the
+  // suggestion is only offered.
+  const [citySuggestion, setCitySuggestion] = useState<{ typed: string; suggested: string } | null>(null);
+
   /** True when saved with nothing left to answer here (so leaving is fine). */
-  const saveValues = async (confirmPlace = false): Promise<boolean> => {
+  const saveValues = async (
+    confirmPlace = false,
+    toSave: Record<string, ProfileFieldValue> = values,
+  ): Promise<boolean> => {
     setSaving(true);
     try {
-      const saved = await api.saveProfile(profileValuesToSave(schema.fields, values), { confirmPlace });
+      const saved = await api.saveProfile(profileValuesToSave(schema.fields, toSave), { confirmPlace });
       setPlaceQuestion(null);
       qc.setQueryData(keys.profile, saved);
       // The city and country decide which groups Support and resources lists.
@@ -177,11 +189,14 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
       setSavedValues(savedNow);
       setValues(savedNow);
       setAnnouncement("Your answers were saved.");
+      const typedCity = typeof saved.values.location === "string" ? saved.values.location : "";
+      setCitySuggestion(saved.city_suggestion ? { typed: typedCity, suggested: saved.city_suggestion } : null);
       const switchedOff = stoppedBeingCaregiver(savedRole.current, saved.values.caregiver_role);
       savedRole.current = saved.values.caregiver_role;
       // Stay for "Also forget what I saved about the person you care for?".
       if (switchedOff && (await offerToForgetCareMemories()) > 0) return false;
-      return true;
+      // Stay for "Did you mean…?" too.
+      return !saved.city_suggestion;
     } catch (err) {
       const mismatch = placeMismatchMessage(err);
       if (mismatch) {
@@ -217,7 +232,7 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
       noValidate
     >
       {/* As on the other settings pages: the explanation above the box, a short line in it. */}
-      <p className="page-intro">{schema.introduction}</p>
+      <PageIntro text={schema.introduction} />
       {/* The questions in the grey settings box; Save stays outside it, at the bottom. */}
       <section className="memory-group memory-group-keep settings-section" aria-labelledby="profile-heading">
         <div className="memory-group-title settings-box-head">
@@ -237,6 +252,15 @@ function ProfileForm({ schema, profile }: { schema: ProfileSchema; profile: User
           markedKey={markedKey}
         />
       </section>
+      {citySuggestion && (
+        <CitySuggestion
+          typed={citySuggestion.typed}
+          suggested={citySuggestion.suggested}
+          busy={saving}
+          onUse={() => saveValues(false, { ...values, location: citySuggestion.suggested })}
+          onKeep={() => setCitySuggestion(null)}
+        />
+      )}
       {formError && (
         <p className="notice error" role="alert">
           {formError}

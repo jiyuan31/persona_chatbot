@@ -28,6 +28,17 @@ export async function endPrivateSession(qc: QueryClient, id: string) {
 }
 
 /**
+ * "Keep this conversation": the private session becomes a saved one. The
+ * cached copy says so at once, so leaving the page no longer ends it (the
+ * guard below reads the cache), and the history list shows it.
+ */
+export async function keepPrivateSession(qc: QueryClient, id: string) {
+  await api.keepConversation(id);
+  qc.setQueryData<ConversationDetail>(keys.detail(id), (d) => (d ? { ...d, privacy_mode: "saved" } : d));
+  qc.invalidateQueries({ queryKey: keys.lists });
+}
+
+/**
  * "Do not save after I leave": moving from a private conversation to any
  * other page in the app ends it. Closing the window cannot be detected
  * reliably; the server deletes it after the stated retention period instead.

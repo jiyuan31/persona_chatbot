@@ -136,7 +136,7 @@ class NoughtsCrossesGame(GamePlugin):
         return GameDefinition(
             id="noughts_crosses",
             version=1,
-            title="Noughts and Crosses",
+            title="Tic-Tac-Toe",
             description="A friendly game against me.",
             instructions=(
                 "You are X and I am O. We take turns to put a mark in an empty "
@@ -196,7 +196,7 @@ class NoughtsCrossesGame(GamePlugin):
         try:
             return NoughtsCrossesState.model_validate(state).model_dump()
         except ValueError as exc:
-            raise ValueError("The saved noughts and crosses game is invalid.") from exc
+            raise ValueError("The saved tic-tac-toe game is invalid.") from exc
 
     async def render(self, *, state: dict[str, Any], user_context: dict[str, Any]) -> GameView:
         current = NoughtsCrossesState.model_validate(state)
@@ -219,7 +219,7 @@ class NoughtsCrossesGame(GamePlugin):
                 message = current.feedback or "Thanks for playing!"
             return GameView(
                 type="summary",
-                title="Noughts and Crosses",
+                title="Tic-Tac-Toe",
                 message=message,
                 options=cells,
                 board_columns=3,
@@ -231,7 +231,7 @@ class NoughtsCrossesGame(GamePlugin):
             )
         return GameView(
             type="board",
-            title="Noughts and Crosses",
+            title="Tic-Tac-Toe",
             message="Your turn: tap an empty square.",
             feedback=current.feedback,
             options=cells,

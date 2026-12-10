@@ -6,7 +6,8 @@
  * mood buttons as a caregiver check-in, so anyone can answer with one tap,
  * or skip it. Being asked every time would turn it into a chore (CareMirror,
  * Shi et al. 2026, §6.1.2), so once answered, typed past or skipped, it is
- * not offered again that day.
+ * not offered again that day. A Mood check-in that day (app/chat/check-in)
+ * counts as the answer too.
  *
  * - A new "Talk freely" or Journal conversation: the greeting asks it, with
  *   the buttons under it (`ask_mood`; greeting_asks_mood in

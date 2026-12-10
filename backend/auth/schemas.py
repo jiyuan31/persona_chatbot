@@ -7,6 +7,8 @@ class SessionUserResponse(BaseModel):
     id: str
     account_type: str
     display_name: str | None = None
+    # Set for an account that signs in with a username and password.
+    username: str | None = None
 
 
 class SessionResponse(BaseModel):
@@ -40,6 +42,14 @@ class LoginStartResponse(BaseModel):
 class LoginStatusResponse(BaseModel):
     status: str
     session: SessionResponse | None = None
+
+
+class PasswordAuthRequest(BaseModel):
+    """Register or log in. Checked in the route, so each box gets a plain
+    message (backend/auth/passwords.py), not a schema error."""
+
+    username: str = Field(max_length=200)
+    password: str = Field(max_length=1000)
 
 
 class LoginCompleteRequest(BaseModel):

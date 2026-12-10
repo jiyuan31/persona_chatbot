@@ -35,6 +35,11 @@ function canvasBlob(canvas: HTMLCanvasElement, type: string, quality?: number): 
 
 /** The picture redrawn without its metadata, at most MAXIMUM_SIDE wide or high. Throws if it can't be read. */
 export async function prepareImage(file: File): Promise<Blob> {
+  return (await prepareImageWithSize(file)).blob;
+}
+
+/** As prepareImage, with the redrawn picture's width and height (Photo album). */
+export async function prepareImageWithSize(file: File): Promise<{ blob: Blob; width: number; height: number }> {
   // Turned the way the camera held it, as the user sees it.
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
@@ -49,10 +54,10 @@ export async function prepareImage(file: File): Promise<Blob> {
     context.fillRect(0, 0, width, height);
     context.drawImage(bitmap, 0, 0, width, height);
     const png = await canvasBlob(canvas, "image/png");
-    if (png.size <= PNG_LIMIT) return png;
+    if (png.size <= PNG_LIMIT) return { blob: png, width, height };
     const jpeg = await canvasBlob(canvas, "image/jpeg", 0.85);
     if (jpeg.size > MAXIMUM_IMAGE_BYTES) throw new Error("too large");
-    return jpeg;
+    return { blob: jpeg, width, height };
   } finally {
     bitmap.close();
   }

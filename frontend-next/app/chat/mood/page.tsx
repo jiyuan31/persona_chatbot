@@ -4,17 +4,18 @@ import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { BackLink } from "@/components/BackLink";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { MenuIcon } from "@/components/MenuIcons";
 import { ReportProblem } from "@/components/ReportProblem";
 import { api } from "@/lib/api";
+import { checkInEntries, feelingOf } from "@/lib/checkIn";
 import { CHECK_IN_MOOD_OPTIONS, isCaregiver } from "@/lib/caregiving";
 import { APP_LOCALE } from "@/lib/dates";
 import {
   conversationMoods,
   dailyMoods,
   DAY_WORD,
+  feelingsIn,
   GROUP_EMOJI,
   GROUP_WORD,
   groupClass,
@@ -31,9 +32,11 @@ import {
 import { CHECK_IN_FREQUENCY_OPTIONS, localDay, rememberCheckInFrequency } from "@/lib/moodGreeting";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
-import type { CheckInFrequency, CheckInMood, MemoryList, MoodEntry, MoodHistory } from "@/lib/types";
+import type { CheckInFrequency, CheckInMood, MemoryList, MoodCheckIn, MoodEntry, MoodHistory } from "@/lib/types";
 import { Switch } from "@/components/Switch";
+import { PageIntro } from "@/components/PageIntro";
 import { WellbeingTabs } from "@/components/WellbeingTabs";
+import { CHECK_IN_HREF } from "@/lib/appNav";
 
 /** This month and the one before, so both have a month view: 31 to 62 days. */
 function daysShown(now: Date): number {
@@ -66,13 +69,16 @@ function dayHeading(day: string, now: Date): string {
 
 /**
  * The user's mood over time: what they chose and what I guessed, beside their
- * own words, with a way to correct or forget each one. The Wellbeing tile's second tab (and Memories),
+ * own words, with a way to correct or forget each one. Check-in's second tab (and Memories),
  * never pushed in a conversation (CareMirror, Shi et al. 2026, §7.3.2).
  */
 export default function MoodPage() {
   const qc = useQueryClient();
   const history = useQuery({ queryKey: keys.mood, queryFn: () => api.moodHistory(daysShown(new Date())) });
   const settings = useQuery(pageQueries.memories);
+  // Mood check-ins (app/chat/check-in): in the strip and calendar beside the
+  // moods from conversations, and listed on their own.
+  const checkIns = useQuery(pageQueries.checkIns);
   const profile = useQuery({ queryKey: keys.profile, queryFn: api.profile, staleTime: 5 * 60_000 });
   const caregiver = isCaregiver(profile.data?.values);
   const [savingFrequency, setSavingFrequency] = useState(false);
@@ -92,7 +98,7 @@ export default function MoodPage() {
 
   useEffect(() => heading.current?.focus(), []);
   // Opened at the Mood tracking switch (#mood-tracking, a conversation's "Turn
-  // this off in Wellbeing", PrivacyMode MOOD_SETTING_HREF): once the switch is
+  // this off on Your mood", PrivacyMode MOOD_SETTING_HREF): once the switch is
   // on the page, bring it into view and focus it instead of the heading.
   const settingLoaded = Boolean(settings.data);
   useEffect(() => {
@@ -172,8 +178,27 @@ export default function MoodPage() {
     }
   };
 
+  const forgetCheckIn = async (checkIn: MoodCheckIn) => {
+    setBusy(checkIn.id);
+    setNotice(null);
+    try {
+      await api.forgetCheckIn(checkIn.id);
+      qc.setQueryData<MoodCheckIn[]>(keys.checkIns, (list) => list?.filter((c) => c.id !== checkIn.id));
+      setAnnouncement("Forgot that check-in.");
+    } catch {
+      setNotice("We could not forget that check-in. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const now = new Date();
   const entries = history.data?.entries ?? [];
+  const checkInList = checkIns.data ?? [];
+  // For the strip, the calendar and the "hard stretch" note: every mood the
+  // user chose or I noted, check-ins included. The list by conversation
+  // below keeps to conversations.
+  const allMoods = [...entries, ...checkInEntries(checkInList)];
   const shown = goodOnly ? entries.filter(isGoodMoment) : entries;
   // One row per conversation per day, grouped under the day.
   const byDay: { day: string; rows: ConversationMood[] }[] = [];
@@ -182,10 +207,10 @@ export default function MoodPage() {
     if (last?.day === row.day) last.rows.push(row);
     else byDay.push({ day: row.day, rows: [row] });
   }
-  const days = dailyMoods(entries, 14, now);
-  const thisMonth = monthCalendar(entries, now.getFullYear(), now.getMonth(), now);
+  const days = dailyMoods(allMoods, 14, now);
+  const thisMonth = monthCalendar(allMoods, now.getFullYear(), now.getMonth(), now);
   const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const lastMonth = monthCalendar(entries, lastMonthStart.getFullYear(), lastMonthStart.getMonth(), now);
+  const lastMonth = monthCalendar(allMoods, lastMonthStart.getFullYear(), lastMonthStart.getMonth(), now);
   const noted = (weeks: ReturnType<typeof monthCalendar>) => weeks.flat().filter((d) => d?.group).length;
   // The strip needs a few marked days to say anything (it was mostly dots); a
   // calendar reads fine with blanks, so a month is offered from its first marked day.
@@ -206,11 +231,18 @@ export default function MoodPage() {
   const showDay = (day: string) => {
     if (goodOnly && !shown.some((e) => localDay(new Date(e.created_at)) === day)) setGoodOnly(false);
     setOpenDays((o) => ({ ...o, [day]: true }));
-    // After React has drawn the opened day.
+    // After React has drawn the opened day. A day with only check-ins goes
+    // to its first check-in instead.
     setTimeout(() => {
       const group = document.getElementById(`mood-day-${day}`);
-      group?.scrollIntoView({ block: "start" });
-      group?.querySelector("summary")?.focus();
+      if (group) {
+        group.scrollIntoView({ block: "start" });
+        group.querySelector("summary")?.focus();
+        return;
+      }
+      const checkIn = document.getElementById(`check-in-day-${day}`);
+      checkIn?.scrollIntoView({ block: "start" });
+      checkIn?.focus();
     }, 0);
   };
 
@@ -254,12 +286,17 @@ export default function MoodPage() {
   };
 
   // A key to the marks: each one kept whole on its line (a mark never apart from its word),
-  // in a row under the strip and one per line beside a month.
+  // in a row under the strip and one per line beside a month. Under each word,
+  // the Mood check-in's feelings marked that way ("Worried, Sad, Lonely").
   const legend = (
     <ul className="mood-legend" aria-label="What the marks mean">
       {(["okay", "tired", "low"] as const).map((g) => (
         <li key={g}>
-          <span aria-hidden="true">{GROUP_EMOJI[g]}</span> {GROUP_WORD[g]}
+          <span aria-hidden="true">{GROUP_EMOJI[g]}</span>
+          <span className="mood-legend-word">
+            {GROUP_WORD[g]}
+            {feelingsIn(g) && <span className="mood-legend-feelings">{feelingsIn(g)}</span>}
+          </span>
         </li>
       ))}
       <li>
@@ -333,11 +370,13 @@ export default function MoodPage() {
 
   return (
     <>
-      <header className="panel-header">
-        <BackLink />
-        <h2 ref={heading} tabIndex={-1}>
-          Wellbeing
+      {/* The tabs are the band (as Chat's): the heading, the menu item's
+          name, is for screen readers and where focus lands. */}
+      <header className="panel-header section-band">
+        <h2 ref={heading} tabIndex={-1} className="sr-only">
+          Check-in
         </h2>
+        <WellbeingTabs current="mood" />
       </header>
       <LiveAnnouncer message={announcement} />
 
@@ -348,72 +387,12 @@ export default function MoodPage() {
       )}
 
       <div className="messages mood-page">
-        {/* The Wellbeing tile's second tab; the check-ins are the first. */}
-        <WellbeingTabs current="mood" />
-        <p className="page-intro">
-          How you’ve felt in your saved conversations this month and last month: the moods you chose, and my
-          guesses. Only you can see this, and you can correct or forget any of them.
-        </p>
-        {/* The switch beside the moods it controls (Memories only points here). */}
-        {settings.data && (
-          <div
-            className={`keep-setting mood-tracking-setting${markSetting ? " is-target" : ""}`}
-            id="mood-tracking"
-          >
-            <div className="keep-setting-head">
-              <h3 id="mood-setting-title">Mood tracking</h3>
-              <Switch
-                checked={settings.data.mood_tracking_enabled}
-                onChange={setMoodTracking}
-                labelledBy="mood-setting-title"
-                describedBy="mood-setting-text"
-                disabled={switching}
-              />
-            </div>
-            <p id="mood-setting-text">
-              {settings.data.mood_tracking_enabled
-                ? "I note how you seem to feel in saved conversations, and may gently check in if you’ve seemed low for a while. Private sessions are never tracked."
-                : "Off: I won’t note how you feel, and earlier notes aren’t used. Turn it on to see new moods here."}
-            </p>
-            <p className="keep-mood-hint">
-              Check-ins are separate: they’re saved only when you answer them, whether this is on or off.
-            </p>
-          </div>
-        )}
-        {settings.data && (
-          <fieldset className="check-in-frequency-setting" id="check-in-frequency">
-            <legend>
-              <h3>How often should I ask how you’re doing?</h3>
-            </legend>
-            <div className="choice-list">
-              {CHECK_IN_FREQUENCY_OPTIONS.map((option) => (
-                <label key={option.value} className="choice">
-                  <input
-                    type="radio"
-                    name="check-in-frequency"
-                    value={option.value}
-                    checked={(settings.data.check_in_frequency ?? "daily") === option.value}
-                    disabled={savingFrequency}
-                    onChange={() => setCheckInFrequency(option.value)}
-                  />
-                  <span className="choice-label">{option.label}</span>
-                  <span className="choice-description">{option.description}</span>
-                </label>
-              ))}
-            </div>
-            {caregiver && (
-              <p className="keep-mood-hint">
-                This also sets how often I ask how you’re holding up when we talk about the person you care for.
-              </p>
-            )}
-            {!settings.data.mood_tracking_enabled && (
-              <p className="keep-mood-hint">Mood tracking is off, so the daily question isn’t asked.</p>
-            )}
-          </fieldset>
-        )}
+        {/* Check-in's second tab; the mood check-in is the first. */}
+        {/* Short: each box below says what it holds and what you can do. */}
+        <PageIntro text="How you’ve felt this month and last. Only you can see this." />
 
 
-        {history.isPending && <LoadingLine className="empty">Loading your mood…</LoadingLine>}
+        {(history.isPending || checkIns.isPending) && <LoadingLine className="empty">Loading your mood…</LoadingLine>}
         {history.isError && (
           <div className="empty" role="alert">
             <p>
@@ -425,14 +404,17 @@ export default function MoodPage() {
           </div>
         )}
 
-        {history.data && entries.length === 0 && (
-          <p className="empty">Nothing noted yet. Moods appear here after saved conversations.</p>
+        {history.data && checkIns.data && allMoods.length === 0 && (
+          <p className="empty">
+            Nothing noted yet. Moods appear here after a <Link href={CHECK_IN_HREF}>check-in</Link> or a saved
+            conversation.
+          </p>
         )}
 
-        {history.data && entries.length > 0 && (
+        {history.data && checkIns.data && allMoods.length > 0 && (
           <>
             {/* A worrying pattern gets a next step, never a verdict (CareMirror, §6.1.3, §6.2.2). */}
-            {hardStretch(entries, now) && (
+            {hardStretch(allMoods, now) && (
               <div className="notice mood-next-step" role="note">
                 <p>
                   The last few days have looked hard. It can help to talk with someone you trust, or to{" "}
@@ -527,6 +509,53 @@ export default function MoodPage() {
             </section>
             )}
 
+            {checkInList.length > 0 && (
+              <section aria-labelledby="check-in-list-title" className="memory-group memory-group-mood">
+                <div className="memory-group-title">
+                  <span className="memory-group-icon" aria-hidden="true">
+                    <MenuIcon name="wellbeing" />
+                  </span>
+                  <div>
+                    <h3 id="check-in-list-title">Your mood check-ins</h3>
+                    <p className="memory-group-sub">Newest first. Forget any of them.</p>
+                  </div>
+                </div>
+                <ul className="mood-entries check-in-list">
+                  {checkInList.map((checkIn, index) => {
+                    const f = feelingOf(checkIn.feeling);
+                    const day = localDay(new Date(checkIn.created_at));
+                    const firstOfDay = index === 0 || localDay(new Date(checkInList[index - 1].created_at)) !== day;
+                    const when = `${dayHeading(day, now)}, ${timeOf(checkIn.created_at)}`;
+                    return (
+                      <li
+                        key={checkIn.id}
+                        id={firstOfDay ? `check-in-day-${day}` : undefined}
+                        tabIndex={firstOfDay ? -1 : undefined}
+                        className="memory-row mood-entry"
+                      >
+                        <p className="mood-entry-meta">
+                          <span aria-hidden="true">{f.emoji}</span> <strong>{f.label}</strong> · {when}
+                        </p>
+                        {checkIn.note && <p className="check-in-list-note">{checkIn.note}</p>}
+                        <div className="actions">
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={busy === checkIn.id}
+                            aria-label={`Forget ${f.label}, ${when}`}
+                            onClick={() => forgetCheckIn(checkIn)}
+                          >
+                            Forget this
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {entries.length > 0 && (
             <section aria-labelledby="mood-list-title" className="memory-group memory-group-mood">
               <div className="section-head">
                 <div className="memory-group-title">
@@ -630,7 +659,77 @@ export default function MoodPage() {
                 );
               })}
             </section>
+            )}
           </>
+        )}
+
+        {/* Settings last: the page is about the moods, so they come first.
+            #mood-tracking (a conversation's "Turn this off") still scrolls
+            to the switch. */}
+        {settings.data && (
+          <section aria-labelledby="mood-settings-title" className="memory-group memory-group-mood mood-settings">
+            <div className="memory-group-title">
+              <span className="memory-group-icon" aria-hidden="true">
+                <MenuIcon name="gear" />
+              </span>
+              <div>
+                <h3 id="mood-settings-title">Settings</h3>
+                <p className="memory-group-sub">What I note, and how often I ask how you are.</p>
+              </div>
+            </div>
+              <div
+                className={`keep-setting mood-tracking-setting${markSetting ? " is-target" : ""}`}
+                id="mood-tracking"
+              >
+                <div className="keep-setting-head">
+                  <h4 id="mood-setting-title">Mood tracking</h4>
+                  <Switch
+                    checked={settings.data.mood_tracking_enabled}
+                    onChange={setMoodTracking}
+                    labelledBy="mood-setting-title"
+                    describedBy="mood-setting-text"
+                    disabled={switching}
+                  />
+                </div>
+                <p id="mood-setting-text">
+                  {settings.data.mood_tracking_enabled
+                    ? "I note how you seem to feel in saved conversations, and may gently ask how you are if you’ve seemed low for a while. Private sessions are never tracked."
+                    : "Off: I won’t note how you feel, and earlier notes aren’t used. Turn it on to see new moods here."}
+                </p>
+                <p className="keep-mood-hint">
+                  Mood check-ins and questionnaires are separate: they’re saved only when you fill them in, whether this is on or off.
+                </p>
+              </div>
+              <fieldset className="check-in-frequency-setting" id="check-in-frequency">
+                <legend>
+                  <h4>How often should I ask how you’re doing?</h4>
+                </legend>
+                <div className="choice-list">
+                  {CHECK_IN_FREQUENCY_OPTIONS.map((option) => (
+                    <label key={option.value} className="choice">
+                      <input
+                        type="radio"
+                        name="check-in-frequency"
+                        value={option.value}
+                        checked={(settings.data.check_in_frequency ?? "daily") === option.value}
+                        disabled={savingFrequency}
+                        onChange={() => setCheckInFrequency(option.value)}
+                      />
+                      <span className="choice-label">{option.label}</span>
+                      <span className="choice-description">{option.description}</span>
+                    </label>
+                  ))}
+                </div>
+                {caregiver && (
+                  <p className="keep-mood-hint">
+                    This also sets how often I ask how you’re holding up when we talk about the person you care for.
+                  </p>
+                )}
+                {!settings.data.mood_tracking_enabled && (
+                  <p className="keep-mood-hint">Mood tracking is off, so the daily question isn’t asked.</p>
+                )}
+              </fieldset>
+          </section>
         )}
       </div>
     </>

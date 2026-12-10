@@ -1,5 +1,5 @@
 import { PageLoading } from "@/components/PageLoading";
 
 export default function Loading() {
-  return <PageLoading title="Wellbeing" />;
+  return <PageLoading title="Check-in" />;
 }

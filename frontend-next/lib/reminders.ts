@@ -13,7 +13,7 @@ export const KIND_LABELS: Record<ReminderKind, string> = {
   medication: "Medicine",
   appointment: "Appointment",
   activity: "Activity",
-  check_in: "Daily check-in",
+  check_in: "Mood check-in",
   custom: "Something else",
 };
 

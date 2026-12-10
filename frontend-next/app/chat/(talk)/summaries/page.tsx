@@ -12,9 +12,11 @@ import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import { foundMessage, matchingSummaries } from "@/lib/search";
 import type { JournalEntry } from "@/lib/types";
-import { BackLink } from "@/components/BackLink";
 import { ReportProblem } from "@/components/ReportProblem";
+import { HistoryTabs } from "@/components/HistoryTabs";
+import { SummaryToMemories } from "@/components/SummaryToMemories";
 import { SummaryText } from "@/components/SummaryText";
+import { focusSoon, headingNear } from "@/lib/focus";
 
 /** Reflections and conversation summaries the user chose to keep. Nothing appears here automatically. */
 export default function JournalPage() {
@@ -35,12 +37,15 @@ export default function JournalPage() {
 
   const remove = async (entry: JournalEntry) => {
     setNotice(null);
+    // The row goes, and its buttons with it: to "Your saved summaries".
+    const back = headingNear(document.activeElement);
     try {
       await api.deleteJournalEntry(entry.id);
       qc.setQueryData<{ entries: JournalEntry[] }>(keys.journal, (d) =>
         d ? { entries: d.entries.filter((e) => e.id !== entry.id) } : d,
       );
       setAnnouncement("Summary deleted.");
+      focusSoon(back, heading.current);
     } catch {
       setNotice("We could not delete that entry. Please try again.");
     }
@@ -58,12 +63,12 @@ export default function JournalPage() {
 
   return (
     <>
-      <header className="panel-header">
-        <BackLink />
-        <h2 ref={heading} tabIndex={-1}>
-          Saved summaries
-        </h2>
-      </header>
+      {/* The tab above (ChatTopBar) shows where you are; the heading is for
+          screen readers, and where focus lands on arrival. A title bar here
+          repeated the tab's name. */}
+      <h2 ref={heading} tabIndex={-1} className="sr-only">
+        Summaries
+      </h2>
 
       {notice && (
         <p className="notice error" role="alert">
@@ -72,6 +77,7 @@ export default function JournalPage() {
       )}
 
       <div className="messages memories">
+        <HistoryTabs current="summaries" />
         {/* One list, in the Memories box style: blue, like the user's own memories and reminders. */}
         <section aria-labelledby="summary-list-title" className="memory-group memory-group-summaries">
           <div className="memory-group-title summary-box-head">
@@ -84,8 +90,8 @@ export default function JournalPage() {
             </div>
           </div>
           <p className="summary-how">
-            To add one, choose <em>Save summary</em> in any conversation. Highlighted words in quotation marks are your
-            own; the rest was written by the assistant.
+            To add one, tap <em>Save summary</em> under a reply, or <em>Pause here</em> when you’re finished.
+            Highlighted words in quotation marks are your own; the rest was written by the assistant.
           </p>
           {journal.isPending && <LoadingLine className="empty">Loading your saved summaries…</LoadingLine>}
           {journal.isError && (
@@ -283,6 +289,7 @@ function JournalRow({
               New chat from this summary
             </Link>
           )}
+          {entry.summary && <SummaryToMemories entryId={entry.id} name={name} />}
           <button className="btn" aria-label={`Edit: ${name}`} onClick={startEditing}>
             Edit
           </button>

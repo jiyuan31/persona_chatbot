@@ -64,6 +64,24 @@ ACCESSIBILITY_FIELDS: tuple[AccessibilityField, ...] = (
             AccessibilityOption(False, "No, use text only"),
         ),
     ),
+    # A follow-up of voice messages, right after it: the page shows it only
+    # while voice messages are allowed (frontend app/chat/accessibility).
+    # "Which language will you speak in voice messages?" was here: voice
+    # messages are now written in the language spoken (speech/transcription.py).
+    AccessibilityField(
+        key="confirm_voice_transcript",
+        field_type="boolean",
+        default=True,
+        question="Check the transcript before sending voice messages?",
+        instruction=(
+            "Voice transcripts are always shown. This setting controls "
+            "whether you must confirm before sending."
+        ),
+        options=(
+            AccessibilityOption(True, "Yes, ask me to confirm"),
+            AccessibilityOption(False, "No, send after showing the transcript"),
+        ),
+    ),
     AccessibilityField(
         key="spoken_responses_enabled",
         field_type="boolean",
@@ -90,39 +108,6 @@ ACCESSIBILITY_FIELDS: tuple[AccessibilityField, ...] = (
             AccessibilityOption("very_slow", "Very slowly"),
             AccessibilityOption("slow", "Slowly"),
             AccessibilityOption("normal", "Normal speed"),
-        ),
-    ),
-    AccessibilityField(
-        key="language",
-        field_type="choice",
-        default="en-US",
-        question="Which language will you speak in voice messages?",
-        # Only for transcription. Replies are written, and read aloud, in the
-        # profile's language (About you), which may differ: someone may read
-        # Chinese best and still speak English, or the other way round.
-        instruction=(
-            "This is the language you speak. Replies are written and read "
-            "aloud in the language you chose in About you."
-        ),
-        # Singapore English and Chinese until the app focused on the United
-        # States; saved values are converted by LEGACY_VALUES (validation.py).
-        options=(
-            AccessibilityOption("en-US", "English"),
-            AccessibilityOption("zh-CN", "Chinese (中文)"),
-        ),
-    ),
-    AccessibilityField(
-        key="confirm_voice_transcript",
-        field_type="boolean",
-        default=True,
-        question="Check the transcript before sending voice messages?",
-        instruction=(
-            "Voice transcripts are always shown. This setting controls "
-            "whether you must confirm before sending."
-        ),
-        options=(
-            AccessibilityOption(True, "Yes, ask me to confirm"),
-            AccessibilityOption(False, "No, send after showing the transcript"),
         ),
     ),
 )

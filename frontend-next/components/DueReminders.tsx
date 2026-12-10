@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAccessibilityValues } from "@/hooks/useAccessibility";
 import { api } from "@/lib/api";
-import { announceNewConversation } from "@/lib/newConversation";
+import { CHECK_IN_HREF } from "@/lib/appNav";
+import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import { canNotify, formatTimeOfDay, reminderAnnouncement } from "@/lib/reminders";
+import { profileVoiceLanguage } from "@/lib/speech";
 import type { DueReminder } from "@/lib/types";
 import { LiveAnnouncer } from "./LiveAnnouncer";
 
@@ -41,6 +43,7 @@ export function DueReminders({ showIn = null }: { showIn?: HTMLElement | null })
   const [error, setError] = useState<string | null>(null);
 
   const current: DueReminder | undefined = due.data?.[0];
+  const profile = useQuery(pageQueries.profile);
 
   useEffect(() => {
     if (!current) return;
@@ -51,7 +54,8 @@ export function DueReminders({ showIn = null }: { showIn?: HTMLElement | null })
     if (accessibility.data?.spoken_responses_enabled === true && "speechSynthesis" in window) {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = SPEECH_RATES[accessibility.data.speech_rate ?? "slow"] ?? 0.85;
-      if (accessibility.data.language) utterance.lang = accessibility.data.language;
+      // In the voice of the language on About you, as replies are read.
+      utterance.lang = profileVoiceLanguage(profile.data?.values?.language);
       window.speechSynthesis.speak(utterance);
     }
     if (canNotify() && document.visibilityState !== "visible") {
@@ -62,7 +66,7 @@ export function DueReminders({ showIn = null }: { showIn?: HTMLElement | null })
         // Some browsers only allow notifications from a service worker.
       }
     }
-  }, [current, accessibility.data]);
+  }, [current, accessibility.data, profile.data]);
 
   if (!current) return status ? <LiveAnnouncer message={status} /> : null;
 
@@ -112,17 +116,10 @@ export function DueReminders({ showIn = null }: { showIn?: HTMLElement | null })
           Skip
         </button>
         {current.kind === "check_in" && (
-          // Starting the chat is doing the check-in: it counts as Done, so
-          // the card goes away instead of asking again above the new chat.
-          <Link
-            className="btn"
-            href="/chat/new"
-            onClick={() => {
-              announceNewConversation();
-              void answer("done");
-            }}
-          >
-            Start a chat
+          // Opening the Mood check-in is doing it: it counts as Done, so the
+          // card goes away instead of asking again above the check-in.
+          <Link className="btn" href={CHECK_IN_HREF} onClick={() => void answer("done")}>
+            Check in now
           </Link>
         )}
       </div>

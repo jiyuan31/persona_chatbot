@@ -19,7 +19,8 @@ to be reminded of and when. Do not answer the user.
   tablet of ...".
 - kind: "medication" for medicines, "appointment" for a visit or meeting
   at a set time, "activity" for exercise or hobbies, "check_in" for a
-  check-in with this assistant, otherwise "custom".
+  daily check-in on how they feel, or with this assistant, otherwise
+  "custom".
 - time_of_day: 24-hour HH:MM in the user's local time. "8 in the morning"
   is 08:00, "after lunch" is not a time. Morning/evening without a clock
   time is not a time either. A time without am or pm takes the usual

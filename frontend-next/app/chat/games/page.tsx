@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { GamePanel } from "@/components/GamePanel";
 import { getActiveGame } from "@/lib/activeGame";
-import { BackLink } from "@/components/BackLink";
 
 /**
  * Games on their own, for people who came to play rather than to chat.
@@ -21,7 +20,6 @@ export default function GamesPage() {
   return (
     <>
       <header className="panel-header">
-        <BackLink />
         <h2>Games</h2>
       </header>
 

@@ -138,6 +138,51 @@ ADDABLE_MEMORY_TYPES = (
 )
 
 
+class SummaryMemorySuggestion(BaseModel):
+    """A fact picked out of a saved summary, or of today's part of a
+    conversation, for the user to tick or not."""
+
+    key: str
+    memory_type: MemoryType
+    value: str
+    subject: MemorySubject = MemorySubject.SELF
+    # Plans only: kept this many days from today, then dropped.
+    expires_in_days: int | None = None
+
+
+class SummaryMemorySuggestions(BaseModel):
+    suggestions: list[SummaryMemorySuggestion]
+    # Today's part of a conversation only: nothing new was written since the
+    # last offer, so nothing was looked at.
+    nothing_new: bool = False
+
+
+class SummaryMemoryChoice(BaseModel):
+    """One ticked suggestion, sent back to be kept. Checked again on the
+    server as a memory the user adds by hand: it is their choice."""
+
+    key: str = Field(pattern=r"^[a-z0-9_]{1,100}$")
+    memory_type: MemoryType
+    value: str = Field(min_length=1, max_length=200)
+    subject: MemorySubject = MemorySubject.SELF
+    expires_in_days: int | None = Field(default=None, ge=1, le=365)
+
+    @model_validator(mode="after")
+    def _keepable(self) -> "SummaryMemoryChoice":
+        if self.memory_type == MemoryType.REJECTED_SUGGESTION:
+            raise ValueError("This kind of memory cannot be kept from a summary.")
+        if self.memory_type == MemoryType.TEMPORARY_CONTEXT:
+            if self.expires_in_days is None:
+                raise ValueError("A plan needs an end date.")
+        else:
+            self.expires_in_days = None
+        return self
+
+
+class SummaryMemorySave(BaseModel):
+    memories: list[SummaryMemoryChoice] = Field(min_length=1, max_length=5)
+
+
 class MemoryAddRequest(BaseModel):
     value: str = Field(min_length=1, max_length=200)
     memory_type: MemoryType = MemoryType.STABLE_PREFERENCE

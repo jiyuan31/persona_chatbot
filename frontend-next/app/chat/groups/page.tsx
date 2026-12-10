@@ -26,8 +26,8 @@ import {
 import { pageQueries } from "@/lib/pageQueries";
 import { urgentHelp } from "@/lib/safetyNote";
 import type { BrowseArticle, CommunityGroup } from "@/lib/types";
-import { BackLink } from "@/components/BackLink";
 import { MenuIcon } from "@/components/MenuIcons";
+import { PageIntro } from "@/components/PageIntro";
 import { ReportProblem } from "@/components/ReportProblem";
 
 /**
@@ -55,17 +55,13 @@ export default function GroupsPage() {
   return (
     <>
       <header className="panel-header">
-        <BackLink />
         <h2 ref={heading} tabIndex={-1}>
           {SUPPORT_PAGE_TITLE}
         </h2>
       </header>
 
       <div className="messages memories groups">
-        <p className="page-intro">
-          Help from people and organizations outside this app. They are run by others, and we don&apos;t tell them
-          anything about you.
-        </p>
+        <PageIntro text="Help from people and organizations outside this app. They are run by others, and we don’t tell them anything about you." />
 
         {/* Before everything else, and shown even if the rest fails to load. Waits
             for the profile so U.S. users never see the generic version flash first. */}

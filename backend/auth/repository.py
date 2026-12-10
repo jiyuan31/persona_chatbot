@@ -18,6 +18,8 @@ from ..database.models import (
     JournalEntry,
     Message,
     MessageFeedback,
+    MoodCheckIn,
+    PasswordCredential,
     PushSubscription,
     QuestionnaireResponse,
     Reminder,
@@ -28,9 +30,14 @@ from ..database.models import (
     UserMemory,
     UserMemorySetting,
     UserPersona,
+    UserPhoto,
     UserProfile,
 )
 from .tokens import create_raw_session_token, hash_session_token
+
+
+class UsernameTakenError(ValueError):
+    """Another account already has this username (in any letter case)."""
 
 
 class AuthRepository:
@@ -105,6 +112,89 @@ class AuthRepository:
         session.add(auth_session)
         await session.flush()
         return auth_session, raw_token
+
+    async def find_password_account(
+        self,
+        *,
+        session: AsyncSession,
+        username_key: str,
+    ) -> tuple[PasswordCredential, User] | None:
+        """The active account with this username, if there is one."""
+        result = await session.execute(
+            select(PasswordCredential, User)
+            .join(User, User.id == PasswordCredential.user_id)
+            .where(
+                PasswordCredential.username_key == username_key,
+                User.is_active.is_(True),
+                User.merged_into_user_id.is_(None),
+            )
+        )
+        row = result.one_or_none()
+        return (row[0], row[1]) if row is not None else None
+
+    async def password_username(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+    ) -> str | None:
+        result = await session.execute(
+            select(PasswordCredential.username).where(
+                PasswordCredential.user_id == user_id
+            )
+        )
+        return result.scalar_one_or_none()
+
+    async def register_password_account(
+        self,
+        *,
+        session: AsyncSession,
+        guest_user_id: str,
+        username: str,
+        username_key: str,
+        password_hash: str,
+    ) -> User:
+        """Turn this guest into an account with a username and password.
+
+        The same user row, so everything the guest did stays where it is;
+        the guest's sessions end, and the caller starts an account session.
+        """
+        user = await session.get(User, guest_user_id, with_for_update=True)
+        if user is None or user.account_type != "guest" or not user.is_active:
+            raise ValueError("Guest user is invalid.")
+        taken = await session.execute(
+            select(PasswordCredential.id).where(
+                PasswordCredential.username_key == username_key
+            )
+        )
+        if taken.first() is not None:
+            raise UsernameTakenError(username)
+        try:
+            async with session.begin_nested():
+                user.account_type = "account"
+                user.display_name = username
+                session.add(
+                    PasswordCredential(
+                        user_id=user.id,
+                        username=username,
+                        username_key=username_key,
+                        password_hash=password_hash,
+                    )
+                )
+                await session.flush()
+        except IntegrityError as exc:
+            # Someone took the name between the check and the insert.
+            raise UsernameTakenError(username) from exc
+        await session.execute(
+            update(AuthSession)
+            .where(
+                AuthSession.user_id == user.id,
+                AuthSession.revoked_at.is_(None),
+            )
+            .values(revoked_at=datetime.now(UTC))
+        )
+        await session.flush()
+        return user
 
     async def account_exists(
         self,
@@ -278,6 +368,16 @@ class AuthRepository:
         await session.execute(
             update(QuestionnaireResponse)
             .where(QuestionnaireResponse.user_id == guest_user_id)
+            .values(user_id=account_user_id)
+        )
+        await session.execute(
+            update(MoodCheckIn)
+            .where(MoodCheckIn.user_id == guest_user_id)
+            .values(user_id=account_user_id)
+        )
+        await session.execute(
+            update(UserPhoto)
+            .where(UserPhoto.user_id == guest_user_id)
             .values(user_id=account_user_id)
         )
         # The same device keeps getting the moved reminders' notifications.

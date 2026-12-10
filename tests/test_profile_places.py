@@ -116,15 +116,32 @@ def test_the_prompt_warns_that_the_city_was_typed():
 # --- saving: confirm a disagreement --------------------------------------------
 
 
-def _save(values, *, confirm=False):
+def _save(values, *, confirm=False, local_groups=()):
+    """Save through the route, with an empty database for its "Did you mean…?"
+    check, which looks at ``local_groups`` (their metadata) only."""
     import backend.main as main
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    return asyncio.run(
-        main.save_my_profile(
-            ProfileUpdateRequest(values=values, confirm_place=confirm),
-            user_id="places-test-user",
-        )
-    )
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        original = main.community_group_repository.local_metadata
+
+        async def local_metadata(**_kwargs):
+            return list(local_groups)
+
+        main.community_group_repository.local_metadata = local_metadata
+        try:
+            async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+                return await main.save_my_profile(
+                    ProfileUpdateRequest(values=values, confirm_place=confirm),
+                    user_id="places-test-user",
+                    session=session,
+                )
+        finally:
+            main.community_group_repository.local_metadata = original
+            await engine.dispose()
+
+    return asyncio.run(run())
 
 
 def test_a_disagreeing_country_and_city_are_asked_about_first():
@@ -186,3 +203,66 @@ def test_the_line_is_added_once_for_a_care_recipient_reply():
         pronoun="her",
     )
     assert message.count("If you are not in the United States") == 1
+
+
+def test_the_state_is_a_list_asked_only_in_the_united_states():
+    field = USER_PROFILE_FIELDS_BY_KEY["us_state"]
+    assert field.field_type == "single_choice" and field.long_list and field.sensitive
+    assert len(field.options) == 51  # 50 states and D.C.
+    assert {"pa", "ga", "dc"} <= {option.value for option in field.options}
+    assert field.is_shown({"country": "united_states"})
+    assert not field.is_shown({"country": "other"})
+    order = [f.key for f in USER_PROFILE_FIELDS_BY_KEY.values()]
+    assert order.index("country") < order.index("us_state") < order.index("location")
+
+
+def test_the_state_may_be_left_unanswered_but_must_be_a_real_one():
+    assert validate_user_profile(profile(country="united_states", us_state=""))["us_state"] == ""
+    assert validate_user_profile(profile(country="united_states", us_state="pa"))["us_state"] == "pa"
+    with pytest.raises(UserProfileValidationError):
+        validate_user_profile(profile(country="united_states", us_state="xx"))
+
+
+def test_the_prompt_names_the_chosen_state():
+    rendered = render_user_profile(
+        validate_user_profile(profile(country="united_states", us_state="pa", location="Bethlehem"))
+    )
+    assert "State: Pennsylvania" in rendered
+
+
+# --- "Did you mean Bethlehem?" -------------------------------------------------
+
+LEHIGH = {"serves_places": ["Lehigh County", "Bethlehem", "Allentown"], "serves_state": "Pennsylvania", "area_scope": "county"}
+STATE_WIDE = {"serves_places": ["Pennsylvania", "PA"], "serves_state": "Pennsylvania", "area_scope": "state"}
+
+
+@pytest.mark.parametrize(
+    ("typed", "state", "expected"),
+    [
+        ("Bethlehm", None, "Bethlehem"),
+        ("Bethlehm, PA", "Pennsylvania", "Bethlehem, PA"),  # the rest stays as typed
+        ("allentwon", "Pennsylvania", "Allentown"),
+        ("Bethlehem", "Pennsylvania", None),  # spelled right
+        ("bethlehem pa", None, None),
+        ("Bethel", None, None),  # a different town, not a typo
+        ("Springfield", None, None),  # no group there: left alone
+        ("Bethlehm", "Georgia", None),  # only places in the chosen state
+        ("PA", "Pennsylvania", None),  # a state is not a city
+        ("Bet", None, None),  # too short to judge
+    ],
+)
+def test_a_near_miss_city_gets_a_suggestion(typed, state, expected):
+    from backend.community.local import suggest_city
+
+    assert suggest_city(typed, [LEHIGH, STATE_WIDE, {}], state=state) == expected
+
+
+def test_saving_a_near_miss_city_offers_the_place_but_keeps_what_was_typed():
+    saved = _save(
+        profile(country="united_states", us_state="pa", location="Bethlehm"), local_groups=[LEHIGH, STATE_WIDE]
+    )
+    assert saved.values["location"] == "Bethlehm"  # only offered, never applied
+    assert saved.city_suggestion == "Bethlehem"
+    right = _save(profile(country="united_states", us_state="pa", location="Bethlehem"), local_groups=[LEHIGH])
+    assert right.city_suggestion is None
+    assert _save(profile(location=""), local_groups=[LEHIGH]).city_suggestion is None

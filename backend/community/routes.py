@@ -8,6 +8,8 @@ from ..database.session import get_db_session
 from ..dependencies import get_current_user_id
 from ..knowledge.browse import BrowseArticleList, list_articles
 from ..user_profile.country import knowledge_locale_for
+from ..user_profile.places import US_STATE_NAMES, plain_text
+from .local import US_STATES
 from .models import CommunityGroupList
 from .repository import CommunityGroupRepository
 
@@ -24,9 +26,21 @@ def groups_locale(profile_values: dict[str, Any] | None) -> str:
 
 
 def profile_location(profile_values: dict[str, Any] | None) -> str:
-    """The city or region the user typed in their profile, or ""."""
-    value = (profile_values or {}).get("location")
-    return value.strip() if isinstance(value, str) else ""
+    """The city or region in the user's profile, with the state they chose
+    from the list when they live in the United States ("Bethlehem,
+    Pennsylvania"), or "". The state alone still finds state-wide groups.
+    A state typed into the city box is left as it is."""
+    values = profile_values or {}
+    value = values.get("location")
+    location = value.strip() if isinstance(value, str) else ""
+    state = values.get("us_state") if values.get("country") == "united_states" else None
+    name = dict(US_STATE_NAMES).get(state) if isinstance(state, str) else None
+    if not name:
+        return location
+    text = plain_text(location)
+    if any(f" {word} " in f" {text} " for code, full in US_STATES.items() for word in (code, full)):
+        return location
+    return f"{location}, {name}" if location else name
 
 
 @router.get("/groups", response_model=CommunityGroupList)

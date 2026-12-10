@@ -74,7 +74,7 @@ def test_accessibility_preferences_persist_per_user():
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         repository = AccessibilityRepository()
         submitted = validate_accessibility_values(
-            {"font_size": "extra_large", "language": "zh-CN"}
+            {"font_size": "extra_large", "confirm_voice_transcript": False}
         )
 
         async with sessions() as session:
@@ -94,7 +94,7 @@ def test_accessibility_preferences_persist_per_user():
 
         assert saved["version"] == 1
         assert loaded["values"]["font_size"] == "extra_large"
-        assert loaded["values"]["language"] == "zh-CN"
+        assert loaded["values"]["confirm_voice_transcript"] is False
         await engine.dispose()
 
     asyncio.run(run())
@@ -180,10 +180,21 @@ def test_pcm_is_wrapped_as_wav_with_its_sample_rate():
         assert wav_file.readframes(wav_file.getnframes()) == audio
     assert mime_type == "audio/wav"
 
-def test_a_saved_singapore_voice_language_still_loads():
-    # Saved before the app focused on the United States.
-    assert validate_accessibility_values({"language": "zh-SG"})["language"] == "zh-CN"
-    assert validate_accessibility_values({"language": "en-SG"})["language"] == "en-US"
+def test_the_old_voice_message_language_is_dropped_not_refused():
+    # "Which language will you speak in voice messages?" was withdrawn: a page
+    # still showing it, or settings saved with it, save without it.
+    values = validate_accessibility_values({"language": "zh-CN", "font_size": "large"})
+    assert "language" not in values and values["font_size"] == "large"
+    with pytest.raises(AccessibilityValidationError):
+        validate_accessibility_values({"no_such_setting": True})
+
+
+def test_voice_messages_are_written_in_the_language_spoken():
+    from backend.speech.transcription import TRANSCRIPTION_INSTRUCTION
+
+    assert "in the language it was" in TRANSCRIPTION_INSTRUCTION
+    assert "Never translate" in TRANSCRIPTION_INSTRUCTION
+    assert "requested language" not in TRANSCRIPTION_INSTRUCTION
 
 
 def test_a_saved_option_that_was_withdrawn_reads_as_the_default():
@@ -194,14 +205,13 @@ def test_a_saved_option_that_was_withdrawn_reads_as_the_default():
         "font_size": "extra_large",
         "speech_rate": "very_fast",
         "high_contrast": "no",
-        "language": "zh-CN",
     }
     values = validate_accessibility_values(
         saved, reject_unknown_fields=False, invalid_as_default=True
     )
     assert values["speech_rate"] == "slow"
     assert values["high_contrast"] is True
-    assert values["font_size"] == "extra_large" and values["language"] == "zh-CN"
+    assert values["font_size"] == "extra_large"
     # Saving it again is still refused.
     with pytest.raises(AccessibilityValidationError):
         validate_accessibility_values(saved)

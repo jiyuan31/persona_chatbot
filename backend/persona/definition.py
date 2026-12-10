@@ -157,8 +157,10 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
         # and caregiving answers had no room for a reason or steps. Balanced
         # keeps simple chat to a sentence or two (its prompt_value below).
         default="balanced",
-        question="How long should the answers be?",
-        instruction="You can change this later.",
+        # "Your assistant", as in the page's other questions. Not "You can
+        # change this later.": on Settings that was already the place to.
+        question="How long should your assistant’s replies be?",
+        instruction="Shorter replies are quicker to read; longer ones explain more.",
         prompt_label="Answer length",
         options=(
             # The numbers live in ANSWER_LENGTHS below; the prompt and the
@@ -197,7 +199,7 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
         field_type="boolean",
         default=True,
         question=(
-            "Should the assistant ask you before giving advice?"
+            "Should your assistant ask you before giving advice?"
         ),
         instruction=(
             "This applies to ordinary wellness suggestions. "
@@ -208,12 +210,12 @@ PERSONA_FIELDS: tuple[PersonaField, ...] = (
             PersonaOption(
                 value=True,
                 label="Yes, ask me first",
-                description="The assistant will ask your permission.",
+                description="Your assistant asks first.",
             ),
             PersonaOption(
                 value=False,
                 label="No, suggestions are okay",
-                description="The assistant may offer optional suggestions.",
+                description="Your assistant may offer suggestions.",
             ),
         ),
     ),

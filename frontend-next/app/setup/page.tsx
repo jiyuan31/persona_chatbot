@@ -5,9 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AppLoading } from "@/components/AppLoading";
 import { checkPersonaValues, PersonaFields, personaValuesToSave } from "@/components/PersonaFields";
+import { CitySuggestion } from "@/components/CitySuggestion";
 import { focusCountryQuestion, PlaceConfirm, placeMismatchMessage } from "@/components/PlaceConfirm";
 import { ProfileFields } from "@/components/ProfileFields";
+import { GoogleLogo } from "@/components/GoogleLogo";
 import { MenuIcon } from "@/components/MenuIcons";
+import { PasswordAuth, type PasswordAuthKind } from "@/components/PasswordAuth";
 import { useSignInFlow } from "@/hooks/useSignInFlow";
 import { api, ApiError } from "@/lib/api";
 import { mediaUrl } from "@/lib/media";
@@ -16,6 +19,7 @@ import { SIGN_IN_NOT_STARTED, startSignIn, WELCOME_ANSWERED_KEY } from "@/lib/si
 import { SWITCH_ACCOUNT_PARAM } from "@/lib/signOut";
 import { checkProfileValues, initialProfileValues, profileValuesToSave } from "@/lib/profile";
 import { keys } from "@/lib/queryKeys";
+import { CHECK_IN_HREF } from "@/lib/appNav";
 import type {
   AvatarCatalog,
   OnboardingStatus,
@@ -85,7 +89,7 @@ export default function SetupPage() {
   );
 
   useEffect(() => {
-    if (setup.data?.status.completed) router.replace("/chat");
+    if (setup.data?.status.completed) router.replace(CHECK_IN_HREF);
   }, [setup.data, router]);
 
   if (setup.isPending || config.isPending || welcomeAnswered === null) {
@@ -107,13 +111,27 @@ export default function SetupPage() {
 
   const guest = setup.data.user?.account_type === "guest";
   if (guest && flow) return <SignInPending url={flow.url} onCancel={cancel} />;
-  if (guest && config.data?.account_login_enabled && !welcomeAnswered) {
+  // Asked of every new visitor: a username and password needs no provider.
+  if (guest && !welcomeAnswered) {
     return (
       <Welcome
         pictures={setup.data.catalog.avatars.filter((a) => a.enabled && a.thumbnail_url).slice(0, 3)}
-        provider={config.data.account_login_provider}
-        retentionDays={config.data.guest_data_retention_days}
+        googleEnabled={Boolean(config.data?.account_login_enabled)}
+        provider={config.data?.account_login_provider}
         notice={signInNotice}
+        onDismissNotice={() => setSignInNotice(null)}
+        onPasswordDone={async (kind) => {
+          setSignInNotice({
+            text:
+              kind === "register"
+                ? "Your account is ready. Now set up your assistant."
+                : "You are logged in. Now set up your assistant.",
+            error: false,
+          });
+          // Everything now belongs to the account: setup data, onboarding
+          // (a returning account has finished setup and goes on to the app).
+          await qc.invalidateQueries();
+        }}
         onGuest={() => {
           // Only counted; setup goes on whether or not it reaches the server.
           api.welcomeEvent("guest").catch(() => {});
@@ -134,7 +152,8 @@ export default function SetupPage() {
         onDone={(status) => {
           // The /chat gate caches onboarding; update it or it sends us straight back here.
           qc.setQueryData(keys.onboarding, status);
-          router.replace("/chat");
+          // Setting up ends where every visit starts: the mood check-in.
+          router.replace(CHECK_IN_HREF);
         }}
       />
     </Suspense>
@@ -183,23 +202,27 @@ function claimOnce(key: string) {
 }
 
 /**
- * The first screen: sign in (a returning user gets their data back, on any
- * device) or start as a guest. Both choices look the same, so neither seems
- * to be the only way in; the guest one is not called "Skip".
+ * The first screen, laid out like most sites' sign-in: Log in, then under
+ * "or" Google (when the server has it), then "New here? Create an account"
+ * (components/PasswordAuth), and under it "Just trying it? Start without an
+ * account".
  */
 function Welcome({
   pictures,
+  googleEnabled,
   provider,
-  retentionDays,
   notice,
+  onDismissNotice,
+  onPasswordDone,
   onGuest,
 }: {
   /** A few of the assistant's pictures, to show who they will talk to. */
   pictures: AvatarCatalog["avatars"];
+  googleEnabled: boolean;
   provider?: string | null;
-  /** How long an unused guest's data is kept (the server's setting). */
-  retentionDays?: number | null;
   notice: { text: string; error: boolean } | null;
+  onDismissNotice: () => void;
+  onPasswordDone: (kind: PasswordAuthKind) => Promise<void>;
   onGuest: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -237,72 +260,62 @@ function Welcome({
   }, []);
 
   const shown = error ? { text: error, error: true } : notice;
+  // A message about an earlier sign-in ("Sign-in was cancelled") goes once
+  // the person moves on: Close, or starting to use the box below.
+  const dismiss = () => {
+    setError(null);
+    onDismissNotice();
+  };
   return (
     <main id="main" className="page setup welcome">
       <section className="welcome-hero">
-        {pictures.length > 0 && (
-          <div className="welcome-pictures" aria-hidden="true">
-            {pictures.map((a) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={a.id} src={mediaUrl(a.thumbnail_url) ?? undefined} alt="" width={88} height={88} />
-            ))}
-          </div>
-        )}
-        <h1 ref={heading} tabIndex={-1}>
-          Welcome
-        </h1>
+        <div className="welcome-hero-top">
+          {pictures.length > 0 && (
+            <div className="welcome-pictures" aria-hidden="true">
+              {pictures.map((a) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={a.id} src={mediaUrl(a.thumbnail_url) ?? undefined} alt="" width={52} height={52} />
+              ))}
+            </div>
+          )}
+          <h1 ref={heading} tabIndex={-1}>
+            Welcome
+          </h1>
+        </div>
         <p className="welcome-lead">An AI companion to talk to, any time.</p>
-        <ul className="welcome-features">
-          <li>
-            <MenuIcon name="memories" />
-            Remembers what matters to you
-          </li>
-          <li>
-            <MenuIcon name="reminders" />
-            Reminds you of medicines and plans
-          </li>
-          <li>
-            <MenuIcon name="games" />
-            Games to enjoy, and groups to stay connected
-          </li>
-        </ul>
       </section>
 
       {shown && (
-        <p className={shown.error ? "notice error" : "notice"} role={shown.error ? "alert" : "status"}>
-          {shown.text}
-        </p>
+        <div className={shown.error ? "notice error welcome-notice" : "notice welcome-notice"}>
+          <p role={shown.error ? "alert" : "status"}>{shown.text}</p>
+          <button type="button" className="btn-link" onClick={dismiss}>
+            Close
+          </button>
+        </div>
       )}
 
-      <h2 className="welcome-question">How would you like to start?</h2>
-      <div className="welcome-choices">
-        <button className="welcome-choice" disabled={busy} onClick={() => signIn()}>
-          <span className="welcome-choice-title">
-            <MenuIcon name="account" />
-            {busy ? "Starting…" : provider ? `Sign in with ${provider}` : "Sign in"}
-            <span className="welcome-choice-arrow" aria-hidden="true">
-              <MenuIcon name="forward" />
-            </span>
-          </span>
-          <span className="welcome-choice-text">
-            Keep your conversations, memories and reminders on all your devices. Signed in before? This brings them
-            back.
-          </span>
-        </button>
-        <button className="welcome-choice" disabled={busy} onClick={onGuest}>
-          <span className="welcome-choice-title">
-            <MenuIcon name="profile" />
-            Start without signing in
-            <span className="welcome-choice-arrow" aria-hidden="true">
-              <MenuIcon name="forward" />
-            </span>
-          </span>
-          <span className="welcome-choice-text">
-            Start chatting right away. Without an account, you can only see your conversations in this browser
-            {retentionDays ? `, and they’re removed after ${retentionDays} days without use` : ""}. You can sign in later
-            in Settings, under Account.
-          </span>
-        </button>
+      <div className="auth-column" onFocusCapture={shown ? dismiss : undefined}>
+        <PasswordAuth
+          onDone={(kind) => onPasswordDone(kind)}
+          alternatives={
+            googleEnabled && (
+              <button className="btn btn-with-icon auth-alternative" disabled={busy} onClick={() => signIn()}>
+                {provider === "Google" ? <GoogleLogo /> : <MenuIcon name="account" />}
+                {busy ? "Starting…" : `Continue with ${provider ?? "another account"}`}
+              </button>
+            )
+          }
+          // With "New here? Create an account": both are for those who
+          // cannot log in, and logging in stays what the page leads to.
+          footer={
+            <p className="auth-switch">
+              Just trying it?{" "}
+              <button type="button" className="btn-link" disabled={busy} onClick={onGuest}>
+                Start without an account
+              </button>
+            </p>
+          }
+        />
       </div>
     </main>
   );
@@ -407,6 +420,8 @@ function SetupForm({
   const setProfileValue = (key: string, value: ProfileFieldValue) => {
     setProfileValues((v) => ({ ...v, [key]: value }));
     setErrors(({ [key]: _, ...rest }) => rest);
+    // A city typed again: the old "Did you mean…?" no longer applies.
+    if (key === "location") setCitySuggestion(null);
   };
 
   const assistantErrors = () => {
@@ -449,18 +464,31 @@ function SetupForm({
     return saveAll();
   };
 
-  const saveAll = async (confirmPlace = false) => {
+  // "Did you mean Bethlehem?" (components/CitySuggestion.tsx): shown before
+  // setup finishes, which would otherwise leave the page straight away.
+  const [citySuggestion, setCitySuggestion] = useState<{ typed: string; suggested: string } | null>(null);
+
+  /** ``toSave``: the profile answers to save (the suggested city, when chosen).
+      ``cityChecked``: the suggestion was answered, so setup goes on. */
+  const saveAll = async (confirmPlace = false, toSave = profileValues, cityChecked = false) => {
     const persona = personaValuesToSave(schema.fields, values);
 
     setSaving(true);
     try {
       // The profile first: its 422 field errors can still be shown here.
       // (Persona and profile keys do not overlap, so one errors map serves both.)
-      const profile = await api.saveProfile(profileValuesToSave(profileSchema.fields, profileValues), {
+      const profile = await api.saveProfile(profileValuesToSave(profileSchema.fields, toSave), {
         confirmPlace,
       });
       setPlaceQuestion(null);
       qc.setQueryData(keys.profile, profile);
+      if (!cityChecked && profile.city_suggestion) {
+        const typed = typeof profile.values.location === "string" ? profile.values.location : "";
+        setCitySuggestion({ typed, suggested: profile.city_suggestion });
+        setSaving(false);
+        return;
+      }
+      setCitySuggestion(null);
       const saved = await api.completeOnboarding(persona, avatarId === NO_PICTURE ? null : avatarId!);
       onDone(saved);
     } catch (err) {
@@ -538,7 +566,13 @@ function SetupForm({
             {STEP_TITLES[step]}
           </h1>
         </div>
-        <p>{step === "assistant" ? schema.introduction : profileSchema.introduction}</p>
+        {/* Where to change the answers later is news here, not on About you
+            itself, which shows the same introduction (backend/main.py). */}
+        <p>
+          {step === "assistant"
+            ? schema.introduction
+            : `${profileSchema.introduction} You can change your answers any time in Settings, under About you.`}
+        </p>
       </header>
 
       <form onSubmit={submit} noValidate>
@@ -566,7 +600,10 @@ function SetupForm({
                 <p className="hint">{catalog.instruction}</p>
                 <div className="avatar-grid">
                   {shownAvatars.map((a) => {
-                    const src = mediaUrl(a.thumbnail_url);
+                    // The whole portrait, where it is large enough to show the
+                    // person and the setting; the face crop (thumbnail) is for
+                    // the small picture beside each reply.
+                    const src = mediaUrl(a.portrait_url ?? a.thumbnail_url);
                     return (
                       <label key={a.id} className={avatarChoiceClass(avatarId === a.id)}>
                         <input
@@ -657,6 +694,20 @@ function SetupForm({
           </section>
         )}
 
+        {citySuggestion && (
+          <CitySuggestion
+            typed={citySuggestion.typed}
+            suggested={citySuggestion.suggested}
+            busy={saving}
+            onUse={() => {
+              const fixed = { ...profileValues, location: citySuggestion.suggested };
+              setProfileValue("location", citySuggestion.suggested);
+              saveAll(false, fixed, true);
+            }}
+            onKeep={() => saveAll(false, profileValues, true)}
+            keepLabel={`Keep “${citySuggestion.typed}” and start`}
+          />
+        )}
         {formError && (
           <p className="notice error" role="alert">
             {formError}

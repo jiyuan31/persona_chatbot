@@ -16,7 +16,11 @@ MINIMUM_SNOOZE_MINUTES = 5
 MAXIMUM_SNOOZE_MINUTES = 120
 # There is one daily check-in per user, set by the Reminders page switch (or
 # a check-in asked for in chat); it always repeats every day.
-CHECK_IN_TITLE = "Daily check-in"
+# A reminder to do the Mood check-in (frontend app/chat/check-in), which
+# the reminder card opens. Named like that page's tab, so the card and
+# notifications read "Reminder: Mood check-in". "Daily check-in" until
+# 2026-12-08, when it opened a new chat instead (migration 20261208_35).
+CHECK_IN_TITLE = "Mood check-in"
 
 
 def _clean_days(days: list[int] | None) -> list[int] | None:

@@ -165,13 +165,17 @@ class MemoryRepository:
         value: str,
         subject: MemorySubject = MemorySubject.SELF,
         include_pending: bool = True,
+        include_declined: bool = False,
     ) -> bool:
         """Whether a kept or offered memory already says this, under any key
         ("daily_walking_goal" and "walking_goal" both "Wants to walk every day").
-        ``include_pending=False``: only a kept one."""
+        ``include_pending=False``: only a kept one. ``include_declined``: also
+        one the user turned down when it was offered."""
         statuses = [MemoryStatus.ACTIVE.value]
         if include_pending:
             statuses.append(MemoryStatus.PENDING.value)
+        if include_declined:
+            statuses.append(MemoryStatus.REJECTED.value)
         result = await session.execute(
             select(UserMemory.id)
             .where(

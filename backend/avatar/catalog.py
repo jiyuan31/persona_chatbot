@@ -26,6 +26,9 @@ class CatalogAvatar:
     # not what it looks like (the picture shows that).
     description: str
     portrait_path: str
+    # The face alone (avatars/<id>-face.png, a square crop of the portrait):
+    # beside each reply the whole photo, shrunk to a small circle, was mostly
+    # sweater and room. The picture picker shows the portrait.
     thumbnail_path: str
     alt_text: str
     enabled: bool = True
@@ -62,7 +65,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Mei",
         description="Calm and gentle: patient, warm and unhurried.",
         portrait_path="avatars/mei-01.png",
-        thumbnail_path="avatars/mei-01.png",  # no separate thumbnail file exists yet
+        thumbnail_path="avatars/mei-01-face.png",
         alt_text=(
             "Illustrated assistant with short dark hair "
             "and a warm smile."
@@ -79,7 +82,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Ming",
         description="Calm and gentle: patient, warm and unhurried.",
         portrait_path="avatars/ming-01.png",
-        thumbnail_path="avatars/ming-01.png",  # no separate thumbnail file exists yet
+        thumbnail_path="avatars/ming-01-face.png",
         alt_text="Illustrated assistant with a male-presenting appearance.",
         persona_defaults={
             "display_name": "Ming",
@@ -93,7 +96,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Sarah",
         description="Clear and practical: direct, organized and easy to follow.",
         portrait_path="avatars/sarah-01.png",
-        thumbnail_path="avatars/sarah-01.png",  # no separate thumbnail file exists yet
+        thumbnail_path="avatars/sarah-01-face.png",
         alt_text="Illustrated assistant with a female-presenting appearance.",
         persona_defaults={
             "display_name": "Sarah",
@@ -107,7 +110,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Sam",
         description="Clear and practical: direct, organized and easy to follow.",
         portrait_path="avatars/sam-01.png",
-        thumbnail_path="avatars/sam-01.png",  # no separate thumbnail file exists yet
+        thumbnail_path="avatars/sam-01-face.png",
         alt_text=(
             "Illustrated assistant with glasses and "
             "a friendly expression."
@@ -124,7 +127,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Alex",
         description="Cheerful and encouraging: positive, friendly and energetic.",
         portrait_path="avatars/alex-01.png",
-        thumbnail_path="avatars/alex-01.png",  # no separate thumbnail file exists yet
+        thumbnail_path="avatars/alex-01-face.png",
         alt_text=(
             "Illustrated assistant wearing smart-casual clothing."
         ),
@@ -140,7 +143,7 @@ AVATAR_CATALOG: tuple[CatalogAvatar, ...] = (
         label="Arthur",
         description="Cheerful and encouraging: positive, friendly and energetic.",
         portrait_path="avatars/arthur-01.png",
-        thumbnail_path="avatars/arthur-01.png",  # no separate thumbnail file exists yet
+        thumbnail_path="avatars/arthur-01-face.png",
         alt_text="Illustrated assistant with a male-presenting appearance.",
         persona_defaults={
             "display_name": "Arthur",

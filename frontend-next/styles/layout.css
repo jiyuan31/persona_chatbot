@@ -165,11 +165,11 @@ a.btn-danger {
   cursor: pointer;
 }
 
-/* ---------- Two-column shell ---------- */
+/* ---------- Two-column shell: the main menu beside every page ---------- */
 .shell {
   display: grid;
   /* minmax(0, …): long no-wrap previews must not widen the columns. */
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-columns: var(--nav-width) minmax(0, 1fr);
   /* The page's height (html and body are 100%), not 100dvh: with the keyboard
      resizing the page (app/layout.tsx), Android Chrome could keep 100dvh at
      the keyboard-open height and leave a blank band at the bottom. */
@@ -183,6 +183,383 @@ a.btn-danger {
   min-height: 0;
   background: var(--sidebar-bg);
   border-right: var(--border-width) solid var(--border-soft);
+}
+
+/* The main menu (components/AppNav.tsx): one item per feature, icon beside
+   the label, always on screen; along the bottom on a phone (below). */
+.app-nav {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 12px;
+  background: var(--sidebar-bg);
+  border-right: var(--border-width) solid var(--border-soft);
+  /* The account corner at the foot, the features above it. */
+  display: flex;
+  flex-direction: column;
+}
+/* The account corner (components/AccountCorner.tsx): apart from the
+   features, a line above it, at the bottom of the menu. */
+.account-corner {
+  margin-top: auto;
+  padding: 14px 6px 4px;
+  border-top: var(--border-width) solid var(--border-soft);
+  display: grid;
+  gap: 8px;
+}
+.account-corner-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  min-width: 0;
+}
+.account-corner-who .btn-icon {
+  flex: none;
+  color: var(--accent);
+}
+.account-corner-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-corner-note,
+.account-corner-confirm p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  line-height: 1.35;
+}
+.account-corner-confirm {
+  display: grid;
+  gap: 8px;
+}
+.account-corner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.account-corner-btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: var(--font-small);
+  text-decoration: none;
+}
+/* A phone: the menu is a bar along the bottom; the account stays in Settings. */
+@media (max-width: 600px) {
+  .account-corner {
+    display: none;
+  }
+}
+.app-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-height);
+  padding: 6px 12px;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.app-nav-link:hover {
+  border-color: var(--accent);
+  background: var(--btn-bg-hover, var(--accent-soft));
+}
+.app-nav-link .btn-icon {
+  flex: none;
+  color: var(--accent);
+}
+/* Where the person is: a filled row, not colour alone (the border and the
+   weight say it too). */
+.app-nav-link[aria-current] {
+  border-color: var(--accent);
+  background: var(--selected-bg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 700;
+}
+.app-nav-label {
+  flex: 1;
+  min-width: 0;
+}
+.app-nav-short {
+  display: none;
+}
+
+/* The Chat section (app/chat/(talk)/layout.tsx): the Chat tabs across the
+   top (ChatTopBar), then the page. A container, so the tabs turn compact when
+   the section is narrow (beside the menu on a tablet, or with large text),
+   not only on a phone. */
+.chat-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container: chat-shell / inline-size;
+}
+.chat-shell > .chat-pane {
+  flex: 1;
+  min-height: 0;
+}
+/* The Chat tabs (ChatTopBar): Current conversation · History · Saved
+   memories, underlined where you are, and New conversation at the end, the
+   one filled button. One band on every Chat page: it was a row of buttons
+   over a title bar that repeated the highlighted button's name. */
+.chat-topbar {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  padding: 0 20px;
+  border-bottom: var(--border-width) solid var(--border-soft);
+  background: var(--surface);
+}
+.chat-tabs {
+  display: flex;
+  gap: 28px;
+  min-width: 0;
+}
+.chat-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  /* The same at the top as the underline at the bottom: the words stay centred. */
+  padding: 4px 2px 0;
+  border-bottom: 4px solid transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.chat-tab:hover {
+  color: var(--text);
+  border-bottom-color: var(--border);
+}
+.chat-tab[aria-current="page"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.chat-tab .btn-icon {
+  flex-shrink: 0;
+}
+.chat-topbar .chat-new {
+  margin-left: auto;
+  align-self: center;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+/* A conversation's name (ChatPanel): a quiet line at the top of the
+   conversation, not a bar of its own. Long names wrap, up to two lines (the
+   whole name is in History). */
+.chat-shell .panel-header.conversation-heading {
+  /* 12px above; the 12px below is the messages' own top (below). */
+  padding: 12px 20px 0;
+  border-bottom: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.chat-shell .conversation-heading h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+/* Focus lands on the name when a conversation opens (for screen readers),
+   not by the user's choice: no focus ring, which drew an orange box round
+   it. Its own keyboard stops (tabs, buttons) keep theirs. */
+.chat-shell .conversation-heading h2[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+/* With no bar under the name, messages scrolled up were cut off sharply
+   just below it: they fade out there instead. */
+.chat-shell .conversation-heading ~ .messages {
+  /* The same 12px as above the name; the fade ends where the first message starts. */
+  padding-top: 12px;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
+}
+/* On a wide screen every Chat page (a conversation, History, Saved memories)
+   is one framed panel, 56rem to 64rem wide, on a slightly darker ground: the name,
+   the messages, the banner and the message box together. Spread across the
+   screen, my messages sat far right and the replies far left; then in a bare
+   centred column, with nothing round it, the column seemed to float in empty
+   space. The tabs stay outside, the full width, as the menu for the panel.
+   Narrower screens have no room to spare, and the page fills them. */
+@media (min-width: 961px) {
+  .chat-shell {
+    background: var(--surface-alt);
+  }
+  .chat-shell > .chat-pane {
+    /* 56rem, growing on a very wide screen (a large monitor) to 64rem, so the
+       panel takes more of it. Line length is unaffected: a message is at most
+       46rem (.bubble), and the other pages keep their 44rem column. */
+    width: min(64rem, max(56rem, 62%), calc(100% - 48px));
+    margin: 16px auto;
+    border: var(--border-width) solid var(--border-soft);
+    border-radius: 16px;
+    background: var(--bg);
+    box-shadow: var(--shadow-xs);
+    /* The message box's square corners stay inside the rounded ones. */
+    overflow: hidden;
+  }
+  /* Saved memories, Conversation summaries and History fill the panel, with
+     the conversation's own inner space: in their 44rem column, centred in
+     the wider panel, they were a box inside a box, with empty space twice
+     on each side. Sentences still wrap at 44rem (about 70 characters a
+     line), aligned left; the boxes, whose lines are short, take the width. */
+  .chat-shell .messages.memories {
+    padding-inline: 24px;
+  }
+  .chat-shell .messages.memories p {
+    max-width: 44rem;
+  }
+  .chat-shell .conversation-history {
+    width: auto;
+    margin: 0;
+    padding-inline: 24px;
+  }
+}
+/* History: the list as a page, in the reading column of the other pages. */
+.conversation-history {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(44rem, 100%);
+  margin: 0 auto;
+  padding: 12px 16px 0;
+}
+/* As a page, the list lines up with History's tabs and the Summaries and
+   Memories pages: no inner padding of its own (that was for the old
+   sidebar column), and rows framed like the cards on those pages. */
+.conversation-history .conversation-search {
+  padding: 0 0 12px;
+}
+.conversation-history .conversation-list {
+  padding: 0 0 12px;
+}
+.conversation-history .conversation-group-heading {
+  margin-inline: 0;
+}
+.conversation-history .row {
+  border: var(--border-width) solid var(--border);
+}
+.conversation-history .history-intro {
+  max-width: 44rem;
+  margin: 0 0 16px;
+}
+/* Chat pages need no Back: History is in the top bar. */
+.chat-shell a.btn.back-link:not(.back-to-settings) {
+  display: none;
+}
+/* The short labels are for a narrow section (below); this rule comes first
+   so that the narrow rule, later in the file, wins there. */
+.chat-topbar .topbar-short,
+.section-tabs .topbar-short {
+  display: none;
+}
+/* Narrow (a phone, a tablet beside the menu, or large text): each tab an
+   icon over a short label, sharing the row, as in the phone's bottom menu;
+   New conversation a round + button (its name is kept for screen readers).
+   In em, so larger text turns it compact sooner. */
+@container chat-shell (max-width: 46em) {
+  .chat-topbar {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .chat-tabs {
+    flex: 1;
+    gap: 4px;
+  }
+  .chat-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 58px;
+    padding: 6px 4px 2px;
+    font-size: var(--font-small);
+  }
+  .chat-topbar .topbar-long,
+  .section-tabs .topbar-long {
+    display: none;
+  }
+  .chat-topbar .topbar-short,
+  .section-tabs .topbar-short {
+    display: inline;
+  }
+  .chat-topbar .chat-new {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 999px;
+  }
+}
+/* A phone: the menu becomes a bar along the bottom, short labels under the
+   icons, as many to a row as fit (four on a 375px phone, so two rows),
+   each still a full-size target. The full label stays for screen readers. */
+@media (max-width: 600px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .app-nav {
+    grid-row: 2;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: var(--border-width) solid var(--border-soft);
+  }
+  .app-nav-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    gap: 4px;
+  }
+  .app-nav-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 4px;
+    font-size: var(--font-small);
+    text-align: center;
+  }
+  .app-nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .app-nav-short {
+    display: block;
+  }
+  /* Only the number fits on the icon. */
+  .app-nav-link .menu-count-word {
+    display: none;
+  }
+  .app-nav-link .menu-count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+  }
+  /* "Guest" is wider than the icon it would sit on; Account in Settings
+     says the same. */
+  .app-nav-link .menu-badge {
+    display: none;
+  }
 }
 .sidebar-header {
   padding: 16px;
@@ -488,7 +865,31 @@ a.btn-danger {
   background: transparent;
   box-shadow: none;
 }
-.menu-button[aria-expanded="true"] {
+/* Renaming at the top of a conversation: the box takes the name's place,
+   with Save and Cancel on the same line. */
+.rename-form.heading-rename {
+  flex: 1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0;
+}
+.rename-form.heading-rename label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rename-form.heading-rename input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.rename-form.heading-rename [role="alert"] {
+  flex-basis: 100%;
+  color: var(--danger);
+}.menu-button[aria-expanded="true"] {
   border-color: var(--accent);
   background: var(--btn-bg-hover, var(--accent-soft));
 }
@@ -578,6 +979,12 @@ a.btn.back-link {
   /* Between the arrow and "Back", where it shows (phones, below). */
   gap: 6px;
 }
+/* A Settings page has no list beside it at any width: its Back to the
+   Settings page always shows. */
+a.btn.back-link.back-to-settings {
+  display: inline-flex;
+  align-items: center;
+}
 .messages {
   position: relative;
   flex: 1;
@@ -610,11 +1017,61 @@ a.btn.back-link {
     padding-inline: max(20px, calc((100% - 44rem) / 2));
   }
 }
+/* The other sections (Check-in, Photo album, Reminders, Games, Support,
+   Settings; app/chat/layout.tsx, .panel-section) look like Chat: the same
+   top band, and on a wide screen the same column on the same darker ground.
+   Not Chat's frame: their cards already are frames, and a frame round them
+   drew two. A container, so Check-in's tabs turn compact as Chat's do. */
+.panel-section {
+  container: chat-shell / inline-size;
+}
+.panel-section > .panel-header {
+  min-height: 62px;
+  padding-block: 0;
+  box-shadow: none;
+}
+/* Check-in: its three tabs are the band, as Chat's. */
+.panel-header.section-band {
+  align-items: stretch;
+}
+.panel-header.section-band .chat-tabs {
+  flex: 1;
+}
+/* Focus lands on a page's heading when it opens (for screen readers), not
+   by the user's choice: no focus ring, which drew an orange box round the
+   title. Everything the user tabs to keeps its own. */
+.panel h2[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+@media (min-width: 961px) {
+  .panel-section {
+    background: var(--surface-alt);
+  }
+  /* The column of the Chat panel (56rem, up to 64rem on a large screen),
+     kept as padding so the scroll bar stays at the window's edge. */
+  .panel-section > .messages {
+    padding: 16px calc((100% - min(64rem, max(56rem, 62%), 100% - 48px)) / 2);
+    background: transparent;
+  }
+  /* A page's opening line still wraps at about 70 characters; the cards
+     take the column (their 44rem caps left a strip at the right). */
+  .panel-section > .messages > p:not(.empty) {
+    max-width: 44rem;
+  }
+  .panel-section .settings-form,
+  .panel-section .settings-hub section,
+  .panel-section .text-size-quick,
+  .panel-section .messages.groups > * {
+    max-width: none;
+  }
+}
 /* With the mode banner or a notice above it, the list gets its own top edge:
    a message scrolled half out of view is then clearly cut off by the list,
    not hidden under the card above. Directly under the header, the header's
-   border already is that edge. */
-.panel > :not(.panel-header) + .messages {
+   border already is that edge. Not after a heading kept only for screen
+   readers (.sr-only, History and Saved memories): that drew a line just
+   under the top of the Chat panel, with nothing above it. */
+.panel > :not(.panel-header, .sr-only) + .messages {
   margin-top: 12px;
   border-top: var(--border-width) solid var(--border-soft);
 }
@@ -1435,9 +1892,180 @@ dialog .actions {
   color: var(--text-muted);
   font-size: var(--font-small);
 }
+/* Log in or Create an account (components/PasswordAuth): one box, as
+   on most sites' sign-in pages, with starting as a guest below it. */
+.page.welcome {
+  /* The banner and the box the same width: a sign-in box is narrow. */
+  max-width: 34rem;
+}
+/* One short row, the pictures beside "Welcome", so the Log in button is
+   on screen without scrolling on a laptop, even at large text. */
+.page.welcome {
+  padding-top: 12px;
+}
+.page.welcome .welcome-hero {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 12px 20px 14px;
+}
+.welcome-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.page.welcome .welcome-pictures {
+  flex: none;
+  margin: 0;
+}
+.page.welcome .welcome-pictures img {
+  width: 52px;
+  height: 52px;
+}
+.page.welcome .welcome-pictures img + img {
+  margin-left: -14px;
+}
+.page.welcome .welcome-hero h1 {
+  margin: 0;
+  line-height: 1.15;
+}
+.page.welcome .welcome-lead {
+  margin: 0;
+  font-size: inherit;
+}
+/* A message about an earlier sign-in, with Close beside it. */
+/* `.setup .notice` sets no margin; this one needs a gap below. */
+.setup .welcome-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.welcome-notice p {
+  flex: 1;
+  margin: 0;
+}
+.welcome-notice .btn-link {
+  flex: none;
+  font: inherit;
+  font-weight: 700;
+}
+.auth-column {
+  display: grid;
+  gap: 20px;
+}
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.auth-card-head h2,
+.auth-card-head h3,
+.auth-card-head h4 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--font-sidebar-title);
+}
+.auth-card-head h2:focus,
+.auth-card-head h3:focus,
+.auth-card-head h4:focus {
+  outline: none;
+}
+.auth-card-head .btn-icon {
+  flex: none;
+  color: var(--accent);
+}
+.auth-card-head .memory-group-sub {
+  margin: 4px 0 0;
+}
+.auth-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+.auth-field .question {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.auth-field .hint {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.auth-show-password {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 4px;
+  cursor: pointer;
+}
+.auth-show-password input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+.auth-card .notice {
+  margin: 0;
+}
+.auth-submit {
+  width: 100%;
+}
+/* "or" on a line across the box, between the button and Google. */
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--text-muted);
+}
+.auth-or::before,
+.auth-or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+.auth-alternatives {
+  display: grid;
+  gap: 10px;
+}
+.auth-alternative {
+  width: 100%;
+  justify-content: center;
+}
+.google-logo {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.auth-switch {
+  margin: 0;
+  text-align: center;
+}
+.auth-switch .btn-link {
+  padding: 0 4px;
+  font: inherit;
+  font-weight: 700;
+}
+/* The two lines for those who cannot log in, read as one group. */
+.auth-switch + .auth-switch {
+  margin-top: -10px;
+}
 @media (max-width: 560px) {
   .welcome-choices {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-card {
+    padding: 18px 16px;
   }
   .welcome-hero {
     padding: 22px 16px;
@@ -1462,7 +2090,7 @@ dialog .actions {
   font-weight: 600;
 }
 .setup .hint {
-  margin: 4px 0 12px;
+  margin: 8px 0 6px;
   color: var(--text-muted);
 }
 .field-error {
@@ -1798,6 +2426,22 @@ dialog.add-memory .actions .btn {
 .summary-box-head {
   margin-bottom: 10px;
 }
+/* The empty Photo album's card (app/chat/photos): its words and button
+   under the heading, as in the Summaries box. */
+.photo-empty-body {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 10px 0 4px 52px;
+}
+.photo-empty-body p {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .photo-empty-body {
+    margin-left: 0;
+  }
+}
 .memory-group .summary-how {
   margin: 0 0 4px 52px;
   font-size: var(--font-small);
@@ -1834,7 +2478,7 @@ dialog.add-memory .actions .btn {
 .mood-box-head {
   margin-bottom: 8px;
 }
-/* "What I keep": the page's switches. Grey band and white inside, so it
+/* Settings boxes (Reminders, Account, Settings pages). Grey band and white inside, so it
    matches the two lists in shape but is not taken for a third list. */
 .memory-group-keep {
   --group-color: var(--text-muted);
@@ -1846,14 +2490,7 @@ dialog.add-memory .actions .btn {
   /* One size on every page with these boxes (Memories set it for its own). */
   font-size: var(--font-sidebar-title);
 }
-.keep-settings-head {
-  margin-bottom: 12px;
-}
-/* "See your mood over time": a quiet button under the mood switch's text,
-   with a short line on what can be done there. */
-.keep-setting .keep-mood-link {
-  margin-top: 12px;
-}
+/* A quiet line under a switch's text (Your mood, Reminders). */
 .keep-setting .keep-mood-hint {
   margin-top: 6px;
   color: var(--text-muted);
@@ -1929,7 +2566,7 @@ dialog.add-memory .actions .btn {
 }
 /* The privacy reminder in the care box: a note, not part of the list. */
 .memories .memory-note {
-  margin: 4px 0 12px;
+  margin: 8px 0 6px;
   padding: 8px 12px;
   border-left: 4px solid var(--group-color);
   border-radius: 6px;
@@ -2004,7 +2641,7 @@ dialog[aria-labelledby="unsaved-title"] .actions {
   border-radius: var(--radius);
   background: var(--surface);
 }
-/* "What I keep": memory and mood tracking, one row each. */
+/* Switch rows (Memories, Your mood, Reminders): a switch with a line under it. */
 .keep-setting + .keep-setting {
   margin-top: 16px;
   padding-top: 16px;
@@ -2023,6 +2660,23 @@ dialog[aria-labelledby="unsaved-title"] .actions {
 }
 .keep-setting p {
   margin: 0;
+}
+/* Saved memories: the Memory switch as one slim row above the lists, not a
+   card of its own. Two classes: beats `.memories section h3` and `p`. */
+.memories .memory-switch-row {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.memories .memory-switch-row h3 {
+  margin: 0;
+  font-size: inherit;
+}
+.memories .memory-switch-row p {
+  margin: 0;
+  color: var(--text-muted);
 }
 /* Opened from a conversation's "Turn this off in Memories": the setting is
    lightly marked, so it is clear what the link pointed at. */
@@ -2128,7 +2782,7 @@ dialog[aria-labelledby="unsaved-title"] .actions {
   padding: 0;
 }
 /* ---------- Games ---------- */
-/* "Play a game" in the reply buttons and on the start screen: icon + text. */
+/* A button with an icon before its words. */
 .btn-with-icon,
 .choice-label-with-icon {
   display: inline-flex;
@@ -2171,6 +2825,54 @@ a:has(.link-spinner) {
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
+}
+/* After the first message (ChatPanel): one slim line, the name cut short if
+   need be, and Stop using it as a quiet button at its end. */
+.context-entry.context-entry-slim {
+  flex-wrap: nowrap;
+  margin-top: 8px;
+  padding: 4px 6px 4px 14px;
+  font-size: var(--font-small);
+}
+.context-entry-slim > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.context-entry-slim .btn {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: var(--font-small);
+}
+/* Stop using it, about a photo: first, the offer to add to its story. */
+.notice.photo-stop {
+  display: grid;
+  gap: 10px;
+}
+.photo-stop p {
+  margin: 0;
+}
+.photo-stop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.photo-stop-actions > .photo-story-draft,
+.photo-stop-actions > .summary-notice {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* While the draft is open, its own Don't add already stops: no Just stop or
+   Cancel beside it. */
+.photo-stop-actions:has(> .photo-story-draft) > button {
+  display: none;
+}
+.photo-stop .photo-story-draft {
+  display: grid;
+  gap: 8px;
 }
 /* These sit above the conversation, not in it: on a phone they stay small
    so the conversation keeps the screen. */
@@ -4589,10 +5291,13 @@ a.btn-quiet {
     display: none;
   }
 }
+/* At the top, under the title, as on the other pages: centred up and down,
+   a tall window left an empty band above it that looked like something
+   had failed to load. Still centred across. */
 .privacy-choice {
   align-self: center;
   width: min(52rem, 100%);
-  margin: auto 0;
+  margin: 10px 0 0;
 }
 .privacy-choice h3 {
   margin: 0 0 10px;
@@ -4720,25 +5425,8 @@ a.btn-quiet {
 .setup .follow-up-note {
   margin: 0 0 -16px;
 }
-/* "Or, for a change of pace": not a kind of conversation, so set apart below a rule. */
-.other-activity {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: var(--border-width) solid var(--border);
-}
-.other-activity-lead {
-  margin: 0 0 8px;
-  color: var(--text-muted);
-}
-/* White with the blue edge: an outlined version of the conversation types
-   above, in the app's blue like the Games page it opens (cream, used before,
-   did not match its blue edge, and cream now means the person you care for
-   on Memories). The rule and "Or, for a change of pace" set it apart. */
-.other-activity-option {
-  width: 100%;
-  border-color: var(--accent);
-  background: var(--surface);
-}
+/* The arrow at the end of every option card (OptionBody). "Play a game" was
+   removed from the start screen: Game is in the menu beside Chat. */
 .other-activity-arrow {
   display: inline-flex;
   flex: none;
@@ -5068,6 +5756,14 @@ dialog.summary-dialog .actions {
   margin: 0;
   color: var(--text-muted);
 }
+/* Each sentence starts on a line of its own (components/PageIntro), where
+   there is room: on a phone each sentence wraps anyway, and breaking between
+   them only made the paragraph look ragged. */
+@media (min-width: 601px) {
+  .page-intro .intro-line {
+    display: block;
+  }
+}
 .mood-next-step p {
   margin: 0;
 }
@@ -5245,6 +5941,19 @@ button.mood-day:hover {
     flex-direction: column;
   }
 }
+/* The check-in feelings under a word ("Worried, Sad, Lonely"), smaller, on
+   their own line: they wrap, the word stays whole. */
+.mood-legend li:has(.mood-legend-feelings) {
+  align-items: flex-start;
+}
+.mood-legend-word {
+  display: flex;
+  flex-direction: column;
+}
+.mood-legend-feelings {
+  font-size: 0.85em;
+  white-space: normal;
+}
 /* "Nothing noted": a small square of the empty days' grey. */
 .mood-legend-blank {
   width: 1.1em;
@@ -5352,8 +6061,8 @@ button.mood-day:hover {
   gap: 8px;
   margin-top: 4px;
 }
-/* The row under the reply buttons: "Save summary" and "Play a game". When the
-   summary opens (or a sentence replaces the button) it takes the whole row. */
+/* The row under the reply buttons after Pause here: "Save summary" up front,
+   with "Keep this conversation" or "Remember something from today". */
 .reply-extras {
   align-self: stretch;
   display: flex;
@@ -5366,26 +6075,39 @@ button.mood-day:hover {
 .reply-extras[hidden] {
   display: none;
 }
-/* Until "More" is pressed (ChatPanel), only the row's messages show. */
-.reply-extras[data-collapsed] > .extra-action {
-  display: none;
+.photo-story-draft .hint,
+.photo-story-draft .field-error {
+  margin: 0;
 }
-/* With nothing to show, take back the gap the empty row adds (.messages gap).
-   Not display: none, which would also hide the summary pop-up inside it. */
-.reply-extras[data-collapsed]:not(:has(> :not(.extra-action, dialog))) {
-  margin-top: -16px;
+.photo-story-draft .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-/* The pause hint goes above both buttons; a result (saved, or an error) below them. */
+/* The pause hint goes above the buttons; a result (saved, or an error) below
+   them, in either row (the summary's own pieces: JournalSummaryCard). */
 .reply-extras > .summary-lead {
   order: -1;
   flex-basis: 100%;
   margin: 0;
 }
 .reply-extras > .summary-notice,
-.reply-extras > .account-hint {
+.reply-extras > .account-hint,
+.reply-controls > .summary-notice,
+.reply-controls > .account-hint {
   order: 1;
   flex-basis: 100%;
   margin: 0;
+}
+/* "Save summary" at the end of the reply buttons: the same pill, but grey,
+   so it does not read as one more way to answer. The same on its own row
+   (no reply buttons, as under the daily mood question). */
+.reply-controls > .btn.extra-action,
+.reply-extras > .btn.extra-action {
+  border-color: var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
 }
 .summary-notice:not(.field-error) {
   color: var(--text-muted);
@@ -5412,7 +6134,9 @@ button.mood-day:hover {
   }
   /* The pause hint and the saved/error line take the whole width. */
   .reply-extras > p,
-  .reply-extras > .account-hint {
+  .reply-extras > .account-hint,
+  .reply-controls > p,
+  .reply-controls > .account-hint {
     grid-column: 1 / -1;
   }
   /* Smaller than other buttons, but still 44px to tap. */
@@ -5425,8 +6149,8 @@ button.mood-day:hover {
     font-size: var(--font-small);
     line-height: 1.2;
   }
-  /* "Play a game": in a half-width button the icon pushed the words onto two
-     lines on some phones; the words alone match the other buttons. */
+  /* In a half-width button an icon pushed the words onto two lines on some
+     phones; the words alone match the other buttons. */
   .reply-extras > .btn-with-icon .btn-icon {
     display: none;
   }
@@ -5446,6 +6170,34 @@ button.mood-day:hover {
 }
 .settings-section + .settings-section {
   margin-top: 12px;
+}
+/* A setting shown here but changed elsewhere (Your assistant: the reply
+   language, kept on About you). A grey card, not a question, so it is not
+   mistaken for one without its choices. The link drops below on a narrow screen. */
+.setting-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+.setting-info-icon {
+  display: inline-flex;
+  width: 1.4em;
+  height: 1.4em;
+  flex: none;
+  color: var(--text-muted);
+}
+.setting-info-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.setting-info-text {
+  flex: 1 1 10rem;
+  margin: 0;
 }
 
 /* ---------- Account ---------- */
@@ -5524,13 +6276,6 @@ button.mood-day:hover {
   font-size: var(--font-small);
 }
 @media (max-width: 768px) {
-  .shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .shell[data-has-selection="true"] .sidebar,
-  .shell[data-has-selection="false"] .panel {
-    display: none;
-  }
   /* A short phone at large text: the header and the menu tiles left the
      list one row, or none at extra-large (12px on a 360 x 640 screen). The
      list keeps room for about two conversations (in em, so it grows with
@@ -5760,7 +6505,7 @@ button.mood-day:hover {
   font-size: var(--font-sidebar-title);
 }
 .support-nearby > p {
-  margin: 8px 0 12px;
+  margin: 8px 0 16px;
 }
 .nearby-icon {
   display: inline-grid;
@@ -5914,7 +6659,7 @@ details[open] > summary.toggle-pill {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 4px 12px;
-  margin: 8px 0 12px;
+  margin: 8px 0 16px;
 }
 .group-facts dt {
   font-weight: 600;
@@ -6256,22 +7001,61 @@ a.btn-danger.urgent-call {
 /* One row per page, like the game list: icon, title, a line on what is
    there, and the whole row opens it. */
 .settings-hub {
-  gap: 20px;
+  gap: 14px;
 }
 .settings-hub section {
   max-width: 640px;
 }
-/* Each group is a box (.memory-group-hub): grey band, light grey inside. */
-.memory-group-hub {
-  --group-color: var(--text-muted);
-  --group-bg: var(--surface-alt);
+/* Text size at the top of Settings (components/TextSizeQuick.tsx). */
+.text-size-quick {
+  max-width: 640px;
+  padding: 12px 14px;
+  border: var(--border-width) solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
-.settings-hub-head {
-  margin-bottom: 12px;
+.text-size-quick h3 {
+  margin: 0 0 8px;
+  font-size: var(--font-sidebar-title);
+}
+.text-size-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.text-size-choices .btn {
+  flex: 1 1 0;
+  min-width: 6em;
+  justify-content: center;
+}
+.text-size-choices .btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.text-size-quick .hint {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.text-size-saved {
+  margin: 4px 0 0;
+  font-size: var(--font-small);
+}
+.settings-hub-group {
+  display: grid;
+}
+.settings-hub-heading {
+  margin: 0 0 8px;
+  font-size: var(--font-sidebar-title);
+}
+.settings-hub-subheading {
+  margin-top: 14px;
 }
 .settings-hub-list {
   display: grid;
-  gap: 10px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -6281,7 +7065,7 @@ a.btn-danger.urgent-call {
   gap: 12px;
   align-items: center;
   min-height: var(--control-height);
-  padding: 12px 14px;
+  padding: 6px 12px;
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -6311,7 +7095,18 @@ a.btn-danger.urgent-call {
 }
 .settings-hub-description {
   font-size: var(--font-small);
-  line-height: 1.35;
+  line-height: 1.25;
+  color: var(--text-muted);
+}
+/* Send feedback: a plain link under the box, not a setting. */
+.settings-hub-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  padding: 6px 2px;
+  color: var(--accent);
+  font-weight: 700;
 }
 .settings-hub-badge {
   padding: 0 8px;
@@ -6330,7 +7125,7 @@ a.btn-danger.urgent-call {
 @media (max-width: 480px) {
   .settings-hub-row {
     gap: 10px;
-    padding: 10px 12px;
+    padding: 6px 10px;
   }
 }
 
@@ -6412,6 +7207,532 @@ dialog.journal-summary {
 }
 .mood-page .wellbeing-tabs {
   margin-bottom: 12px;
+}
+/* Three tabs may not fit beside the menu: they wrap, in a rounded box
+   rather than a pill, which looked lumpy over two lines. */
+.wellbeing-tabs {
+  flex-wrap: wrap;
+  border-radius: var(--radius);
+}
+
+/* History's tabs (components/HistoryTabs.tsx), with the line saying what the
+   open tab holds; and Memories' one line. */
+/* The same space under the tabs and under the line on every tab: 16px. On
+   Summaries and Memories the page's own 16px gap gives it; the
+   Conversations list has none, so it is set there. */
+.history-tabs {
+  margin-bottom: 0;
+}
+.conversation-history .history-tabs {
+  /* Below the list's own top, so the tabs sit where they do on
+     Summaries (16px) and do not jump when switching. */
+  margin: 8px 0 16px;
+}
+.memories .history-intro,
+.memories .memories-intro {
+  margin: 0;
+}
+
+/* "Remember from this summary": the facts to tick, under the summary's
+   buttons, taking the row's full width. */
+.journal-entry .actions:has(.summary-to-memories) {
+  flex-wrap: wrap;
+}
+.summary-to-memories {
+  flex-basis: 100%;
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.summary-to-memories:focus {
+  outline: none;
+}
+.summary-to-memories p {
+  margin: 0;
+}
+.summary-to-memories-lead {
+  font-weight: 700;
+}
+.summary-to-memories ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.summary-memory-choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.summary-memory-choice input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+.summary-memory-until,
+.summary-memory-about {
+  color: var(--text-muted);
+}
+
+/* "Keep this conversation" on the private banner, beside End session. */
+.privacy-banner .banner-keep {
+  color: var(--accent);
+}
+.privacy-banner .banner-keep-error {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+}
+
+/* About you: "Did you mean Bethlehem?" after saving a near-miss city. */
+.city-suggestion {
+  display: grid;
+  gap: 10px;
+}
+.city-suggestion p {
+  margin: 0;
+}
+
+/* Your assistant: the chosen speaking style's sample reply, under the list. */
+.choice-sample {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+.choice-sample-message {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+.choice-sample .choice-example {
+  display: block;
+  margin: 0;
+}
+
+/* ---------- Photo album (app/chat/photos) ---------- */
+.photo-page {
+  gap: 16px;
+}
+/* "Your photos": a little more room between Add a photo and the cards. */
+.photo-album-box .section-head {
+  margin-bottom: 14px;
+}
+.photo-add {
+  cursor: pointer;
+}
+/* The file box is hidden; its label is the button, so its focus ring shows there. */
+.photo-add:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.photo-add.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+/* The album: pictures big enough to recognise, any one can be opened. A
+   plain grid until the tiles are measured (and where they cannot be). */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11em), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* As tiles, like an album page: each photo at its own shape, in columns,
+   each tile under the shortest column so far (placed by PhotoTiles). Equal
+   rows padded the shorter cards with white space under their words. */
+.photo-grid.is-tiles {
+  display: block;
+  position: relative;
+}
+.photo-grid.is-tiles > li {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--tile-width);
+}
+.photo-card {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  width: 100%;
+  /* Room round the caption as well as the photo: 8px left the title in the
+     card's corner, tight to its edge and bottom. */
+  padding: 10px 10px 14px;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.photo-card:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.photo-frame {
+  display: block;
+  /* Square unless the photo's own shape is known (set on the tile). */
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--surface-alt);
+}
+.photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Only a very tall or very wide photo is cut to fit its tile, a little
+     above the middle: in photos of people the faces are mostly in the upper
+     part, and a centred crop of a tall photo cut off the tops of heads. */
+  object-position: 50% 35%;
+  display: block;
+}
+.photo-card-title {
+  /* 10px under the photo, and set in a little from its edge: a caption. */
+  margin-top: 8px;
+  padding-inline: 4px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.photo-card-taken {
+  padding-inline: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-small);
+}
+/* Adding, and one photo opened. */
+.photo-card-form,
+.photo-detail {
+  --group-color: var(--accent);
+  --group-bg: var(--surface);
+  display: grid;
+  gap: 14px;
+}
+.photo-card-form h3,
+.photo-detail h3 {
+  margin: 0;
+  font-size: var(--font-sidebar-title);
+}
+.photo-detail h3:focus {
+  outline: none;
+}
+.photo-form-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.photo-preview {
+  width: 100%;
+  max-height: 22em;
+  object-fit: contain;
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+.photo-form-fields {
+  display: grid;
+  gap: 12px;
+}
+.photo-field .question {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.photo-field .optional {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.photo-field textarea {
+  padding: 10px 12px;
+  resize: vertical;
+}
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.photo-back {
+  justify-self: start;
+}
+.photo-large {
+  /* The whole photo, never cropped, at its own shape: the frame fits the
+     photo, as a print on the page. In a full-width box it was letterboxed
+     with grey bands at the sides or above and below. Low enough that its
+     title and buttons show under it without scrolling. */
+  justify-self: center;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 42vh;
+  border-radius: var(--radius);
+}
+/* A phone: shorter still, as its menu bar along the bottom takes room. */
+@media (max-width: 600px) {
+  .photo-large {
+    max-height: 32vh;
+  }
+}
+/* A wide screen: the photo on the left, its title, story and buttons on the
+   right, all on one screen. Stacked, the buttons were below the fold. */
+@media (min-width: 961px) {
+  .photo-detail {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: 24px;
+  }
+  .photo-detail > .photo-back {
+    grid-column: 1 / -1;
+  }
+  .photo-detail > .photo-large {
+    grid-column: 1;
+    grid-row: 2 / span 8;
+    max-height: min(70vh, 34rem);
+  }
+  .photo-detail > :not(.photo-back):not(.photo-large) {
+    grid-column: 2;
+  }
+}
+.photo-detail-taken {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+}
+.photo-story {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.photo-detail .hint {
+  margin: 0;
+  color: var(--text-muted);
+}
+.photo-confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: var(--border-width) solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--danger-bg);
+}
+.photo-confirm p {
+  margin: 0;
+  font-weight: 600;
+}
+.photo-page .notice {
+  margin: 0;
+}
+
+/* ---------- Mood check-in (app/chat/check-in) ---------- */
+/* Closer than on the other two tabs, so Save is on screen at first, even
+   on a phone above its menu bar. */
+.mood-page.check-in-page {
+  gap: 14px;
+}
+.check-in-page .wellbeing-tabs {
+  margin-bottom: 0;
+}
+.check-in-card {
+  --group-color: var(--accent);
+  --group-bg: var(--surface);
+  display: grid;
+  gap: 10px;
+  /* The tiles choose their rows by the card's width, not the screen's. */
+  container-type: inline-size;
+}
+.check-in-feelings {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.check-in-feelings legend {
+  padding: 0;
+  font-size: var(--font-sidebar-title);
+  font-weight: 700;
+}
+.check-in-card .hint {
+  margin: 2px 0 10px;
+  color: var(--text-muted);
+}
+/* Six tiles in even rows, never 4 + 2: all six in a row where there is
+   room, otherwise three and three, or two to a row where narrow. Each at
+   most 9em wide and the group centred, so a wide card does not stretch
+   them into long, mostly empty boxes. */
+.feeling-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 9em));
+  justify-content: center;
+  gap: 8px;
+}
+@container (min-width: 36em) {
+  .feeling-grid {
+    grid-template-columns: repeat(6, minmax(0, 9em));
+  }
+}
+@container (max-width: 13em) {
+  .feeling-grid {
+    grid-template-columns: repeat(2, minmax(0, 9em));
+  }
+}
+.feeling-choice {
+  position: relative;
+  display: grid;
+  /* The picture and the word in the middle of the tile, both ways. */
+  place-items: center;
+  gap: 4px;
+  min-height: 4em;
+  padding: 6px 4px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: center;
+  align-content: center;
+}
+.feeling-choice:hover {
+  background: var(--accent-soft);
+}
+/* The radio itself is hidden; the tile shows the choice (no :has(), as
+   the setup pictures). */
+.feeling-choice input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.feeling-choice:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.feeling-choice.is-checked {
+  border-color: var(--accent);
+  background: var(--selected-bg);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* Each box fitted to what is drawn: the emoji is taller than a
+   line-height-1 box, and a word's usual line has room below its letters.
+   Otherwise the space above the picture looks smaller than below the word. */
+.feeling-emoji {
+  font-size: 2em;
+  line-height: 1.2;
+}
+.feeling-label {
+  font-weight: 700;
+  line-height: 1.1;
+}
+.check-in-note .question {
+  display: block;
+  font-weight: 600;
+}
+.check-in-note .optional {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.check-in-note .question {
+  margin-bottom: 6px;
+}
+.check-in-note textarea {
+  min-height: 2.9em;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.check-in-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  /* Still read out, and focused on arrival; only not drawn. */
+  .check-in-header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    padding: 0;
+    border: 0;
+  }
+  .check-in-note textarea {
+    min-height: 2.6em;
+  }
+}
+.check-in-card .notice {
+  margin: 0;
+}
+.check-in-today-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.check-in-today-head h3 {
+  margin: 0;
+  font-size: var(--font-sidebar-title);
+}
+.check-in-today-head h3:focus {
+  outline: none;
+}
+.check-in-today-head .memory-group-sub {
+  margin: 4px 0 0;
+}
+.check-in-today-emoji {
+  font-size: 3em;
+  line-height: 1;
+}
+.check-in-today p {
+  margin: 0;
+}
+.check-in-today-note {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface-alt);
+  white-space: pre-wrap;
+}
+.check-in-again .btn-link {
+  padding: 0 4px;
+  font: inherit;
+  font-weight: 700;
+}
+.check-in-list-note {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+.check-in-list li:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+/* The questionnaires, when one is due: a quiet card under the check-in. */
+.check-in-more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: var(--border-width) solid var(--border-soft);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  color: var(--text);
+  text-decoration: none;
+}
+.check-in-more:hover {
+  background: var(--accent-soft);
+}
+.check-in-more-text {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+.check-in-more-text span {
+  color: var(--text-muted);
+  font-size: var(--font-small);
 }
 
 /* "How are you, really?" */
@@ -6785,8 +8106,12 @@ dialog.journal-summary {
   color: var(--section-talk);
 }
 .menu-count {
-  display: inline-grid;
-  place-items: center;
+  /* A row, not a grid: "2 ready" on one line (as a grid, "ready" fell under the number). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  white-space: nowrap;
   min-width: 24px;
   height: 24px;
   padding: 0 7px;
@@ -6797,37 +8122,6 @@ dialog.journal-summary {
   font-weight: 700;
 }
 
-/* "A quick check-in" on the New conversation screen. */
-.check-in-prompt {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 14px;
-  align-items: center;
-  margin: 0 0 16px;
-  padding: 14px 16px;
-  border: var(--border-width) solid var(--wb-color);
-  border-radius: var(--radius);
-  background: var(--wb-bg);
-}
-.check-in-prompt-emoji {
-  font-size: 28px;
-}
-.check-in-prompt-text {
-  flex: 1 1 220px;
-}
-.check-in-prompt-title {
-  margin: 0;
-  font-weight: 700;
-}
-.check-in-prompt-meta {
-  margin: 2px 0 0;
-  color: var(--text-muted);
-  font-size: var(--font-small);
-}
-.check-in-prompt-actions {
-  display: flex;
-  gap: 8px;
-}
 @media (prefers-reduced-motion: reduce) {
   .wellbeing-progress span {
     transition: none;
@@ -6843,7 +8137,7 @@ dialog.journal-summary {
   border-radius: var(--radius);
   background: var(--surface);
 }
-.mood-tracking-setting h3 {
+.mood-tracking-setting h4 {
   margin: 0;
   font-size: inherit;
 }
@@ -6871,7 +8165,7 @@ dialog.journal-summary {
   margin: 0 0 10px;
   padding: 0;
 }
-.check-in-frequency-setting legend h3 {
+.check-in-frequency-setting legend h4 {
   margin: 0;
   font-size: inherit;
 }
@@ -6883,13 +8177,32 @@ dialog.journal-summary {
   color: var(--text-muted);
   font-size: var(--font-small);
 }
-/* "On" / "Off" where Memories used to have the switch. */
-.keep-setting-state {
-  padding: 2px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-alt);
-  font-size: var(--font-small);
-  font-weight: 600;
+/* Your mood's Settings box, last on the page: its two settings inside. */
+.mood-settings {
+  display: grid;
+  gap: 12px;
+}
+/* No box within the box: the two settings sit flat in it, a line between,
+   so their text has the box's full width. */
+.mood-settings .mood-tracking-setting,
+.mood-settings .check-in-frequency-setting {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.mood-settings .check-in-frequency-setting {
+  padding-top: 14px;
+  border-top: var(--border-width) solid var(--border-soft);
+}
+/* Arriving at #mood-tracking (a conversation's "Turn this off") still
+   marks the switch. */
+.mood-settings .keep-setting.mood-tracking-setting.is-target {
+  margin-inline: -10px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--selected-bg);
 }
 
 /* "Skip today" at the end of the daily mood chips: a .mood-chip in shape and

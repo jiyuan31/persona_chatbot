@@ -1,3 +1,4 @@
+import { FEELINGS } from "./checkIn";
 import { localDay } from "./moodGreeting";
 import type { CheckInMood, MoodEntry } from "./types";
 
@@ -19,6 +20,18 @@ export type MoodGroup = "okay" | "tired" | "low";
 export const GROUP_WORD: Record<MoodGroup, string> = { okay: "Doing okay", tired: "Tired", low: "Struggling" };
 
 const CHOSEN_GROUP: Record<CheckInMood, MoodGroup> = { okay: "okay", tired: "tired", struggling: "low" };
+
+/**
+ * The Mood check-in's feelings marked as each group ("Happy, Okay"), for the
+ * key on Your mood. The check-in has six feelings and this page three
+ * groups, so a check-in of "Worried" is marked as Struggling: without the key
+ * saying so, the feeling the user chose seemed to be missing. Empty when the
+ * group is the one feeling of the same name (Tired).
+ */
+export function feelingsIn(group: MoodGroup): string {
+  const words = FEELINGS.filter((f) => CHOSEN_GROUP[f.mood] === group).map((f) => f.label);
+  return words.length === 1 && words[0] === GROUP_WORD[group] ? "" : words.join(", ");
+}
 
 // The assistant's guesses (backend Affect values): the group, and how the turn sounded.
 const GUESSED: Record<string, { group: MoodGroup; sounded: string }> = {

@@ -80,6 +80,9 @@ export function textLanguage(text: string, fallback = "en-US"): string {
   return cjk >= latin ? "zh-CN" : "en-US";
 }
 
+/** Opens About you at its language question (from Your assistant). */
+export const LANGUAGE_SETTING_HASH = "#language";
+
 /** The profile's language ("english" / "mandarin") as a voice language. */
 export function profileVoiceLanguage(profileLanguage: unknown): string {
   return profileLanguage === "mandarin" ? "zh-CN" : "en-US";

@@ -21,6 +21,8 @@ export interface ConversationSummary {
   focus?: ConversationFocus;
   /** The saved Journal summary the user chose to use as background, if any. */
   context_entry?: { id: string; title: string | null } | null;
+  /** The album photo it was started from ("Talk about this photo"). */
+  context_photo?: { id: string; title: string | null } | null;
 }
 
 /** Who a conversation is mainly about: the user, or the person they care for. */
@@ -126,6 +128,16 @@ export interface JournalEntry {
   created_at: string;
 }
 
+/** A fact picked out of a saved summary or today's part of a conversation, to tick. */
+export interface SummaryMemorySuggestion {
+  key: string;
+  memory_type: string;
+  value: string;
+  subject: "self" | "care_recipient";
+  /** Plans only: kept this many days from today, then dropped. */
+  expires_in_days: number | null;
+}
+
 /** "ephemeral" is a private session: never in history, deleted when it ends. */
 export type PrivacyMode = "saved" | "ephemeral";
 
@@ -134,6 +146,8 @@ export interface AuthConfig {
   account_login_error?: string | null;
   /** The sign-in provider's name ("Google"), when the server knows it. */
   account_login_provider?: string | null;
+  /** A username and password (the Welcome screen, Account). */
+  password_login_enabled?: boolean;
   guest_session_days?: number;
   guest_data_retention_days: number;
   private_session_retention_hours?: number;
@@ -143,6 +157,8 @@ export interface SessionUser {
   id: string;
   account_type: "guest" | "account";
   display_name: string | null;
+  /** Set for an account that logs in with a username and password. */
+  username?: string | null;
 }
 
 /** Where a sign-in was started, for counting (backend/auth/report.py): the
@@ -221,6 +237,37 @@ export type ChatInteraction = "keep_talking" | "suggestions" | "pause";
 
 /** A mood button under a caregiver check-in question (backend/gmmar/caregiving.py, CHECK_IN_MOODS). */
 export type CheckInMood = "okay" | "tired" | "struggling";
+
+/** A photo in the Photo album (backend/photos/routes.py); the picture is at api.photoImageUrl(id). */
+export interface UserPhoto {
+  id: string;
+  title: string;
+  /** When it was taken, as the user put it ("Summer 1975"). */
+  taken: string | null;
+  story: string | null;
+  width: number | null;
+  height: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The words of a photo, as typed. */
+export interface PhotoWords {
+  title: string;
+  taken: string;
+  story: string;
+}
+
+/** The Mood check-in's six feelings (backend/mood/check_ins.py; lib/checkIn.ts). */
+export type CheckInFeeling = "happy" | "okay" | "tired" | "worried" | "sad" | "lonely";
+
+/** One Mood check-in: how the user said they felt, and their note. */
+export interface MoodCheckIn {
+  id: string;
+  feeling: CheckInFeeling;
+  note: string | null;
+  created_at: string;
+}
 
 /** "How often should I ask how you're doing?" (backend/memory/models.py, CheckInFrequency). */
 export type CheckInFrequency = "daily" | "few_times_a_week" | "on_request";
@@ -607,6 +654,9 @@ export interface CatalogAvatar {
   alt_text: string;
   enabled: boolean;
   persona_defaults: Record<string, PersonaFieldValue>;
+  /** The whole picture, for the picker (backend/avatar/catalog.py). */
+  portrait_url?: string | null;
+  /** The face alone, for the small picture beside each reply. */
   thumbnail_url: string | null;
 }
 
@@ -621,8 +671,6 @@ export interface AccessibilityValues {
   font_size?: "normal" | "large" | "extra_large";
   high_contrast?: boolean;
   voice_input_enabled?: boolean;
-  /** Voice transcription and spoken-reply language: "en-US" or "zh-CN". */
-  language?: string;
   confirm_voice_transcript?: boolean;
   /** Read new replies aloud and show a Listen button (lib/speech.ts). */
   spoken_responses_enabled?: boolean;
@@ -678,6 +726,8 @@ export interface UserProfile {
   version: number;
   values: Record<string, ProfileFieldValue>;
   onboarding_completed: boolean;
+  /** After a save: the city with a near-miss place name corrected ("Did you mean Bethlehem?"). */
+  city_suggestion?: string | null;
 }
 
 /** "Find a group": a reviewed group run by another organization (backend/community/models.py). */

@@ -156,6 +156,33 @@ class ExternalIdentity(Base, TimestampMixin):
     )
 
 
+class PasswordCredential(Base, TimestampMixin):
+    """A username and password for an account (backend/auth/passwords.py).
+
+    `username` is kept as typed, for showing; `username_key` is its
+    case-folded form, so "Mary" and "mary" are the same account."""
+
+    __tablename__ = "password_credentials"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+    )
+    username: Mapped[str] = mapped_column(String(30), nullable=False)
+    username_key: Mapped[str] = mapped_column(
+        String(30),
+        unique=True,
+        nullable=False,
+    )
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+
+
 class LoginFlow(Base, TimestampMixin):
     __tablename__ = "login_flows"
 
@@ -475,6 +502,17 @@ class Conversation(Base, TimestampMixin):
     # foreign key (journal_entries already points here, and SQLite does not
     # enforce them): deleting the entry clears this in code.
     context_entry_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # An album photo the user chose to talk about ("Talk about this photo",
+    # backend/photos): its title, date and story, never the picture, are
+    # given to the model as context. No foreign key, as above: a deleted
+    # photo is simply not found.
+    context_photo_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # "Remember something from today" (after Pause here) looked at the
+    # user's messages up to this moment; the next offer looks only at later
+    # ones, so nothing is offered twice. None: not offered yet.
+    memory_review_through: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     @property
     def allow_memory_extraction(self) -> bool:
@@ -1564,4 +1602,76 @@ class QuestionnaireResponse(Base):
 
     __table_args__ = (
         Index("ix_questionnaire_responses_user_kind_created", "user_id", "questionnaire", "created_at"),
+    )
+
+
+class MoodCheckIn(Base):
+    """One Mood check-in (backend/mood/check_ins.py): how the user said they
+    feel, and an optional note in their own words. Kept only for the user,
+    who sees and can forget each one on Your mood. Saved because they chose
+    to check in, so it is kept whether Mood tracking is on or off, like the
+    questionnaires. Removed with the user by the cascade on users.id; a
+    guest's move to their account in AuthRepository.merge_guest_into_account.
+    """
+
+    __tablename__ = "mood_check_ins"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # One of backend/mood/check_ins.py FEELINGS.
+    feeling: Mapped[str] = mapped_column(String(20), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "feeling IN ('happy', 'okay', 'tired', 'worried', 'sad', 'lonely')",
+            name="valid_mood_check_in_feeling",
+        ),
+        Index("ix_mood_check_ins_user_created", "user_id", "created_at"),
+    )
+
+
+class UserPhoto(Base):
+    """One photo in the user's Photo album (backend/photos/routes.py): the
+    picture (PNG or JPEG, redrawn by the browser without its metadata), a
+    title, and if they like when it was taken and its story. Shown only to
+    the user. The picture is never sent to the model; its words are, only in
+    a conversation the user starts with "Talk about this photo". Removed with the user by the cascade
+    on users.id; a guest's move to their account in
+    AuthRepository.merge_guest_into_account.
+    """
+
+    __tablename__ = "user_photos"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(80), nullable=False)
+    # Free text, as people remember it: "Summer 1975", "Mum's 80th".
+    taken: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    story: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("ix_user_photos_user_created", "user_id", "created_at"),
     )

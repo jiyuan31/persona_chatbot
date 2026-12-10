@@ -5,7 +5,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..database.models import JournalEntry
+from sqlalchemy import select
+
+from ..database.models import JournalEntry, UserPhoto
 from ..database.session import get_db_session
 from ..dependencies import get_current_user_id
 from ..feedback.repository import FeedbackRepository
@@ -48,6 +50,27 @@ def _context(entry: JournalEntry | None) -> ContextEntry | None:
     return ContextEntry(id=entry.id, title=entry.title) if entry is not None else None
 
 
+async def owned_photo(session: AsyncSession, user_id: str, photo_id: str | None):
+    """One of the user's album photos: id, title, taken and story (never the
+    picture, which is not loaded), or None."""
+    if photo_id is None:
+        return None
+    try:
+        key = UUID(photo_id)
+    except ValueError:
+        return None
+    result = await session.execute(
+        select(UserPhoto.id, UserPhoto.title, UserPhoto.taken, UserPhoto.story).where(
+            UserPhoto.id == key, UserPhoto.user_id == user_id
+        )
+    )
+    return result.first()
+
+
+def _photo_context(photo) -> ContextEntry | None:
+    return ContextEntry(id=str(photo.id), title=photo.title) if photo is not None else None
+
+
 async def _with_feedback(session: AsyncSession, user_id: str, messages: list[dict]) -> None:
     """Add the user's rating to each assistant reply, so the buttons show it."""
     ratings = await feedback_repository.for_messages(
@@ -59,7 +82,7 @@ async def _with_feedback(session: AsyncSession, user_id: str, messages: list[dic
         message["feedback"] = ratings.get(message["id"])
 
 
-def _summary(conversation, *, message_count=0, context_entry=None) -> ConversationSummary:
+def _summary(conversation, *, message_count=0, context_entry=None, context_photo=None) -> ConversationSummary:
     return ConversationSummary(
         id=conversation.id,
         title=conversation.title,
@@ -74,6 +97,7 @@ def _summary(conversation, *, message_count=0, context_entry=None) -> Conversati
         session_type=conversation.session_type,
         focus=conversation.focus or "self",
         context_entry=context_entry,
+        context_photo=context_photo,
     )
 
 
@@ -117,6 +141,7 @@ async def _greeting_text(
     variant: int,
     focus: str = "self",
     ask_mood: bool = False,
+    photo_title: str | None = None,
 ) -> tuple[str, bool]:
     """The greeting, and whether it asks how the user is (mood buttons follow)."""
     context = await request.app.state.greeting_context(user_id)
@@ -126,8 +151,12 @@ async def _greeting_text(
         variant=variant,
         focus=focus,
         ask_mood=ask_mood,
+        photo_title=photo_title,
         **context,
     )
+    if photo_title:
+        # It asks about the photo instead.
+        return text, False
     asks = greeting_asks_mood(
         session_type=session_type,
         follow_up_frequency=context["follow_up_frequency"],
@@ -148,13 +177,20 @@ async def preview_greeting(
     variant: int = Query(0, ge=0, le=1000),
     focus: Literal["self", "care"] = Query("self"),
     ask_mood: bool = Query(False),
+    # "Talk about this photo": the greeting asks about it.
+    photo_id: str | None = Query(None, max_length=36),
     user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
 ) -> GreetingPreview:
     """The greeting shown on the empty new-conversation screen.
 
     Nothing is stored; POST /conversations with the same ``greeting``
     options saves the same text as the first message.
     """
+    photo = None
+    if photo_id is not None:
+        async with session.begin():
+            photo = await owned_photo(session, user_id, photo_id)
     message, asks_mood = await _greeting_text(
         request,
         user_id=user_id,
@@ -163,6 +199,7 @@ async def preview_greeting(
         variant=variant,
         focus=focus,
         ask_mood=ask_mood,
+        photo_title=photo.title if photo is not None else None,
     )
     return GreetingPreview(message=message, asks_mood=asks_mood)
 
@@ -176,6 +213,15 @@ async def create_conversation(
 ) -> ConversationCreatedResponse:
     greeting_text = None
     greeting_asks = False
+    photo = None
+    if payload.context_photo_id is not None:
+        async with session.begin():
+            photo = await owned_photo(session, user_id, payload.context_photo_id)
+        if photo is None:
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "PHOTO_NOT_FOUND", "message": "That photo was not found."},
+            )
     if payload.greeting is not None:
         greeting_text, greeting_asks = await _greeting_text(
             request,
@@ -186,6 +232,7 @@ async def create_conversation(
             focus=payload.focus,
             # Never in a private session: its mood is not kept.
             ask_mood=payload.greeting.ask_mood and payload.privacy_mode == "saved",
+            photo_title=photo.title if photo is not None else None,
         )
     greeting_message = None
     async with session.begin():
@@ -205,6 +252,7 @@ async def create_conversation(
                 session_type=SessionType(payload.session_type),
                 focus=payload.focus,
                 context_entry_id=entry.id if entry is not None else None,
+                context_photo_id=str(photo.id) if photo is not None else None,
             )
         except ConversationNotFoundError:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
@@ -234,6 +282,7 @@ async def create_conversation(
             conversation,
             message_count=1 if greeting_message else 0,
             context_entry=_context(entry),
+            context_photo=_photo_context(photo),
         )
     return ConversationCreatedResponse(
         **summary.model_dump(),
@@ -272,6 +321,9 @@ async def get_conversation(
             message_count=count,
             context_entry=_context(
                 await owned_entry(session, user_id, conversation.context_entry_id)
+            ),
+            context_photo=_photo_context(
+                await owned_photo(session, user_id, conversation.context_photo_id)
             ),
         )
     return ConversationDetailResponse(
@@ -358,8 +410,36 @@ async def update_conversation(
             context_entry=_context(
                 await owned_entry(session, user_id, conversation.context_entry_id)
             ),
+            context_photo=_photo_context(
+                await owned_photo(session, user_id, conversation.context_photo_id)
+            ),
         )
     return summary
+
+
+@router.post("/{conversation_id}/keep", response_model=ConversationSummary)
+async def keep_conversation(
+    conversation_id: str,
+    user_id: str = Depends(get_current_user_id),
+    session: AsyncSession = Depends(get_db_session),
+) -> ConversationSummary:
+    """"Keep this conversation" in a private session: from now on it is a
+    saved conversation. Keeping one that is already saved changes nothing."""
+    async with session.begin():
+        conversation = await repository.keep_private(
+            session=session, user_id=user_id, conversation_id=conversation_id
+        )
+        if conversation is None:
+            raise HTTPException(status_code=404, detail=NOT_FOUND)
+        count = await repository.count_messages(
+            session=session, user_id=user_id, conversation_id=conversation_id
+        )
+        return _summary(
+            conversation,
+            message_count=count,
+            context_entry=_context(await owned_entry(session, user_id, conversation.context_entry_id)),
+            context_photo=_photo_context(await owned_photo(session, user_id, conversation.context_photo_id)),
+        )
 
 
 @router.delete("/{conversation_id}", status_code=204)

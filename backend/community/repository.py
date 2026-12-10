@@ -62,6 +62,19 @@ class CommunityGroupRepository:
         # Stable sort: still by name within each area size.
         return [item for _rank, item in sorted(shown, key=lambda pair: pair[0])]
 
+    async def local_metadata(
+        self,
+        *,
+        session: AsyncSession,
+        locale: str,
+        now: datetime | None = None,
+    ) -> list[dict]:
+        """The metadata of the local groups shown in ``locale`` (their places, for "Did you mean…?")."""
+        result = await session.execute(
+            select(CommunityGroup.group_metadata).where(*_shown(locale, now or datetime.now(UTC)))
+        )
+        return [metadata for metadata in result.scalars() if is_local(metadata)]
+
     async def any_shown(
         self,
         *,

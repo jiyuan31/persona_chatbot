@@ -771,3 +771,21 @@ def test_articles_endpoint_lists_the_users_country(monkeypatch):
             await engine.dispose()
 
     asyncio.run(run())
+
+
+def test_the_state_chosen_in_the_profile_goes_with_the_city():
+    from backend.community.routes import profile_location
+
+    def shown(**values):
+        return serves_location(LEHIGH, profile_location({"country": "united_states", **values}))
+
+    # The point of the list: Bethlehem, Georgia no longer sees a Pennsylvania group.
+    assert shown(location="Bethlehem", us_state="pa")
+    assert not shown(location="Bethlehem", us_state="ga")
+    # Without a state, a shared name still matches both states, as before.
+    assert shown(location="Bethlehem")
+    # A state typed into the city box is left as typed.
+    assert profile_location({"country": "united_states", "us_state": "pa", "location": "Bethlehem, GA"}) == "Bethlehem, GA"
+    # The state alone finds state-wide groups; outside the US it is ignored.
+    assert profile_location({"country": "united_states", "us_state": "pa", "location": ""}) == "Pennsylvania"
+    assert profile_location({"country": "other", "us_state": "pa", "location": "Bethlehem"}) == "Bethlehem"

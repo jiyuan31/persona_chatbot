@@ -18,10 +18,14 @@ function visibleArea(el: HTMLElement): { top: number; bottom: number } {
 type Props = {
   title: string;
   onRename: () => void;
-  onDelete: () => void;
+  /** Left out where deleting is done another way (a private session's End session). */
+  onDelete?: () => void;
 };
 
-/** "Options for {title}" button with Rename / Delete. Escape closes it. */
+/**
+ * ⋯ ("Options for {title}" to screen readers) with Rename / Delete. Escape
+ * closes it. On History, and beside a conversation's name.
+ */
 export function ConversationMenu({ title, onRename, onDelete }: Props) {
   const [open, setOpen] = useState(false);
   // Near the bottom of the list the menu opens upward, so all of it shows
@@ -83,9 +87,11 @@ export function ConversationMenu({ title, onRename, onDelete }: Props) {
           <button role="menuitem" onClick={choose(onRename)} autoFocus>
             Rename
           </button>
-          <button role="menuitem" onClick={choose(onDelete)}>
-            Delete
-          </button>
+          {onDelete && (
+            <button role="menuitem" onClick={choose(onDelete)}>
+              Delete
+            </button>
+          )}
         </div>
       )}
     </div>

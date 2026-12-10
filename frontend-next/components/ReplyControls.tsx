@@ -2,7 +2,6 @@
 
 import { CHECK_IN_MOOD_OPTIONS } from "@/lib/caregiving";
 import type { ChatInteraction, CheckInMood, SessionType } from "@/lib/types";
-import { GameControllerIcon } from "./GameControllerIcon";
 
 /**
  * One-tap mood answers (🙂 Doing okay · 😴 Tired · 😞 Struggling), under a
@@ -115,7 +114,7 @@ type Props = {
   answeringCheckIn?: boolean;
   disabled: boolean;
   onChoose: (interaction: ChatInteraction, label: string) => void;
-  /** Placed after the reply buttons (the "More" toggle). */
+  /** Placed after the reply buttons ("Save summary"). */
   children?: React.ReactNode;
 };
 
@@ -144,15 +143,3 @@ export function ReplyControls({
   );
 }
 
-/**
- * "Play a game", next to the summary button: something to do besides
- * answering. Offered after a pause too: a game is a natural break.
- */
-export function PlayGameButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
-  return (
-    <button type="button" className="btn btn-with-icon extra-action" disabled={disabled} onClick={onClick}>
-      <GameControllerIcon />
-      Play a game
-    </button>
-  );
-}

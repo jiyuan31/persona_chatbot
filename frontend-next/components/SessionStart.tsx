@@ -75,14 +75,11 @@ const CARE_DESCRIPTION = "Practical help and support with caring for a family me
  */
 export function PurposeChoice({
   onChoose,
-  onPlayGame,
   showCare = false,
   offerCare = false,
   resume,
 }: {
   onChoose: (type: SessionType, focus: ConversationFocus) => void;
-  /** Offer "Play a game" for people who came for a game, not a chat. */
-  onPlayGame?: () => void;
   showCare?: boolean;
   /** Not set up as a caregiver: say where caregiver support is turned on. */
   offerCare?: boolean;
@@ -142,20 +139,6 @@ export function PurposeChoice({
             </span>
           </Link>
         </p>
-      )}
-      {onPlayGame && (
-        // Set apart from the conversation types above: it opens the Games
-        // page instead of starting a conversation.
-        <div className="other-activity">
-          <p className="other-activity-lead">Or, for a change of pace:</p>
-          <button className="btn privacy-option other-activity-option" onClick={onPlayGame}>
-            <OptionBody
-              icon="games"
-              title="Play a game"
-              description="Quizzes, puzzles, word and memory games. No time limits."
-            />
-          </button>
-        </div>
       )}
     </section>
   );

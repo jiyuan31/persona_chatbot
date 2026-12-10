@@ -2,7 +2,6 @@
 
 import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { MenuIcon } from "@/components/MenuIcons";
@@ -13,10 +12,11 @@ import { splitMemoriesBySubject } from "@/lib/memories";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
 import type { MemoryCandidate, MemoryList, MemorySubject } from "@/lib/types";
-import { BackLink } from "@/components/BackLink";
 import { ReportProblem } from "@/components/ReportProblem";
 import { MOOD_SETTING_HREF } from "@/components/PrivacyMode";
+import { PageIntro } from "@/components/PageIntro";
 import { useRouter } from "next/navigation";
+import { focusSoon, headingNear } from "@/lib/focus";
 
 /** What a user can add by hand (mirrors ADDABLE_MEMORY_TYPES in the backend). */
 const ADD_TYPES = [
@@ -28,7 +28,7 @@ const ADD_TYPES = [
   { value: "avoided_topic", label: "A topic to avoid" },
 ];
 
-/** View, change and forget saved memories; turn memory and mood tracking on or off. */
+/** View, change and forget saved memories; turn memory on or off. */
 export default function MemoriesPage() {
   const qc = useQueryClient();
   const memories = useQuery(pageQueries.memories);
@@ -42,7 +42,7 @@ export default function MemoriesPage() {
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => heading.current?.focus(), []);
-  // The Mood tracking switch moved to Wellbeing's Your mood tab: an old link
+  // The Mood tracking switch moved to Your mood (under Check-in): an old link
   // to it here (#mood-tracking) goes on to the switch there.
   const router = useRouter();
   useEffect(() => {
@@ -80,10 +80,13 @@ export default function MemoriesPage() {
 
   const forget = async (m: MemoryCandidate) => {
     setNotice(null);
+    // The row goes, and its buttons with it: to its box's heading ("About you").
+    const back = headingNear(document.activeElement);
     try {
       await api.deleteMemory(m.id);
       update((d) => ({ ...d, memories: d.memories.filter((x) => x.id !== m.id) }));
       setAnnouncement(`Forgot: ${m.value}`);
+      focusSoon(back, heading.current);
     } catch {
       setNotice("We could not forget that memory. Please try again.");
     }
@@ -121,12 +124,12 @@ export default function MemoriesPage() {
 
   return (
     <>
-      <header className="panel-header">
-        <BackLink />
-        <h2 ref={heading} tabIndex={-1}>
-          Memories
-        </h2>
-      </header>
+      {/* The tab above (ChatTopBar) shows where you are; the heading is for
+          screen readers, and where focus lands on arrival. A title bar here
+          repeated the tab's name. */}
+      <h2 ref={heading} tabIndex={-1} className="sr-only">
+        Memories
+      </h2>
 
       {notice && (
         <p className="notice error" role="alert">
@@ -135,6 +138,12 @@ export default function MemoriesPage() {
       )}
 
       <div className="messages memories">
+        {/* What the assistant remembers and uses when you talk (the summaries,
+            your own record, are under History). */}
+        <PageIntro
+          className="memories-intro"
+          text="Things I remember about you and use when we talk. Correct or forget any of them."
+        />
         {memories.isPending && <LoadingLine className="empty">Loading your memories…</LoadingLine>}
         {memories.isError && (
           <div className="empty" role="alert">
@@ -147,58 +156,31 @@ export default function MemoriesPage() {
 
         {data && groups && (
           <>
-            {/* Both switches control what is kept about the user across
-                conversations, so they share one section. The same box as the
-                two lists below, in grey: the settings for the page, not a list. */}
-            <section className="memory-group memory-group-keep keep-settings" aria-labelledby="keep-settings-title">
-              <div className="memory-group-title keep-settings-head">
-                <span className="memory-group-icon" aria-hidden="true">
-                  <MenuIcon name="settings" />
-                </span>
-                <div>
-                  <h3 id="keep-settings-title">What I keep</h3>
-                  <p className="memory-group-sub">Choose what I may remember.</p>
-                </div>
+            {/* Only the Memory switch, as one slim row above the lists it
+                controls (their Add buttons are greyed out while it is off).
+                Mood tracking used to sit beside it in a "What I keep" card,
+                which made the two look like one thing; its switch is on Your
+                mood (under Check-in), beside the moods it controls. */}
+            <section className="memory-switch-row keep-setting" aria-labelledby="memory-setting-title">
+              <div className="keep-setting-head">
+                {/* Names what it controls: the memories listed under it (both
+                    lists, for a caregiver). Not "Remember things about me":
+                    your profile is used either way (your name in greetings),
+                    and mood has its own switch on Your mood. */}
+                <h3 id="memory-setting-title">Use and save memories</h3>
+                <Switch
+                  checked={data.memory_enabled}
+                  onChange={setEnabled}
+                  labelledBy="memory-setting-title"
+                  describedBy="memory-setting-text"
+                  disabled={switching}
+                />
               </div>
-              <div className="keep-setting">
-                <div className="keep-setting-head">
-                  <h4 id="memory-setting-title">Memory</h4>
-                  <Switch
-                    checked={data.memory_enabled}
-                    onChange={setEnabled}
-                    labelledBy="memory-setting-title"
-                    describedBy="memory-setting-text"
-                    disabled={switching}
-                  />
-                </div>
-                <p id="memory-setting-text">
-                  {data.memory_enabled
-                    ? "I ask before saving anything, unless you ask me to remember it."
-                    : "I won’t use or save new memories. Saved ones stay below."}
-                </p>
-              </div>
-              {/* Listed here so "What I keep" stays complete, but the switch
-                  itself is on Wellbeing's Your mood tab, beside the moods it
-                  controls: one switch in one place. */}
-              <div className="keep-setting">
-                <div className="keep-setting-head">
-                  <h4 id="mood-setting-title">Mood tracking</h4>
-                  <span className="keep-setting-state">{data.mood_tracking_enabled ? "On" : "Off"}</span>
-                </div>
-                <p>
-                  {data.mood_tracking_enabled
-                    ? "I note how you seem to feel in saved conversations. Private sessions are never tracked."
-                    : "I won’t note how you feel. Earlier notes aren’t used."}
-                </p>
-                <p className="keep-mood-link">
-                  <Link className="btn btn-quiet btn-with-icon" href={MOOD_SETTING_HREF}>
-                    <MenuIcon name="wellbeing" />
-                    Change it in Wellbeing
-                    <MenuIcon name="forward" />
-                  </Link>
-                </p>
-                <p className="keep-mood-hint">There you can also see, correct or forget what was noted.</p>
-              </div>
+              <p id="memory-setting-text">
+                {data.memory_enabled
+                  ? "I use the memories below when we talk. I ask before saving a new one, unless you ask me to remember it."
+                  : "I won’t use the memories below or save new ones. They stay here until you forget them."}
+              </p>
             </section>
 
             {/* Two lists about two different people: each in its own box with

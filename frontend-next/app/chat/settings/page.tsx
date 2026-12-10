@@ -2,6 +2,7 @@
 
 import { LoadingLine } from "@/components/LoadingLine";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { checkPersonaValues, PersonaFields, personaValuesToSave } from "@/components/PersonaFields";
@@ -13,6 +14,7 @@ import { BackLink } from "@/components/BackLink";
 import { MenuIcon } from "@/components/MenuIcons";
 import { UnsavedChanges } from "@/components/UnsavedChanges";
 import { hasUnsavedChanges } from "@/lib/unsaved";
+import { LANGUAGE_SETTING_HASH } from "@/lib/speech";
 import { ReportProblem } from "@/components/ReportProblem";
 
 /** Change how the assistant talks, including how often it asks questions. */
@@ -50,6 +52,36 @@ export default function AssistantSettingsPage() {
         {schema.data && onboarding.data && <SettingsForm schema={schema.data} status={onboarding.data} />}
       </div>
     </>
+  );
+}
+
+/**
+ * The reply language, shown here because it changes how I talk, but kept on
+ * About you: safety messages and read-aloud follow it too, whatever the
+ * assistant's settings.
+ */
+function ReplyLanguage() {
+  const profile = useQuery(pageQueries.profile);
+  const profileSchema = useQuery(pageQueries.profileSchema);
+  const field = profileSchema.data?.fields.find((f) => f.key === "language");
+  // The profile is null until first saved; replies then use the default.
+  const value = profile.data?.values?.language ?? field?.default;
+  const label = field?.options.find((o) => o.value === value)?.label;
+  if (!label) return null;
+  // An info card, not a question: nothing to choose here, only where to change it.
+  return (
+    <div className="setting-info">
+      <span className="setting-info-icon" aria-hidden="true">
+        <MenuIcon name="globe" />
+      </span>
+      <p className="setting-info-text">
+        Replies in <strong>{label}</strong>
+      </p>
+      <Link className="btn btn-quiet btn-with-icon" href={`/chat/profile${LANGUAGE_SETTING_HASH}`}>
+        Change in About you
+        <MenuIcon name="forward" className="btn-icon" />
+      </Link>
+    </div>
   );
 }
 
@@ -124,11 +156,17 @@ function SettingsForm({ schema, status }: { schema: PersonaSchema; status: Onboa
             <MenuIcon name="assistant" />
           </span>
           <div>
-            <h3 id="assistant-heading">How I talk</h3>
-            <p className="memory-group-sub">My name, style and how long my replies are.</p>
+            {/* "Your assistant", as in its questions (backend/persona/definition.py),
+                not "I": the page said "How I talk" over "What would you like to
+                call your assistant?". */}
+            <h3 id="assistant-heading">How your assistant talks</h3>
+            <p className="memory-group-sub">Its language, name, style and how long its replies are.</p>
           </div>
         </div>
-        <PersonaFields fields={schema.fields} values={values} errors={errors} onChange={setValue} />
+        {/* First, so it is seen without scrolling past the questions. */}
+        <ReplyLanguage />
+        {/* One sample reply, the chosen style's: all of them made this the longest page. */}
+        <PersonaFields fields={schema.fields} values={values} errors={errors} onChange={setValue} examples="chosen" />
       </section>
       {formError && (
         <p className="notice error" role="alert">

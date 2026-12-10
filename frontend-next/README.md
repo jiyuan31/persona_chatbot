@@ -133,10 +133,11 @@ some identifiers (for example a full name whose first name is not in
   greeting, or on a check-in card (*Welcome back* in an older conversation),
   each with a quiet grey *Skip today* pill (`components/ReplyControls.tsx`,
   `lib/moodGreeting.ts`, `checkInCard`).
-- *Keep talking*, *Give advice*, *Pause here* (`components/ReplyControls.tsx`).
+- *Keep talking*, *Give advice*, *Pause here* (`components/ReplyControls.tsx`),
+  then a grey *Save summary* at the end of the row; after *Pause here* it is
+  offered up front instead (`components/JournalSummaryCard.tsx`).
 - 👍 / 👎 with optional reasons (`components/FeedbackControls.tsx`,
   `lib/feedback.ts`).
-- *Play a game*, for a break inside the conversation.
 
 Tests: `tests/unit/mood.test.ts`, `tests/unit/moodGreeting.test.ts`,
 `tests/unit/groups.test.ts`, `tests/unit/feedback.test.ts`.

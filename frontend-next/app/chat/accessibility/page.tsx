@@ -18,6 +18,7 @@ import { MenuIcon } from "@/components/MenuIcons";
 import { UnsavedChanges } from "@/components/UnsavedChanges";
 import { hasUnsavedChanges } from "@/lib/unsaved";
 import { ReportProblem } from "@/components/ReportProblem";
+import { PageIntro } from "@/components/PageIntro";
 
 const SAMPLE = {
   "en-US": "Hello. This is how your replies will sound.",
@@ -68,6 +69,9 @@ export default function TextAndVoicePage() {
   );
 }
 
+/** Asked only while voice messages are allowed (backend/accessibility/definition.py). */
+const VOICE_MESSAGE_FOLLOW_UPS = new Set(["confirm_voice_transcript"]);
+
 function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; saved: AccessibilityValues }) {
   const qc = useQueryClient();
   const [savedValues, setSavedValues] = useState<Record<string, PersonaFieldValue>>(() => ({
@@ -90,8 +94,14 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
   // The sample uses the voice the chat will: one that sounds like the assistant's picture.
   const onboarding = useQuery(pageQueries.onboarding);
   const presentation = onboarding.data?.avatar?.presentation ?? null;
-  // The speed only matters once replies are read aloud.
-  const fields = schema.fields.filter((f) => f.key !== "speech_rate" || spoken);
+  // Follow-up questions, asked only when they matter: the speed once replies
+  // are read aloud, the transcript check once voice messages are allowed.
+  // Their answers are kept while hidden. There is no voice-message language:
+  // messages are written in the language spoken (backend/speech/transcription.py).
+  const voiceMessages = values.voice_input_enabled === true;
+  const fields = schema.fields.filter(
+    (f) => (f.key !== "speech_rate" || spoken) && (!VOICE_MESSAGE_FOLLOW_UPS.has(f.key) || voiceMessages),
+  );
   const readingFields = fields.filter((f) => READING_KEYS.has(f.key));
   const voiceFields = fields.filter((f) => !READING_KEYS.has(f.key));
 
@@ -163,7 +173,7 @@ function TextAndVoiceForm({ schema, saved }: { schema: AccessibilitySchema; save
       }}
       noValidate
     >
-      {schema.introduction && <p className="page-intro">{schema.introduction}</p>}
+      {schema.introduction && <PageIntro text={schema.introduction} />}
       {readingFields.length > 0 && (
         <section className="memory-group memory-group-keep settings-section" aria-labelledby="reading-heading">
           <div className="memory-group-title settings-box-head">

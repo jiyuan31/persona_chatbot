@@ -66,6 +66,9 @@ def test_the_greeting_never_asks_with_only_when_i_bring_it_up():
             check_in_frequency=CheckInFrequency.ON_REQUEST,
         )
         assert "How are you doing" not in text
+    # Ordinary greetings no longer ask it at all, whatever the setting
+    # (test_greeting.py, test_only_the_mood_greeting_asks_how_you_are), so
+    # three different ordinary wordings are still offered here.
     ordinary = {
         render_greeting(
             session_type=SessionType.TALK,
@@ -73,10 +76,12 @@ def test_the_greeting_never_asks_with_only_when_i_bring_it_up():
             assistant_name="Mei",
             preferred_name=None,
             variant=variant,
+            check_in_frequency=CheckInFrequency.ON_REQUEST,
         )
         for variant in range(3)
     }
-    assert any("How are you doing" in text for text in ordinary)
+    assert len(ordinary) == 3
+    assert not any("How are you doing" in text for text in ordinary)
 
 
 def test_an_unknown_stored_value_reads_as_daily():

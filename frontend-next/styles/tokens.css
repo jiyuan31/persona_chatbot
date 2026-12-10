@@ -5,6 +5,8 @@
   --font-sidebar-title: 19px;
   --font-small: 16px;
   --sidebar-width: 330px;
+  /* The main menu (AppNav): wide enough for "Mood check-in" beside its icon. */
+  --nav-width: 250px;
   --control-height: 52px;
   --border-width: 1px;
   --radius: 12px;
@@ -88,6 +90,7 @@
   --font-small: 18px;
   /* Wide enough that each menu label fits beside its icon on one line. */
   --sidebar-width: 360px;
+  --nav-width: 280px;
 }
 
 :root[data-font-size="extra_large"] {
@@ -95,6 +98,7 @@
   --font-sidebar-title: 25px;
   --font-small: 21px;
   --sidebar-width: 400px;
+  --nav-width: 325px;
 }
 
 :root[data-contrast="high"] {

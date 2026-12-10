@@ -130,6 +130,7 @@ class ConversationRepository:
         session_type: SessionType = SessionType.TALK,
         focus: str = "self",
         context_entry_id: str | None = None,
+        context_photo_id: str | None = None,
     ) -> Conversation:
         await self.ensure_user(session=session, user_id=user_id)
         if conversation_id is not None:
@@ -152,6 +153,7 @@ class ConversationRepository:
             session_type=session_type.value,
             focus=focus,
             context_entry_id=context_entry_id,
+            context_photo_id=context_photo_id,
             expires_at=(
                 private_expiry(now)
                 if privacy_mode == ConversationPrivacyMode.EPHEMERAL
@@ -185,6 +187,7 @@ class ConversationRepository:
             conversation.status = status
         if clear_context:
             conversation.context_entry_id = None
+            conversation.context_photo_id = None
         # last_message_at is untouched, so list order does not jump.
         conversation.updated_at = datetime.now(UTC)
         await session.flush()
@@ -295,6 +298,31 @@ class ConversationRepository:
             return False
         await self.purge(session=session, conversation_id=conversation_id)
         return True
+
+    async def keep_private(
+        self,
+        *,
+        session: AsyncSession,
+        user_id: str,
+        conversation_id: str,
+    ) -> Conversation | None:
+        """"Keep this conversation": a private session becomes a saved one,
+        in the history and no longer deleted. Only what is said from now on
+        is noted for mood, memories and summaries; nothing is worked out for
+        the private part afterwards. None if it is not one of the user's."""
+        conversation = await self.get_owned(
+            session=session, user_id=user_id, conversation_id=conversation_id
+        )
+        if conversation is None:
+            return None
+        if conversation.privacy_mode == ConversationPrivacyMode.EPHEMERAL.value:
+            conversation.privacy_mode = ConversationPrivacyMode.SAVED.value
+            conversation.expires_at = None
+            # Set here, as update() does: left to the database it would have
+            # to be read back afterwards. last_message_at is untouched.
+            conversation.updated_at = datetime.now(UTC)
+            await session.flush()
+        return conversation
 
     async def purge_expired_private(
         self,

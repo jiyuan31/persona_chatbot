@@ -54,7 +54,7 @@ export function MessageBubble({
       <div className="who">
         {!isUser && thumb && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={thumb} alt="" width={28} height={28} style={{ borderRadius: "50%", marginRight: 8, verticalAlign: "middle" }} />
+          <img src={thumb} alt="" width={36} height={36} style={{ borderRadius: "50%", marginRight: 8, verticalAlign: "middle" }} />
         )}
         {isUser ? "You" : assistantName}
       </div>

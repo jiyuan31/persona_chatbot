@@ -55,6 +55,15 @@ def test_greeting_fits_the_session_type_and_variants_wrap():
     assert greet(variant=0) != greet(variant=1)
 
 
+def test_only_the_mood_greeting_asks_how_you_are():
+    # Without its buttons the question came back after a Mood check-in.
+    for session_type in SessionType:
+        for frequency in FollowUpFrequency:
+            for variant in range(6):
+                text = greet(session_type=session_type, follow_up_frequency=frequency, variant=variant)
+                assert "How are you doing" not in text, (session_type, frequency, variant)
+
+
 def test_the_mood_greeting_asks_how_you_are_only_where_it_fits():
     assert greet(ask_mood=True) == "Good morning, Jiyuan. I'm Mei. How are you doing today?"
     # Every variant gives the same question, so the mood buttons always fit it.
@@ -306,3 +315,64 @@ def test_first_reply_after_a_greeting_is_not_another_greeting():
 
     assert _first_reply_stage([question]) == GMMARStage.GREETING
     assert _first_reply_stage([greeting, question]) != GMMARStage.GREETING
+
+
+# --- Chinese ----------------------------------------------------------------------
+
+
+def test_chinese_is_greeted_in_chinese_and_english_stays_english():
+    assert greet(language="mandarin") == "早上好，Jiyuan。我是Mei。你今天在想些什么？"
+    assert greet(language="mandarin", local_hour=20, preferred_name=None).startswith("晚上好。我是Mei。")
+    assert greet(language="mandarin", local_hour=None).startswith("你好")
+    for language in ("english", None, "anything else"):
+        assert greet(language=language) == "Good morning, Jiyuan. I'm Mei. What's on your mind today?"
+
+
+def test_every_chinese_greeting_matches_an_english_one():
+    # Same number of wordings, so a variant means the same in both languages,
+    # and each asks at most one question, like the English ones.
+    for session_type in SessionType:
+        for frequency in FollowUpFrequency:
+            english = {greet(session_type=session_type, follow_up_frequency=frequency, variant=v) for v in range(6)}
+            chinese = {
+                greet(session_type=session_type, follow_up_frequency=frequency, variant=v, language="mandarin")
+                for v in range(6)
+            }
+            assert len(chinese) == len(english), (session_type, frequency)
+            for text in chinese:
+                assert text.count("？") + text.count("?") <= 1, text
+                assert "Mei" in text and not any(word in text for word in ("Good", "Hello", "I'm"))
+
+
+def test_chinese_mood_and_care_greetings():
+    assert greet(language="mandarin", ask_mood=True).endswith("你今天感觉怎么样？")
+    # Only the mood greeting asks how they feel, as in English.
+    for variant in range(3):
+        assert "感觉怎么样" not in greet(language="mandarin", variant=variant)
+    assert "你照顾的那位" in greet(language="mandarin", focus="care")
+    assert greet(language="mandarin", assistant_name="  ").startswith("早上好，Jiyuan。我是你的助手。")
+
+
+def test_the_greeting_gets_the_profiles_language(monkeypatch):
+    import backend.main as main
+
+    async def persona(_user_id):
+        return {"values": {"display_name": "Mei"}}
+
+    async def profile(_user_id):
+        return {"values": {"preferred_name": "Ruth", "language": "mandarin"}}
+
+    async def setting(**_kwargs):
+        return True
+
+    async def frequency(**_kwargs):
+        return "daily"
+
+    monkeypatch.setattr(main, "_get_persona", persona)
+    monkeypatch.setattr(main.user_profile_repository, "get_by_user", profile)
+    monkeypatch.setattr(main.memory_repository, "is_mood_tracking_enabled", setting)
+    monkeypatch.setattr(main.memory_repository, "get_check_in_frequency", frequency)
+    context = asyncio.run(main._greeting_context("ruth"))
+    assert context["language"] == "mandarin"
+    text = render_greeting(session_type=SessionType.TALK, local_hour=19, variant=0, **context)
+    assert text == "晚上好，Ruth。我是Mei。你今天在想些什么？"

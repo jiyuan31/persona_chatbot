@@ -1,7 +1,7 @@
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
-from .places import COUNTRIES, plain_text
+from .places import COUNTRIES, US_STATE_NAMES, plain_text
 
 
 FieldType = Literal[
@@ -190,7 +190,7 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
         question="Who are you looking for support for?",
         instruction=(
             "This helps your assistant understand who you are "
-            "talking about. You can change this later."
+            "talking about."
         ),
         prompt_label="Who the support is for",
         # Two answers. "Someone I care for" and "Both" were merged: the app
@@ -214,8 +214,8 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
                 # What caregiver mode adds that can be seen: support groups
                 # and boards, caregiver ones included, are there for everyone.
                 description=(
-                    "Adds “Help caring for someone”, occasional "
-                    "check-ins on how you are doing, and caregiving guides "
+                    "Adds “Help caring for someone”, the assistant "
+                    "sometimes asking how you are doing, and caregiving guides "
                     "on Support."
                 ),
             ),
@@ -324,6 +324,24 @@ USER_PROFILE_FIELDS: tuple[ProfileField, ...] = (
             if code != "us"
         ),
         long_list=True,
+    ),
+    ProfileField(
+        key="us_state",
+        field_type="single_choice",
+        default="",
+        question="Which state do you live in?",
+        instruction=(
+            "Optional. With your city, it tells apart places with the same "
+            "name in different states, such as Bethlehem in Pennsylvania "
+            "and in Georgia."
+        ),
+        prompt_label="State",
+        show_if=("country", ("united_states",)),
+        # A list, not free text, so "PA", "Penn." and "Pensylvania" all
+        # become one state. Never sent to a lookup service.
+        options=tuple(ProfileOption(code, name) for code, name in US_STATE_NAMES),
+        long_list=True,
+        sensitive=True,
     ),
     ProfileField(
         key="location",

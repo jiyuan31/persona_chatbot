@@ -158,7 +158,7 @@ def test_there_is_one_daily_check_in_and_it_stays_daily(monkeypatch):
             )
             assert first.status_code == 201, first.text
             check_in = first.json()
-            assert check_in["title"] == "Daily check-in"
+            assert check_in["title"] == "Mood check-in"
             assert check_in["repeat"] == "daily" and check_in["days_of_week"] == []
 
             path = f"/users/me/reminders/{check_in['id']}"
@@ -176,7 +176,7 @@ def test_there_is_one_daily_check_in_and_it_stays_daily(monkeypatch):
             edited = await client.patch(
                 path, json={"title": "Other", "repeat": "none", "time_of_day": "20:00"}
             )
-            assert edited.json()["title"] == "Daily check-in"
+            assert edited.json()["title"] == "Mood check-in"
             assert edited.json()["repeat"] == "daily" and edited.json()["time_of_day"] == "20:00"
 
             # Another reminder cannot be turned into a check-in.
@@ -202,7 +202,7 @@ def test_a_check_in_asked_for_in_chat_is_proposed_as_the_daily_check_in():
     proposal = proposal_from_extraction(
         extraction, user_message="Check in with me on Mondays and Wednesdays at 7pm", timezone=NY, now=now
     )
-    assert proposal["title"] == "Daily check-in"
+    assert proposal["title"] == "Mood check-in"
     assert proposal["repeat"] == "daily" and proposal["days_of_week"] == []
 
 
@@ -415,7 +415,7 @@ def test_guest_reminders_move_to_the_account():
                     Reminder(
                         user_id="guest",
                         kind="check_in",
-                        title="Daily check-in",
+                        title="Mood check-in",
                         repeat="daily",
                         days_of_week=[],
                         time_of_day="10:00",
@@ -718,3 +718,31 @@ def test_confirming_and_dismissing_a_chat_proposal(monkeypatch):
             await _teardown(main, engine, client)
 
     asyncio.run(run())
+
+
+def test_check_in_reminder_migration_renames_only_check_ins():
+    import importlib.util
+    from pathlib import Path
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import create_engine, text
+
+    path = Path(__file__).resolve().parents[1] / "migrations" / "versions" / "20261208_35_mood_check_in_reminder.py"
+    spec = importlib.util.spec_from_file_location("check_in_reminder_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.exec_driver_sql("CREATE TABLE reminders (id INTEGER PRIMARY KEY, kind TEXT, title TEXT)")
+        connection.exec_driver_sql(
+            "INSERT INTO reminders (kind, title) VALUES "
+            "('check_in', 'Daily check-in'), ('custom', 'Daily check-in'), ('check_in', 'Call Ann')"
+        )
+        titles = lambda: [r[0] for r in connection.execute(text("SELECT title FROM reminders ORDER BY id"))]
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.upgrade()
+        assert titles() == ["Mood check-in", "Daily check-in", "Call Ann"]
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+        assert titles() == ["Daily check-in", "Daily check-in", "Call Ann"]

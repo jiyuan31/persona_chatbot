@@ -7,11 +7,21 @@ export const keys = {
   accessibility: ["accessibility"] as const,
   memories: ["memories"] as const,
   mood: ["mood"] as const,
+  /** Mood check-ins (app/chat/check-in), also shown on Your mood. */
+  checkIns: ["mood-check-ins"] as const,
+  /** Photo album (app/chat/photos). */
+  photos: ["photos"] as const,
   /** Optional questionnaires; `questionnaireHistory` is one questionnaire's past results. */
   wellbeing: ["wellbeing"] as const,
   questionnaireHistory: (id: string) => ["wellbeing", "history", id] as const,
-  greeting: (sessionType: string, localHour: number, variant: number, focus = "self", askMood = false) =>
-    ["greeting", sessionType, localHour, variant, focus, askMood] as const,
+  greeting: (
+    sessionType: string,
+    localHour: number,
+    variant: number,
+    focus = "self",
+    askMood = false,
+    photoId: string | null = null,
+  ) => ["greeting", sessionType, localHour, variant, focus, askMood, photoId] as const,
   journal: ["journal"] as const,
   groups: ["community-groups"] as const,
   articles: ["community-articles"] as const,

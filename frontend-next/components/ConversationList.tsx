@@ -2,7 +2,7 @@
 
 import { LoadingLine } from "./LoadingLine";
 import type { InfiniteData } from "@tanstack/react-query";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -11,56 +11,38 @@ import { usePrefetchPage } from "@/hooks/usePrefetchPage";
 import { api } from "@/lib/api";
 import { groupByDate } from "@/lib/dates";
 import { parseDateSearch } from "@/lib/dateSearch";
-import { pageQueries } from "@/lib/pageQueries";
 import { getLastOpened, setLastOpened } from "@/lib/lastOpened";
 import { announceNewConversation } from "@/lib/newConversation";
 import { keys } from "@/lib/queryKeys";
 import { foundMessage } from "@/lib/search";
-import { isSettingsPath, SETTINGS_HUB } from "@/lib/settingsHub";
-import type { ConversationList, ConversationSummary } from "@/lib/types";
-import { dueCount, WELLBEING_HREF, wellbeingCurrent } from "@/lib/wellbeing";
+import type { ConversationList as ConversationListPage, ConversationSummary } from "@/lib/types";
 import { ConversationListItem } from "./ConversationListItem";
 import { LinkPending, LinkSpinner } from "./LinkPending";
 import { MenuIcon, type MenuIconName } from "./MenuIcons";
 import { ReportProblem } from "./ReportProblem";
+import { focusSoon, headingNear } from "@/lib/focus";
 
-/** The other pages, under the conversation list. Labels are short enough to
-    sit beside an icon on one line; the pages keep their full names
-    ("Saved summaries") as headings. Six tiles: two full rows, so the list
-    above keeps its room. The pages set up once (About you, Your
-    assistant, Text and voice, Account, Send feedback) are on Settings
-    (lib/settingsHub.ts). */
-const MENU: { href: string; label: string; icon: MenuIconName }[] = [
+/** What the assistant keeps, in the Chat section rather than the main menu
+    (summaries, the user's own record, are a tab of History). */
+const KEPT: { href: string; label: string; icon: MenuIconName; also?: string }[] = [
   { href: "/chat/memories", label: "Memories", icon: "memories" },
-  { href: "/chat/reminders", label: "Reminders", icon: "reminders" },
-  { href: "/chat/games", label: "Games", icon: "games" },
-  // "Support and resources" on the page itself; one short word fits the button.
-  { href: "/chat/groups", label: "Support", icon: "groups" },
-  { href: "/chat/summaries", label: "Summaries", icon: "summaries" },
-  // The gear: Settings as a whole, as on the Settings page; the sliders belong to Your assistant.
-  { href: SETTINGS_HUB, label: "Settings", icon: "gear" },
 ];
-
-/** "page" on the tile's own page; "true" on Settings while one of the pages
-    it opens is shown, so the menu still says where the user is. */
-function currentFor(href: string, pathname: string): "page" | "true" | undefined {
-  if (pathname === href) return "page";
-  // The sticker album belongs to Games: the Games tile stays highlighted.
-  if (href === "/chat/games" && pathname.startsWith("/chat/games/")) return "true";
-  if (href === SETTINGS_HUB && isSettingsPath(pathname)) return "true";
-  return undefined;
-}
 
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DELAY_MS = 300;
 
-export function ConversationSidebar({
+/** The Chat section's left column (app/chat/(talk)/layout.tsx): New
+    conversation, search, the conversations by date, and the memories and
+    summaries kept from them. The main menu is components/AppNav.tsx. */
+export function ConversationList({
   selectedId,
-  reminderSlot,
+  asPage = false,
+  top,
 }: {
   selectedId?: string;
-  /** Where the due-reminder card is drawn on a phone's list (app/chat/layout.tsx). */
-  reminderSlot?: (el: HTMLDivElement | null) => void;
+  asPage?: boolean;
+  /** As the History page: its tabs, above the search. */
+  top?: React.ReactNode;
 }) {
   const qc = useQueryClient();
   const router = useRouter();
@@ -76,13 +58,8 @@ export function ConversationSidebar({
     return () => clearTimeout(timer);
   }, [query]);
   const list = useConversations("active", search);
-  // "Settings  Guest" until they sign in, so the option to keep their data is in view.
-  const me = useQuery(pageQueries.me);
-  const authConfig = useQuery(pageQueries.authConfig);
-  const isGuest = me.data?.user?.account_type === "guest" && authConfig.data?.account_login_enabled === true;
-  const wellbeing = useQuery(pageQueries.wellbeing);
-  const checkInsDue = wellbeing.data ? dueCount(wellbeing.data.questionnaires) : 0;
   const [pendingDelete, setPendingDelete] = useState<ConversationSummary | null>(null);
+  const deleteReturn = useRef<HTMLElement | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -103,7 +80,7 @@ export function ConversationSidebar({
 
   // Every cached list, searched or not.
   const removeFromActive = (id: string) =>
-    qc.setQueriesData<InfiniteData<ConversationList>>({ queryKey: keys.lists }, (data) =>
+    qc.setQueriesData<InfiniteData<ConversationListPage>>({ queryKey: keys.lists }, (data) =>
       data && {
         ...data,
         pages: data.pages.map((p) => ({
@@ -134,30 +111,26 @@ export function ConversationSidebar({
       qc.removeQueries({ queryKey: keys.detail(c.id) });
       qc.invalidateQueries({ queryKey: keys.lists });
     }
+    // The day's heading, or (its last conversation gone) the first one left.
+    focusSoon(
+      deleteReturn.current,
+      document.querySelector<HTMLElement>(".conversation-group-heading"),
+    );
     if (c.id === selectedId) router.push("/chat");
   };
 
   return (
-    <nav className="sidebar" aria-label="Conversations">
-      {reminderSlot && <div ref={reminderSlot} />}
+    <section
+      className={asPage ? "conversation-history" : "sidebar conversation-column"}
+      aria-labelledby={asPage ? undefined : "conversations-title"}
+      aria-label={asPage ? "Your conversations" : undefined}
+    >
+      {asPage && top}
+      {/* As the History page, the Chat tabs have New conversation and Memories. */}
+      {!asPage && (
       <div className="sidebar-header">
         <div className="sidebar-title-row">
-          <h1>Conversations</h1>
-          {/* Text and voice is on Settings, but this one is one tap away: it
-              is what someone who finds the text hard to read needs first. */}
-          <Link
-            className="btn btn-with-icon text-size-link"
-            href="/chat/accessibility"
-            {...prefetch("/chat/accessibility")}
-            aria-current={pathname === "/chat/accessibility" ? "page" : undefined}
-          >
-            <LinkPending whilePending={<LinkSpinner />}>
-              <span className="text-size-glyph" aria-hidden="true">
-                Aa
-              </span>
-            </LinkPending>
-            Text size
-          </Link>
+          <h1 id="conversations-title">Conversations</h1>
         </div>
         <Link
           className="btn btn-primary"
@@ -168,7 +141,25 @@ export function ConversationSidebar({
         >
           <LinkPending whilePending="Opening…">New conversation</LinkPending>
         </Link>
+        <ul className="chat-kept-links">
+          {KEPT.map((item) => (
+            <li key={item.href}>
+              <Link
+                className="btn btn-with-icon"
+                href={item.href}
+                {...prefetch(item.href)}
+                aria-current={pathname === item.href || pathname === item.also ? "page" : undefined}
+              >
+                <LinkPending whilePending={<LinkSpinner />}>
+                  <MenuIcon name={item.icon} />
+                </LinkPending>
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
+      )}
 
       {actionError && (
         <p className="notice error" role="alert">
@@ -235,7 +226,11 @@ export function ConversationSidebar({
                   conversation={c}
                   selected={c.id === selectedId}
                   onRename={rename}
-                  onDelete={setPendingDelete}
+                  onDelete={(c) => {
+                    // Its ⋯ button goes with the row: to the day's heading.
+                    deleteReturn.current = headingNear(document.activeElement);
+                    setPendingDelete(c);
+                  }}
                 />
               ))}
             </ul>
@@ -255,62 +250,10 @@ export function ConversationSidebar({
         )}
       </div>
 
-      <div className="sidebar-footer">
-        {/* Wellbeing (mood and check-ins) across the whole row, above the
-            six tiles, so it stands out without a seventh tile alone on a
-            row; the number is how many check-ins are suggested now. */}
-        <Link
-          className="btn-link menu-link menu-link-wide"
-          href={WELLBEING_HREF}
-          {...prefetch(WELLBEING_HREF)}
-          aria-current={wellbeingCurrent(pathname)}
-        >
-          <LinkPending whilePending={<LinkSpinner />}>
-            <MenuIcon name="wellbeing" />
-          </LinkPending>
-          Wellbeing
-          {checkInsDue > 0 && (
-            <span className="menu-count">
-              {checkInsDue}
-              <span className="sr-only"> check-in{checkInsDue === 1 ? "" : "s"} suggested</span>
-            </span>
-          )}
-        </Link>
-        {MENU.map((item) => (
-          <Link
-            key={item.href}
-            className="btn-link menu-link"
-            href={item.href}
-            {...prefetch(item.href)}
-            aria-current={currentFor(item.href, pathname)}
-          >
-            <LinkPending whilePending={<LinkSpinner />}>
-              <MenuIcon name={item.icon} />
-            </LinkPending>
-            {item.label}
-            {item.href === SETTINGS_HUB && isGuest && <span className="menu-badge">Guest</span>}
-          </Link>
-        ))}
-      </div>
-      {/* Send feedback is on Settings too, but a problem is easier to report
-          when the way to do it is always in view. A line, not a seventh tile,
-          so the tiles keep their two full rows. */}
-      <Link
-        className="btn-link sidebar-feedback"
-        href="/chat/feedback"
-        {...prefetch("/chat/feedback")}
-        aria-current={pathname === "/chat/feedback" ? "page" : undefined}
-      >
-        <LinkPending whilePending={<LinkSpinner />}>
-          <MenuIcon name="feedback" />
-        </LinkPending>
-        Send feedback
-      </Link>
-
       <dialog ref={dialog} aria-labelledby="delete-title" onClose={() => setPendingDelete(null)}>
         <h2 id="delete-title">Delete this conversation?</h2>
         <p>
-          This cannot be undone. Things you asked me to remember are kept, and you can manage them in Memories. Summaries you saved stay in Saved summaries.
+          This cannot be undone. Your memories and the summaries you kept of it stay.
         </p>
         <div className="actions">
           <button className="btn" onClick={() => setPendingDelete(null)} autoFocus>
@@ -321,6 +264,6 @@ export function ConversationSidebar({
           </button>
         </div>
       </dialog>
-    </nav>
+    </section>
   );
 }

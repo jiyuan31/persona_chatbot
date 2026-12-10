@@ -13,8 +13,8 @@ import { privacySwitch } from "@/lib/privacy";
 import type { ConversationFocus, PrivacyMode, SessionType } from "@/lib/types";
 
 /**
- * Wellbeing's Your mood tab, opened at its Mood tracking switch (scrolled
- * into view and focused there): the banners' "Turn this off in Wellbeing"
+ * Your mood (under Check-in), opened at its Mood tracking switch (scrolled
+ * into view and focused there): the banners' "Turn this off on Your mood"
  * says what it is for, and one more tap does it. The switch sits beside the
  * moods it controls; Memories only points to it.
  */
@@ -29,6 +29,7 @@ export function PrivacyBanner({
   sessionType = "talk",
   focus = "self",
   onEnd,
+  onKeep,
   onSwitch,
   compact = false,
 }: {
@@ -38,6 +39,8 @@ export function PrivacyBanner({
   focus?: ConversationFocus;
   /** Present once a private conversation exists on the server. */
   onEnd?: () => Promise<void>;
+  /** Present with onEnd: "Keep this conversation" makes it a saved one. */
+  onKeep?: () => Promise<void>;
   /** Present until the first message is sent: switches to the other mode. */
   onSwitch?: () => void;
   /** True once the conversation has a message: the short line shortens and the notes fold into the list. */
@@ -59,6 +62,8 @@ export function PrivacyBanner({
   const guestDays = me.data?.user?.account_type === "guest" ? authConfig.data?.guest_data_retention_days : undefined;
   const [confirming, setConfirming] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [keeping, setKeeping] = useState(false);
+  const [keepError, setKeepError] = useState(false);
   // "What is kept?" opened: the notes move into the list (below).
   const [open, setOpen] = useState(false);
 
@@ -68,7 +73,7 @@ export function PrivacyBanner({
       {mode === "saved" && settings.data?.mood_tracking_enabled && (
         <>
           {" "}
-          Your mood may be noted to show trends over time. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Wellbeing</Link>.
+          Your mood may be noted to show trends over time. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off on Your mood</Link>.
         </>
       )}
     </p>
@@ -82,11 +87,11 @@ export function PrivacyBanner({
   const moodLine = (moodNote === "care" || moodNote === "general") && settings.data?.mood_tracking_enabled && (
     <p className="journal-note">
       <span className="wide-only">
-        Mood may be noted to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Wellbeing</Link>.
+        Mood may be noted to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off on Your mood</Link>.
       </span>
       <span className="phone-only">
         Mood may be noted ·{" "}
-        <Link className="tap-target" href={MOOD_SETTING_HREF} aria-label="Turn off mood noting in Wellbeing">
+        <Link className="tap-target" href={MOOD_SETTING_HREF} aria-label="Turn off mood noting on Your mood">
           Turn off
         </Link>
       </span>
@@ -133,7 +138,7 @@ export function PrivacyBanner({
         ))}
       {withMood && moodNote !== "journal" && settings.data?.mood_tracking_enabled && (
         <li>
-          <strong>Mood may be noted</strong> to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off in Wellbeing</Link>.
+          <strong>Mood may be noted</strong> to offer support. <Link className="tap-target" href={MOOD_SETTING_HREF}>Turn this off on Your mood</Link>.
         </li>
       )}
       {sharedFacts}
@@ -180,9 +185,37 @@ export function PrivacyBanner({
       // On the banner's first row, small and quiet like "End game": leaving
       // deletes the session anyway, and a full-size button on a row of its own
       // made the banner twice as tall and outweighed what the banner says.
-      <button className="btn btn-quiet btn-quiet-danger banner-end" onClick={() => setConfirming(true)}>
-        End session
-      </button>
+      <>
+        {/* Changing one's mind: keep it after all. Undoable (it can be
+            deleted like any saved conversation), so no confirmation. */}
+        {onKeep && (
+          <button
+            className="btn btn-quiet banner-end banner-keep"
+            disabled={keeping}
+            onClick={async () => {
+              setKeeping(true);
+              setKeepError(false);
+              try {
+                await onKeep();
+              } catch {
+                setKeepError(true);
+              } finally {
+                setKeeping(false);
+              }
+            }}
+          >
+            {keeping ? "Keeping…" : "Keep this conversation"}
+          </button>
+        )}
+        <button className="btn btn-quiet btn-quiet-danger banner-end" onClick={() => setConfirming(true)}>
+          End session
+        </button>
+        {keepError && (
+          <p className="field-error banner-keep-error" role="alert">
+            We could not keep it. Please try again.
+          </p>
+        )}
+      </>
     ));
 
   // One layout for every banner, saved or private, before or after the first
@@ -216,7 +249,9 @@ export function PrivacyBanner({
       <details onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
           <span>
-            <strong>{isPrivate ? "Private session" : "Saved conversation"}</strong>
+            {/* Before the first message nothing is saved yet: "Saved conversation"
+                there read as already saved, whatever the line after it said. */}
+            <strong>{isPrivate ? "Private session" : compact ? "Saved conversation" : "Will be saved"}</strong>
             {/* Hidden on a phone (styles/layout.css), where the row must stay one line. */}
             <span className="banner-detail">{detail}</span>
           </span>

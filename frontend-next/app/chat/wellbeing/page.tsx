@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { BackLink } from "@/components/BackLink";
 import { LiveAnnouncer } from "@/components/LiveAnnouncer";
 import { LoadingLine } from "@/components/LoadingLine";
 import { MenuIcon } from "@/components/MenuIcons";
@@ -97,11 +96,13 @@ function Wellbeing() {
 
   return (
     <>
-      <header className="panel-header">
-        <BackLink />
-        <h2 ref={heading} tabIndex={-1}>
-          Wellbeing
+      {/* The tabs are the band (as Chat's): the heading, the menu item's
+          name, is for screen readers and where focus lands. */}
+      <header className="panel-header section-band">
+        <h2 ref={heading} tabIndex={-1} className="sr-only">
+          Check-in
         </h2>
+        <WellbeingTabs current="check-ins" />
       </header>
       <LiveAnnouncer message={announcement} />
 
@@ -112,7 +113,6 @@ function Wellbeing() {
       )}
 
       <div className="messages wellbeing-page">
-        <WellbeingTabs current="check-ins" />
 
         {taking ? (
           <Stepper
@@ -149,7 +149,7 @@ function Wellbeing() {
                   {overview.data && (
                     <p className="wellbeing-hero-status">
                       {suggested.length > 0
-                        ? `${suggested.length} check-in${suggested.length === 1 ? "" : "s"} suggested for you now.`
+                        ? `${suggested.length} questionnaire${suggested.length === 1 ? "" : "s"} suggested for you now.`
                         : "You’re up to date. Come back whenever you like."}
                     </p>
                   )}
@@ -157,7 +157,7 @@ function Wellbeing() {
               </section>
             )}
 
-            {overview.isPending && <LoadingLine className="empty">Loading check-ins…</LoadingLine>}
+            {overview.isPending && <LoadingLine className="empty">Loading questionnaires…</LoadingLine>}
             {overview.isError && (
               <div className="empty" role="alert">
                 <p>

@@ -1,5 +1,5 @@
 import { PageLoading } from "@/components/PageLoading";
 
 export default function Loading() {
-  return <PageLoading title="Saved summaries" />;
+  return <PageLoading title="Photo album" />;
 }

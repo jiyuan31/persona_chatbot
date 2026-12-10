@@ -8,10 +8,16 @@ type Props = {
   values: Record<string, PersonaFieldValue>;
   errors: Record<string, string>;
   onChange: (key: string, value: PersonaFieldValue) => void;
+  /**
+   * Sample replies of the speaking style: "all", one under each option, to
+   * compare when choosing (setup); "chosen", only the chosen one's, under
+   * the list, so the page stays short (Your assistant, changed now and then).
+   */
+  examples?: "all" | "chosen";
 };
 
 /** The assistant-persona questions from /persona/schema (setup and settings). */
-export function PersonaFields({ fields, values, errors, onChange }: Props) {
+export function PersonaFields({ fields, values, errors, onChange, examples = "all" }: Props) {
   return (
     <>
       {fields.map((f) => {
@@ -53,11 +59,14 @@ export function PersonaFields({ fields, values, errors, onChange }: Props) {
 
         // Sample replies (the speaking style): each option answers the same message.
         const exampleMessage = f.example_message && f.options.some((o) => o.example) ? f.example_message : null;
+        const chosenExample = exampleMessage && examples === "chosen" ? f.options.find((o) => o.value === values[f.key])?.example : null;
         return (
           <fieldset key={f.key} className="setup-step" aria-describedby={describedBy}>
             <legend className="question">{f.question}</legend>
             {hint}
-            {exampleMessage && <p className="hint">To compare, each one answers the same message: “{exampleMessage}”</p>}
+            {exampleMessage && examples === "all" && (
+              <p className="hint">To compare, each one answers the same message: “{exampleMessage}”</p>
+            )}
             <div className="choice-list">
               {f.options.map((o) => (
                 <label key={String(o.value)} className="choice">
@@ -72,10 +81,16 @@ export function PersonaFields({ fields, values, errors, onChange }: Props) {
                     <LabelText text={o.label} />
                   </span>
                   {o.description && <span className="choice-description">{o.description}</span>}
-                  {exampleMessage && o.example && <span className="choice-example">“{o.example}”</span>}
+                  {exampleMessage && examples === "all" && o.example && <span className="choice-example">“{o.example}”</span>}
                 </label>
               ))}
             </div>
+            {chosenExample && (
+              <div className="choice-sample" aria-live="polite">
+                <p className="choice-sample-message">If you wrote “{exampleMessage}”, your assistant would answer:</p>
+                <p className="choice-example">“{chosenExample}”</p>
+              </div>
+            )}
             {error}
           </fieldset>
         );
