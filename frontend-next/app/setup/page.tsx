@@ -16,6 +16,7 @@ import { api, ApiError } from "@/lib/api";
 import { mediaUrl } from "@/lib/media";
 import { pageQueries } from "@/lib/pageQueries";
 import { SIGN_IN_NOT_STARTED, startSignIn, WELCOME_ANSWERED_KEY } from "@/lib/signIn";
+import { usePageRestore } from "@/hooks/usePageRestore";
 import { SWITCH_ACCOUNT_PARAM } from "@/lib/signOut";
 import { checkProfileValues, initialProfileValues, profileValuesToSave } from "@/lib/profile";
 import { keys } from "@/lib/queryKeys";
@@ -229,6 +230,8 @@ function Welcome({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => heading.current?.focus(), []);
+  // Back from Google's page: the button was left on "Starting…".
+  usePageRestore(() => setBusy(false));
   // Counted once per browser, so a reload or a failed sign-in is not a new visitor.
   useEffect(() => {
     if (claimOnce(WELCOME_COUNTED_KEY)) api.welcomeEvent("shown").catch(() => {});

@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePageRestore } from "@/hooks/usePageRestore";
 import { api } from "@/lib/api";
 import {
   POLL_LIMIT_MS,
@@ -50,9 +51,22 @@ export function useSignInFlow(onResult: (result: SignInResult) => void, { ready 
       window.history.replaceState(null, "", url);
     }
     const pending = readFlow();
+    // Back from the provider's page with the browser's Back button: the
+    // person left without signing in, so nothing will finish. Waiting showed
+    // "Finishing sign-in… Please wait" for up to ten minutes. The provider's
+    // own return is a new page load ("navigate"), never "back_forward".
+    const navigation = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const cameBack = navigation?.type === "back_forward";
     if (failed && pending) finish(SIGN_IN_FAILED.failed!, true);
+    else if (cameBack && pending) finish(SIGN_IN_CANCELLED);
     else setFlow(pending);
   }, [finish]);
+
+  // The same, when the browser shows the page again from its back/forward
+  // cache (no new load): the sign-in left in storage is cancelled too.
+  usePageRestore(() => {
+    if (readFlow()) finish(SIGN_IN_CANCELLED);
+  });
 
   useEffect(() => {
     if (!flow || !ready) return;

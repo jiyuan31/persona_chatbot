@@ -8,6 +8,7 @@ import { useSignInFlow } from "@/hooks/useSignInFlow";
 import { pageQueries } from "@/lib/pageQueries";
 import { SIGN_IN_NOT_STARTED, startSignIn } from "@/lib/signIn";
 import { useSignOut } from "@/hooks/useSignOut";
+import { usePageRestore } from "@/hooks/usePageRestore";
 import { BackLink } from "@/components/BackLink";
 import { GoogleLogo } from "@/components/GoogleLogo";
 import { MenuIcon } from "@/components/MenuIcons";
@@ -29,6 +30,8 @@ export default function AccountPage() {
   });
 
   useEffect(() => heading.current?.focus(), []);
+  // Back from Google's page: the button was left on "Starting…".
+  usePageRestore(() => setBusy(false));
 
   const signIn = async () => {
     setNotice(null);
