@@ -1,4 +1,6 @@
 fastapi
+# File uploads and forms (the photo album); FastAPI needs it separately.
+python-multipart
 uvicorn[standard]
 google-genai
 python-dotenv
