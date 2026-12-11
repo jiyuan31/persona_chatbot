@@ -10,7 +10,7 @@ The app is built for a research study. It builds on **PersonaBot** (Gao et al., 
 - [How it fits together](#how-it-fits-together)
 - [Getting started](#getting-started)
 - [Key ideas](#key-ideas)
-- [Conversations](#conversations): greeting, session types and journaling, follow-up questions, repetition, titles, private sessions, deleting
+- [Conversations](#conversations): the new conversation screen and topics, greeting, session types and journaling, follow-up questions, repetition, titles, private sessions, deleting
 - [Memory and mood](#memory-and-mood): memories, mood tracking, the daily mood check-in, wellbeing check-ins (questionnaires)
 - [Caregiver mode](#caregiver-mode)
 - [Safety](#safety)
@@ -39,8 +39,13 @@ Next.js app (frontend-next/, port 3000)   the interface; its /api/* routes
 FastAPI backend (backend/, port 8000) ──► Gemini models (backend/llm/)
   │
   ▼
-PostgreSQL (docker compose), or SQLite (persona_chatbot.db)
+PostgreSQL (docker compose locally, Neon when deployed),
+or SQLite (persona_chatbot.db)
 ```
+
+The deployed app runs on Render's free plan, with the database on Neon:
+anyone can open it from a link, with no VPN (see
+[Deploying](#deploying)).
 
 **One chat turn**, in `backend/main.py` (`_chat_turn`):
 
@@ -60,13 +65,13 @@ Each step's time is logged (see [Logs and turn timings](#logs-and-turn-timings))
 | `backend/gmmar/` | How a reply is shaped: turn analysis, stage choice, the reply prompt (`generator.py`), question limits, repetition checks, caregiver logic. |
 | `backend/llm/` | The model router: which Gemini model each task uses, failover, time limits. |
 | `frontend-next/` | The Next.js interface: `app/` pages, `components/`, `hooks/`, `lib/` (see [its README](frontend-next/README.md)). |
-| `frontend/` | The older Chainlit interface, kept working but no longer the main one. |
 | `migrations/` | Alembic database migrations. Alembic owns every schema change. |
 | `resources/` | Reviewed content as JSON: health sources by topic, support groups (`groups/`), the publisher list. |
 | `media/` | Pictures for games. |
 | `tests/` | Backend tests (pytest). The frontend's are in `frontend-next/tests/`. |
 | `scripts/` | Small tools: VAPID keys, advice detector scoring, failover benchmark. |
-| `deploy/` | Deploying to the server (see [Deploying to the server](#deploying-to-the-server)). |
+| `deploy/` | Deploying: `RENDER.md` (Render and Neon, the live site), and the older Lehigh server scripts (see [Deploying](#deploying)). |
+| `render.yaml` | The Render Blueprint: the API and website services and their settings. |
 
 ## Getting started
 
@@ -92,11 +97,18 @@ value of at least 32 bytes:
 
 ```powershell
 docker compose up -d                # PostgreSQL, matching DATABASE_URL in .env
-alembic upgrade head                # create the tables
+python -m backend.database.bootstrap  # create the tables, or migrate an existing database
 python -m backend.knowledge.ingestion resources        # load health sources
 python -m backend.community.ingestion resources/groups # load support groups
 uvicorn backend.main:app --reload --proxy-headers --forwarded-allow-ips="127.0.0.1"
 ```
+
+`backend.database.bootstrap` creates every table in a new, empty database
+and marks it as up to date; replaying all the migrations there fails, as
+an early one alters a table created later. On a database that already has
+tables it runs `alembic upgrade head`. A hosted PostgreSQL address such as
+Neon's can be pasted into `DATABASE_URL` as the provider shows it
+(`backend/database/url.py` adapts `sslmode` and the like for asyncpg).
 
 To use SQLite instead of PostgreSQL, remove `DATABASE_URL` and
 `TEST_DATABASE_URL` from `.env` and skip `docker compose`; the backend then
@@ -124,10 +136,12 @@ tests. They build their own in-memory SQLite databases, so they need neither
 PostgreSQL nor a real Gemini key. From `frontend-next/`, `npm test` runs the
 interface's unit tests (Vitest).
 
-The older Chainlit interface still runs with
-`chainlit run frontend/chainlit_app.py --port 8001` and talks to
-`BACKEND_URL` (default `http://localhost:8000`). Where this README says "the
-app", it means the Next.js interface.
+The tests point `DATABASE_URL` at a temporary SQLite file before the app is
+imported (`tests/conftest.py`), so a `.env` naming a real database is never
+touched by them.
+
+Where this README says "the app", it means the Next.js interface. (An
+older Chainlit interface has been removed.)
 
 ## Key ideas
 
@@ -160,12 +174,14 @@ says yes to an offer. Upset users are mirrored first.
 
 See [Safety](#safety).
 
-**Session types and privacy.** Starting a conversation, the user picks what
-to do (*Talk freely*, *Reflect on my day*, *Ask for information*, *Plan a small
-next step*, and for caregivers *Help caring for someone*) and whether it is
-**saved** or **private**. A private session is deleted when it ends and never
-feeds memory. See [Session types](#session-types-and-reflective-journaling)
-and [Private sessions](#private-sessions).
+**Session types and privacy.** Starting a conversation, the user picks
+*Talk freely* or *Reflect on my day*, or talks freely about a topic
+("Feeling lonely", "Looking back"; caregivers also get their own, such as
+"Caring for my parent"). Each conversation is **saved** or **private**. A
+private session is deleted when it ends and never feeds memory. See
+[New conversation screen](#new-conversation-screen),
+[Session types](#session-types-and-reflective-journaling) and
+[Private sessions](#private-sessions).
 
 **Consent first.** Nothing about the user is kept without their say:
 memories are offered and kept only once confirmed, reminders are only set
@@ -190,16 +206,51 @@ returns the signed-in user's own. Opening one resumes its context.
   transcript: the newest 50 messages and `has_older_messages`. Older ones
   come from `GET /conversations/{conversation_id}/messages`.
 
-In the older Chainlit interface, history is under **Conversation history**
-and **New conversation**; earlier messages stay visible after switching, and
-new replies are saved to the selected conversation.
+### New conversation screen
+
+`PurposeChoice` in `frontend-next/components/SessionStart.tsx`, top to
+bottom:
+
+- **The assistant asks.** Its picture and name above "What would you like
+  to do, *name*?" (the preferred name from About you; without one, "What
+  would you like to do?"). When there is a recent conversation to carry on,
+  the screen opens with *Pick up where you left off* instead, and the
+  choices below come under *Or start something new*.
+- **Two cards:** *Talk freely* ("Chat about anything, or ask me a
+  question.") and *Reflect on my day*.
+- **Or talk freely about…**: rounded buttons for seven topics, *Family and
+  friends*, *Looking back*, *Hobbies*, *Feeling lonely*, *Missing someone*,
+  *Worries* and *Aches and pains* (`frontend-next/lib/topics.ts`; the same
+  keys and labels as `TOPICS` in `backend/conversation/greeting.py`). A
+  caregiver's own topic comes first, named from About you ("Caring for my
+  parent", `careTopicLabel`). In a narrow panel (a phone, or beside the
+  sidebar; a container query) the topics sit two to a row, all the same
+  height.
+- **"Caring for someone? Turn on caregiver support"**, a plain link for
+  people not set up as caregivers, to About you at *Who are you looking for
+  support for?*.
+
+*Ask for information* and *Plan a small next step* are no longer offered:
+*Talk freely* answers questions directly and helps plan when asked, and two
+more cards beside the topics were too many choices. Conversations of those
+kinds still open and work.
+
+**A topic** opens a *Talk freely* conversation (never another type) whose
+greeting asks about it ("I'd love to hear about the old days. What's a time
+you often think back on?"), titled with the topic (`topic_label`) and
+marked `topic` in the greeting's metadata. Its greeting never asks for the
+day's mood, and the daily check-in card waits until the user has answered
+the topic's question (`topicStart` in `checkInCard`). The caregiver's topic
+is the conversation about the person they care for (`focus=care`), which
+was a card of its own, *Help caring for someone*.
 
 ### Opening greeting
 
-The assistant speaks first. After the user picks what to do and saved or
-private, the Next.js app shows a greeting from
-`GET /conversations/greeting?session_type=…&focus=…&local_hour=…&variant=…`
-(`focus=care` uses the caregiver wording), and sends the same options to
+The assistant speaks first. After the user picks what to do, the Next.js
+app shows a greeting from
+`GET /conversations/greeting?session_type=…&focus=…&topic=…&local_hour=…&variant=…`
+(`focus=care` uses the caregiver wording, `topic` a topic's question), and
+sends the same options to
 `POST /conversations` (`session_type` and `focus` as top-level fields,
 `local_hour` and `variant` in `greeting`), which saves that text as the
 first assistant message (metadata `greeting: true`, `gmmar_stage:
@@ -212,9 +263,9 @@ model output: they use the persona name, the preferred name and the time of
 day, never memories, and fit the session type ("How was your day?" when
 journaling). With *Only when needed* follow-up questions they ask nothing.
 Once the assistant has spoken, the first user turn is no longer treated as
-the greeting stage. The legacy Chainlit app does not send `greeting`.
+the greeting stage.
 
-Once a day the greeting of a new "Talk freely" or Journal conversation asks
+Once a day the greeting of a new "Talk freely" (not a topic) or Journal conversation asks
 how the user is, with mood buttons under it (`ask_mood`). This is part of
 the daily mood check-in, which also reaches conversations carried on from
 history (see [Daily mood check-in](#daily-mood-check-in)).
@@ -223,12 +274,14 @@ history (see [Daily mood check-in](#daily-mood-check-in)).
 
 A conversation is created with a `session_type`: `talk` (default),
 `journal` ("Reflect on my day"), `information` or `plan` ("Plan a small next
-step"). The mode is a system-level instruction to the response generator
-(`backend/gmmar/session_modes.py`) and also changes the GMMAR stage choice
-(table below).
+step"; these two are no longer offered on the
+[New conversation screen](#new-conversation-screen), but conversations of
+those kinds still work). The mode is a system-level instruction to the
+response generator (`backend/gmmar/session_modes.py`) and also changes the
+GMMAR stage choice (table below).
 
-Caregivers also see **Help caring for someone** when starting (see
-[Caregiver mode](#caregiver-mode)).
+Caregivers also get their own topic when starting, the conversation about
+the person they care for (see [Caregiver mode](#caregiver-mode)).
 
 | Mode | Behaviour |
 |---|---|
@@ -562,9 +615,10 @@ replaces another memory (`source_type` `user_added`). The same never-stored
 rules apply (422 `MEMORY_NOT_ALLOWED`); with memory off it returns 409
 `MEMORY_OFF`, and the *Add a memory* button stays in place but is disabled.
 
-In Chainlit, users can ask **“What do you remember about me?”**, say
-**“Forget [saved detail]”**, say **“Change memory [saved detail] to [new
-detail]”**, or turn memory on/off. Memory can also be managed through:
+In the app, memories are reviewed, changed, forgotten and turned on or off
+on the *Memories* page (`/chat/memories`). (The removed Chainlit interface
+also took chat commands such as "What do you remember about me?"; the
+Next.js chat does not.) The API:
 
 - `GET /users/me/memories`, and `POST` to add one
 - `GET` and `PUT /users/me/memory-settings`
@@ -629,12 +683,13 @@ mood that turn (`affect` in the assistant message metadata).
 - **Telling the user.** While *Mood tracking* is on, saved conversations say
   that mood may be noted (`moodNoteKind` in
   `frontend-next/lib/caregiving.ts`): journal sessions (which record
-  `affect` only) just say so; "Help caring for someone" conversations add
+  `affect` only) just say so; caregiver conversations (`focus=care`) add
   that strain over time may lead to a support offer; every other saved
   conversation says it helps notice if things have been hard for a while.
 
-**Your mood page.** `/chat/mood`, the *Your mood* tab of the Wellbeing tile
-(also linked from Memories; never pushed in a conversation), shows the moods noted
+**Your mood page.** `/chat/mood`, the *Your mood* tab of **Check-in** in the
+side menu (beside *Mood check-in* and *Questionnaires*; also linked from
+Memories; never pushed in a conversation), shows the moods noted
 in saved conversations over the last 30 days (`GET /users/me/mood`,
 `backend/mood/routes.py`). Private sessions are never included.
 
@@ -645,15 +700,25 @@ in saved conversations over the last 30 days (`GET /users/me/mood`,
   care for ("Mum keeps asking to go home") is left out: it is how that turn
   sounded, not the user's own mood (it still counts toward caregiver
   strain).
-- **The list.** One row per conversation per day, showing its main mood
-  (most common; a chosen one counts twice; a tie goes to the latest), with
-  *See the N messages* for the single ones (`conversationMoods` in
+- **The list.** One row per conversation per day, showing its main mood,
+  with *See the N messages* for the single ones (`conversationMoods` in
   `frontend-next/lib/mood.ts`). Every mood uses the check-in words, *Doing
   okay*, *Tired* or *Struggling*, and the mood chips' emoji and tints,
   always with a word. Times are 12-hour ("8:44 pm"), as in the
   conversation list. A *Good moments* filter shows only the okay ones.
-- **The two-week strip** compares days (each day's most common mood) once
-  at least 3 of its days have one; before that it would be mostly blank.
+- **A main mood** (a row, a calendar day, a day on the strip) is
+  `mainMood`: the most common group, a chosen mood counting twice, a tie
+  going to the latest. A *neutral* or *uncertain* guess counts only when
+  nothing else was noted: it means the message showed no feeling ("What
+  exercises can I do sitting down?"), not that the person was doing okay.
+  Before this, "I keep worrying about my sister's health" followed by a
+  neutral question in the same chat read as *Doing okay*.
+- **The month calendar** marks each day of this month and last with its
+  main mood; **the two-week strip** compares days once at least 3 of them
+  have one (before that it would be mostly blank). With nothing noted yet,
+  a *No moods yet* card links to the check-in. *Mood settings* (tracking
+  on or off, how often the day's question is asked) are folded under a
+  one-line summary at the foot of the page.
 - **Not right?** corrects a mood (`PATCH /users/me/mood/{reply id}`): the
   guess is kept as `inferred_affect`, and the low-mood and caregiver-strain
   flags follow the correction, so it also changes what counts toward a
@@ -686,7 +751,7 @@ conversation that is, new or carried on (`frontend-next/lib/moodGreeting.ts`).
   - Anywhere else, a check-in card under the messages asks it, with the same
     buttons. In an older conversation carried on today: "Welcome back. How
     are you doing today?". In a new conversation whose greeting asked
-    something else (Information, Planning, "Help caring for someone"), or
+    something else (Information, Planning, a caregiver conversation), or
     one started today without a word from the user yet (by a game): "Before
     we begin, how are you doing today?" (`checkInCard`).
 - **Brief and skippable.** One tap on *Doing okay*, *Tired* or *Struggling*,
@@ -740,30 +805,46 @@ Why once a day, and skippable: repeated check-ins can feel like a chore
 
 ### Wellbeing check-ins (questionnaires)
 
-Short, optional questionnaires on the **Wellbeing** page (`/chat/wellbeing`).
-The **Wellbeing** tile runs across the top of the sidebar's tiles (so the six
-below stay two full rows) and shows how many check-ins are suggested; the
-page has two tabs, *Check-ins* and *Your mood* (`/chat/mood`, also linked from
-Memories). When one is suggested, the New conversation screen shows a small
-"A quick check-in" card (`components/CheckInPrompt.tsx`) with *Start*, which
-opens it directly (`/chat/wellbeing?start=<id>`), and *Not now*, which hides
-the card until the check-in it showed would next be suggested: 14 days for
-*Stress and mood*, 30 for *Feeling connected*, and 14 for a follow-up such as
-*Worry*, which has no interval of its own (`snoozeCheckIn` in
-`lib/wellbeing.ts`; in the browser's storage only, so another device may
-still show it). A daily card would be one more thing to turn down while
-several are due; the Wellbeing tile keeps the count. Nothing inside a
-conversation asks for them. Definitions and scoring are in
-`backend/wellbeing/questionnaires.py`, the API in `backend/wellbeing/routes.py`.
+Short, optional questionnaires on the *Questionnaires* tab
+(`/chat/wellbeing`) of **Check-in** in the side menu, beside *Mood check-in*
+and *Your mood*. *Check-in* in the menu shows how many are suggested ("2
+ready"), and the *Mood check-in* tab has a "2 short questionnaires are
+ready" link under the day's check-in. `/chat/wellbeing?start=<id>` opens one
+directly. Nothing inside a conversation asks for them. Definitions and
+scoring are in `backend/wellbeing/questionnaires.py`, the API in
+`backend/wellbeing/routes.py`.
 
 A check-in is answered one question at a time, with a progress bar: tapping
 an answer moves to the next question, and *Back* changes an earlier one. The
-result shows its band in plain words ("Little", "Some", "A fair amount",
-"A lot"; "Mostly connected", "Feeling lonely"), never a clinical label such as
-"severe", on a coloured meter of the score bands (`bands`, `score_min`,
-`score_max` in the API), with the card's colour following the band's tone
-(`good`, `mild`, `concern`). The caregiver scale has no clinical cut-off, so
-it shows the needs met only rarely or occasionally instead of a meter.
+result is named in plain words by what it measures (`name` in the API,
+`result_name` in `questionnaires.py`): "Some low mood", "A fair amount of
+worry", "A lot of low mood and worry", "Little worry or low mood",
+"Mostly connected", "Feeling lonely"; never a clinical label such as
+"severe". The heading, the questionnaire's card ("Last time, 10 Dec" over
+the result) and past results all use that name. A coloured meter shows the
+score bands with their short labels ("Little", "Some", "A fair amount",
+"A lot"; `bands`, `band_label`, `score_min`, `score_max` in the API), and the
+card's colour follows the band's tone (`good`, `mild`, `concern`). The
+caregiver scale has no clinical cut-off, so it shows the needs met only
+rarely or occasionally instead of a meter.
+
+*Stress and mood* (PHQ-4) also says which half the score comes from, the two
+worry items or the two low-mood items (`_phq4_mostly`): "…a fair amount of low
+mood or worry, mostly low mood", "…mostly worry", or "both low mood and
+worry". A half at its screening cut-off (3 or more) counts first, so a result
+that offers the *Worry* questions never says "mostly low mood"; otherwise the
+higher half, and an even split is "both". Without it, a score from the
+low-mood items left people expecting the Worry questions. The loneliness
+summary says "at times" for a total of 6 or 7 (all "Some of the time" is 6)
+and "often" only for 8 or 9.
+
+Past results open from *Past results* on a card, in a panel of their own a
+full row wide under the cards (the grid fills the rest of the card's row
+first, `grid-auto-flow: dense`), so opening them stretches no card. The
+panel scrolls into view just enough once loaded, and starting a
+questionnaire closes it, so a new result stays at the top. *Delete* on a
+past result asks first in the row ("Delete this result? This can't be
+undone.", *Yes, delete* / *Keep it*, focus on *Keep it*), as Reminders does.
 
 | Questionnaire (page title) | Items | Suggested | Offered to |
 |---|---|---|---|
@@ -773,8 +854,8 @@ it shows the needs met only rarely or occasionally instead of a meter.
 | Rapid Caregiver Well-Being Scale, Version 3.0 ("Looking after yourself") | 6 | every 90 days (it asks about the past three months) | caregivers only |
 
 A questionnaire is *suggested* (`due`) when it was never answered or its
-interval has passed; the card says so, and the Wellbeing tile shows how many
-are suggested. A result is never a diagnosis: it says in plain
+interval has passed; the card says so, and *Check-in* in the menu shows how
+many are suggested. A result is never a diagnosis: it says in plain
 words what the answers suggest. When they suggest strain (PHQ-4 total 6 or
 more, or either pair of items 3 or more; GAD-7 10 or more; loneliness 6 or
 more; any caregiver need met only rarely or occasionally), the result lists
@@ -904,7 +985,7 @@ editing.
 
 **The daily mood check-in (everyone).** Once a day the same three mood
 buttons also come with the user's first message of the day, for caregivers
-and everyone else, in "Help caring for someone" conversations too (see
+and everyone else, in caregiver conversations (`focus=care`) too (see
 [Daily mood check-in](#daily-mood-check-in)). Check-in buttons
 (`mood_source: "check_in"`, the default) stay caregivers only. A daily
 answer is about the user's own day, so *Tired* and *Struggling* count
@@ -1097,6 +1178,17 @@ a term-matching search on SQLite. Both only return resources that are
 comes from the user's profile country (United States → `en-US`,
 `backend/user_profile/country.py`); for *Another country* or no answer it
 comes from `KNOWLEDGE_LOCALE` (default `ACTIVITY_LOCALE`, then `en-US`).
+
+On PostgreSQL a chunk is found when it has **any** of the question's words
+(`to_tsquery` with `|`, the words from `postgres_query_words`), or belongs to
+a requested topic; each is ranked by `ts_rank_cd` plus `TOPIC_MATCH_SCORE`
+(0.05) for the topic, cast to a real number in the SQL. Both were fixes found
+on the deployed app: needing every word (`websearch_to_tsquery`) found
+nothing for "How can I sleep better at night?", and without the cast asyncpg
+sent the topic score as an integer, so topic chunks scored 0 and fell under
+the retrieval cut-off (above 0.01): "What are some easy exercises I can do
+sitting in a chair?" got no approved sources. Tests:
+`tests/test_postgres_search_words.py`.
 The profile offers only the United States for now; Singapore's option was
 removed, and its settings (`en-SG`, region `SG`) come back in `country.py`
 if it returns. The same country answer picks the emergency and crisis
@@ -1413,7 +1505,12 @@ profile:
 - **No city on About you:** *See help near you* asks for one, with an *Add
   your city* button that opens About you at the *City or region* question
   (`#location`, marked and focused like `#caregiver-role`). In testing the
-  user did not know local groups depended on it.
+  user did not know local groups depended on it. The city question appears
+  only once a country is chosen (*United States* or *Another country*,
+  `show_if` in `backend/user_profile/definition.py`), as a city means little
+  without one (York, PA or York in England); without a
+  country, `#location` opens at the country question instead. The weather
+  lookup uses the country too (`country_code_for`).
 - **A city with no checked local groups:** one line says none have been
   checked for that city yet and that the services below can help find one.
 - **A city with local groups:** the Near you box.
@@ -1719,8 +1816,7 @@ speaks may differ from what they read best. Reading stops when the user starts a
 voice message or leaves the conversation. While spoken replies are on, the
 screen-reader announcement of a new reply is skipped so the two do not talk
 over each other. If the browser has no speech or no voice for the language,
-*Text and voice* says so, and *Try it* plays a sample before saving. The
-Chainlit app lists the setting but does not speak.
+*Text and voice* says so, and *Try it* plays a sample before saving.
 
 **Voice messages.** The microphone in the message box records, and
 `POST /speech/transcribe` turns the recording into text with the
@@ -1855,7 +1951,11 @@ stays with that browser's session. Signing in with an account (Google, or
 another OpenID Connect provider) is optional; it keeps the data when the
 browser or device changes.
 
-Chainlit creates a server-issued guest session automatically; optional account sign-in uses the backend's existing OIDC authorization-code flow. The backend issues short-lived bearer sessions and scopes conversation history to the authenticated application user.
+The app creates a server-issued guest session automatically; optional
+account sign-in is a username and password (always offered), or the
+backend's OIDC authorization-code flow (Google) when it is configured. The
+backend issues short-lived bearer sessions and scopes conversation history
+to the authenticated application user.
 
 Set `SESSION_TOKEN_PEPPER` in the untracked `.env` to a random value of at least
 32 bytes (for example, `python -c "import secrets; print(secrets.token_urlsafe(48))"`).
@@ -1867,17 +1967,21 @@ Run `alembic upgrade head` before starting against an existing database;
 the application checks database connectivity at startup but does not create or alter schema tables. Alembic owns all schema changes.
 
 Configure `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and
-`OIDC_REDIRECT_URI` only when enabling optional account sign-in. Register the
-backend callback URL with the provider. OIDC state, nonce, PKCE, and ID-token
-validation remain handled by the backend flow; Chainlit's generic OAuth
-callback is not used.
+`OIDC_REDIRECT_URI` only when enabling optional account sign-in: all four, or
+none (with only some, `GET /auth/config` reports `account_login_error` and no
+provider button is shown). Register the callback URL with the provider. OIDC
+state, nonce, PKCE, and ID-token validation are handled by the backend flow.
 
 **Google sign-in.** In Google Cloud Console create an OAuth client of type
 *Web application* with the authorized redirect URI
 `http://localhost:3000/auth/oidc/callback`, then set
 `OIDC_ISSUER=https://accounts.google.com` and the client ID and secret.
 While the consent screen is in *Testing*, only the test users listed there
-can sign in.
+can sign in. On the live site the redirect URI is the website's own address
+followed by `/auth/oidc/callback` (`https://personabot-yl0r.onrender.com/auth/oidc/callback`),
+registered in Google beside the `localhost` one and set as
+`OIDC_REDIRECT_URI` on Render; the steps are in
+[deploy/RENDER.md](deploy/RENDER.md), *Sign in with Google*.
 
 The redirect URI is on the Next.js app, not the backend: Google sends the
 browser to `app/auth/oidc/callback/route.ts`, which passes the code to the
@@ -1891,15 +1995,24 @@ tunnel with an HTTPS address: register `https://<tunnel host>/auth/oidc/callback
 in Google and set it as `OIDC_REDIRECT_URI`. Google's ID tokens may give the issuer as `accounts.google.com`;
 both forms are accepted (`_accepted_issuers` in `backend/auth/oidc.py`).
 
-**Welcome screen.** When account sign-in is enabled, setup opens for a guest
-with a Welcome screen: sign in (a returning user gets their data back) or
-*Start without signing in*, asked once per browser. The sign-in flow is
+**Welcome screen.** Setup opens for a guest with a Welcome screen: sign in
+with a username and password, or with Google when it is configured (a
+returning user gets their data back), *Create an account*, or *Start
+without an account*, asked once per browser. The sign-in flow is
 shared by the Welcome screen and Account (`frontend-next/lib/signIn.ts`,
 `frontend-next/hooks/useSignInFlow.ts`). Signing out clears what the browser
 kept for that person (drafts, unfinished games, the last-opened conversation,
 today's mood greeting and the Welcome choice; `frontend-next/lib/signOut.ts`),
 and *Switch account* on Account goes back to the Welcome screen and straight
 to the provider's account picker.
+
+Going back from the provider's page with the browser's Back button cancels
+the sign-in ("Sign-in was cancelled. You can keep using the app without
+signing in."): on a page loaded as a Back navigation, or shown again from the
+back/forward cache (`hooks/usePageRestore.ts`), a pending sign-in ends
+instead of waiting. Before, the Welcome screen's button stayed on a disabled
+"Starting…", or the page said "Finishing sign-in… Please wait" for up to ten
+minutes. The provider's own return is a new page load and still completes.
 
 Signing in from a guest session explicitly confirms transferring its
 conversations, saved summaries, memories, safety/activity/game history,
@@ -1917,9 +2030,33 @@ the API as an additional production control.
 
 ## Operations
 
-### Deploying to the server
+### Deploying
 
-The app runs on mercy behind CSE IT's HTTPS proxy at
+**The live app** runs on Render's free plan, at
+`https://personabot-yl0r.onrender.com` (the website) and
+`https://personabot-api.onrender.com` (the API), with the database on Neon's
+free plan (project `morning-credit-11103098`: its production branch for
+Render, a `dev` branch for local work). Anyone can open it from a link,
+with no Lehigh VPN. The services are defined in [render.yaml](render.yaml)
+(a Render Blueprint), and [deploy/RENDER.md](deploy/RENDER.md) walks through
+setting it up, Google sign-in, and what to check when something fails.
+
+- **Updating:** every push to `main` rebuilds and redeploys both services.
+  The API's build installs the requirements, runs
+  `python -m backend.database.bootstrap` (new tables, or the migrations),
+  and loads the health source and Support group files; there is no separate
+  pre-deploy step on the free plan.
+- **Settings** marked `sync: false` in `render.yaml` (the database address,
+  Gemini keys, the API address for the website, Google sign-in) are entered
+  on each service's *Environment* page in Render, never in the repository.
+  The website's `BACKEND_URL` is built into it, so changing it needs a
+  redeploy of the website.
+- **Free plan limits:** a service sleeps after 15 minutes without visitors
+  and takes about a minute to wake, so open the site a few minutes before a
+  demo. Reminders and push notifications do not fire while the API sleeps.
+
+**The older Lehigh server** (no longer used for the study): the app ran on
+mercy behind CSE IT's HTTPS proxy at
 `https://personabot.cse.lehigh.edu:8010`; the setup (services, ports,
 sign-in and push keys) is in `deploy/APACHE_SETUP.md`. From your own PC (Git
 Bash on Windows), `deploy/update.sh` deploys the current commit, or

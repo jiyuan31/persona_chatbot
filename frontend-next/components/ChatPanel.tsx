@@ -961,10 +961,22 @@ export function ChatPanel({
         </div>
       )}
       {usingPhoto && !notFound && !stoppingPhoto && (
-        <div className={contextSlim ? "notice context-entry context-entry-slim" : "notice context-entry"}>
+        <div
+          className={`notice context-entry context-entry-photo${contextSlim ? " context-entry-slim" : ""}`}
+        >
+          {/* Which photo it is: a camera's "001" said nothing. Shown here only,
+              from the album; the picture is never sent to the assistant. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            className="context-photo-thumb"
+            src={api.photoImageUrl(usingPhoto.id)}
+            alt=""
+            width={contextSlim ? 32 : 48}
+            height={contextSlim ? 32 : 48}
+          />
           <span>
             {contextSlim ? "About your photo" : "Talking about your photo"} “{usingPhoto.title || "Photo"}”
-            {contextSlim ? "" : ". Only its title, date and story are shared, not the picture."}
+            {contextSlim ? "" : `. ${assistantName} sees only its title, date and story, not the picture.`}
           </span>
           <button
             className={contextSlim ? "btn btn-quiet" : "btn"}
