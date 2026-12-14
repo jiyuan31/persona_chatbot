@@ -499,6 +499,16 @@ a.btn-danger {
   .section-tabs .topbar-short {
     display: inline;
   }
+  /* Check-in's tabs keep their full names on a phone ("Mood check-in",
+     "Questionnaires"): they wrap onto two lines rather than run together. */
+  .section-tabs .chat-tab {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.15;
+    /* "Questionnaires" is one long word: its soft hyphen (WellbeingTabs)
+       lets it break as "Question-naires" instead of running into "Your mood". */
+    hyphens: manual;
+  }
   .chat-topbar .chat-new {
     width: 48px;
     height: 48px;

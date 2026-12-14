@@ -4,10 +4,14 @@ import { CHECK_IN_HREF } from "@/lib/appNav";
 import { MOOD_HREF, WELLBEING_HREF } from "@/lib/wellbeing";
 
 const TABS: { key: string; href: string; label: string; short: string; icon: MenuIconName }[] = [
-  { key: "check-in", href: CHECK_IN_HREF, label: "Mood check-in", short: "Check-in", icon: "wellbeing" },
-  { key: "mood", href: MOOD_HREF, label: "Your mood", short: "Mood", icon: "chart" },
+  // The same words on a phone as on a computer: a short "Check-in" tab under
+  // the "Check-in" menu item read as the menu item's name again.
+  { key: "check-in", href: CHECK_IN_HREF, label: "Mood check-in", short: "Mood check-in", icon: "wellbeing" },
+  { key: "mood", href: MOOD_HREF, label: "Your mood", short: "Your mood", icon: "chart" },
   // Not "Check-ins": beside "Mood check-in" that read as the same thing.
-  { key: "check-ins", href: WELLBEING_HREF, label: "Questionnaires", short: "Questions", icon: "summaries" },
+  // A soft hyphen: on a narrow phone at the largest text it breaks as
+  // "Question-naires" rather than running into the next tab.
+  { key: "check-ins", href: WELLBEING_HREF, label: "Questionnaires", short: "Question­naires", icon: "summaries" },
 ];
 
 /**

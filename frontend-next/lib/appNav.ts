@@ -61,7 +61,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     href: PHOTOS_HREF,
     label: "Photo album",
-    short: "Photos",
+    short: "Photo album",
     icon: "photo",
     matches: (p) => p === PHOTOS_HREF,
   },
