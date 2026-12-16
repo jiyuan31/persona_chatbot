@@ -2026,11 +2026,23 @@ async def _chat_turn(
         if request.replaces_message_id is not None:
             # Editing the last message: remove it and its reply, then answer
             # the edited text as a normal turn (safety checks included).
+            async def discard_offers(message_ids: list[str]) -> None:
+                # Before the messages go: deleting them clears the offers'
+                # link to them, and the old offer was then shown again with
+                # the edited turn's reply ("Enjoys gardening in the morning"
+                # under "I prefer short answers").
+                await memory_repository.discard_pending_from_messages(
+                    session=session,
+                    user_id=user_id,
+                    message_ids=message_ids,
+                )
+
             removed = await conversation_repository.remove_last_turn(
                 session=session,
                 user_id=user_id,
                 conversation_id=request.conversation_id,
                 message_id=request.replaces_message_id,
+                before_delete=discard_offers,
             )
             if removed is None:
                 raise HTTPException(
@@ -2040,11 +2052,6 @@ async def _chat_turn(
                         "message": "Only your most recent message can be edited.",
                     },
                 )
-            await memory_repository.discard_pending_from_messages(
-                session=session,
-                user_id=user_id,
-                message_ids=[message["id"] for message in removed],
-            )
             # A summary that already covered the removed messages would keep
             # the old text and miscount; the next summary starts over.
             existing_summary = await conversation_summary_repository.get(

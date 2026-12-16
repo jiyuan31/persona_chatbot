@@ -173,6 +173,51 @@ def test_an_unanswered_memory_offer_from_the_edited_message_is_dropped(monkeypat
     asyncio.run(run())
 
 
+def test_the_offer_is_dropped_even_where_deleting_the_message_clears_its_link(monkeypatch):
+    """PostgreSQL enforces user_memories.source_message_id ON DELETE SET NULL:
+    deleting the edited message cleared the offer's link to it, the lookup by
+    message found nothing, and the old offer came back with the edited turn's
+    reply ("Enjoys gardening in the morning" under "I prefer short answers").
+    SQLite does the same with foreign keys on."""
+
+    async def run():
+        main, engine, sessions, client, _current = await _setup(monkeypatch)
+        patch_chat(main, monkeypatch)
+        try:
+            conversation = (await client.post("/conversations", json={})).json()["id"]
+            first = await send(main, sessions, conversation, "I love gardening in the morning.")
+            async with sessions() as session, session.begin():
+                await main.memory_repository.create_candidate(
+                    session=session,
+                    user_id="user-a",
+                    conversation_id=conversation,
+                    source_message_id=first.user_message.id,
+                    candidate=MemoryCandidate(
+                        memory_type=MemoryType.ROUTINE,
+                        key="morning_gardening",
+                        value="Enjoys gardening in the morning",
+                        confidence=0.95,
+                        sensitivity=MemorySensitivity.LOW,
+                        explicitly_stated=True,
+                        suitable_for_long_term_memory=True,
+                    ),
+                )
+            async with engine.connect() as connection:
+                raw = await connection.get_raw_connection()
+                await raw.driver_connection.execute("PRAGMA foreign_keys = ON")
+
+            edited = await send(
+                main, sessions, conversation, "I prefer short answers.", replaces=first.user_message.id
+            )
+            assert edited.memory_candidates == []
+            async with sessions() as session, session.begin():
+                assert await main.memory_repository.get_pending(session=session, user_id="user-a", limit=5) == []
+        finally:
+            await _teardown(main, engine, client)
+
+    asyncio.run(run())
+
+
 def test_a_summary_that_covered_the_edited_turn_starts_over(monkeypatch):
     async def run():
         main, engine, sessions, client, _current = await _setup(monkeypatch)

@@ -1,4 +1,5 @@
 import re
+from collections.abc import Awaitable, Callable
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -740,12 +741,19 @@ class ConversationRepository:
         user_id: str,
         conversation_id: str,
         message_id: str,
+        before_delete: Callable[[list[str]], Awaitable[None]] | None = None,
     ) -> list[dict[str, str]] | None:
         """Delete the user's latest message and everything after it (its reply).
 
         Used when the user edits their last message. Returns the deleted
         messages (id, role, content), oldest first, or None when
         ``message_id`` is not the latest user message.
+
+        ``before_delete`` gets the ids of the messages about to go, while
+        rows that point at them can still be found by those ids: deleting a
+        message clears ``user_memories.source_message_id`` (ON DELETE SET
+        NULL on PostgreSQL), so an offer looked up by message afterwards is
+        never found.
         """
         latest = await session.execute(
             select(Message)
@@ -772,6 +780,8 @@ class ConversationRepository:
             {"id": str(message.id), "role": message.role, "content": message.content}
             for message in removed
         ]
+        if before_delete is not None:
+            await before_delete([item["id"] for item in deleted])
         await detach_feedback(session=session, message_ids=[message.id for message in removed])
         for message in removed:
             await session.delete(message)
