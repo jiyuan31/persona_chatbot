@@ -9,12 +9,13 @@ import { MenuIcon } from "@/components/MenuIcons";
 import { ReportProblem } from "@/components/ReportProblem";
 import { WellbeingTabs } from "@/components/WellbeingTabs";
 import { api } from "@/lib/api";
-import { feelingOf, FEELINGS, latestOn, NOTE_LENGTH } from "@/lib/checkIn";
+import { CHECK_IN_MOOD_OPTIONS } from "@/lib/caregiving";
+import { feelingOf, FEELINGS, NOTE_LENGTH, todaysAnswer } from "@/lib/checkIn";
 import { APP_LOCALE } from "@/lib/dates";
 import { localDay, markMoodGreetingShown } from "@/lib/moodGreeting";
 import { pageQueries } from "@/lib/pageQueries";
 import { keys } from "@/lib/queryKeys";
-import type { CheckInFeeling, MoodCheckIn } from "@/lib/types";
+import type { CheckInFeeling, MoodCheckIn, MoodEntry } from "@/lib/types";
 import { dueCount, MOOD_HREF, WELLBEING_HREF } from "@/lib/wellbeing";
 
 const TIME = new Intl.DateTimeFormat(APP_LOCALE, { hour: "numeric", minute: "2-digit", hour12: true });
@@ -22,12 +23,14 @@ const TIME = new Intl.DateTimeFormat(APP_LOCALE, { hour: "numeric", minute: "2-d
 /**
  * Mood check-in: the first page after logging in. Pick the feeling closest
  * to how you are (six, the good ones first), add a note if you like, save.
- * Once checked in today, the page shows that check-in, with ways on: talk
- * about it, see the mood over time, or check in again.
+ * Once checked in today, here or by answering "How are you doing today?" in
+ * Chat, the page shows that answer, with ways on: talk about it, see the
+ * mood over time, or check in again.
  */
 export default function CheckInPage() {
   const qc = useQueryClient();
   const checkIns = useQuery(pageQueries.checkIns);
+  const moodToday = useQuery(pageQueries.moodToday);
   const wellbeing = useQuery(pageQueries.wellbeing);
   const heading = useRef<HTMLHeadingElement>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -36,8 +39,13 @@ export default function CheckInPage() {
 
   useEffect(() => heading.current?.focus(), []);
 
-  const today = checkIns.data ? latestOn(checkIns.data, localDay(new Date()), localDay) : null;
-  const showForm = checkIns.data !== undefined && (!today || again);
+  // Wait for both: deciding on the check-ins alone would show the form for a
+  // moment before a mood answered in Chat today replaced it. If the moods
+  // from conversations fail to load, the check-ins alone decide.
+  const ready = checkIns.data !== undefined && !moodToday.isPending;
+  const today =
+    ready && checkIns.data ? todaysAnswer(checkIns.data, moodToday.data ?? [], localDay(new Date()), localDay) : null;
+  const showForm = ready && (!today || again);
   const due = wellbeing.data ? dueCount(wellbeing.data.questionnaires) : 0;
 
   // A check-in today, just saved or saved on another device, is today's
@@ -66,7 +74,9 @@ export default function CheckInPage() {
       <LiveAnnouncer message={announcement} />
 
       <div className="messages mood-page check-in-page">
-        {checkIns.isPending && <LoadingLine className="empty">Loading…</LoadingLine>}
+        {(checkIns.isPending || moodToday.isPending) && !checkIns.isError && (
+          <LoadingLine className="empty">Loading…</LoadingLine>
+        )}
         {checkIns.isError && (
           <div className="empty" role="alert">
             <p>
@@ -79,7 +89,10 @@ export default function CheckInPage() {
         )}
 
         {showForm && <CheckInForm onSaved={saved} onCancel={today ? () => setAgain(false) : undefined} />}
-        {!showForm && today && <TodayCard checkIn={today} onAgain={() => setAgain(true)} />}
+        {!showForm && today?.kind === "check-in" && (
+          <TodayCard checkIn={today.checkIn} onAgain={() => setAgain(true)} />
+        )}
+        {!showForm && today?.kind === "chat" && <ChatAnswerCard entry={today.entry} onAgain={() => setAgain(true)} />}
 
         {due > 0 && (
           <Link href={WELLBEING_HREF} className="check-in-more">
@@ -190,32 +203,86 @@ function CheckInForm({ onSaved, onCancel }: { onSaved: (c: MoodCheckIn) => void;
 
 function TodayCard({ checkIn, onAgain }: { checkIn: MoodCheckIn; onAgain: () => void }) {
   const f = feelingOf(checkIn.feeling);
-  const hard = f.mood === "struggling";
+  return (
+    <TodayView
+      emoji={f.emoji}
+      title={`Today you’re feeling ${f.label.toLowerCase()}`}
+      when={`Checked in at ${TIME.format(new Date(checkIn.created_at))}. Thank you.`}
+      note={checkIn.note}
+      hard={f.mood === "struggling"}
+      talkHref="/chat/new"
+      talkLabel="Talk about it in Chat"
+      onAgain={onAgain}
+    />
+  );
+}
+
+/**
+ * Today's mood answered in Chat ("How are you doing today?"), in its own
+ * words: Chat's three answers are not the page's six feelings, so
+ * "Struggling" stays "struggling" rather than a guess at Worried, Sad or
+ * Lonely. "Check in again" adds a check-in here, which then shows instead.
+ */
+function ChatAnswerCard({ entry, onAgain }: { entry: MoodEntry; onAgain: () => void }) {
+  const option = CHECK_IN_MOOD_OPTIONS.find((o) => o.mood === entry.chosen) ?? CHECK_IN_MOOD_OPTIONS[0];
+  return (
+    <TodayView
+      emoji={option.emoji}
+      title={`Today you told me you’re ${option.label.toLowerCase()}`}
+      when={`Answered in Chat at ${TIME.format(new Date(entry.created_at))}. Thank you.`}
+      note={null}
+      hard={entry.chosen === "struggling"}
+      talkHref={`/chat/${entry.conversation_id}`}
+      talkLabel="Back to the conversation"
+      onAgain={onAgain}
+    />
+  );
+}
+
+function TodayView({
+  emoji,
+  title: heading,
+  when,
+  note,
+  hard,
+  talkHref,
+  talkLabel,
+  onAgain,
+}: {
+  emoji: string;
+  title: string;
+  when: string;
+  note: string | null;
+  hard: boolean;
+  talkHref: string;
+  talkLabel: string;
+  onAgain: () => void;
+}) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   return (
     <section className="memory-group check-in-card check-in-today" aria-labelledby="check-in-today-title">
       <div className="check-in-today-head">
         <span className="check-in-today-emoji" aria-hidden="true">
-          {f.emoji}
+          {emoji}
         </span>
         <div>
           <h3 id="check-in-today-title" ref={title} tabIndex={-1}>
-            Today you’re feeling {f.label.toLowerCase()}
+            {heading}
           </h3>
-          <p className="memory-group-sub">Checked in at {TIME.format(new Date(checkIn.created_at))}. Thank you.</p>
+          <p className="memory-group-sub">{when}</p>
         </div>
       </div>
-      {checkIn.note && <blockquote className="check-in-today-note">{checkIn.note}</blockquote>}
+      {note && <blockquote className="check-in-today-note">{note}</blockquote>}
       <p>
         {hard
           ? "I’m sorry it’s a hard day. If you’d like to talk about it, I’m here to listen."
           : "Would you like to tell me about it?"}
       </p>
       <div className="check-in-actions">
-        <Link href="/chat/new" className="btn btn-primary btn-with-icon">
+        <Link href={talkHref} className="btn btn-primary btn-with-icon">
           <MenuIcon name="assistant" />
-          Talk about it in Chat
+          {talkLabel}
         </Link>
         <Link href={MOOD_HREF} className="btn btn-with-icon">
           <MenuIcon name="wellbeing" />

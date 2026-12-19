@@ -17,7 +17,7 @@ from backend.memory.models import (
     MemoryType,
 )
 from backend.memory.policy import candidate_is_allowed
-from backend.memory.repository import MemoryRepository
+from backend.memory.repository import MemoryRepository, MemoryValueNotAllowed
 from backend.memory.retrieval import (
     render_memory_context,
     select_memories_for_prompt,
@@ -217,6 +217,73 @@ def test_repository_keeps_subjects_apart():
                     subject=MemorySubject.CARE_RECIPIENT,
                 )
                 assert found["id"] == care["id"]
+        await engine.dispose()
+
+    asyncio.run(run())
+
+
+def test_editing_a_care_memory_keeps_its_stricter_rule():
+    """An edit cannot put a condition or incident into a memory about the
+    person cared for ("Has dementia"), which adding it would refuse; the
+    same words in the user's own memory follow only the general rules."""
+
+    async def run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        sessions = async_sessionmaker(engine, expire_on_commit=False)
+        conversations = ConversationRepository()
+        repository = MemoryRepository()
+
+        async with sessions() as session:
+            async with session.begin():
+                await conversations.ensure_user(session=session, user_id="u")
+                await conversations.ensure_conversation(session=session, user_id="u", conversation_id="c")
+                message = await conversations.append(
+                    session=session, user_id="u", conversation_id="c", role="user", content="Notes."
+                )
+
+            async def confirmed(candidate):
+                async with session.begin():
+                    created = await repository.create_candidate(
+                        session=session,
+                        user_id="u",
+                        conversation_id="c",
+                        source_message_id=message["id"],
+                        candidate=candidate,
+                    )
+                    await repository.decide(
+                        session=session, user_id="u", memory_id=UUID(created["id"]), confirm=True
+                    )
+                return UUID(created["id"])
+
+            care = await confirmed(care_candidate(key="bedtime", value="Likes the radio on at bedtime"))
+            own = await confirmed(
+                care_candidate(key="walks", value="Walks after lunch", subject=MemorySubject.SELF)
+            )
+
+            for value in ("Has dementia", "Fell in the bathroom last week", "Was in hospital in May"):
+                try:
+                    async with session.begin():
+                        await repository.update_value(session=session, user_id="u", memory_id=care, value=value)
+                except MemoryValueNotAllowed:
+                    pass
+                else:
+                    raise AssertionError(f"edit to {value!r} was kept")
+
+            async with session.begin():
+                active = {item["id"]: item for item in await repository.get_active(session=session, user_id="u")}
+                assert active[str(care)]["value"] == "Likes the radio on at bedtime"
+
+                edited = await repository.update_value(
+                    session=session, user_id="u", memory_id=care, value="Likes the radio on low at bedtime"
+                )
+                assert edited["value"] == "Likes the radio on low at bedtime"
+                # The user's own memory is not held to the care-recipient rule.
+                mine = await repository.update_value(
+                    session=session, user_id="u", memory_id=own, value="Was in hospital in May"
+                )
+                assert mine["value"] == "Was in hospital in May"
         await engine.dispose()
 
     asyncio.run(run())

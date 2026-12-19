@@ -9,6 +9,8 @@ export const keys = {
   mood: ["mood"] as const,
   /** Mood check-ins (app/chat/check-in), also shown on Your mood. */
   checkIns: ["mood-check-ins"] as const,
+  /** The last day's moods from conversations, for the Check-in page (not Your mood's longer list). */
+  moodToday: ["mood-today"] as const,
   /** Photo album (app/chat/photos). */
   photos: ["photos"] as const,
   /** Optional questionnaires; `questionnaireHistory` is one questionnaire's past results. */

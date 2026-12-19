@@ -291,7 +291,7 @@ from .memory.policy import (
     user_asked_not_to_remember,
 )
 # Database operations for user memories.
-from .memory.repository import MemoryRepository, check_in_frequency_of
+from .memory.repository import MemoryRepository, MemoryValueNotAllowed, check_in_frequency_of
 # Selection and rendering of memory prompt context.
 from .memory.retrieval import (
     render_memory_context,
@@ -4044,12 +4044,18 @@ async def update_memory(
             status_code=422,
             detail="Memory text contains information that cannot be saved.",
         )
-    async with session.begin():
-        memory = await memory_repository.update_value(
-            session=session,
-            user_id=user_id,
-            memory_id=memory_id,
-            value=request.value,
+    try:
+        async with session.begin():
+            memory = await memory_repository.update_value(
+                session=session,
+                user_id=user_id,
+                memory_id=memory_id,
+                value=request.value,
+            )
+    except MemoryValueNotAllowed:
+        raise HTTPException(
+            status_code=422,
+            detail="Memory text contains information that cannot be saved.",
         )
     if memory is None:
         raise HTTPException(status_code=404, detail="Memory was not found.")

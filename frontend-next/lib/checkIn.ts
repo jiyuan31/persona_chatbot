@@ -45,3 +45,39 @@ export function checkInEntries(checkIns: MoodCheckIn[]): MoodEntry[] {
 export function latestOn(checkIns: MoodCheckIn[], day: string, localDay: (d: Date) => string): MoodCheckIn | null {
   return checkIns.find((c) => localDay(new Date(c.created_at)) === day) ?? null;
 }
+
+/**
+ * The newest answer on the local day `day` to Chat's daily "How are you doing
+ * today?" (a mood button under the greeting or a check-in card), which Your
+ * mood lists with `chosen_source` "greeting". A caregiver check-in ("How are
+ * you holding up?") or a correction made on Your mood is not that answer.
+ */
+export function chatAnswerOn(entries: MoodEntry[], day: string, localDay: (d: Date) => string): MoodEntry | null {
+  let newest: MoodEntry | null = null;
+  for (const e of entries) {
+    if (e.chosen_source !== "greeting" || !e.chosen || localDay(new Date(e.created_at)) !== day) continue;
+    if (!newest || new Date(e.created_at) > new Date(newest.created_at)) newest = e;
+  }
+  return newest;
+}
+
+/** Today's mood on the Check-in page: made there, or answered in Chat. */
+export type TodayAnswer = { kind: "check-in"; checkIn: MoodCheckIn } | { kind: "chat"; entry: MoodEntry };
+
+/**
+ * The newer of the day's check-in and its answer in Chat, so the day's mood
+ * is asked once, wherever the person answers it: after answering in Chat,
+ * the Check-in page shows that answer instead of asking again (and Chat
+ * doesn't ask after a check-in here, lib/moodGreeting.ts).
+ */
+export function todaysAnswer(
+  checkIns: MoodCheckIn[],
+  entries: MoodEntry[],
+  day: string,
+  localDay: (d: Date) => string,
+): TodayAnswer | null {
+  const checkIn = latestOn(checkIns, day, localDay);
+  const chat = chatAnswerOn(entries, day, localDay);
+  if (checkIn && (!chat || new Date(checkIn.created_at) >= new Date(chat.created_at))) return { kind: "check-in", checkIn };
+  return chat ? { kind: "chat", entry: chat } : null;
+}

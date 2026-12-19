@@ -13,7 +13,11 @@ from .models import (
     MemoryStatus,
     MemorySubject,
 )
-from .policy import memory_value_is_allowed
+from .policy import care_recipient_value_is_allowed, memory_value_is_allowed
+
+
+class MemoryValueNotAllowed(ValueError):
+    """An edit that would put into a memory what may never be stored there."""
 
 
 def check_in_frequency_of(setting: UserMemorySetting | None) -> CheckInFrequency:
@@ -428,6 +432,11 @@ class MemoryRepository:
         memory = result.scalar_one_or_none()
         if memory is None:
             return None
+        # A memory about the person cared for keeps its stricter rule when
+        # edited, as when it is added: no conditions or incidents ("Has
+        # dementia"), which the general rules let through.
+        if memory.subject == MemorySubject.CARE_RECIPIENT.value and not care_recipient_value_is_allowed(value):
+            raise MemoryValueNotAllowed(value)
         memory.value = value.strip()
         memory.source_type = "user_correction"
         memory.updated_at = datetime.now(UTC)

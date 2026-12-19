@@ -46,6 +46,13 @@ export const pageQueries = {
     queryFn: async () => (await api.checkIns(62)).check_ins,
     staleTime: 10_000,
   }),
+  // The last day's moods from conversations: a mood answered in Chat today
+  // is the Check-in page's answer too (lib/checkIn.ts todaysAnswer).
+  moodToday: queryOptions({
+    queryKey: keys.moodToday,
+    queryFn: async () => (await api.moodHistory(1)).entries,
+    staleTime: 10_000,
+  }),
   appFeedback: queryOptions({
     queryKey: keys.appFeedback,
     queryFn: async () => (await api.myFeedback()).items,
@@ -95,7 +102,7 @@ export function queriesFor(href: string) {
     case "/chat/photos": // not a conversation id
       return [pageQueries.photos];
     case "/chat/check-in": // not a conversation id
-      return [pageQueries.checkIns, pageQueries.wellbeing];
+      return [pageQueries.checkIns, pageQueries.moodToday, pageQueries.wellbeing];
     case "/chat/mood": // not a conversation id; the page also reads the Mood tracking setting
       return [pageQueries.memories, pageQueries.checkIns];
   }

@@ -105,6 +105,10 @@ describe("wellbeing check-ins", () => {
   it("prefetches the page's data, not a conversation called wellbeing, mood or check-in", () => {
     expect(queriesFor("/chat/wellbeing").map((q) => q.queryKey)).toEqual([keys.wellbeing]);
     expect(queriesFor("/chat/mood").map((q) => q.queryKey)).toEqual([keys.memories, keys.checkIns]);
-    expect(queriesFor("/chat/check-in").map((q) => q.queryKey)).toEqual([keys.checkIns, keys.wellbeing]);
+    expect(queriesFor("/chat/check-in").map((q) => q.queryKey)).toEqual([
+      keys.checkIns,
+      keys.moodToday,
+      keys.wellbeing,
+    ]);
   });
 });

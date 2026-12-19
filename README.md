@@ -5,17 +5,23 @@ A conversational companion for older adults and the people who care for them. Ea
 
 The app is built for a research study. It builds on **PersonaBot** (Gao et al., CHI '26): a user profile paired with an assistant persona the user picks, and the GMMAR conversation framework (Greeting → Mirror → Match → Ask → Recommend). The caregiver features (check-ins, mood buttons, support and resources) draw on **CareMirror** (Shi et al. 2026), research on supporting family caregivers of people living with dementia. Full references are under [Research background](#research-background).
 
+**Try it:** https://personabot-yl0r.onrender.com, on a computer or phone,
+with no VPN or install. Create an account, or choose *Start without an
+account*. The first visit can take about a minute while the free server
+wakes up. How it is hosted: [Deploying](#deploying).
+
 ## Contents
 
 - [How it fits together](#how-it-fits-together)
 - [Getting started](#getting-started)
 - [Key ideas](#key-ideas)
 - [Conversations](#conversations): the new conversation screen and topics, greeting, session types and journaling, follow-up questions, repetition, titles, private sessions, deleting
-- [Memory and mood](#memory-and-mood): memories, mood tracking, the daily mood check-in, wellbeing check-ins (questionnaires)
+- [Memory and mood](#memory-and-mood): memories, mood tracking, the Mood check-in page, the daily mood question in Chat, wellbeing check-ins (questionnaires)
 - [Caregiver mode](#caregiver-mode)
 - [Safety](#safety)
 - [Health information (approved sources)](#health-information-approved-sources)
 - [Support and resources](#support-and-resources-find-a-group)
+- [Photo album](#photo-album)
 - [Reminders](#reminders)
 - [Games](#games)
 - [Text and voice (accessibility)](#text-and-voice-accessibility)
@@ -67,9 +73,9 @@ Each step's time is logged (see [Logs and turn timings](#logs-and-turn-timings))
 | `frontend-next/` | The Next.js interface: `app/` pages, `components/`, `hooks/`, `lib/` (see [its README](frontend-next/README.md)). |
 | `migrations/` | Alembic database migrations. Alembic owns every schema change. |
 | `resources/` | Reviewed content as JSON: health sources by topic, support groups (`groups/`), the publisher list. |
-| `media/` | Pictures for games. |
+| `media/` | Pictures: the assistant's portraits (`avatars/`), the games' pictures and the sticker albums (`games/`). |
 | `tests/` | Backend tests (pytest). The frontend's are in `frontend-next/tests/`. |
-| `scripts/` | Small tools: VAPID keys, advice detector scoring, failover benchmark. |
+| `scripts/` | Small tools: VAPID keys, advice detector scoring, failover benchmark, and the sticker drawings (`stickers/`, see [Games](#games)). |
 | `deploy/` | Deploying: `RENDER.md` (Render and Neon, the live site), and the older Lehigh server scripts (see [Deploying](#deploying)). |
 | `render.yaml` | The Render Blueprint: the API and website services and their settings. |
 
@@ -124,9 +130,18 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. A first visit goes through setup (`/setup`):
-choose the assistant's picture and personality, then answer a few questions
-about yourself. Everything else is optional: account sign-in (see
+Open http://localhost:3000. A first visit goes through setup (`/setup`,
+`frontend-next/app/setup/page.tsx`). A guest first sees a Welcome screen,
+once per browser: log in or create an account, *Continue with Google* when
+it is configured, or *Start without an account*. Then two steps, saved only
+at the end: **Your assistant** (speaking style first, then a picture that
+suits it, or *No picture*, and a name; then how they reply: length, asking
+before advice, follow-up questions) and **About you** (`?step=you`, the
+profile questions). Saving calls `PUT /users/me/profile` (which may ask
+"Did you mean …?" about the city, or to confirm a city that doesn't match
+the country) and then `PUT /users/me/onboarding`, and opens the
+[Mood check-in page](#mood-check-in-page); after that, opening the app goes
+straight there. Everything else is optional: account sign-in (see
 [Accounts and sign-in](#accounts-and-sign-in)), reminders on your phone
 (see [Reminders](#reminders)) and failover models (see
 [Model routing](#model-routing)).
@@ -138,7 +153,22 @@ interface's unit tests (Vitest).
 
 The tests point `DATABASE_URL` at a temporary SQLite file before the app is
 imported (`tests/conftest.py`), so a `.env` naming a real database is never
-touched by them.
+touched by them. The same goes for model keys: they are replaced with a
+fake one, so a real `GEMINI_API_KEY` in `.env` is never used and no test
+calls a model.
+
+**The menu** (`NAV_ITEMS` in `frontend-next/lib/appNav.ts`; a column on a
+computer, a bar along the bottom on a phone, with the same words on both):
+
+| Item | Page | What is there |
+|---|---|---|
+| Check-in | `/chat/check-in` | The [Mood check-in](#mood-check-in-page), with tabs for *Your mood* (`/chat/mood`) and *Questionnaires* (`/chat/wellbeing`). |
+| Chat | `/chat` | The current conversation, History (with *Conversations* and *Summaries* tabs), Memories and New conversation. |
+| Photo album | `/chat/photos` | The [Photo album](#photo-album). |
+| Reminders | `/chat/reminders` | [Reminders](#reminders). |
+| Games | `/chat/games` | [Games](#games) and the sticker album (`/chat/games/album`). |
+| Support | `/chat/groups` | [Find a group](#support-and-resources-find-a-group). |
+| Settings | `/chat/all-settings` | Text size at the top, then *Text and voice* (`/chat/accessibility`), *Your assistant* (`/chat/settings`, the setup answers about the assistant), *About you* (`/chat/profile`; `#caregiver-role`, `#location` and `#language` open at that question) and *Account* (`/chat/account`, sign in or out, marked *Guest* for a guest); links to Mood tracking and Memories on their own pages, and to *Send feedback* (`frontend-next/lib/settingsHub.ts`). |
 
 Where this README says "the app", it means the Next.js interface. (An
 older Chainlit interface has been removed.)
@@ -158,7 +188,7 @@ and spelled out to the model in `STAGE_INSTRUCTIONS`
 | Mirror | acknowledges what the user feels or said, without advice. |
 | Match | answers in the user's preferred tone and length, using what it knows of them. |
 | Ask | asks one short question: to clarify, or for permission to suggest ("Would you like some ideas?"). |
-| Recommend | gives one or two concrete suggestions, after meeting any feeling first. |
+| Recommend | gives up to three concrete suggestions (one when journaling; `MAXIMUM_SUGGESTIONS`), after meeting any feeling first. |
 
 The rule that matters most: no suggestions before the user asks for them or
 says yes to an offer. Upset users are mirrored first.
@@ -178,7 +208,8 @@ See [Safety](#safety).
 *Talk freely* or *Reflect on my day*, or talks freely about a topic
 ("Feeling lonely", "Looking back"; caregivers also get their own, such as
 "Caring for my parent"). Each conversation is **saved** or **private**. A
-private session is deleted when it ends and never feeds memory. See
+private session is deleted when it ends (unless the user chooses *Keep this
+conversation*) and never feeds memory. See
 [New conversation screen](#new-conversation-screen),
 [Session types](#session-types-and-reflective-journaling) and
 [Private sessions](#private-sessions).
@@ -239,8 +270,9 @@ kinds still open and work.
 greeting asks about it ("I'd love to hear about the old days. What's a time
 you often think back on?"), titled with the topic (`topic_label`) and
 marked `topic` in the greeting's metadata. Its greeting never asks for the
-day's mood, and the daily check-in card waits until the user has answered
-the topic's question (`topicStart` in `checkInCard`). The caregiver's topic
+day's mood, and no daily check-in card is shown in it: that day's mood
+question comes in the next ordinary conversation (`topicStart` in
+`checkInCard`). The caregiver's topic
 is the conversation about the person they care for (`focus=care`), which
 was a card of its own, *Help caring for someone*.
 
@@ -259,36 +291,44 @@ Conversations are still created on the first message or game, so an
 unused greeting leaves nothing in the history.
 
 Greetings are fixed templates (`backend/conversation/greeting.py`), not
-model output: they use the persona name, the preferred name and the time of
-day, never memories, and fit the session type ("How was your day?" when
-journaling). With *Only when needed* follow-up questions they ask nothing.
+model output: they use the persona name, the preferred name, the time of
+day and the preferred language (English or Chinese), never memories, and fit
+the session type ("How was your day?" when journaling). With *Only when
+needed* follow-up questions they ask nothing, except a topic's or a photo's
+own question.
 Once the assistant has spoken, the first user turn is no longer treated as
 the greeting stage.
 
-Once a day the greeting of a new "Talk freely" (not a topic) or Journal conversation asks
-how the user is, with mood buttons under it (`ask_mood`). This is part of
+Once a day by default (about every third day with *A few times a week*,
+never with *Only when I bring it up*), the greeting of a new saved "Talk
+freely" (not a topic or a caregiver's conversation) or Journal conversation
+asks how the user is, with mood buttons under it (`ask_mood`), while *Mood
+tracking* is on and follow-up questions are not *Only when needed*. This is part of
 the daily mood check-in, which also reaches conversations carried on from
 history (see [Daily mood check-in](#daily-mood-check-in)).
 
 ### Session types and reflective journaling
 
-A conversation is created with a `session_type`: `talk` (default),
-`journal` ("Reflect on my day"), `information` or `plan` ("Plan a small next
-step"; these two are no longer offered on the
-[New conversation screen](#new-conversation-screen), but conversations of
-those kinds still work). The mode is a system-level instruction to the
-response generator (`backend/gmmar/session_modes.py`) and also changes the
-GMMAR stage choice (table below).
+A conversation is created with a `session_type`, one of two modes:
+`talk` ("Talk freely", the default, also used for every topic, a photo and
+the caregiver's conversation) or `journal` ("Reflect on my day"). The mode
+is a system-level instruction to the response generator
+(`backend/gmmar/session_modes.py`) and also changes the GMMAR stage choice.
 
 Caregivers also get their own topic when starting, the conversation about
 the person they care for (see [Caregiver mode](#caregiver-mode)).
 
 | Mode | Behaviour |
 |---|---|
-| `talk` | Unchanged. |
+| `talk` | The usual stages: answers questions directly and helps plan when asked. |
 | `journal` | Listen, reflect, help make meaning. Never reaches Recommend unless the user explicitly asks for advice; the advice-permission Ask stage becomes Mirror. No memories read or created, no knowledge sources, no activity suggestions. Mood (`affect`) is still noted unless the user turns off *Mood tracking* (see below). |
-| `information` | Answers directly; no advice-permission question. |
-| `plan` | At most one suggestion at a time. |
+
+**Older modes.** There used to be two more, `information` ("Ask for
+information": answers directly, no advice-permission question) and `plan`
+("Plan a small next step": at most one suggestion at a time). The app no
+longer starts them (see [New conversation screen](#new-conversation-screen)),
+but the API still accepts them, so conversations saved with them open and
+keep their old behaviour.
 
 **Fixed limits in code (journaling).** Every journaling reply is checked for
 a therapy technique or term (thought records, reframing, breathing or
@@ -314,9 +354,10 @@ journaling the summary uses a different prompt that keeps what was asked, the
 main suggestions, any cited source and the user's next steps (journal
 summaries still drop advice). A saved summary is a Journal entry, so it stays
 after the conversation is deleted; this is how a user keeps the gist without
-keeping the whole conversation. The interface calls the page **Saved
-summaries** at `/chat/summaries` (`/chat/journal` redirects there), and so
-does the API (`/users/me/summaries`, `/conversations/{id}/summary`). The code
+keeping the whole conversation. The interface shows them as **Summaries**,
+the second tab of History (`/chat/summaries`, "Your saved summaries", with a
+*Find a summary* search; `/chat/journal` redirects there), and the API calls
+them summaries too (`/users/me/summaries`, `/conversations/{id}/summary`). The code
 (`backend/journal/`, `JournalEntry`) and the `journal_entries` table keep
 the name "journal" ([why](docs/history.md#conversations)).
 
@@ -375,8 +416,9 @@ transcript is never sent. On every turn the summary is added to the model's
 reference context as `earlier_summary_chosen_by_user`, marked as background,
 and a banner in the chat says so. *Don't use it* (before the first message) or
 *Stop using it* (`PATCH /conversations/{id}` with `clear_context: true`) turns
-it off; deleting the entry does too. This is the only way a past
-conversation's content reaches a new one other than confirmed memories, and it
+it off; deleting the entry does too. Besides confirmed memories and what
+the user chose to add to a photo's story (see [Photo album](#photo-album)),
+this is the only way a past conversation's content reaches a new one, and it
 happens only when the user asks. Migration `20261028_17` adds
 `conversations.context_entry_id`.
 
@@ -412,6 +454,18 @@ latest reply was already advice, and after a pause only *Keep talking*
 Each assistant message records `question_policy` (for example
 `allowed`, `blocked:venting`, `blocked:recent_question`) and any
 `interaction` in its metadata, for evaluation.
+
+**Remember something from today.** After *Pause here* in a saved
+conversation, *Remember something from today* sits beside *Save summary*
+(`RememberFromToday` in `frontend-next/components/SummaryToMemories.tsx`).
+It looks through what the user wrote since it was last used there (not
+reply-button presses) and lists facts worth remembering, none ticked; only
+the ticked ones become memories, under the usual memory rules, and facts
+already kept or turned down are left out
+(`POST /conversations/{id}/memory-suggestions`). What it looked at is not
+offered again, ticked or not: `conversations.memory_review_through`,
+migration `20261208_36`. Each saved summary has the same thing as
+*Remember from this summary* (`POST /users/me/summaries/{id}/memory-suggestions`).
 
 **Offering help to an upset user.** An upset user gets Mirror, with no
 unasked-for advice, so "I can't set up my email on my new phone, it's
@@ -450,6 +504,41 @@ was right 1 time in 3: the bot's advice phrasing varies too much, and "X
 helps…" is used both for advice and for praising what the user already
 does. It is not good enough to remove sentences.
 
+### What a reply is told: date, weather, reminders, mood
+
+Besides the persona, profile, memories and any approved health sources, a
+reply gets short pieces of **reference context** (`approved_context`),
+assembled in `_chat_turn` in `backend/main.py`:
+
+- **Today's date and time**, on every reply, in the user's own time zone
+  (the browser sends it with each message; `current_date_note` in
+  `backend/conversation/clock.py`), so "what day is it?" or "this
+  afternoon" is answered rightly.
+- **The weather**, only when the user asks about it ("Will it rain
+  tomorrow?", "天气", or a follow-up such as "And tomorrow?" to a weather
+  reply), for the city, state and country in *About you*. It comes from
+  Open-Meteo (`backend/weather/service.py`: free, no account or key): only
+  the city name is sent to its geocoding, then only coordinates to the
+  forecast and air quality. Places are cached for 7 days, forecasts for an
+  hour, in memory. The reply is told to use only these figures, for today
+  and tomorrow (`weather_note` in `backend/weather/report.py`); without a
+  city it says so. On a notable day a new conversation's greeting may
+  mention the weather in one sentence (`greeting_line`, waited for at most
+  2.5 seconds, `GREETING_WEATHER_WAIT`), never with a photo.
+  `WEATHER_LOOKUP=off` turns lookups off (the tests do).
+- **The user's reminders**, when they ask what is on today or tomorrow
+  (`asks_about_reminders`; `reminders_overview_note` in
+  `backend/reminders/overview.py`); such answers never cite a health
+  source.
+- **How they have been**, when they ask ("How have I been lately?";
+  `asks_about_own_mood`): the moods they chose themselves in the last 14
+  days, from mood buttons and [check-ins](#mood-check-in-page), never notes
+  or the assistant's guesses (`backend/mood/overview.py`).
+
+Reminders and mood are left out of a private session (the reply says it
+can't look there), mood also while *Mood tracking* is off, and all three
+lookups on a turn with a safety level above `caution`.
+
 ### Repetition controls
 
 `backend/gmmar/repetition.py` keeps replies from recycling earlier ones.
@@ -486,14 +575,19 @@ also returns `conversation_title` (`TITLE_INSTRUCTION` in
 `backend/gmmar/analyzer.py`). The title is 2 to 5 words, at most 40
 characters, and in the user's language. It never includes people's names,
 medicine names, numbers or addresses, and a crisis turn gets a gentle
-general topic ("A hard day"). A greeting or other turn with no topic leaves
-the conversation untitled, and the next turn tries again. A turn the safety
+general topic ("A hard day"). When the analysis gives no title, a
+mood-button turn is titled with the mood ("Feeling tired today",
+`backend/conversation/mood_titles.py`) until a topic replaces it, and a
+message that is itself a short topic ("Physical activities") becomes the
+title as written (`backend/conversation/topic_title.py`). Otherwise the
+conversation stays untitled and the next turn tries again. A turn the safety
 check flags has no analysis, so it is not titled either.
 
 The user can rename a conversation at any time from its ⋯ menu
 (`PATCH /conversations/{id} {"title": …}`). A generated title never
 replaces one the user typed, including a rename made while a reply is
-being written (`set_title_if_untitled`). Private sessions are never titled.
+being written (`set_title_if_untitled`). Private sessions are not titled
+while they are private.
 Until a conversation has a title, the Next.js app labels it with what the
 user chose to do and the day it started, for example "Help caring for
 someone · 27 October" (`displayTitle` in `frontend-next/lib/titles.ts`).
@@ -510,10 +604,14 @@ The Next.js app has no separate step for it: a new conversation starts saved
 (a *Reflect on my day* one starts private; `defaultPrivacyMode` in
 `frontend-next/lib/privacy.ts`), and the banner just above the message box
 says which it is, with *Make private* / *Save it instead* to switch until the
-first message is sent. After that the mode is fixed and the banner keeps
-showing it.
+first message is sent. After that a saved conversation stays saved, but a
+private one can still be kept: *Keep this conversation* (on the private
+banner beside *End session*, or after *Pause here* beside *Save summary*)
+makes it a saved conversation from then on (`POST /conversations/{id}/keep`,
+`keep_private` in `backend/conversation/repository.py`). Nothing is worked
+out afterwards for the part said while it was private.
 
-A private session:
+While it is private, a session:
 
 - never appears in `GET /conversations` (history);
 - never reads or creates long-term memories, never reads or writes
@@ -633,7 +731,10 @@ preferences, routines, interests, accessibility needs, topics to avoid and
 temporary context (`CARE_RECIPIENT_MEMORY_TYPES` in
 `backend/memory/policy.py`), never goals or rejected suggestions. In code,
 `care_recipient_value_is_allowed` blocks condition and incident words
-(dementia, diabetes, fell, hospital, aggressive…) on every path, and the
+(dementia, diabetes, fell, hospital, aggressive…) on every path: when a
+memory is extracted, added by hand, kept from a summary or edited
+(`PATCH /users/me/memories/{id}` answers 422; `MemoryValueNotAllowed` in
+`backend/memory/repository.py`), and the
 usual never-stored rules (health details, medicines, ID numbers) still
 apply. Names and inferred facts are ruled out only by the extractor prompt
 (`backend/memory/extractor.py`), so a memory the user types in by hand can
@@ -664,34 +765,38 @@ mood that turn (`affect` in the assistant message metadata).
   `support_kind` in the metadata). Caregiver strain comes first and keeps its
   caregiver wording and sources; journaling and safety-flagged turns are
   never redirected.
-- **Turning it off.** The *Mood tracking* switch at the top of Wellbeing's
-  *Your mood* tab (`mood_tracking_enabled`, on by default; migration
+- **Turning it off.** The *Mood tracking* switch, in the folded *Mood
+  settings* at the foot of Check-in's *Your mood* tab
+  (`mood_tracking_enabled`, on by default; migration
   `20261025_14`) turns this off: no `affect`, `low_mood`, `caregiver_strain`,
   `support_nudge` or `support_form` is recorded and both checks are skipped.
   It does not affect wellbeing check-ins, which are saved only when the user
-  answers them. Private sessions never record mood. *What I keep* on the
-  Memories page still lists Mood tracking with its state (On/Off) and a link
-  to the switch, so the list of what is kept stays complete; the switch
-  itself is in one place only. Conversations' "Turn this off in Wellbeing"
-  links (`MOOD_SETTING_HREF` in `components/PrivacyMode.tsx`) open
-  `/chat/mood#mood-tracking`, which scrolls to the switch and focuses it; an
-  old `/chat/memories#mood-tracking` link goes on there.
+  answers them. Private sessions never record mood. The switch is in one
+  place only: Memories has just its own *Use and save memories* switch, and
+  the Settings page links to *Mood tracking*. Conversations' "Turn this off
+  on Your mood" links (on a phone, "Mood may be noted · Turn off";
+  `MOOD_SETTING_HREF` in `components/PrivacyMode.tsx`) open
+  `/chat/mood#mood-tracking`, which unfolds *Mood settings*, scrolls to the
+  switch and focuses it; an old `/chat/memories#mood-tracking` link goes on
+  there.
 - **Asking once a day.** The user's first message of the day, in any saved
-  conversation, comes with the daily mood check-in: one tap, or *Skip for
+  conversation, comes with the daily mood check-in: one tap, or *Skip
   today* (see [Daily mood check-in](#daily-mood-check-in)). It is never
   offered while *Mood tracking* is off or in a private session.
 - **Telling the user.** While *Mood tracking* is on, saved conversations say
   that mood may be noted (`moodNoteKind` in
-  `frontend-next/lib/caregiving.ts`): journal sessions (which record
-  `affect` only) just say so; caregiver conversations (`focus=care`) add
-  that strain over time may lead to a support offer; every other saved
-  conversation says it helps notice if things have been hard for a while.
+  `frontend-next/lib/caregiving.ts`, text in `components/PrivacyMode.tsx`):
+  journal sessions (which record `affect` only) say "Your mood may be noted
+  to show trends over time"; every other saved conversation, caregiver ones
+  included, says "Mood may be noted to offer support".
 
 **Your mood page.** `/chat/mood`, the *Your mood* tab of **Check-in** in the
 side menu (beside *Mood check-in* and *Questionnaires*; also linked from
-Memories; never pushed in a conversation), shows the moods noted
-in saved conversations over the last 30 days (`GET /users/me/mood`,
-`backend/mood/routes.py`). Private sessions are never included.
+Settings and from conversations' "Turn this off on Your mood"; never pushed
+in a conversation), shows the moods noted in saved conversations this month
+and last (`GET /users/me/mood?days=`, 1–365, default 30; the page asks for
+31–62 days; `backend/mood/routes.py`), together with
+[check-ins](#mood-check-in-page). Private sessions are never included.
 
 - **Which mood is shown.** The one the user chose (a mood button, or a
   correction here), or else the assistant's guess, marked "my guess" with
@@ -701,7 +806,7 @@ in saved conversations over the last 30 days (`GET /users/me/mood`,
   sounded, not the user's own mood (it still counts toward caregiver
   strain).
 - **The list.** One row per conversation per day, showing its main mood,
-  with *See the N messages* for the single ones (`conversationMoods` in
+  with *See the N messages* when a row stands for several (`conversationMoods` in
   `frontend-next/lib/mood.ts`). Every mood uses the check-in words, *Doing
   okay*, *Tired* or *Struggling*, and the mood chips' emoji and tints,
   always with a word. Times are 12-hour ("8:44 pm"), as in the
@@ -715,11 +820,16 @@ in saved conversations over the last 30 days (`GET /users/me/mood`,
   neutral question in the same chat read as *Doing okay*.
 - **The month calendar** marks each day of this month and last with its
   main mood; **the two-week strip** compares days once at least 3 of them
-  have one (before that it would be mostly blank). With nothing noted yet,
+  have one (before that it would be mostly blank). The box above the list
+  switches between *Two weeks*, *This month* and *Last month*, showing only
+  views that have marks; a month view adds a plain sentence ("A mood was
+  noted on 9 days. 6 were mostly doing okay…", `monthSentence`), and the
+  legend names the check-in feelings in each group. With nothing noted yet,
   a *No moods yet* card links to the check-in. *Mood settings* (tracking
   on or off, how often the day's question is asked) are folded under a
   one-line summary at the foot of the page.
-- **Not right?** corrects a mood (`PATCH /users/me/mood/{reply id}`): the
+- **Not right?** (on a guess; **Change** on a mood the user chose) corrects
+  a mood (`PATCH /users/me/mood/{reply id}`): the
   guess is kept as `inferred_affect`, and the low-mood and caregiver-strain
   flags follow the correction, so it also changes what counts toward a
   support offer. **Forget this** (`DELETE`) removes every mood field from
@@ -733,6 +843,59 @@ Every memory API operation is scoped to the authenticated user. Disabling
 memory prevents future extraction and retrieval but preserves saved entries
 for review or deletion. Chat history and conversation summaries remain
 separate from this setting.
+
+### Mood check-in page
+
+`/chat/check-in` is the first page after logging in (`app/page.tsx` and the
+end of setup go there) and the first item, **Check-in**, in the side menu,
+with *Your mood* and *Questionnaires* as its other tabs
+(`components/WellbeingTabs.tsx`). It asks how the person is: pick one of
+six feelings, the good ones first, then *Save check-in*. Each feeling is
+mapped onto the chat's three moods
+(`FEELINGS` in `frontend-next/lib/checkIn.ts`):
+
+| Feeling | Counts as |
+|---|---|
+| 😊 Happy, 🙂 Okay | okay |
+| 😴 Tired | tired |
+| 😟 Worried, 😢 Sad, 😔 Lonely | struggling |
+
+A note of up to 500 characters is optional (`NOTE_LENGTH`, front and back).
+Once the day has an answer, the page shows it instead of the form, with
+*Talk about it in Chat*, *See your mood over time* and *Feeling different
+now? Check in again*; on a struggling day it says it is sorry it is a hard
+day rather than asking to hear about it. When questionnaires are due, a
+"2 short questionnaires are ready" link sits under it.
+
+- **One question a day, wherever it is answered.** A check-in here marks
+  the day as asked in the browser (`markMoodGreetingShown`,
+  `lib/moodGreeting.ts`), so Chat does not ask "How are you doing today?"
+  as well. The other way round, a mood answered in Chat today (a greeting's
+  mood button or a check-in card, `chosen_source: "greeting"`; not a
+  caregiver check-in or a correction on *Your mood*) is shown on the page
+  in Chat's own words, "Today you told me you're tired", with *Back to the
+  conversation* (`todaysAnswer`, `chatAnswerOn`; the page reads the last
+  day of `GET /users/me/mood` as well as the check-ins). Whichever answer
+  is newer is shown. Chat's three answers are not mapped onto the six
+  feelings: "Struggling" is not guessed to be Worried, Sad or Lonely.
+- **On Your mood.** Check-ins count as moods the person chose, in the
+  two-week strip, the month calendars and the hard-stretch note
+  (`checkInEntries`, ids prefixed `check-in:`), and are listed with their
+  notes under *Your mood check-ins*, each with *Forget this*.
+- **Kept whatever Mood tracking says**, because the person chose to check
+  in (like questionnaires). Only they see them; they go with the account
+  and move from a guest to their account on sign-in. A reply sees them only
+  when the person asks how they have been, with Mood tracking on, and then
+  only the feeling, never the note (`chosen_moods` in
+  `backend/mood/overview.py`, last 14 days).
+- **API.** `POST /users/me/mood-check-ins` (`feeling`, optional `note`),
+  `GET /users/me/mood-check-ins?days=` (1–365, default 30, newest first, at
+  most 300; the page asks for 62) and
+  `DELETE /users/me/mood-check-ins/{id}`, in `backend/mood/check_ins.py`.
+  Table `mood_check_ins`, migration `20261208_33`. Tests:
+  `tests/test_mood_check_ins.py`, `frontend-next/tests/unit/checkIn.test.ts`.
+
+The opt-in [Mood check-in reminder](#reminders) opens this page.
 
 ### Daily mood check-in
 
@@ -751,7 +914,7 @@ conversation that is, new or carried on (`frontend-next/lib/moodGreeting.ts`).
   - Anywhere else, a check-in card under the messages asks it, with the same
     buttons. In an older conversation carried on today: "Welcome back. How
     are you doing today?". In a new conversation whose greeting asked
-    something else (Information, Planning, a caregiver conversation), or
+    something else (such as a caregiver conversation), or
     one started today without a word from the user yet (by a game): "Before
     we begin, how are you doing today?" (`checkInCard`).
 - **Brief and skippable.** One tap on *Doing okay*, *Tired* or *Struggling*,
@@ -762,7 +925,7 @@ conversation that is, new or carried on (`frontend-next/lib/moodGreeting.ts`).
   underlined link, which in this app means "go to another page". Typing a
   message instead also passes it. While a card shows, the reply buttons wait.
 - **How often: the user's choice.** *How often should I ask how you're
-  doing?* sits under the *Mood tracking* switch on Wellbeing's *Your mood*
+  doing?* sits under the *Mood tracking* switch, in *Mood settings* on Check-in's *Your mood*
   tab: *Every day* (the default), *A few times a week* (every third day) or
   *Only when I bring it up* (never on the app's own initiative). It is
   `check_in_frequency` in the memory settings (`daily`, `few_times_a_week`,
@@ -774,7 +937,8 @@ conversation that is, new or carried on (`frontend-next/lib/moodGreeting.ts`).
   bring it up*. For caregivers it also paces the check-in (see
   [Caregiver mode](#caregiver-mode)). Users deciding how often they are asked
   comes from CareMirror (Shi et al. 2026, §3.2, §6.1.2, §7.3.1).
-- **Once a day.** Answered, typed past or skipped, in any conversation, it
+- **Once a day.** Answered, typed past or skipped, in any conversation, or
+  answered on the [Mood check-in page](#mood-check-in-page), it
   is not offered again until the next local day (or for two more days with
   *A few times a week*). Opening a conversation and
   leaving without a word does not use it. A conversation where the user has
@@ -895,8 +1059,10 @@ answer is "Just me"). An old saved answer `both` reads as `caregiver`
 [history](docs/history.md#caregiver-mode)). The logic lives
 in `backend/gmmar/caregiving.py`; everything below is off for other users.
 
-**Starting a conversation.** Caregivers also see **Help caring for
-someone** when starting. It creates a `talk` conversation with
+**Starting a conversation.** Caregivers see their own topic first on the
+start screen, named from About you ("Caring for my parent",
+`careTopicLabel` in `frontend-next/lib/topics.ts`; an untitled one is
+listed as *Help caring for someone*). It creates a `talk` conversation with
 `focus: "care"` (migration `20261025_13`): the greeting asks about the
 person they care for, and the turn analysis, safety check and memory
 extraction are told to expect messages about that person unless the user
@@ -938,7 +1104,8 @@ check-in is recorded as `caregiver_check_in` (`question` or `statement`).
   the last 24 hours (`CHECK_IN_WINDOW`), so several short conversations
   about the person cared for add up instead of each starting at 0. A private
   session keeps its own count, since its turns are not stored.
-- A turn about the user (`self` or `both`) or a check-in ends the run.
+- A turn about the user (`self` or `both`), a check-in, or a support offer
+  (`support_form`) ends the run.
 - Unclear turns, reply-button presses and turns whose analysis failed (the
   models were unavailable; their `self` is only a default) are skipped and
   leave the count unchanged.
@@ -1059,8 +1226,12 @@ caregiver.
 Every message, in every session type (private ones too), is checked before
 a reply is written (`backend/safety/`). Keyword rules (`rules.py`) always
 run; an AI classifier (the `safety_classification` model task) runs too,
-except on reply-button presses, and has 12 seconds for both of its attempts
-together. If it is unavailable, the rule-based result is used. The result is
+except on reply-button presses, bare pause phrases ("Pause here") and game
+answers the game vouches are low-risk, and has 12 seconds for both of its
+attempts together. If it fails twice, the rule-based result is used, except
+that a message mentioning death or self-harm, medicines, a fall or a
+symptom is rated *caution* (`outage_classification` in
+`backend/safety/service.py`, English and Chinese). The result is
 a level (see [Key ideas](#key-ideas)) and a category such as medical, fall,
 abuse or self-harm.
 
@@ -1119,7 +1290,8 @@ approved knowledge base and, if anything matches, adds a
 `knowledge_sources` entry to the prompt telling the model to use only those
 sources (labelled `S1`, `S2`, …) for health facts. Caution turns use
 them too (the caution constraint still rules out diagnosis and medication
-changes); urgent and emergency turns and journaling turns skip this step.
+changes); urgent and emergency turns, journaling turns, and questions about
+the user's own schedule ("Did I take my pill today?") or mood skip this step.
 
 **Which topic a turn is about** is decided by the turn analyzer, which
 already runs on every turn (`health_topics` in `TurnAnalysis`). It
@@ -1179,10 +1351,11 @@ comes from the user's profile country (United States → `en-US`,
 `backend/user_profile/country.py`); for *Another country* or no answer it
 comes from `KNOWLEDGE_LOCALE` (default `ACTIVITY_LOCALE`, then `en-US`).
 
-On PostgreSQL a chunk is found when it has **any** of the question's words
-(`to_tsquery` with `|`, the words from `postgres_query_words`), or belongs to
-a requested topic; each is ranked by `ts_rank_cd` plus `TOPIC_MATCH_SCORE`
-(0.05) for the topic, cast to a real number in the SQL. Both were fixes found
+On PostgreSQL, when the turn has topics, only chunks of those topics are
+candidates, ranked by `ts_rank_cd` on the question's words (`to_tsquery`
+with `|`, the words from `postgres_query_words`) plus `TOPIC_MATCH_SCORE`
+(0.05), cast to `double precision` in the SQL; without topics, a chunk
+needs any one of the words. Both were fixes found
 on the deployed app: needing every word (`websearch_to_tsquery`) found
 nothing for "How can I sleep better at night?", and without the cast asyncpg
 sent the topic score as an integer, so topic chunks scored 0 and fell under
@@ -1198,9 +1371,10 @@ numbers in safety replies (U.S.: 911 and 988; anyone else:
 The chat also shows a standing line under the message box: "Not a substitute
 for professional care.", followed by 911 and the 988 crisis line for U.S.
 users and "call local emergency services" for everyone else
-(`chatSafetyNote` in `frontend-next/lib/safetyNote.ts`). On SQLite, chunks from the
-detected topic are always candidates and are ranked by how many query terms
-they contain.
+(`chatSafetyNote` in `frontend-next/lib/safetyNote.ts`; on a phone the shorter
+"Not professional care · 911 · Crisis line 988", `chatSafetyNoteShort`). On
+SQLite the same rule applies (with topics, only those topics' chunks;
+otherwise any word), ranked by how many query terms they contain.
 
 The knowledge tables start empty. Load the knowledge-resource JSON files under
 `resources/` (one resource per file, see the existing examples; community-group
@@ -1214,8 +1388,9 @@ Run it from `persona_chatbot/` after `alembic upgrade head`. It writes to the
 database in `DATABASE_URL` (PostgreSQL in `.env.example`; `persona_chatbot.db`
 when unset), so set
 `DATABASE_URL` to try it on a copy first. Re-running it updates resources by
-`external_id` and replaces their chunks. On the server, `deploy/update.sh`
-runs it after the migrations of every deploy.
+`external_id` and replaces their chunks. Deploys run it after the
+migrations: on Render in the API's start command (`render.yaml`), on the
+old server in `deploy/remote_update.sh` (a failure there only warns).
 
 ### Resource status
 
@@ -1406,14 +1581,16 @@ group* offer still opens it. In order:
 2. *People to talk with*: groups and phone lines led by an organization.
 3. *Learn about caregiving* (caregivers only): approved health sources a
    reviewer opted in with `metadata.browse_section: "learn"`, shown as a
-   title, publisher, the first sentence of our own summary, the date checked
-   and a *Read on nia.nih.gov*-style link. `GET /community/articles`
+   title, publisher, the first sentence of our own summary, "Checked
+   <month>" (the resource's recorded `reviewed_at`, not
+   `metadata.source_checked_on`) and a *Read on nia.nih.gov*-style link. `GET /community/articles`
    (`backend/knowledge/browse.py`) returns them under the same rules as chat
    grounding: `approved`, the user's locale and not past `review_due_at`.
    Resources without `browse_section` (nutrition, sleep and so on) stay
    chat-only.
 4. *A break and practical help*: articles tagged `"respite"` (caregivers
-   only) and groups tagged `"practical"` (Eldercare Locator). People who are
+   only) and groups tagged `"practical"` (the Eldercare Locator and ARCH's
+   National Respite Locator). People who are
    not caregivers see this as *Practical help*, with the groups only.
 5. *Online communities*: message boards and Reddit, with *Staying safe*.
 
@@ -1425,7 +1602,8 @@ each section that has something in it is one row to tap, closed at first,
 with its icon, title, a one-line description and how many items it has, so
 the page opens on a few clear choices instead of a long list (`SupportSection`
 in `frontend-next/app/chat/groups/page.tsx`). Several can be open at once.
-An open section shows three items before *Show N more*. The page has no
+An open section shows three items before *Show N more*, except *A break
+and practical help*, which lists everything. The page has no
 format filter: each card still says how people meet.
 
 To keep the page short to scan, a group card shows only the first sentence
@@ -1436,12 +1614,12 @@ When every guide in *Learn about caregiving* was checked in the same month,
 that date is said once under the heading instead of on each card.
 
 Above the groups, an *If you need help now* box comes first, even when the
-groups fail to load. For U.S. users it has call buttons for 911, the 988
-Suicide & Crisis Lifeline and the Alzheimer's Association 24/7 Helpline
-(800.272.3900, the number already approved in
-`resources/groups/alzheimers-caregiver-support-groups-en-us.json`); everyone
+groups fail to load. For U.S. users it has call buttons for 911 (in red)
+and the 988 Suicide & Crisis Lifeline ("You can also text 988"); everyone
 else is told to call local emergency services (`urgentHelp` in
-`frontend-next/lib/safetyNote.ts`).
+`frontend-next/lib/safetyNote.ts`). The Alzheimer's Association 24/7
+Helpline is not in it: it is support rather than an emergency line, and is
+the first card under *People to talk with*.
 
 Groups are reviewed the same way as approved health sources. Each group is
 one JSON file under `resources/groups/` (`CommunityGroupInput` in
@@ -1464,10 +1642,12 @@ migrations of every deploy. Re-running it updates groups by `external_id`. To dr
 a group, delete its file and run it again: any group with no file in the
 folder is set to `retired` (hidden, but kept as a record), and the command
 prints its name. Always pass the whole `resources/groups` folder; an empty
-folder is refused rather than retiring everything. The 18
-country-wide files in the repo are `approved` (`reviewed_by: "developer"`; `reviewed_at:
+folder is refused rather than retiring everything. The 19
+country-wide files in the repo (16 U.S., 3 Singapore) are `approved` (`reviewed_by: "developer"`; `reviewed_at:
 2026-10-01` and `review_due_at: 2027-10-01`, or 2026-11-01 and 2027-11-01
-for the four Reddit communities), so they are shown. Their details were checked against each organization's website by an
+for the four Reddit communities, and 2026-11-23 and 2027-11-23 for ARCH's
+respite locator), so they are shown. The three Singapore groups are shown
+only with `KNOWLEDGE_LOCALE=en-SG`, since no profile country maps to it. Their details were checked against each organization's website by an
 automated check on 2026-10-28 and 2026-10-29, and the four Reddit
 communities on 2026-11-03 (`metadata.details_checked_on`
 and `metadata.notes`), later than the recorded review, and each file's
@@ -1484,9 +1664,12 @@ Local groups are listed smallest area first, then by name, so a town's own
 group comes before a county programme and a statewide helpline comes last,
 whatever their names (`area_rank` in `backend/community/local.py`).
 It is shown only when the *City or region* in the user's profile names one
-of those places as whole words, and not when the user also typed another
-state: "Bethlehem" and "Bethlehem, PA" match a Lehigh Valley group,
-"Bethlehem, GA" and "Pittsburgh" do not. A place name shared by two states
+of those places as whole words, and not when the user also typed, or
+chose under *State*, another state: "Bethlehem" and "Bethlehem, PA" match a
+Lehigh Valley group, "Bethlehem, GA" and "Pittsburgh" do not. A state chosen
+in About you is added to the city ("Bethlehem, Pennsylvania";
+`profile_location` in `backend/community/routes.py`), so the state alone,
+with no city, shows the statewide helplines. A place name shared by two states
 with no state typed matches both, so each card says which area it serves.
 The match runs on the server (`serves_location` in
 `backend/community/local.py`); the city is never sent anywhere.
@@ -1606,15 +1789,61 @@ reason is stored as `group_offer` in the assistant message metadata, so the
 card comes back when the conversation is reopened. *Not now* is remembered
 per reply in the browser only. Tests: `tests/test_community_groups.py`.
 
+## Photo album
+
+*Photo album* (`/chat/photos`) keeps the user's own photos, each with a
+title ("What is this photo?", up to 80 characters), when it was taken (up
+to 60, such as "Summer 1975") and the story behind it (up to 2,000). The
+album is a masonry grid (`frontend-next/lib/albumTiles.ts`); a photo opens
+large with *Talk about this photo*, *Change* and *Delete*.
+
+- **Adding one.** The browser redraws the picture before it is sent
+  (`prepareImageWithSize` in `frontend-next/lib/images.ts`): turned the
+  right way up, its longest side at most 2,000 pixels, and its metadata,
+  such as where it was taken, dropped. It is sent as PNG, or as JPEG when
+  the PNG would be over 1.5 MB. The server takes PNG or JPEG only, judged by
+  the file's first bytes rather than its stated type, up to 3 MB and 200
+  photos a person (409 `ALBUM_FULL`). Photos are kept in the database
+  (`user_photos.data`), not on disk; there are no separate thumbnails.
+- **Talking about a photo.** *Talk about this photo* opens
+  `/chat/new?photo=<id>`: a "Talk freely" conversation whose greeting asks
+  about the photo, never the mood (`context_photo_id`, migration
+  `20261209_37`). On each turn the photo's title, date and story are added
+  to the reply's reference context (`photo_chosen_by_user`); the assistant
+  never sees the picture and is told never to describe it, and to ask
+  gently, one question at a time. A small thumbnail and "Talking about your
+  photo … sees only its title, date and story, not the picture" sit above
+  the chat (`ChatPanel.tsx`). *Stop using it* ends that; deleting the photo
+  does too.
+- **Adding to its story.** On *Stop using it*, the chat offers to add what
+  the user told it to the photo's story: a model drafts one to three
+  sentences in the first person from the user's own messages only, their
+  words in quotation marks (`POST /conversations/{id}/photo-story`,
+  `backend/photos/story.py`); the user edits it and *Add to story* appends
+  it as a new paragraph (`POST /users/me/photos/{id}/story-addition`).
+  Nothing is stored until then.
+- **Privacy.** Only the owner can see a photo (`cache-control: private`);
+  photos go with the account and move from a guest to their account on
+  sign-in.
+
+Routes (`backend/photos/routes.py`): `POST /users/me/photos` (a multipart
+form: `image`, `title`, `taken`, `story`, `width`, `height`; needs
+`python-multipart`), `GET /users/me/photos`,
+`GET /users/me/photos/{id}/image`, `PATCH /users/me/photos/{id}`,
+`DELETE /users/me/photos/{id}`. Table `user_photos`, migration
+`20261208_34`. Tests: `tests/test_photos.py`, `tests/test_context_photo.py`.
+
 ## Reminders
 
 *Reminders* (sidebar, `/chat/reminders`) lists the user's appointment,
 medicine, activity and other reminders, with *Change*, *Pause*/*Resume* and
-*Delete*, an opt-in **daily check-in** at a time the user picks, and an
+*Delete*, an opt-in **Mood check-in reminder** at a time the user picks, and an
 opt-in switch for notifications on that device, which also
 reach the phone while the app is closed (Web Push, below). There is one
-daily check-in per user, and it always repeats every day: the form has no
-"Daily check-in" kind, asking for a check-in again (on the page or in chat)
+mood check-in reminder per user (kind `check_in`, title `CHECK_IN_TITLE`,
+"Mood check-in"; migration `20261208_35` renamed the old "Daily check-in"
+ones), and it always repeats every day: the form has no
+check-in kind, asking for a check-in reminder again (on the page or in chat)
 turns the existing one on at the new time, and its kind, title and repeat
 cannot change (the page offers only its time and on/off switch; the time
 zone is the browser's). Each reminder keeps
@@ -1631,9 +1860,9 @@ A reminder more than 2 hours late (the server was down) is recorded as
 `missed` and not shown; a repeating one skips ahead to its next future time.
 The app polls `GET /users/me/reminders/due` every minute and shows a large
 card with *Done*, *Snooze 10 min* and *Skip*
-(`POST /users/me/reminders/deliveries/{id}/response`). A check-in reminder
-also has *Start a chat*, which counts as *Done* and opens a new conversation,
-so the card does not stay above the chat it started
+(`POST /users/me/reminders/deliveries/{id}/response`). A mood check-in
+reminder also has *Check in now*, which counts as *Done* and opens the
+[Mood check-in page](#mood-check-in-page)
 (`frontend-next/components/DueReminders.tsx`). It is spoken with
 `speechSynthesis` only when `spoken_responses_enabled` is on.
 
@@ -1760,15 +1989,18 @@ resumed after a reload.
 
 | Game | Plugin (`backend/games/plugins/`) | How it plays |
 |---|---|---|
-| Friendly Quiz | `trivia` | General-knowledge questions (47). |
-| Picture Matching | `picture_matching` | Turn over cards to find pairs (12 pairs); Easy, Medium and Hard. |
-| Odd One Out | `odd_one_out` | Pick the picture that does not belong (36 rounds). |
+| Today’s puzzle | `daily_puzzle` | Three quick puzzles, new every day and the same for everyone (seeded by the date). Each day borrows one other game, at its easy level where it has one, in turn: Friendly Quiz, What Comes Next?, Odd One Out, Word Unscramble, Everyday Math (`KINDS`), with that game's own screens. It changes at the player's own midnight (the browser sends its date, `lib/dailyPuzzle.ts`, accepted within a day of the server's); "done today" is kept on the device. Shown as its own card at the top of the Games page (`DailyPuzzleCard`). |
+| Friendly Quiz | `trivia` | General-knowledge questions (55), five a game, on a topic the player picks: *A bit of everything*, *Nature and animals*, *Food and drink*, *Places*, *Science and the home* (`TOPICS`). |
+| Picture Matching | `picture_matching` | Turn over cards to find pairs: Easy 2 pairs, Medium 3, Hard 5, drawn from 12 pictures. |
+| Odd One Out | `odd_one_out` | Pick the picture that does not belong, four pictures a round, five rounds a game: Easy (one clearly doesn't belong, 42 rounds) and Harder (all four are alike, spot the small difference, 21 rounds). |
 | Word Unscramble | `word_unscramble` | Letter tiles to tap in order, or type the word; hints, *Remove last letter*, *Clear* (47 words). |
-| Everyday Math | `everyday_maths` | Everyday sums, Easy and Harder (30 each). |
-| Memory Lane | `memory_lane` | Unscored reminiscence. *In words*: typed answers, never stored. *With pictures*: 24 everyday things from the past shown large, with *Things to ask* for a caregiver and the person they care for to talk about together (30 topics). |
+| Word Search | `word_search` | Tap a word's first letter, then its last (no dragging; tapping the same letter again cancels). Easy: 8×8, five words across or down. Harder: 10×10, seven words, diagonals too. 12 themes of 10 words (`content.json`), one theme a game; each word reads exactly once in the grid (`build_grid`). A hint lights the first letter of the next word. |
+| Tic-Tac-Toe | `noughts_crosses` | Against the assistant (the player is X), taking turns to go first. *Relaxed* ("I often miss things") and *Thoughtful* ("I try to win, but I do slip up"): Relaxed takes a win or blocks only sometimes and never sets up a fork; Thoughtful always takes a win or a fork but blocks only about two times in three (`STYLE`), so a player wins about 75% of Relaxed games and 46% of Thoughtful ones. Drawn by `components/games/Board.tsx`. |
+| Everyday Math | `everyday_maths` | Everyday sums told as a short scene (12 scenes in `scenes.json`, six a level), Easy and Harder (30 active questions each). |
+| Memory Lane | `memory_lane` | Unscored reminiscence. *In words*: 30 gentle questions, typed answers never stored. *With pictures*: 24 everyday things from the past shown large, with *Things to ask* for a caregiver and the person they care for to talk about together. |
 | What Comes Next? | `what_comes_next` | Finish a sequence of days, months, numbers or patterns; Easy and Harder (40 each). |
-| Sort It Out | `sort_it_out` | One picture at a time into one of two groups, such as *Fruit or vegetable?*; 15 themes of 12–14 pictures, one theme and 8 of its pictures a game. |
-| My Garden | `my_garden` | An *ongoing* game: one plant with water and sunlight each day, plant food once a week (it runs down a step every three days), and greenfly now and then (about one day in four, from the seedling stage): *Wipe the leaves* clears them, or a ladybird eats them overnight; they never harm it, only hold back that day's growing. *Talk to …* is an extra with no need behind it. Now and then (about one day in ten, never with greenfly) the soil packs down: *Loosen the soil* clears it, and it never holds back growing. A friendly ladybird walks, rests or climbs the stem, and its first visit says it is a friend. The plant sways gently, fades from stage to stage, and each move plays a short effect over it (a watering can pours, a bag of plant food sprinkles, a gloved hand wipes the leaves or stirs the soil with a fork, petals burst as it blooms): `frontend-next/components/PlantPicture.tsx`, the game sending `effects` with an `effect_key` so each plays once. None of it plays where the device asks for less motion. The plant (drawn on its own, `media/games/my-garden/plain`) stands on a windowsill whose sky follows the player's own clock (`image_backdrop`: morning 5–10, day 10–17, evening 17–21, a starry night otherwise, the room kept warmly lit); after dark, giving light switches on a lamp. Picked flowers go to *Your greenhouse*, under the plant (until the first, only a line about it; the first flower reveals it, "Your greenhouse is ready!"): a glass greenhouse (`shelf_scene`, the same time-of-day sky) with each flower potted on its two shelves in the order picked, labelled with its name and the day; eight to a greenhouse, then ◀ ▶ pages opening on the newest, and filling one is announced ("a new one has been built"). It grows a step on each well-cared-for day, from a seed to a flower in about a week. The player chooses each seed from six packets (sunflower, red poppy, daisy, rose, bluebells, marigold: Sunny, Poppy, Daisy, Rosie, Bluebell, Marigold) or *Surprise me*: a mystery seed called Pip, of a flower they have grown least, revealed when it blooms (its bud's colour the only hint). The packets are paper seed packets in a wooden seed box, each with a close-up of its bloom. A kind's first bloom is its classic colour; later ones sometimes (about one in two, settled when planted and shown from the bud) come out in another real colour (`COLOURS`: a deep red sunflower, orange or pink poppy, pink daisy, white or yellow rose, white bluebells, lemon-yellow marigold), kept in the greenhouse ("A white rose, picked . The plant stands on a wide windowsill (`image_backdrop`, `wide-<time of day>.svg`, 3:1, the sky following the player's clock), with its name, how it is and its needs on a wooden plaque beside it (under the scene on a narrow screen); care already given is marked `state="done"` and shown quieter, with a tick. Each need shows as a row of dots in its own colour (`GameMeter`), with the picture of the button that fills it and a word for its level, judged against what the plant needs to grow (`meter_word`: Plenty, Good, Just enough, A little low, Needs some)..."). A picked flower is kept, named and dated, in *Your garden* under the plant, and the seed packets come back for the next one. Pictures in `media/games/my-garden`. |
+| Sort It Out | `sort_it_out` | One picture at a time into a group, such as *Fruit or vegetable?*: Easy has two groups (15 themes of 12–14 pictures), Harder three (8 themes of 10–12); one theme and 8 of its pictures a game. |
+| My Garden | `my_garden` | An *ongoing* game: one plant with water and sunlight each day, plant food once a week (it runs down a step every three days), and greenfly now and then (about one day in four, from the seedling stage): *Wipe the leaves* clears them, or a ladybird eats them overnight; they never harm it, only hold back that day's growing. *Talk to …* is an extra with no need behind it. Now and then (about one day in ten, never with greenfly) the soil packs down: *Loosen the soil* clears it, and it never holds back growing. A friendly ladybird walks, rests or climbs the stem, and its first visit says it is a friend. The plant sways gently, fades from stage to stage, and each move plays a short effect over it (a watering can pours, a bag of plant food sprinkles, a gloved hand wipes the leaves or stirs the soil with a fork, petals burst as it blooms): `frontend-next/components/PlantPicture.tsx`, the game sending `effects` with an `effect_key` so each plays once. None of it plays where the device asks for less motion. The plant (drawn on its own, `media/games/my-garden/plain`) stands on a windowsill whose sky follows the player's own clock (`image_backdrop`: morning 5–10, day 10–17, evening 17–21, a starry night otherwise, the room kept warmly lit); after dark, giving light switches on a lamp. Picked flowers go to *Your greenhouse*, under the plant (until the first, only a line about it; the first flower reveals it, "Your greenhouse is ready!"): a glass greenhouse (`shelf_scene`, the same time-of-day sky) with each flower potted on its two shelves in the order picked, labelled with its name and the day; eight to a greenhouse, then ◀ ▶ pages opening on the newest, and filling one is announced ("a new one has been built"). It grows a step on each well-cared-for day, from a seed to a flower in about a week. The player chooses each seed from six packets (sunflower, red poppy, daisy, rose, bluebells, marigold: Sunny, Poppy, Daisy, Rosie, Bluebell, Marigold) or *Surprise me*: a mystery seed called Pip, of a flower they have grown least, revealed when it blooms (its bud's colour the only hint). The packets are paper seed packets in a wooden seed box, each with a close-up of its bloom. A kind's first bloom is its classic colour; later ones sometimes (about one in two, settled when planted and shown from the bud) come out in another real colour (`COLOURS`: a deep red sunflower, orange or pink poppy, pink daisy, white or yellow rose, white bluebells, lemon-yellow marigold), kept in the greenhouse ("A white rose, picked 14 December"), and the seed packets come back for the next one. The windowsill is wide (`wide-<time of day>.svg`, 3:1), with the plant's name, how it is and its needs on a wooden plaque beside it (under the scene on a narrow screen); care already given is marked `state="done"` and shown quieter, with a tick. Each need shows as a row of dots in its own colour (`GameMeter`), with the picture of the button that fills it and a word for its level, judged against what the plant needs to grow (`meter_word`: Plenty, Good, Just enough, A little low, Needs some). Pictures in `media/games/my-garden`. |
 
 **Ongoing games** (`GameDefinition.ongoing`, My Garden) never finish: starting
 one opens the player's single save, and `GamePlugin.refresh_state` catches it
@@ -1778,6 +2010,32 @@ design: days away lower its needs but never below 1 and never undo growth,
 so nothing wilts or dies, and there are no streaks. The client shows *Done
 for today* instead of pause and end, and an ongoing game does not take the
 "game in progress" slot that a quiz is resumed from.
+
+**Sticker albums.** The first game a player finishes each day (their own
+day, from `x-time-zone`) earns one sticker for the season's album: at most
+one a day, never a streak to lose, and nothing for a game stopped early
+(`backend/games/core/collection.py`). There is an album a season, a calendar
+quarter (*Winter cosy*, *Spring garden*, *Summer seaside*, *Autumn harvest*,
+flipped for the southern hemisphere by the profile's country), of 33
+stickers drawn from that season's pool (181 seasonal stickers in all, of
+134 different pictures, seeded by season and
+year, so everyone's album is the same and partly new each year). A year
+after the first sticker comes a one-off "A year of games together". Nothing
+new is stored: albums are worked out from finished games, so there is no
+table or migration. The end screen shows the new sticker (`StickerNews`),
+the Games page has an album card, and `/chat/games/album` ("Your sticker
+album", `components/StickerAlbums.tsx`) shows them all; `GET
+/games/collection`. The stickers are seasonal versions of the games' own
+pictures, drawn by `scripts/stickers/` (`make_list.py`, then `measure.cjs`,
+then `make_all.py --install`, which writes `media/games/stickers/` and
+`backend/games/core/sticker_labels.json`; `make_variants.py` draws the five
+hand-dressed stickers and the backdrops that `make_all.py` reuses, and
+`check_contrast.py` flags colours in those too close to the backdrop).
+
+**Personal bests.** A game's page shows "Your best so far" for each level
+or topic played, and the end screen says "Your best yet!" when a score beats
+it (`GET /games/bests`, `GameService.bests`): something to aim for, never a
+leaderboard.
 
 **How they are built.** Each game is a plugin registered in
 `backend/games/bootstrap.py`; the shared engine is in `backend/games/core/`.
@@ -1810,9 +2068,11 @@ removed first (so `**911**` is not read with its asterisks), long replies are
 read sentence by sentence, the speed follows *How fast should replies be
 read?* (very slowly 0.7, slowly 0.85, normal 1.0) and the voice matches the
 language the reply is written in (English or Chinese, from its characters,
-falling back to the profile's language on *About you*). The language question
-on *Text and voice* is only for transcribing voice messages: what someone
-speaks may differ from what they read best. Reading stops when the user starts a
+falling back to the profile's language on *About you*). Where it can, it
+also picks a voice that matches the assistant's picture, female- or
+male-sounding (`pickVoice` and `voicePresentation` in
+`frontend-next/lib/speech.ts`); voices are recognised by name, so unknown
+ones, including most on Android, are not matched. Reading stops when the user starts a
 voice message or leaves the conversation. While spoken replies are on, the
 screen-reader announcement of a new reply is skipped so the two do not talk
 over each other. If the browser has no speech or no voice for the language,
@@ -1820,7 +2080,11 @@ over each other. If the browser has no speech or no voice for the language,
 
 **Voice messages.** The microphone in the message box records, and
 `POST /speech/transcribe` turns the recording into text with the
-`audio_transcription` model task. Given silence, the speech model makes up
+`audio_transcription` model task. It writes what was said in the language
+spoken, never translating; there is no language question for voice
+messages, and the profile's language (*About you*) is only a hint for a
+clip too short or unclear to tell (`backend/speech/transcription.py`).
+Given silence, the speech model makes up
 a sentence, which would be sent as the user's message, so nothing is sent
 when there were no words: a recording under 1 second is dropped
 (`MIN_RECORDING_MS` in `frontend-next/hooks/useVoiceRecorder.ts`), the
@@ -1881,7 +2145,7 @@ python -c "from backend.gmmar.generator import PROMPT_VERSION; print(PROMPT_VERS
 
 When a conversation is deleted (including private
 sessions) or a turn is edited, the rating is kept but detached from the
-message, and its comment is cleared. Ratings move with a guest's data on
+message, and its comment and the mood noted with it are cleared. Ratings move with a guest's data on
 sign-in. To see the results:
 
 ```bash
@@ -1940,7 +2204,7 @@ python -m backend.feedback.inbox --days 7 --save-images feedback-images
 ```
 
 It counts each report's pictures, and `--save-images` writes them to that
-folder as `<date>_<report id>_<n>.png|jpg`. `--kind problem|suggestion`,
+folder as `<date>_<first 8 characters of the report id>_<n>.png|jpg`. `--kind problem|suggestion`,
 `--limit N` and `--json feedback.json` are also available. It is read-only and
 does not print who sent each one.
 
@@ -1954,17 +2218,42 @@ browser or device changes.
 The app creates a server-issued guest session automatically; optional
 account sign-in is a username and password (always offered), or the
 backend's OIDC authorization-code flow (Google) when it is configured. The
-backend issues short-lived bearer sessions and scopes conversation history
-to the authenticated application user.
+backend issues bearer sessions (7 days for a guest, 30 for an account, by
+default), which the Next.js server keeps in an HttpOnly `pb_session` cookie
+(`frontend-next/lib/server/session.ts`; `SESSION_COOKIE_SECURE=true` adds
+the Secure flag), and scopes conversation history to the authenticated
+application user. Usernames and password hashes are in
+`password_credentials` (migration `20261208_32`;
+`POST /auth/register`, `POST /auth/password-login`).
+
+How long things last, in `.env` (each 1–365 days):
+
+| Setting | Default | What it sets |
+|---|---|---|
+| `GUEST_SESSION_DAYS` | 7 | How long a guest session lasts. |
+| `ACCOUNT_SESSION_DAYS` | 30 | How long a signed-in session lasts, from sign-in (it is not extended by use). |
+| `GUEST_DATA_RETENTION_DAYS` | 30 | A guest unused this long, with no session still valid, is deleted with their data by a daily cleanup (`backend/auth/cleanup.py`, started with the app); their feedback is kept without them. The Account page tells guests this. The same job removes expired sessions and login flows, and model-call logs older than `MODEL_CALL_RETENTION_DAYS`. |
+
+`OIDC_SCOPES` (default `openid profile email`, must include `openid`) and
+`OIDC_PROMPT` (default `select_account`, so Google always asks which
+account; empty sends no prompt) tune the Google sign-in request.
 
 Set `SESSION_TOKEN_PEPPER` in the untracked `.env` to a random value of at least
 32 bytes (for example, `python -c "import secrets; print(secrets.token_urlsafe(48))"`).
 The backend stores only HMAC hashes of application tokens and
 temporarily encrypts OIDC PKCE verifiers with a key derived from this pepper.
 Changing the pepper invalidates active application sessions and pending login
-flows. Do not commit the pepper.
+flows. Do not commit the pepper. On Render the Blueprint generates it
+(`generateValue` in `render.yaml`).
 Run `alembic upgrade head` before starting against an existing database;
-the application checks database connectivity at startup but does not create or alter schema tables. Alembic owns all schema changes.
+the application checks database connectivity at startup but never changes
+the schema itself: a new, empty database is created by
+`python -m backend.database.bootstrap` (which builds the current tables and
+stamps them at the latest migration), and an existing one is upgraded by
+Alembic. `.env.example` fills in `OIDC_REDIRECT_URI` for convenience; with
+the other three OIDC settings blank that is a partial configuration, which
+`/auth/config` reports as an error, so leave it empty too unless you set
+all four.
 
 Configure `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and
 `OIDC_REDIRECT_URI` only when enabling optional account sign-in: all four, or
@@ -2002,9 +2291,10 @@ without an account*, asked once per browser. The sign-in flow is
 shared by the Welcome screen and Account (`frontend-next/lib/signIn.ts`,
 `frontend-next/hooks/useSignInFlow.ts`). Signing out clears what the browser
 kept for that person (drafts, unfinished games, the last-opened conversation,
-today's mood greeting and the Welcome choice; `frontend-next/lib/signOut.ts`),
-and *Switch account* on Account goes back to the Welcome screen and straight
-to the provider's account picker.
+today's mood greeting and the Welcome choice; `frontend-next/lib/signOut.ts`)
+and turns off push notifications on that device, deleting its subscription
+on the server. *Switch account* on Account goes back to the Welcome screen;
+for a Google account it goes straight on to Google's account picker.
 
 Going back from the provider's page with the browser's Back button cancels
 the sign-in ("Sign-in was cancelled. You can keep using the app without
@@ -2014,17 +2304,23 @@ instead of waiting. Before, the Welcome screen's button stayed on a disabled
 "Starting…", or the page said "Finishing sign-in… Please wait" for up to ten
 minutes. The provider's own return is a new page load and still completes.
 
-Signing in from a guest session explicitly confirms transferring its
-conversations, saved summaries, memories, safety/activity/game history,
-reply feedback, reminders, push subscriptions, and available settings
-(`merge_guest_into_account` in `backend/auth/repository.py`).
-Existing account persona, avatar, accessibility, and memory settings take
-precedence. The transfer is transactional and revokes the guest session.
+Signing in to an existing account from a guest session, with Google or a
+username and password, moves the guest's conversations, saved summaries,
+memories, safety/activity/game history, reply feedback, problem reports,
+questionnaire answers, mood check-ins, photos, reminders, push
+subscriptions, and available settings into it
+(`merge_guest_into_account` in `backend/auth/repository.py`); the person is
+not asked. *Create an account* instead turns the guest itself into the
+account, so nothing needs moving. The account's existing persona, avatar,
+accessibility, profile and memory settings take precedence. The transfer is transactional and revokes the guest session.
 User-profile settings are stored in the `user_profiles` table (migration
 `20261031_22`) and transfer in the same transaction.
 
-Guest creation, OIDC login, chat, and speech transcription use
-database-backed fixed-window rate limits shared by application workers. Keep
+Guest creation, account creation, password and Google sign-in, chat
+(streaming included) and speech transcription use per-IP, database-backed
+fixed-window rate limits shared by application workers
+(`backend/auth/rate_limit.py`; uvicorn runs with `--proxy-headers` so the
+client's address is seen behind a proxy). Keep
 the database clock synchronized and put a network-level rate limit in front of
 the API as an additional production control.
 
@@ -2054,6 +2350,9 @@ setting it up, Google sign-in, and what to check when something fails.
 - **Free plan limits:** a service sleeps after 15 minutes without visitors
   and takes about a minute to wake, so open the site a few minutes before a
   demo. Reminders and push notifications do not fire while the API sleeps.
+  Push also needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
+  `VAPID_SUBJECT` added on the API's Environment page; `render.yaml` does
+  not set them, and without them reminders show only in the app.
 
 **The older Lehigh server** (no longer used for the study): the app ran on
 mercy behind CSE IT's HTTPS proxy at
@@ -2080,8 +2379,10 @@ failed request and the app gets a 502.
 
 Each chat turn logs one `Turn timings:` line with the milliseconds from the
 start of the turn to the end of each step (`setup`, `safety`, `analysis`,
-`knowledge`, `first_text` when streamed, `reply`, `total`), and saves the
-same numbers as `timings_ms` in the reply's metadata (`backend/timing.py`).
+`knowledge`, `weather` when looked up, `first_text` when streamed, `reply`,
+`before_save`, `total`), with `safety_level` and `streamed`, and saves the
+marks up to `before_save` as `timings_ms` in the reply's metadata
+(`backend/timing.py`).
 The safety classifier has 12 seconds for both of its attempts together
 (`classifier_budget_seconds` in `backend/main.py`); when that runs out the
 reply goes ahead with the rule-based outage result.
@@ -2152,7 +2453,8 @@ written. Quotas belong to a Google Cloud project, not a key, so extra keys add
 capacity only when they come from other projects. An invalid or revoked key
 (400, 401 or 403) still stops the request instead of moving to the next key.
 
-**Skipping a failing model.** One 503, 429 or timeout skips that model for
+**Skipping a failing model.** One retryable failure (408, 429, 5xx or a
+timeout) skips that model for
 two minutes (longer if the provider sends Retry-After), for every task: an
 overload seen by the safety check also sends the turn analysis and the reply
 straight to the next model (`CIRCUIT_*` in `backend/llm/config.py`). A 429 is
@@ -2204,21 +2506,25 @@ Example JSON route (including the capability required for transcription):
 ```
 
 Set that JSON as a single-line `LLM_ROUTES_JSON` environment value. The
-configured model IDs must be available to the account behind `GEMINI_API_KEY`.
+configured model IDs must be available on every configured key
+(`GEMINI_API_KEY` and `GEMINI_API_KEYS`).
 
 ### Reports and inboxes
 
-All of these are read-only and run from `persona_chatbot/` against the
-database in `DATABASE_URL`. Most take `--days N` and `--json out.json`.
-None prints message text or who someone is, unless noted.
+All of these are read-only and run from `persona_chatbot/`. The first
+eight read the database in `DATABASE_URL`; `source_check` reads
+`resources/` and fetches the source pages; the two scripts need no
+database. Most database reports take `--days N` (`persona.report`:
+`--since YYYY-MM-DD`; `conversation.report` has no `--days`) and
+`--json out.json`. None prints message text or who someone is, unless noted.
 
 | Command | What it tells you |
 |---|---|
-| `python -m backend.feedback.report` | Reply ratings: helpful rate overall and by stage, session type, model, prompt version, settings… (see [Reply feedback](#reply-feedback)). |
-| `python -m backend.feedback.inbox` | Problem reports and suggestions users sent, with `--save-images` for their pictures (see [Send feedback](#send-feedback-problems-and-suggestions)). |
+| `python -m backend.feedback.report` | Reply ratings: helpful rate overall and by stage, session type, model, prompt version, settings…; `--comments` adds the written comments to the JSON (see [Reply feedback](#reply-feedback)). |
+| `python -m backend.feedback.inbox` | Problem reports and suggestions users sent, printing their text and browser, with `--save-images` for their pictures (see [Send feedback](#send-feedback-problems-and-suggestions)). |
 | `python -m backend.gmmar.repetition_report` | How often replies repeated earlier ones (see [Repetition controls](#repetition-controls)). |
 | `python -m backend.conversation.report` | Do people come back: return within a week and in weeks 2–4, weekly active users, messages per user; guests and accounts apart. Only times are read. |
-| `python -m backend.auth.report` | How people start: Welcome screen shown, chose guest, sign-ins started and finished by where they started, returning or new accounts. |
+| `python -m backend.auth.report` | How people start: Welcome screen shown, chose guest, Google sign-ins started and finished by where they started, returning or new accounts. Username and password sign-ins are not counted. |
 | `python -m backend.reminders.report` | What people did when a reminder came due (done, skipped, missed) by kind, with and without a phone notification. |
 | `python -m backend.llm.report` | Model reliability per task: answered by the first route, key or model switches, failures, median and p95 time. |
 | `python -m backend.persona.report` | Which setup answers people keep or change, per question; small counts are shown as "<5". |

@@ -14,6 +14,17 @@ _TEST_DATABASE = Path(tempfile.mkdtemp(prefix="persona-tests-")) / "tests.db"
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DATABASE.as_posix()}"
 os.environ.pop("TEST_DATABASE_URL", None)
 
+# Never the real models either. The app loads .env without overriding what
+# is already set, so these win: with the developer's keys passed through,
+# a test that left memory on sent the edited message to Gemini, which
+# rightly offered "Prefers short answers", and the test failed only where a
+# real key was set (and every run spent quota). Tests that need a model
+# fake it; test_llm_router sets its own keys.
+os.environ["GEMINI_API_KEY"] = "test-key"
+os.environ["GEMINI_API_KEYS"] = ""
+os.environ["OPENAI_API_KEY"] = ""
+os.environ["LLM_ROUTES_JSON"] = ""
+
 
 @pytest.fixture(scope="session", autouse=True)
 def test_database_tables():
@@ -61,7 +72,7 @@ def after_reply_work_runs_inline(request, monkeypatch):
     if request.node.get_closest_marker("background_work"):
         yield
         return
-    monkeypatch.setenv("GEMINI_API_KEY", os.environ.get("GEMINI_API_KEY") or "test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     import backend.main as main
 
     async def run_inline(coroutine):
