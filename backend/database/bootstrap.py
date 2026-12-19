@@ -9,7 +9,7 @@ work on an empty database: the first migration builds its tables from the
 current definitions, which have grown since (``safety_events`` now refers to
 ``game_sessions``, which that migration leaves for later), so it fails with
 'relation "game_sessions" does not exist'. A database that already has tables
-is upgraded with the migrations, as before (deploy/remote_update.sh).
+is upgraded with the migrations, as before.
 """
 
 from __future__ import annotations

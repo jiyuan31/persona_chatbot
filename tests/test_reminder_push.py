@@ -346,7 +346,7 @@ def test_without_vapid_keys_nothing_is_pushed(monkeypatch):
 
 
 def test_a_subject_the_push_library_refuses_turns_push_off_with_one_error(monkeypatch, caplog):
-    # On mercy, "https://personabot.cse.lehigh.edu:8010" (a port) made every
+    # On an earlier server, a subject with a port (as below) made every
     # push raise, which ended the dispatcher (November 2026).
     _vapid(monkeypatch)
     monkeypatch.setattr(push_module, "_reported_subjects", set())

@@ -76,7 +76,7 @@ Each step's time is logged (see [Logs and turn timings](#logs-and-turn-timings))
 | `media/` | Pictures: the assistant's portraits (`avatars/`), the games' pictures and the sticker albums (`games/`). |
 | `tests/` | Backend tests (pytest). The frontend's are in `frontend-next/tests/`. |
 | `scripts/` | Small tools: VAPID keys, advice detector scoring, failover benchmark, and the sticker drawings (`stickers/`, see [Games](#games)). |
-| `deploy/` | Deploying: `RENDER.md` (Render and Neon, the live site), and the older Lehigh server scripts (see [Deploying](#deploying)). |
+| `deploy/` | Deploying: `RENDER.md`, setting up the live site on Render and Neon (see [Deploying](#deploying)). |
 | `render.yaml` | The Render Blueprint: the API and website services and their settings. |
 
 ## Getting started
@@ -1388,9 +1388,8 @@ Run it from `persona_chatbot/` after `alembic upgrade head`. It writes to the
 database in `DATABASE_URL` (PostgreSQL in `.env.example`; `persona_chatbot.db`
 when unset), so set
 `DATABASE_URL` to try it on a copy first. Re-running it updates resources by
-`external_id` and replaces their chunks. Deploys run it after the
-migrations: on Render in the API's start command (`render.yaml`), on the
-old server in `deploy/remote_update.sh` (a failure there only warns).
+`external_id` and replaces their chunks. On Render each deploy runs it
+after the migrations, in the API's build command (`render.yaml`).
 
 ### Resource status
 
@@ -1637,8 +1636,8 @@ python -m backend.community.ingestion resources/groups
 ```
 
 Run it after `alembic upgrade head` (migration `20261028_18` adds
-`community_groups`); on the server, `deploy/update.sh` runs it after the
-migrations of every deploy. Re-running it updates groups by `external_id`. To drop
+`community_groups`); on Render each deploy runs it after the migrations
+(`render.yaml`). Re-running it updates groups by `external_id`. To drop
 a group, delete its file and run it again: any group with no file in the
 folder is set to `retired` (hidden, but kept as a record), and the command
 prints its name. Always pass the whole `resources/groups` folder; an empty
@@ -1954,13 +1953,14 @@ secure address, and reminders show only in the app. Any of these works:
 
   ```powershell
   mkcert -install
-  mkcert -key-file certs/lan-key.pem -cert-file certs/lan.pem 10.188.194.35 localhost
+  mkcert -key-file certs/lan-key.pem -cert-file certs/lan.pem <your PC's LAN address> localhost
   npx next dev -H 0.0.0.0 --experimental-https --experimental-https-key certs/lan-key.pem --experimental-https-cert certs/lan.pem
   ```
 
   Copy `rootCA.pem` from the folder `mkcert -CAROOT` prints to the phone and
   install it (Settings → Security → Encryption & credentials → Install a
-  certificate → CA certificate), then open `https://10.188.194.35:3000`.
+  certificate → CA certificate), then open `https://<your PC's LAN address>:3000`
+  (the address `ipconfig` shows, such as `192.168.1.20`).
   Remove that CA from the phone when you are done testing, and never share
   `rootCA-key.pem`. (`next dev --experimental-https` on its own makes a
   certificate for `localhost` only, which the phone will not accept for the
@@ -2353,20 +2353,6 @@ setting it up, Google sign-in, and what to check when something fails.
   Push also needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and
   `VAPID_SUBJECT` added on the API's Environment page; `render.yaml` does
   not set them, and without them reminders show only in the app.
-
-**The older Lehigh server** (no longer used for the study): the app ran on
-mercy behind CSE IT's HTTPS proxy at
-`https://personabot.cse.lehigh.edu:8010`; the setup (services, ports,
-sign-in and push keys) is in `deploy/APACHE_SETUP.md`. From your own PC (Git
-Bash on Windows), `deploy/update.sh` deploys the current commit, or
-`deploy/update.sh <ref>` a branch, tag or commit; only committed code goes.
-On the server, `deploy/remote_update.sh` builds it in its own folder under
-`releases/`, copies the database to `backups/`, runs the migrations, loads
-the health source and Support group files, switches the `app` link to it and
-checks that the app answers, switching back if it does not.
-`deploy/update.sh --rollback` goes back to the previous release and
-`--list` shows the three kept. The server keeps its own `.env`; a deploy
-never copies settings or the database.
 
 ### Logs and turn timings
 
